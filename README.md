@@ -1,0 +1,27 @@
+# Helsinki Drive and Flight
+
+The first prototype is a first-person garage test area. The game mode creates the scene at runtime in the engine's Entry map. Press Play in the editor to see it. The Helsinki map, car and aircraft are planned for later phases in the [master plan](master-plan.md).
+
+## Windows build
+
+Use [Unreal Engine 5.7](https://dev.epicgames.com/documentation/en-us/unreal-engine/install-unreal-engine) and the [Visual Studio 2022 C++ toolchain and Windows SDK](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine?application_version=5.7). The engine association is provisional until JSBSim validation.
+
+Run `./Build.ps1 -Play` from PowerShell in this directory to compile and launch. Omit `-Play` to build only. For a custom installation, pass `-EngineRoot 'D:\Epic Games\UE_5.7'`.
+
+## Phase 1 play checks
+
+1. Confirm the player starts on the driveway facing the garage. Use **WASD** and the **mouse**. Check diagonal speed and collisions against the walls and closed door.
+2. Aim at the blue switch on the left jamb. Press **E** to open the door. Hold E to check that it only toggles once. Press again mid-travel to reverse it.
+3. Walk through. Try to close the door from the threshold. It should reopen while the player obstructs it. Move clear and close it from inside.
+4. Use the amber switch to turn the light on and off. Check the prompt matches its state.
+5. Back away beyond 2.25 metres or aim at a wall. The prompt should disappear and E should have no effect.
+
+## Standalone door test
+
+Run in a Visual Studio x64 developer prompt from the repository root.
+
+```bat
+if not exist Intermediate mkdir Intermediate
+cl /std:c++17 /EHsc /W4 /WX Tests\GarageStateTest.cpp /FoIntermediate\GarageStateTest.obj /FeIntermediate\GarageStateTest.exe
+Intermediate\GarageStateTest.exe
+```

@@ -1,0 +1,111 @@
+#include "SimGameMode.h"
+#include "UseTarget.h"
+#include "Walker.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Canvas.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/PointLight.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
+#include "UObject/ConstructorHelpers.h"
+
+ASimGameMode::ASimGameMode()
+{
+    DefaultPawnClass = AWalker::StaticClass();
+    HUDClass = ASimHUD::StaticClass();
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Shape(TEXT("/Engine/BasicShapes/Cube.Cube"));
+    Cube = Shape.Object;
+}
+
+void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+    Super::InitGame(MapName, Options, ErrorMessage);
+    UWorld* World = GetWorld();
+    if (!MapName.EndsWith(TEXT("Entry"))) return;
+
+    // Build before player login so the spawn and walkable floor already exist.
+    auto Box = [&](FVector Center, FVector Size, FLinearColor Color)
+    {
+        auto* Block = World->SpawnActor<AStaticMeshActor>(Center, FRotator::ZeroRotator);
+        auto* Mesh = Block->GetStaticMeshComponent();
+        Mesh->SetMobility(EComponentMobility::Movable);
+        Mesh->SetStaticMesh(Cube);
+        Mesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+        Mesh->SetVectorParameterValueOnMaterials(TEXT("Color"), FVector(Color.R, Color.G, Color.B));
+        Block->SetActorScale3D(Size / 100.);
+        return Block;
+    };
+
+    const FLinearColor Timber(0.42f, 0.12f, 0.07f);
+    const FLinearColor Trim(0.85f, 0.85f, 0.78f);
+    Box({0,0,-12}, {6000,6000,20}, {0.14f,0.33f,0.09f});
+    Box({0,0,-5}, {2000,1100,10}, {0.32f,0.32f,0.32f});
+    Box({900,0,150}, {20,1100,300}, Timber);
+    for (int Sign : {-1, 1})
+    {
+        Box({Sign*2990.,0,55}, {20,6000,114}, Trim);
+        Box({0,Sign*2990.,55}, {6000,20,114}, Trim);
+        Box({600,Sign*540.,150}, {600,20,300}, Timber);
+        Box({300,Sign*350.,150}, {20,380,300}, Timber);
+        // Keep the panel pocket inaccessible from inside.
+        Box({350,Sign*350.,150}, {20,380,300}, Timber);
+    }
+    Box({300,0,270}, {20,320,60}, Trim);
+    Box({600,0,310}, {690,1180,20}, Trim);
+    auto* Door = Box({325,0,120}, {12,320,240}, {0.12f,0.21f,0.31f});
+
+    auto* Sun = World->SpawnActor<ADirectionalLight>(FVector(0,0,900), FRotator(-45,25,0));
+    Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+    auto* Sunlight = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
+    Sunlight->SetIntensity(6.f);
+    Sunlight->SetAtmosphereSunLight(true);
+    auto* Sky = NewObject<USkyAtmosphereComponent>(Sun);
+    Sky->RegisterComponent();
+    auto* Fill = World->SpawnActor<APointLight>(FVector(550,0,220), FRotator::ZeroRotator);
+    Fill->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+    Fill->GetLightComponent()->SetIntensity(350.f);
+    auto* Fixture = World->SpawnActor<APointLight>(FVector(600,0,260), FRotator::ZeroRotator);
+    auto* Lamp = CastChecked<UPointLightComponent>(Fixture->GetLightComponent());
+    Lamp->SetMobility(EComponentMobility::Movable);
+    Lamp->SetIntensity(4500.f);
+    Lamp->SetVisibility(false);
+
+    // Through-wall switches are reachable from either side of the entrance.
+    auto Switch = [&](double Y, AActor* Panel, UPointLightComponent* Bulb, FVector Color)
+    {
+        auto* Button = World->SpawnActor<AUseTarget>(FVector(325,Y,148), FRotator::ZeroRotator);
+        Button->SetActorScale3D({0.86,0.32,0.44});
+        Button->Configure(Panel, Bulb);
+        CastChecked<UStaticMeshComponent>(Button->GetRootComponent())
+            ->SetVectorParameterValueOnMaterials(TEXT("Color"), Color);
+    };
+    Switch(-190, Door, nullptr, {0.1,0.55,0.9});
+    Switch(-240, nullptr, Lamp, {1,0.65,0.1});
+    World->SpawnActor<APlayerStart>(FVector(100,-190,100), FRotator::ZeroRotator);
+}
+
+void ASimHUD::DrawHUD()
+{
+    Super::DrawHUD();
+    if (!Canvas || !PlayerOwner) return;
+    auto* Walker = Cast<AWalker>(PlayerOwner->GetPawn());
+    if (!Walker) return;
+    const float X = Canvas->SizeX * 0.5f;
+    const float Y = Canvas->SizeY * 0.5f;
+    auto* Target = Walker->Focus();
+    DrawRect(FLinearColor::Black, X-4, Y-4, 8, 8);
+    DrawRect(Target ? FLinearColor::Yellow : FLinearColor::White, X-2, Y-2, 4, 4);
+    DrawRect(FLinearColor(0,0,0,0.75f), 16, 16, 350, 42);
+    DrawText(TEXT("WASD  Walk     Mouse  Look     E  Use"), FLinearColor::White, 28, 28, nullptr, 1.15f);
+    if (Target)
+    {
+        DrawRect(FLinearColor(0,0,0,0.8f), X-100, Y+20, 200, 36);
+        DrawText(FString(TEXT("[E]  ")) + Target->Prompt(), FLinearColor::White, X-86, Y+28, nullptr, 1.15f);
+    }
+}
