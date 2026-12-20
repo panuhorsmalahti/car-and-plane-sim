@@ -14,7 +14,12 @@ Start at home, walk outside and open the garage. Get into the car, start the eng
 
 The milestone is complete when the player can finish the trip in one session, switch between first-person and third-person views and find both vehicles where they left them, with their mechanical state preserved.
 
-Build the route around one character, one manual-transmission car and one single-engine propeller aircraft. Include a house with a garage, a connecting road, a small airport with a hangar and runway, forests, fields, lakes, dynamic sunlight and interactive vehicle controls.
+For now, support exactly one playable car and one playable aircraft.
+
+- **Car** — Blue Nissan Skyline R34 with a manual transmission.
+- **Aircraft** — Boeing 737-800 in a mostly white United Airlines livery.
+
+Build the route around one character, a house with a garage, a connecting road and an airport with a runway, taxiways, apron and hangar sized for the 737-800. Include forests, fields, lakes, dynamic sunlight and interactive vehicle controls.
 
 ## Technology stack
 
@@ -62,7 +67,7 @@ Start with [Chaos Vehicles](https://dev.epicgames.com/documentation/unreal-engin
 Use JSBSim for six-degree-of-freedom flight dynamics. Unreal handles the surrounding world, rendering and interaction. Validate each aircraft's aerodynamic, mass and propulsion data.
 
 - **Aerodynamics** — Lift, drag, angle of attack, stalls, spins and ground effect.
-- **Propulsion and loading** — Propeller dynamics, engine performance, mass, balance and fuel distribution.
+- **Propulsion and loading** — Twin turbofan thrust, spool response, reverse thrust, mass, balance and fuel distribution.
 - **Environment and contact** — Air density, wind, turbulence, control surfaces, landing gear and runway contact.
 - **Aircraft systems** — Cold and dark startup, battery, alternator, electrical circuits, fuel system, engine management and mechanical failures.
 - **Cockpit** — Working switches, analog and digital instruments, navigation, autopilot and radio communication.
@@ -77,8 +82,8 @@ Use [World Partition](https://dev.epicgames.com/documentation/en-us/unreal-engin
 |---|---:|---|
 | Walking | 5 km/h | Nearby objects, interiors and vegetation |
 | Driving | 100 km/h | Road surface, traffic and roadside scenery |
-| Propeller flight | 250 km/h | Terrain, clouds, airports and distant scenery |
-| Future fast aircraft | 900 km/h | Long sightlines and advance loading |
+| Approach | 250 km/h | Terrain, clouds, airports and distant scenery |
+| Jet cruise | 900 km/h | Long sightlines and advance loading beyond the initial region |
 
 Simulate day and night, seasons, temperature, atmospheric pressure, humidity, wind, gusts, clouds, fog, rain, snow, surface wetness, accumulation and ice.
 
@@ -145,7 +150,7 @@ SimulationGame/
 
 | Phase | Deliverable | Progress |
 |---:|---|---|
-| 1 | Unreal C++ project, walking and interaction | Not started |
+| 1 | Unreal C++ project, walking and interaction | In progress |
 | 2 | Driveable car with realistic physics | Not started |
 | 3 | Entering and exiting vehicles while preserving state | Not started |
 | 4 | Flyable aircraft using JSBSim | Not started |
@@ -156,4 +161,4 @@ SimulationGame/
 | 9 | Advanced mechanical systems and failures | Not started |
 | 10 | Performance optimization and world expansion | Not started |
 
-Use the home-to-airport round trip as a repeatable test throughout development. Expand the world and vehicle selection after the core experience works reliably.
+Use the home-to-airport round trip as a repeatable test throughout development. Expand the world after the core experience works reliably. Keep the playable fleet limited to the R34 and 737-800 until the scope changes.
