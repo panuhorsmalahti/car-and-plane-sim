@@ -74,7 +74,9 @@ Use JSBSim for six-degree-of-freedom flight dynamics. Unreal handles the surroun
 
 ## World and environment
 
-Plan a fictional 20 × 20 km region. Handcraft the home, airport, interiors and connecting road first. Use procedural vegetation and terrain for the surrounding landscape. Consider Cesium for Unreal and geospatial datasets if the scope later expands to a real-world planet.
+Set the world in **Helsinki, Finland, in summer**, with **Helsinki-Vantaa Airport (HEL / EFHK)** as the destination. Start with a simplified route from a home in Helsinki to the airport in Vantaa, using summer daylight and green vegetation. Keep the initial 20 × 20 km footprint flexible so the drive and flight circuit fit.
+
+Use placeholder geometry for early gameplay tests. In a later mapping pass, refine the coastline, terrain, streets, buildings, landmarks and airport layout against real-world references. Handcraft key interiors and use procedural vegetation for the surrounding landscape. Keep other seasons outside the initial scope.
 
 Use [World Partition](https://dev.epicgames.com/documentation/en-us/unreal-engine/world-partition-in-unreal-engine), predictive streaming, HLOD and distant terrain representations. Test streaming at different speeds.
 
@@ -154,7 +156,7 @@ SimulationGame/
 | 2 | Driveable car with realistic physics | Not started |
 | 3 | Entering and exiting vehicles while preserving state | Not started |
 | 4 | Flyable aircraft using JSBSim | Not started |
-| 5 | Airport, roads and landscape connecting the complete playable route | Not started |
+| 5 | Summer Helsinki, the drive to Helsinki-Vantaa Airport and the flight circuit | Not started |
 | 6 | Photorealistic interiors and exteriors for both vehicles | Not started |
 | 7 | Dynamic weather and environmental physics | Not started |
 | 8 | Road traffic, pedestrians and AI aircraft | Not started |
