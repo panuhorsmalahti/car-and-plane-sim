@@ -143,17 +143,17 @@ SimulationGame/
 
 ## Development roadmap
 
-| Phase | Deliverable |
-|---:|---|
-| 1 | Unreal C++ project, walking and interaction |
-| 2 | Driveable car with realistic physics |
-| 3 | Entering and exiting vehicles while preserving state |
-| 4 | Flyable aircraft using JSBSim |
-| 5 | Airport, roads and landscape connecting the complete playable route |
-| 6 | Photorealistic interiors and exteriors for both vehicles |
-| 7 | Dynamic weather and environmental physics |
-| 8 | Road traffic, pedestrians and AI aircraft |
-| 9 | Advanced mechanical systems and failures |
-| 10 | Performance optimization and world expansion |
+| Phase | Deliverable | Progress |
+|---:|---|---|
+| 1 | Unreal C++ project, walking and interaction | Not started |
+| 2 | Driveable car with realistic physics | Not started |
+| 3 | Entering and exiting vehicles while preserving state | Not started |
+| 4 | Flyable aircraft using JSBSim | Not started |
+| 5 | Airport, roads and landscape connecting the complete playable route | Not started |
+| 6 | Photorealistic interiors and exteriors for both vehicles | Not started |
+| 7 | Dynamic weather and environmental physics | Not started |
+| 8 | Road traffic, pedestrians and AI aircraft | Not started |
+| 9 | Advanced mechanical systems and failures | Not started |
+| 10 | Performance optimization and world expansion | Not started |
 
 Use the home-to-airport round trip as a repeatable test throughout development. Expand the world and vehicle selection after the core experience works reliably.
