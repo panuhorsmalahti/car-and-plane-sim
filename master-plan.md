@@ -1,0 +1,159 @@
+# Master plan for a walking, driving and flight simulator
+
+**Status** — Approved on 20 December 2026  
+**Platform** — Native Windows desktop application targeting Windows 11 x64 and DirectX 12. No browser build.  
+**Initial scope** — Single-player, offline play on high-end PCs with scalable graphics settings.
+
+## Vision
+
+Build one continuous, physically simulated world with photorealistic graphics. The player can walk, drive and fly without loading screens between modes. Aim for realistic handling, believable mechanical systems and consistent environmental effects at every scale.
+
+## First playable milestone
+
+Start at home, walk outside and open the garage. Get into the car, start the engine, drive to the airport and park. Walk to the hangar, open its doors and inspect the aircraft. Climb into the cockpit, start the engine, taxi, take off, fly a circuit and land. Return to the parked car and drive home.
+
+The milestone is complete when the player can finish the trip in one session, switch between first-person and third-person views and find both vehicles where they left them, with their mechanical state preserved.
+
+Build the route around one character, one manual-transmission car and one single-engine propeller aircraft. Include a house with a garage, a connecting road, a small airport with a hangar and runway, forests, fields, lakes, dynamic sunlight and interactive vehicle controls.
+
+## Technology stack
+
+| Area | Choice |
+|---|---|
+| Engine and gameplay | Unreal Engine 5, C++ and Blueprints |
+| Rendering | DirectX 12, Nanite, Lumen and Virtual Shadow Maps |
+| Characters | Unreal Character Movement and MetaHuman |
+| Driving | Chaos Vehicles with custom C++ physics |
+| Flight | JSBSim with an Unreal integration |
+| World streaming | World Partition, Large World Coordinates and hierarchical levels of detail (HLOD) |
+| Terrain and environments | Gaea, Unreal Landscape, Unreal PCG and Megascans assets from Fab |
+| Asset creation | Blender, Python automation and Substance 3D Painter |
+| Audio, interface and input | MetaSounds, UMG and Enhanced Input |
+| Development | Visual Studio 2022 or Rider, Git and Git LFS |
+
+Before pinning the Unreal version, test the [JSBSim reference integration](https://github.com/JSBSim-Team/jsbsim/tree/master/UnrealEngine) in the editor and a packaged Windows build.
+
+## Simulation architecture
+
+Keep physics and system state separate from rendering, animation and player input. Use C++ for simulation and Blueprints for gameplay interactions and presentation.
+
+- Keep one persistent player identity. Use Unreal's [Controller and Pawn framework](https://dev.epicgames.com/documentation/en-us/unreal-engine/gameplay-framework-quick-reference-in-unreal-engine) to move control between the walking character, car and aircraft.
+- Switch input mappings and camera behavior when the player enters or exits a vehicle. Preserve unattended vehicles and their state across world streaming.
+- Share terrain, weather, traffic and time across all three modes. Each simulation reads conditions at its location.
+- Give each physical effect a single owner. In particular, coordinate JSBSim ground reactions with Unreal terrain queries and collisions so touchdown forces are applied once.
+
+### Walking and interaction
+
+Support walking around buildings, vehicle inspection, opening doors, entering and leaving seats and operating physical controls. Make controls accessible from the first-person camera and support a third-person view for navigation.
+
+### Driving
+
+Start with [Chaos Vehicles](https://dev.epicgames.com/documentation/unreal-engine/chaos-vehicles). Extend the model in C++ and validate handling against vehicle data as fidelity increases.
+
+- **Chassis and tires** — Independent suspension, weight transfer, tire deformation, Pacejka tire forces, pressure, temperature, wear, surface friction and aquaplaning.
+- **Powertrain** — Engine torque curves, clutch, manual and automatic transmissions, differentials and fuel consumption.
+- **Braking and stability** — Brake temperature and fade, ABS, traction control and stability control.
+- **Other forces and failures** — Aerodynamic drag, downforce and mechanical failures.
+- **Interior** — Functional ignition, steering wheel, gear selector, indicators, headlights, wipers, instruments, mirrors, doors, windows and parking brake.
+- **Hardware** — Design input support for steering wheels, pedals, H-pattern shifters and force feedback from the beginning.
+
+### Flight
+
+Use JSBSim for six-degree-of-freedom flight dynamics. Unreal handles the surrounding world, rendering and interaction. Validate each aircraft's aerodynamic, mass and propulsion data.
+
+- **Aerodynamics** — Lift, drag, angle of attack, stalls, spins and ground effect.
+- **Propulsion and loading** — Propeller dynamics, engine performance, mass, balance and fuel distribution.
+- **Environment and contact** — Air density, wind, turbulence, control surfaces, landing gear and runway contact.
+- **Aircraft systems** — Cold and dark startup, battery, alternator, electrical circuits, fuel system, engine management and mechanical failures.
+- **Cockpit** — Working switches, analog and digital instruments, navigation, autopilot and radio communication.
+
+## World and environment
+
+Plan a fictional 20 × 20 km region. Handcraft the home, airport, interiors and connecting road first. Use procedural vegetation and terrain for the surrounding landscape. Consider Cesium for Unreal and geospatial datasets if the scope later expands to a real-world planet.
+
+Use [World Partition](https://dev.epicgames.com/documentation/en-us/unreal-engine/world-partition-in-unreal-engine), predictive streaming, HLOD and distant terrain representations. Test streaming at different speeds.
+
+| Mode | Representative speed | Priorities |
+|---|---:|---|
+| Walking | 5 km/h | Nearby objects, interiors and vegetation |
+| Driving | 100 km/h | Road surface, traffic and roadside scenery |
+| Propeller flight | 250 km/h | Terrain, clouds, airports and distant scenery |
+| Future fast aircraft | 900 km/h | Long sightlines and advance loading |
+
+Simulate day and night, seasons, temperature, atmospheric pressure, humidity, wind, gusts, clouds, fog, rain, snow, surface wetness, accumulation and ice.
+
+Use rain as an integration test. The same storm should create puddles, wet pedestrians and windshields, reduce road grip, increase braking distances, limit flight visibility and change runway braking performance.
+
+## Graphics and asset production
+
+Use Nanite for detailed static geometry, Lumen for dynamic lighting and reflections, and Virtual Shadow Maps for shadows. Use Sky Atmosphere, volumetric clouds and fog for visibility at ground level and altitude. Offer hardware ray tracing and DLSS or FSR where supported. Profile interiors, roads and aerial views separately.
+
+1. Model at real scale in Blender. Prepare UVs, rigs, collision meshes and animations. Automate repeated work with Python.
+2. Keep moving parts separate with correct pivots, including steering, suspension, doors, pedals, switches and instrument needles.
+3. Create physically based materials in Substance 3D Painter. Add decals for road markings, dirt, scratches and wear.
+4. Import into Unreal, connect animations to simulation state and verify scale, materials, collisions and interaction under different lighting conditions.
+
+## Performance and simulation timing
+
+Decouple simulation updates from rendering. Treat these rates as starting points for profiling. Check that changing the graphics frame rate preserves vehicle behavior.
+
+| System | Initial target |
+|---|---:|
+| Graphics | 60–144 FPS |
+| Character movement | 60–120 Hz |
+| Car physics | 240 Hz |
+| Tire simulation | 240–500 Hz |
+| Aircraft dynamics | 120–240 Hz |
+| Force feedback | 500–1,000 Hz |
+| Weather | 1–10 Hz |
+| Distant traffic | 5–20 Hz |
+
+## Proposed project structure
+
+```text
+SimulationGame/
+├── Source/
+│   ├── SimulationCore/
+│   ├── WorldSimulation/
+│   ├── CharacterSimulation/
+│   ├── VehicleSimulation/
+│   ├── AircraftSimulation/
+│   ├── WeatherSimulation/
+│   ├── TrafficSimulation/
+│   ├── InteractionSystem/
+│   ├── InputSystem/
+│   └── SimulationUI/
+├── Plugins/JSBSim/
+├── Content/
+│   ├── Characters/
+│   ├── Cars/
+│   ├── Aircraft/
+│   ├── Environments/
+│   ├── Materials/
+│   ├── Audio/
+│   └── Maps/
+├── ArtSource/
+│   ├── Blender/
+│   ├── Textures/
+│   └── References/
+├── Tools/Python/
+├── Tests/
+└── Documentation/
+```
+
+## Development roadmap
+
+| Phase | Deliverable |
+|---:|---|
+| 1 | Unreal C++ project, walking and interaction |
+| 2 | Driveable car with realistic physics |
+| 3 | Entering and exiting vehicles while preserving state |
+| 4 | Flyable aircraft using JSBSim |
+| 5 | Airport, roads and landscape connecting the complete playable route |
+| 6 | Photorealistic interiors and exteriors for both vehicles |
+| 7 | Dynamic weather and environmental physics |
+| 8 | Road traffic, pedestrians and AI aircraft |
+| 9 | Advanced mechanical systems and failures |
+| 10 | Performance optimization and world expansion |
+
+Use the home-to-airport round trip as a repeatable test throughout development. Expand the world and vehicle selection after the core experience works reliably.
