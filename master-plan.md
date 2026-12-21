@@ -157,7 +157,7 @@ SimulationGame/
 | 3 | Entering and exiting vehicles while preserving state | R34 complete (21 December 2026). [In-world entry and exit](README.md#drive-the-skyline), blocked-door handling and same-session persistence passed both rendered tests. Phase 4 extends boarding to the aircraft. |
 | 4 | Flyable aircraft using JSBSim | Prototype complete (21 December 2026). [United 737-800](README.md#fly-the-737-800) passed native takeoff, touchdown and stop checks plus rendered and headless Unreal boarding, climb, bank, gear and reset tests. Walking and driving regressions passed. Aircraft calibration and distribution permissions remain open. |
 | 5 | Summer Helsinki, the drive to Helsinki-Vantaa Airport and the flight circuit | Prototype complete (21 December 2026). [6.6 km summer route and Helsinki-Vantaa circuit](README.md#summer-helsinki-to-helsinki-vantaa). Rendered and headless tests passed road clearance, hangar access, guided flight, stand return and car re-entry. Geography and scenery remain approximate. |
-| 6 | Photorealistic interiors and exteriors for both vehicles | Not started |
+| 6 | Photorealistic interiors and exteriors for both vehicles | In progress. Modeling the R34 and 737 in Blender with separate moving parts, interior views and Unreal materials. |
 | 7 | Dynamic weather and environmental physics | Not started |
 | 8 | Road traffic, pedestrians and AI aircraft | Not started |
 | 9 | Advanced mechanical systems and failures | Not started |
