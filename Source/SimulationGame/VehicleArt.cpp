@@ -27,6 +27,9 @@ bool FVehicleArt::Read(const FString& Name)
         Reader.Serialize(Finish,24);
         FSurface& S = Surfaces.AddDefaulted_GetRef();
         S.Layer = FName(ANSI_TO_TCHAR(Part));
+        const FName FinishName(ANSI_TO_TCHAR(Finish));
+        S.Grain = FinishName==TEXT("leather") || FinishName==TEXT("suede") ||
+            FinishName==TEXT("rubber") || FinishName==TEXT("panel") || FinishName==TEXT("grey");
         S.Tint.A = 1;
         int32 Points=0,Indices=0;
         Reader << S.Tint.R << S.Tint.G << S.Tint.B << S.Metal << S.Roughness << S.Glow << S.Density << Points << Indices;
@@ -60,15 +63,16 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
     {
         if (S.Layer!=Layer) continue;
         auto* Base = LoadObject<UMaterialInterface>(nullptr,S.Density>0 ?
-            TEXT("/Game/Vehicles/M_Window.M_Window") : TEXT("/Game/Vehicles/M_Coachwork.M_Coachwork"));
+            TEXT("/Game/Vehicles/M_Window.M_Window") : S.Grain ? TEXT("/Game/Vehicles/M_Trim.M_Trim") :
+            TEXT("/Game/Vehicles/M_Coachwork.M_Coachwork"));
         Mesh->CreateMeshSection(Section,S.Positions,S.Indices,S.Normals,{},{},{},false);
         if (auto* Material = Mesh->CreateDynamicMaterialInstance(Section,Base))
         {
             Material->SetVectorParameterValue(TEXT("Tint"),S.Tint);
-            Material->SetScalarParameterValue(TEXT("Metal"),S.Metal);
+            if (!S.Grain) Material->SetScalarParameterValue(TEXT("Metal"),S.Metal);
             Material->SetScalarParameterValue(TEXT("Rough"),S.Roughness);
             if (S.Density>0) Material->SetScalarParameterValue(TEXT("Density"),S.Density);
-            else Material->SetScalarParameterValue(TEXT("Glow"),S.Glow);
+            else if (!S.Grain) Material->SetScalarParameterValue(TEXT("Glow"),S.Glow);
         }
         ++Section;
     }

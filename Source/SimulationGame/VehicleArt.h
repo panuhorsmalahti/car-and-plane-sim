@@ -12,6 +12,7 @@ private:
     struct FSurface
     {
         FName Layer;
+        bool Grain = false;
         FLinearColor Tint;
         float Metal, Roughness, Glow, Density;
         TArray<FVector> Positions, Normals;

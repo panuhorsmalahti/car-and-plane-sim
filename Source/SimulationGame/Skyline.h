@@ -70,5 +70,8 @@ private:
     TObjectPtr<USceneComponent> Tach;
     UPROPERTY()
     TObjectPtr<USceneComponent> Speedometer;
+    UPROPERTY()
+    TObjectPtr<class USceneCaptureComponent2D> RearView;
+    double NextMirror = 0;
     int32 ViewIndex = 0;
 };

@@ -63,6 +63,7 @@ def bevel(size,r):
     bmesh.ops.create_cube(bm,size=1)
     for v in bm.verts:
         v.co=V([v.co[i]*size[i] for i in range(3)])
+    bm.normal_update()
     if r:
         bmesh.ops.bevel(bm,geom=list(bm.edges),offset=min(r,min(size)*.48),segments=3,affect='EDGES')
     bm.verts.index_update()
