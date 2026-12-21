@@ -7,6 +7,7 @@ struct FlightModel
 {
     JSBSim::FGFDMExec sim;
     double north = 0, east = 0;
+    double temperatureC = 15, seaLevelHpa = 1013.25;
 };
 
 FlightModel* FlightStart(const char* root)
@@ -65,6 +66,15 @@ int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* sta
         set("fcs/flap-cmd-norm",c.flaps);
         set("gear/gear-cmd-norm",ground ? 1 : c.gear);
         set("fcs/speedbrake-cmd-norm",c.spoilers);
+        // JSBSim uses Rankine temperature differences and pounds per square foot.
+        if (model->temperatureC!=c.temperatureC || model->seaLevelHpa!=c.seaLevelHpa)
+        {
+            set("atmosphere/delta-T",(c.temperatureC-15)*1.8);
+            set("atmosphere/P-sl-psf",c.seaLevelHpa*100/47.88025898);
+            model->temperatureC = c.temperatureC;
+            model->seaLevelHpa = c.seaLevelHpa;
+        }
+        set("atmosphere/RH",c.humidityPct);
         set("atmosphere/wind-north-fps",c.northWindMps/0.3048);
         set("atmosphere/wind-east-fps",c.eastWindMps/0.3048);
         set("atmosphere/wind-down-fps",c.downWindMps/0.3048);
@@ -88,6 +98,7 @@ int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* sta
         s.fuelKg = get("propulsion/total-fuel-lbs")*0.45359237;
         s.gear = get("gear/gear-pos-norm");
         s.flaps = get("fcs/flap-pos-norm");
+        s.densityKgM3 = get("atmosphere/rho-slugs_ft3")*515.3788;
         s.onGround = get("gear/wow") > 0;
         return std::isfinite(s.north+s.east+s.height+s.bank+s.pitch+s.heading+s.knots+s.climbFpm)
             && s.height > -1 && s.height < 50000;

@@ -23,6 +23,9 @@ int main(int argc,char** argv)
             const double t = std::floor(i*FlightDelta*10/8)*.1;
             const auto wind = SummerWind::Sample(t,s.height,1);
             u.wetness = 1;
+            u.temperatureC = 17;
+            u.seaLevelHpa = 1006;
+            u.humidityPct = 94;
             u.northWindMps = wind.north;
             u.eastWindMps = wind.east;
             u.downWindMps = -wind.up;

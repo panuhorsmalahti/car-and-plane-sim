@@ -158,7 +158,7 @@ SimulationGame/
 | 4 | Flyable aircraft using JSBSim | Prototype complete (21 December 2026). [United 737-800](README.md#fly-the-737-800) passed native takeoff, touchdown and stop checks plus rendered and headless Unreal boarding, climb, bank, gear and reset tests. Walking and driving regressions passed. Aircraft calibration and distribution permissions remain open. |
 | 5 | Summer Helsinki, the drive to Helsinki-Vantaa Airport and the flight circuit | Prototype complete (21 December 2026). [6.6 km summer route and Helsinki-Vantaa circuit](README.md#summer-helsinki-to-helsinki-vantaa). Rendered and headless tests passed road clearance, hangar access, guided flight, stand return and car re-entry. Geography and scenery remain approximate. |
 | 6 | Photorealistic interiors and exteriors for both vehicles | [Playable Blender models](README.md#vehicle-art) integrated (21 December 2026). R34 driver and 737 captain views, live instruments, cabin trim, glazing and central car mirror implemented. Photorealism remains in progress. Refine panel shapes, surfaces, reflections and lighting against references. |
-| 7 | Dynamic weather and environmental physics | In progress. JSBSim wind, gusts and wet-runway braking verified. Guided dry and wet circuits hold the runway centerline within the test tolerance. |
+| 7 | Dynamic weather and environmental physics | In progress. JSBSim wind, gusts, temperature, pressure, humidity, air density and wet-runway braking verified. Guided dry and wet circuits hold the runway centerline within the test tolerance. |
 | 8 | Road traffic, pedestrians and AI aircraft | Not started |
 | 9 | Advanced mechanical systems and failures | Not started |
 | 10 | Performance optimization and world expansion | Not started |

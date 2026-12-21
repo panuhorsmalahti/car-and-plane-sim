@@ -49,5 +49,13 @@ int main(int argc, char** argv)
     u.northWindMps = -10;
     for (int i=0; i<120; ++i)
         if (!FlightStep(model.get(),&u,&s)) return 6;
-    return s.knots>16 && s.knots<23 && s.groundKnots<1 ? 0 : 7;
+    if (!(s.knots>16 && s.knots<23 && s.groundKnots<1)) return 7;
+    const double standard = s.densityKgM3;
+    u.temperatureC = 24;
+    u.humidityPct = 80;
+    u.seaLevelHpa = 1000;
+    for (int i=0; i<120; ++i)
+        if (!FlightStep(model.get(),&u,&s)) return 8;
+    std::printf("Air density %.3f standard, %.3f warm and humid kg/m3\n",standard,s.densityKgM3);
+    return standard>1.21 && standard<1.24 && s.densityKgM3>1.14 && s.densityKgM3<1.18 ? 0 : 9;
 }

@@ -4,6 +4,7 @@
 struct FlightInput
 {
     double northWindMps = 0, eastWindMps = 0, downWindMps = 0, wetness = 0;
+    double temperatureC = 15, seaLevelHpa = 1013.25, humidityPct = 0;
     double throttle = 0, pitch = 0, roll = 0, yaw = 0, trim = 0;
     double flaps = 0.25, gear = 1, brake = 1, spoilers = 0, reverse = 0;
 };
@@ -13,6 +14,7 @@ struct FlightState
     double pitch = 0, bank = 0, heading = 0;
     double knots = 0, groundKnots = 0, climbFpm = 0;
     double n1Left = 0, n1Right = 0, fuelKg = 0, gear = 1, flaps = 0;
+    double densityKgM3 = 0;
     int onGround = 1;
 };
 struct FlightModel;
