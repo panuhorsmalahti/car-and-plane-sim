@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Helsinki.h"
+#include "HelsinkiTraffic.h"
 #include "SimGameMode.h"
 #include "Airliner.h"
 #include "Walker.h"
@@ -54,7 +55,12 @@ public:
             for (TActorIterator<ASkyline> It(World); It; ++It) Car = *It;
             if (!Test.TestNotNull(TEXT("Car at airport"),Car.Get())) return true;
             ParkedCar = Car->GetActorLocation();
-            const FCollisionQueryParams Query(SCENE_QUERY_STAT(CheckAirportRoad),false,Person);
+            FCollisionQueryParams Query(SCENE_QUERY_STAT(CheckAirportRoad),false,Person);
+            auto* Traffic = World->GetAuthGameMode<ASimGameMode>()->Traffic.Get();
+            if (!Test.TestNotNull(TEXT("Traffic running"),Traffic)) return true;
+            Query.AddIgnoredActor(Traffic); // Check the static roadway independently of moving vehicles.
+            Test.TestTrue(TEXT("Both lanes populated"),Traffic->CarCount()>=24);
+            FirstCar = Traffic->CarPosition(0);
             auto Check = [&](double X,double Y)
             {
                 FHitResult Hit;
@@ -78,6 +84,8 @@ public:
             break;
         }
         case 1:
+            Test.TestTrue(TEXT("Traffic moves along the road"),FVector::Dist(FirstCar,
+                World->GetAuthGameMode<ASimGameMode>()->Traffic->CarPosition(0))>50);
             Capture(TEXT("HelsinkiRoad.png"));
             Key(EKeys::F6,true);
             break;
@@ -169,7 +177,7 @@ private:
     FAutomationTestBase& Test;
     TWeakObjectPtr<ASkyline> Car;
     TWeakObjectPtr<AWalker> Pilot;
-    FVector ParkedCar;
+    FVector ParkedCar, FirstCar;
     int Stage = 0;
     double Next = 0, Started = 0;
     bool Flying = false, Downwind = false, Landed = false;

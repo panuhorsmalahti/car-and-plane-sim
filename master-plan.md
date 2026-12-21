@@ -159,7 +159,7 @@ SimulationGame/
 | 5 | Summer Helsinki, the drive to Helsinki-Vantaa Airport and the flight circuit | Prototype complete (21 December 2026). [6.6 km summer route and Helsinki-Vantaa circuit](README.md#summer-helsinki-to-helsinki-vantaa). Rendered and headless tests passed road clearance, hangar access, guided flight, stand return and car re-entry. Geography and scenery remain approximate. |
 | 6 | Photorealistic interiors and exteriors for both vehicles | [Playable Blender models](README.md#vehicle-art) integrated (21 December 2026). R34 driver and 737 captain views, live instruments, cabin trim, glazing and central car mirror implemented. Photorealism remains in progress. Refine panel shapes, surfaces, reflections and lighting against references. |
 | 7 | Dynamic weather and environmental physics | Summer prototype complete (21 December 2026). [Shared weather and F6 controls](README.md#summer-weather), clouds, fog, rain, pavement wetness, R34 grip, JSBSim atmosphere, gusts and runway braking. Dry and wet stops, guided circuits and the wet Helsinki round trip passed. Regional weather, screen-space rain and traction remain approximations. Local puddle physics, wipers, day/night and other seasons remain open. |
-| 8 | Road traffic, pedestrians and AI aircraft | Not started |
+| 8 | Road traffic, pedestrians and AI aircraft | In progress. 36 background vehicles on the Helsinki route. Right-hand lanes and stopping for the walker passed the headless test. Pedestrians and aircraft pending. |
 | 9 | Advanced mechanical systems and failures | Not started |
 | 10 | Performance optimization and world expansion | Not started |
 

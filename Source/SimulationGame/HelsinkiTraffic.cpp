@@ -1,0 +1,153 @@
+#include "HelsinkiTraffic.h"
+#include "Helsinki.h"
+#include "SimGameMode.h"
+#include "Skyline.h"
+#include "Walker.h"
+#include "VehicleMesh.h"
+#include "Algo/BinarySearch.h"
+#include "Components/BoxComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+
+AHelsinkiTraffic::AHelsinkiTraffic()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Traffic")));
+}
+
+static void BuildCommuter(USceneComponent* Parent,UMaterialInterface* Surface,int Index)
+{
+    using namespace VehicleMesh;
+    const EPaint Colours[] = {White,DarkBlue,Red,Alloy,Yellow,Glass};
+    const EPaint Paint = Colours[Index%6];
+    const bool Van = Index%4==0;
+    FPanelMesh Mesh;
+    Mesh.Box(Paint,{0,0,62},{430,178,63});
+    Mesh.Box(Rubber,{0,0,33},{435,180,13});
+    Mesh.Box(Glass,{-12,0,111},{245,161,49});
+    Mesh.Box(Paint,{-12,0,139},{235,165,10});
+    if (Van) Mesh.Box(Paint,{-77,0,133},{270,178,91});
+    for (double S : {-1.,1.})
+    {
+        Mesh.Box(Paint,{-15,S*81,113},{10,4,50});
+        Mesh.Box(Rubber,{86,S*94,107},{17,19,10});
+        Mesh.Box(White,{216,S*59,73},{4,49,17});
+        Mesh.Box(Red,{-216,S*63,74},{4,42,19});
+        for (double X : {-141.,141.})
+        {
+            Mesh.Disc(Rubber,{X,S*82,32},{0,1,0},32,21);
+            Mesh.Disc(Alloy,{X,S*93,32},{0,1,0},19,2);
+        }
+    }
+    Mesh.Box(Rubber,{216,0,67},{5,72,25});
+    Mesh.Box(White,{-216,0,57},{4,46,12});
+    Mesh.Attach(Parent,{0,0,-70},Surface);
+}
+
+void AHelsinkiTraffic::Configure(const TArray<FVector>& Road, UMaterialInterface* Surface)
+{
+    // One closed right-hand route, with low-speed semicircles at the two ends.
+    auto Add = [&](FVector P)
+    {
+        P.Z = 72;
+        Arc.Add(Lane.IsEmpty() ? 0. : Arc.Last()+FVector::Dist(Lane.Last(),P));
+        Lane.Add(P);
+    };
+    for (int Sign : {1,-1})
+    {
+        const int Start = Sign>0 ? 1 : Road.Num()-2;
+        const int End = Sign>0 ? Road.Num()-2 : 1;
+        for (int I=Start; I!=End+Sign; I+=Sign)
+        {
+            const FVector T = (Road[I+Sign]-Road[I-Sign]).GetSafeNormal();
+            Add(Road[I]+(FVector::UpVector^T)*265);
+        }
+        if (Sign==1) Airport = Arc.Last();
+        const FVector Offset = Lane.Last()-Road[End]-FVector(0,0,72);
+        for (int K=1; K<18; ++K) Add(Road[End]+Offset.RotateAngleAxis(-10*K,FVector::UpVector));
+    }
+    Add(Lane[0]);
+    for (int I=0; I<36; ++I)
+    {
+        FCar& Car = Cars.AddDefaulted_GetRef();
+        Car.Distance = Wrap(Airport-7400+I*Arc.Last()/36);
+        Car.Cruise = 1450+(I%5)*90;
+        Car.Speed = 420;
+        Car.Body = NewObject<UBoxComponent>(this);
+        Car.Body->SetupAttachment(GetRootComponent());
+        Car.Body->InitBoxExtent({215,90,64});
+        Car.Body->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+        Place(Car);
+        Car.Body->RegisterComponent();
+        if (FApp::CanEverRender()) BuildCommuter(Car.Body,Surface,I);
+    }
+}
+
+double AHelsinkiTraffic::Wrap(double D) const
+{
+    const double Length = Arc.Last();
+    return D-Length*FMath::FloorToDouble(D/Length);
+}
+
+FVector AHelsinkiTraffic::Point(double D) const
+{
+    D = Wrap(D);
+    const int I = FMath::Clamp(Algo::UpperBound(Arc,D),1,Arc.Num()-1);
+    return FMath::Lerp(Lane[I-1],Lane[I],(D-Arc[I-1])/(Arc[I]-Arc[I-1]));
+}
+
+void AHelsinkiTraffic::Place(FCar& Car)
+{
+    Car.Body->SetWorldLocationAndRotation(Point(Car.Distance),
+        (Point(Car.Distance+90)-Point(Car.Distance-90)).Rotation());
+}
+
+FVector AHelsinkiTraffic::CarPosition(int32 Index) const
+{
+    return Cars[Index].Body->GetComponentLocation();
+}
+
+void AHelsinkiTraffic::AdvanceCars(double Dt,double Wetness,const TArray<FVector>& Obstacles)
+{
+    // Cars never pass. The next index is the leader even across the route seam.
+    for (int I=0; I<Cars.Num(); ++I)
+    {
+        FCar& Car = Cars[I];
+        const double D = Car.Distance;
+        const double ToTurn = FMath::Min(Wrap(Airport-D+900),Wrap(900-D));
+        const double Braking = 410-155*Wetness;
+        double Target = FMath::Min(Car.Cruise*(1-.28*Wetness),
+            FMath::Sqrt(220.*220+2*Braking*FMath::Max(0.,ToTurn-1200)));
+        if (FMath::Abs(D-Airport)<10000) Target = FMath::Min(Target,540.);
+        double Gap = Wrap(Cars[(I+1)%Cars.Num()].Distance-D)-650;
+        for (const FVector& P : Obstacles)
+        {
+            if (P.Z>300 || FVector::DistSquared2D(P,CarPosition(I))>FMath::Square(9000.)) continue;
+            // Sample the lane ahead rather than a straight ray through a bend.
+            for (double Ahead=0; Ahead<=8500 && Ahead<Gap+500; Ahead+=130)
+                if (FVector::DistSquared2D(Point(D+Ahead),P)<FMath::Square(270.))
+                {
+                    Gap = FMath::Min(Gap,Ahead-415);
+                    break;
+                }
+        }
+        Target = FMath::Min(Target,FMath::Sqrt(2*Braking*FMath::Max(0.,Gap)));
+        Car.Speed = FMath::Clamp(Target,Car.Speed-Braking*Dt,Car.Speed+195*Dt);
+        const double Travel = FMath::Clamp(Car.Speed*Dt,0.,FMath::Max(0.,Gap));
+        if (Travel<Car.Speed*Dt) Car.Speed = 0;
+        Car.Distance = Wrap(D+Travel);
+        Place(Car);
+    }
+}
+
+void AHelsinkiTraffic::Tick(float Seconds)
+{
+    Super::Tick(Seconds);
+    if (Cars.IsEmpty()) return;
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    TArray<FVector> Obstacles;
+    for (TActorIterator<ASkyline> It(GetWorld()); It; ++It) Obstacles.Add(It->GetActorLocation());
+    for (TActorIterator<AWalker> It(GetWorld()); It; ++It)
+        if (!It->IsHidden()) Obstacles.Add(It->GetActorLocation());
+    AdvanceCars(FMath::Min(Seconds,.1f),Game->Weather.Wetness,Obstacles);
+}

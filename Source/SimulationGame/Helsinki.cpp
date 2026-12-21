@@ -1,4 +1,5 @@
 #include "Helsinki.h"
+#include "HelsinkiTraffic.h"
 #include "SimGameMode.h"
 #include "VehicleMesh.h"
 #include "UseTarget.h"
@@ -108,6 +109,8 @@ void ASimGameMode::BuildHelsinki()
         Path.Add({West+10000*(1-FMath::Cos(A)),Bend+10000*FMath::Sin(A),0});
     }
     for (int I=-23; I<=0; ++I) Path.Add({I*1000.,Parking,0});
+    Traffic = World->SpawnActor<AHelsinkiTraffic>();
+    Traffic->Configure(Path,Surface);
     auto Board = [&](FVector P,double Yaw,const FString& Label)
     {
         FVector Front = FRotator(0,Yaw,0).Vector();

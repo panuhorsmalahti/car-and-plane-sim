@@ -22,15 +22,16 @@ internal static class Launcher
             bool flightTest = args.Length == 1 && args[0] == "--test-flight";
             bool fly = flightTest || (args.Length == 1 && args[0] == "--fly");
             bool worldTest = args.Length == 1 && args[0] == "--test-world";
-            bool airport = worldTest || args.Length == 1 && args[0] == "--airport";
-            bool test = worldTest || flightTest || driveTest || (args.Length == 1 && args[0] == "--test");
+            bool trafficTest = args.Length == 1 && args[0] == "--test-traffic";
+            bool airport = trafficTest || worldTest || args.Length == 1 && args[0] == "--airport";
+            bool test = trafficTest || worldTest || flightTest || driveTest || (args.Length == 1 && args[0] == "--test");
             bool drive = driveTest || (args.Length == 1 && args[0] == "--drive");
             string options = airport ? " /Engine/Maps/Entry?Airport" : fly ? " /Engine/Maps/Entry?Fly" : drive ? " /Engine/Maps/Entry?Drive" : "";
             options += " -game -windowed -ResX=1280 -ResY=720";
             if (test)
                 options += " -RenderOffscreen -unattended -nosplash -NoP4" +
                     " -ExecCmds=\"Automation RunTests Simulation." +
-                    (worldTest ? "Helsinki.RoundTrip" : flightTest ? "Flight.B738" : driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
+                    (trafficTest ? "Helsinki.Traffic" : worldTest ? "Helsinki.RoundTrip" : flightTest ? "Flight.B738" : driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
                     " -TestExit=\"Automation Test Queue Empty\" -log=LauncherTest.log";
             var start = new ProcessStartInfo(editor, "\"" + project + "\"" + options);
             start.WorkingDirectory = folder;
