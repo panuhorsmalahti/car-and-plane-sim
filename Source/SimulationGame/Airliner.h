@@ -28,6 +28,8 @@ private:
     TObjectPtr<USceneComponent> Wheels;
     UPROPERTY()
     TObjectPtr<AWalker> Pilot;
+    UPROPERTY()
+    TObjectPtr<class UTurbofanSound> EngineSound;
     FlightModel* Model = nullptr;
     FlightInput Controls;
     FlightState State;

@@ -1,5 +1,7 @@
 #include "Airliner.h"
 #include "Walker.h"
+#include "TurbofanSound.h"
+#include "Kismet/GameplayStatics.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/InputComponent.h"
@@ -35,6 +37,9 @@ void AAirliner::BeginPlay()
 {
     Super::BeginPlay();
     BuildJet();
+    EngineSound = NewObject<UTurbofanSound>(this);
+    UGameplayStatics::SpawnSoundAttached(EngineSound,GetRootComponent(),NAME_None,
+        FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
     RestartJet();
 }
 
@@ -66,9 +71,9 @@ void AAirliner::RestartJet()
 void AAirliner::ChangeView()
 {
     View = (View+1)%3;
-    const FVector Offset[] = {{-4700,-760,1480},{1710,-48,153},{2300,-4750,950}};
+    const FVector Offset[] = {{-5550,-420,1480},{1710,-48,153},{2300,-4750,950}};
     Camera->SetRelativeLocation(Offset[View]);
-    Camera->SetRelativeRotation(View==1 ? FRotator(-4,0,0) : (FVector(0,0,250)-Offset[View]).Rotation());
+    Camera->SetRelativeRotation(View==1 ? FRotator(-4,0,0) : (FVector(0,0,105)-Offset[View]).Rotation());
     Camera->SetFieldOfView(View==1 ? 83 : 59);
 }
 
@@ -130,6 +135,11 @@ void AAirliner::Tick(float Seconds)
 {
     Super::Tick(Seconds);
     auto* PC = Cast<APlayerController>(GetController());
+    const auto* Listener = UGameplayStatics::GetPlayerPawn(this,0);
+    const float Distance = Listener ? GetDistanceTo(Listener) : 1.e6f;
+    EngineSound->N1.Store(FMath::Clamp((State.n1Left+State.n1Right)/200.,0.,1.));
+    EngineSound->Airspeed.Store(FMath::Clamp(State.knots/350.,0.,1.));
+    EngineSound->Gain.Store(Failed ? 0.f : PC ? (View==1 ? 0.55f : 1.f) : 1.f/(1.f+FMath::Square(Distance/2500.f)));
     if (!PC || Failed) return;
     auto Down = [PC](FKey Key) { return PC->IsInputKeyDown(Key); };
     Pending += FMath::Min(Seconds,0.25f);
@@ -164,9 +174,9 @@ void AAirliner::Tick(float Seconds)
     // Keep the chase camera above the runway during rotation.
     if (!View)
     {
-        const double Lift = FMath::Max(0.,State.pitch)*80;
-        Camera->SetRelativeLocation({-4700,-760,1480+Lift});
-        Camera->SetRelativeRotation((FVector(0,0,250)-Camera->GetRelativeLocation()).Rotation());
+        const double Lift = FMath::Max(0.,State.pitch)*92;
+        Camera->SetRelativeLocation({-5550,-420,1480+Lift});
+        Camera->SetRelativeRotation((FVector(0,0,105)-Camera->GetRelativeLocation()).Rotation());
     }
 }
 

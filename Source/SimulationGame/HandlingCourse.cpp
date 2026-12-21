@@ -1,4 +1,5 @@
 #include "SimGameMode.h"
+#include "VehicleMesh.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -75,20 +76,30 @@ void ASimGameMode::MarkCourse()
                 Part(I%2 ? White : Red,{I*1000.,20000+Sign*11965,Height},{998,25,25});
         }
     }
+    // Use real-sized quads to avoid culling extremely thin, scaled runway instances.
+    VehicleMesh::FPanelMesh Paint;
+    auto Stripe = [&](UInstancedStaticMeshComponent* Group,FVector P,FVector Size)
+    {
+        const FVector X(Size.X/2,0,0), Y(0,Size.Y/2,0);
+        P.Z = 3;
+        Paint.Quad(Group==White ? VehicleMesh::White : VehicleMesh::Amber,
+            P-X-Y,P+X-Y,P+X+Y,P-X+Y,FVector::UpVector);
+    };
     // Runway and access lane share the same ground datum as the JSBSim contact plane.
     for (double Side : {-1.,1.})
     {
-        Part(White,{150000,52000+Side*2820,1},{340000,40,1});
-        Part(Orange,{Side*1870,40500,1},{25,17000,1});
+        Stripe(White,{150000,52000+Side*2820,1},{340000,40,1});
+        Stripe(Orange,{Side*1870,40500,1},{25,17000,1});
         for (double End : {-1.,1.})
         {
             for (int I=0; I<8; ++I)
-                Part(White,{150000+End*167500,52000+Side*(300+I*300),1},{3400,145,1});
-            Part(White,{150000+End*140000,52000+Side*1300,1},{5000,600,1});
+                Stripe(White,{150000+End*167500,52000+Side*(300+I*300),1},{3400,145,1});
+            Stripe(White,{150000+End*140000,52000+Side*1300,1},{5000,600,1});
         }
     }
-    for (int I=-2; I<=52; ++I) Part(White,{I*6000.,52000,1},{3000,70,1});
-    Part(Orange,{1300,40900,1},{22,18500,1});
+    for (int I=-2; I<=52; ++I) Stripe(White,{I*6000.,52000,1},{3000,70,1});
+    Stripe(Orange,{1300,40900,1},{22,18500,1});
+    Paint.Attach(Course->GetRootComponent(),FVector::ZeroVector,Surface);
     auto* Forest = Batch({0.024f,0.095f,0.032f});
     FRandomStream Random(738);
     for (int I=0; I<2400; ++I)
@@ -97,12 +108,22 @@ void ASimGameMode::MarkCourse()
         if (FMath::Abs(Y-52000)<100000 && X>-100000 && X<400000) continue;
         Part(I%3 ? Forest : Green,{X,Y,-60},{Random.FRandRange(5000,40000),Random.FRandRange(5000,18000),100});
     }
-    for (int I=0; I<1200; ++I)
+    auto* Pine = Batch({0.024f,0.091f,0.038f});
+    auto* Spruce = Batch({0.046f,0.14f,0.069f});
+    auto* Cone = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cone.Cone"));
+    Pine->SetStaticMesh(Cone);
+    Spruce->SetStaticMesh(Cone);
+    auto* Wood = Batch({0.13f,0.066f,0.023f});
+    for (int I=0; I<2400; ++I)
     {
         double X = Random.FRandRange(-50000,380000);
         double Y = 52000+(I%2 ? 1 : -1)*Random.FRandRange(10000,29000);
         if (Y<52000 && X<50000) continue;
-        Part(I%3 ? Forest : Green,{X,Y,250},{650,650,Random.FRandRange(800,2000)});
+        const double H = Random.FRandRange(700,1850), W = H*0.43;
+        Part(Wood,{X,Y,H*0.1},{42,42,H*0.3});
+        auto* Needles = I%3 ? Pine : Spruce;
+        Part(Needles,{X,Y,H*0.48},{W,W,H*0.7});
+        Part(Needles,{X,Y,H*0.68},{W*0.72,W*0.72,H*0.64});
     }
     for (int I=0; I<26; ++I)
         Part(White,{-30800.+(I%2)*49,13375.+I*50,1},{50,50,1});

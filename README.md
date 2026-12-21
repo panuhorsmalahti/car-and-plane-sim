@@ -57,7 +57,7 @@ For a return in the prototype, line up with the long white markings, extend the 
 
 ### Flight model and checks
 
-JSBSim runs at 120 Hz and handles propulsion, aerodynamics, fuel and wheel contact. Unreal displays the local north/east motion over a flat test field. The short connection to the oval and the 3.4 km runway stand in for the future Helsinki route and airport. The aircraft has simplified collision for boarding. Terrain following, obstacle impacts, detailed cockpit systems and a geographically accurate airport remain open.
+JSBSim runs at 120 Hz and handles propulsion, aerodynamics, fuel and wheel contact. Unreal displays the local north/east motion over a flat test field. Synthesized turbofan and wind audio follow the simulated fan speeds and airspeed. The short connection to the oval and the 3.4 km runway stand in for the future Helsinki route and airport. The aircraft has simplified collision for boarding. Terrain following, obstacle impacts, detailed cockpit systems and a geographically accurate airport remain open.
 
 The local build adapts the [generic JSBSim 737](https://github.com/JSBSim-Team/jsbsim/blob/v1.3.3/aircraft/737/737.xml) by Dave Culp and Aeromatic. The exterior uses [Boeing's 737-800 dimensions](https://www.boeing.com/Commercial/737ng). Mass, inertia, gear and engine tuning are estimates. Aerodynamic tables remain generic. This is an entertainment prototype, unsuitable for flight training. The upstream beta XML carries a GPL notice and a separate note against sale. Keep the generated data local and resolve permissions or replace it before distribution.
 

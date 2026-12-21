@@ -36,7 +36,7 @@ Build the route around one character, a house with a garage, a connecting road a
 | Audio, interface and input | MetaSounds, UMG and Enhanced Input |
 | Development | Visual Studio 2022 or Rider, Git and Git LFS |
 
-Before pinning the Unreal version, test the [JSBSim reference integration](https://github.com/JSBSim-Team/jsbsim/tree/master/UnrealEngine) in the editor and a packaged Windows build.
+The local Windows prototype uses a native DLL adapter in `Tools/Flight` with JSBSim 1.3.3 and Unreal 5.9. The launcher runs the editor runtime in game mode. Before pinning the Unreal version for distribution, test the [JSBSim reference integration](https://github.com/JSBSim-Team/jsbsim/tree/master/UnrealEngine) in the editor and a packaged Windows build.
 
 ## Simulation architecture
 
@@ -154,8 +154,8 @@ SimulationGame/
 |---:|---|---|
 | 1 | Unreal C++ project, walking and interaction | Complete (21 December 2026). Windows build, door tests and [gameplay checks](README.md) passed headlessly and through the DirectX 12 launcher. |
 | 2 | Driveable car with realistic physics | Prototype complete (21 December 2026). [R34 driving and handling course](README.md#drive-the-skyline) passed rendered and headless tests. Real-world handling calibration remains open. |
-| 3 | Entering and exiting vehicles while preserving state | R34 complete (21 December 2026). [In-world entry and exit](README.md#drive-the-skyline), blocked-door handling and same-session persistence passed both rendered tests. Aircraft integration follows in Phase 4. |
-| 4 | Flyable aircraft using JSBSim | In progress. Native touchdown and rendered 737-800 boarding, takeoff, bank and reset passed. Runway visibility and regression checks pending. |
+| 3 | Entering and exiting vehicles while preserving state | R34 complete (21 December 2026). [In-world entry and exit](README.md#drive-the-skyline), blocked-door handling and same-session persistence passed both rendered tests. Phase 4 extends boarding to the aircraft. |
+| 4 | Flyable aircraft using JSBSim | In progress. Native touchdown and rendered 737-800 boarding, takeoff, bank and reset passed. Runway markings and chase camera verified in rendered flight. Headless regression checks in progress. |
 | 5 | Summer Helsinki, the drive to Helsinki-Vantaa Airport and the flight circuit | Not started |
 | 6 | Photorealistic interiors and exteriors for both vehicles | Not started |
 | 7 | Dynamic weather and environmental physics | Not started |

@@ -11,8 +11,7 @@ const FLinearColor Palette[] = {
     {0.94f,0.18f,0.006f}, {0.004f,0.015f,0.11f}
 };
 
-// One section per finish, with the four wheel assemblies on independent hubs.
-// Body coordinates are centimetres from the road at nominal ride height.
+// One section per finish. All coordinates are centimetres relative to the parent.
 struct FPanelMesh
 {
     struct FSection
