@@ -1,4 +1,6 @@
 #include "Skyline.h"
+#include "SkylineSound.h"
+#include "Components/AudioComponent.h"
 #include "Camera/CameraComponent.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "Components/BoxComponent.h"
@@ -116,6 +118,9 @@ void ASkyline::BeginPlay()
     BuildBody();
     Drive->SetUseAutomaticGears(false);
     Drive->SetTargetGear(1,true);
+    MotorSound = NewObject<USkylineSound>(this);
+    UGameplayStatics::SpawnSoundAttached(MotorSound,GetRootComponent(),NAME_None,
+        FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
 }
 
 void ASkyline::SetupPlayerInputComponent(UInputComponent* Input)
@@ -168,6 +173,8 @@ void ASkyline::Tick(float DeltaSeconds)
         if ((Throttle > 0 || Drive->GetTargetGear()!=Drive->GetCurrentGear()) &&
             !Chassis->IsAnyRigidBodyAwake()) Chassis->WakeAllRigidBodies();
         Drive->SetThrottleInput(Throttle);
+        MotorSound->TargetLoad.Store(Throttle);
+        MotorSound->TargetRPM.Store(FMath::Clamp(Drive->GetEngineRotationSpeed(),900.f,8000.f));
         Drive->SetBrakeInput(Axis(EKeys::S,EKeys::Gamepad_LeftTriggerAxis));
         Drive->SetSteeringInput(PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A)
             + PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX));

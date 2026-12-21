@@ -40,6 +40,8 @@ public:
 
 private:
     UPROPERTY()
+    TObjectPtr<class USkylineSound> MotorSound;
+    UPROPERTY()
     TObjectPtr<USpringArmComponent> Boom;
     UPROPERTY()
     TObjectPtr<UCameraComponent> Camera;

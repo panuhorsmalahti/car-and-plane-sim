@@ -1,5 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Skyline.h"
+#include "Walker.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -20,6 +22,25 @@ public:
         UWorld* World = GEngine->GetCurrentPlayWorld();
         auto* PC = World ? World->GetFirstPlayerController() : nullptr;
         auto* Car = PC ? Cast<ASkyline>(PC->GetPawn()) : nullptr;
+        if (Step==13 && PC && Cast<AWalker>(PC->GetPawn()))
+        {
+            PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0),
+                EKeys::Tab, IE_Pressed, 1.f, false, FPlatformTime::Cycles64()));
+            Step = 14;
+            NextTime = 0;
+            return false;
+        }
+        if (Step >= 13)
+        {
+            if (Step==14 && Car && World->GetTimeSeconds()>1.0)
+            {
+                Test.TestEqual(TEXT("Return to first gear after walking"),Car->Drive->GetCurrentGear(),1);
+                return true;
+            }
+            if (FPlatformTime::Seconds() < Timeout) return false;
+            Test.AddError(TEXT("Tab failed to switch between driving and walking"));
+            return true;
+        }
         if (!Car)
         {
             Test.AddError(TEXT("Launch Entry?Drive to run the R34 test"));
@@ -85,11 +106,24 @@ public:
             NextTime = Now + 2.0;
             break;
         case 10:
-            Test.TestTrue(TEXT("Reverse thrust"),Speed < -5);
+            Test.TestTrue(TEXT("Accelerates in reverse"),Speed < -5);
             Test.TestTrue(TEXT("Steering changes heading"),FMath::Abs(Car->GetActorRotation().Yaw)>3);
             Key(EKeys::W,false);
             Key(EKeys::D,false);
-            return true;
+            Key(EKeys::C,true);
+            Key(EKeys::SpaceBar,true);
+            break;
+        case 11:
+            Key(EKeys::C,false);
+            Test.TestTrue(TEXT("Hood view"),Car->FindComponentByClass<USpringArmComponent>()->TargetArmLength==0);
+            Test.TestTrue(TEXT("Handbrake applied"),Drive->GetHandbrakeInput());
+            if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("R34Hood.png"),false,false);
+            break;
+        case 12:
+            Key(EKeys::SpaceBar,false);
+            Key(EKeys::Tab,true);
+            Timeout = FPlatformTime::Seconds()+30;
+            break;
         }
         return false;
     }
@@ -97,6 +131,7 @@ private:
     FAutomationTestBase& Test;
     int Step = 0;
     double NextTime = 0;
+    double Timeout = 0;
 };
 
 bool FDriveTest::RunTest(const FString& Parameters)

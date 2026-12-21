@@ -18,11 +18,15 @@ internal static class Launcher
                 !File.Exists(Path.Combine(folder, @"Binaries\Win64\UnrealEditor-SimulationGame.dll")))
                 throw new FileNotFoundException("Missing game files or Unreal Engine.");
 
-            bool test = args.Length == 1 && args[0] == "--test";
-            string options = " -game -windowed -ResX=1280 -ResY=720";
+            bool driveTest = args.Length == 1 && args[0] == "--test-drive";
+            bool test = driveTest || (args.Length == 1 && args[0] == "--test");
+            bool drive = driveTest || (args.Length == 1 && args[0] == "--drive");
+            string options = drive ? " /Engine/Maps/Entry?Drive" : "";
+            options += " -game -windowed -ResX=1280 -ResY=720";
             if (test)
-                options += " -RenderOffscreen -unattended -nosound -nosplash -NoP4" +
-                    " -ExecCmds=\"Automation RunTests Simulation.Garage.WalkAndUse\"" +
+                options += " -RenderOffscreen -unattended -nosplash -NoP4" +
+                    " -ExecCmds=\"Automation RunTests Simulation." +
+                    (driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
                     " -TestExit=\"Automation Test Queue Empty\" -log=LauncherTest.log";
             var start = new ProcessStartInfo(editor, "\"" + project + "\"" + options);
             start.WorkingDirectory = folder;
