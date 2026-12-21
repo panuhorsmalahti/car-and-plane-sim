@@ -1,6 +1,7 @@
 #include "SimGameMode.h"
 #include "UseTarget.h"
 #include "Walker.h"
+#include "Helsinki.h"
 #include "Airliner.h"
 #include "Skyline.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
@@ -122,9 +123,10 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
         Box({Sign*40000,20000,45},{60,24000,90},Trim);
     }
     for (double Sign : {-1.,1.}) Box({Sign*21000,32000,45},{38000,60,90},Trim);
-    Box({0,40500,-10},{4000,17000,20},Asphalt);
-    Box({150000,52000,-10},{340000,6000,20},Asphalt);
-    Box({0,0,-115},{4000000,4000000,200},{0.095f,0.205f,0.055f});
+    // Giant scaled cube LODs can cover paint. Keep collision separate from the tiled visual ground.
+    Box({0,516000,-25},{2000000,968000,50},{0.095f,0.205f,0.055f})->SetActorHiddenInGame(true);
+    BuildHelsinki();
+    Box({0,0,-115},{4000000,4000000,200},{0.095f,0.205f,0.055f})->SetActorHiddenInGame(true);
     if (UGameplayStatics::HasOption(Options,TEXT("Fly")))
     {
         World->SpawnActor<ASkyline>(FVector(-420,140,75),FRotator(0,90,0));
@@ -132,7 +134,7 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
         DrivewayStart = World->SpawnActor<APlayerStart>(AAirliner::Start,FRotator::ZeroRotator);
         return;
     }
-    World->SpawnActor<AAirliner>(AAirliner::Start,FRotator::ZeroRotator);
+    World->SpawnActor<AAirliner>(FVector(0,Helsinki::Stand,330),FRotator::ZeroRotator);
     Box({-20460,8000,45},{39080,60,90},Trim);
     Box({20040,8000,45},{39920,60,90},Trim);
     if (UGameplayStatics::HasOption(Options,TEXT("Drive")))
@@ -142,8 +144,11 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     }
     else
     {
-        World->SpawnActor<ASkyline>(FVector(-420,140,75),FRotator(0,90,0));
-        DrivewayStart = World->SpawnActor<APlayerStart>(FVector(-730,-85,100), FRotator(0,36,0));
+        const bool AtAirport = UGameplayStatics::HasOption(Options,TEXT("Airport"));
+        World->SpawnActor<ASkyline>(AtAirport ? FVector(180,Helsinki::Parking-825,75) : FVector(-420,140,75),FRotator(0,90,0));
+        if (AtAirport)
+            DrivewayStart = World->SpawnActor<APlayerStart>(FVector(1080,Helsinki::Stand-2660,100),FRotator(0,90,0));
+        else DrivewayStart = World->SpawnActor<APlayerStart>(FVector(-730,-85,100), FRotator(0,36,0));
     }
 }
 
@@ -169,6 +174,16 @@ void ASimHUD::DrawHUD()
         const FString Label = Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
         DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,640,40);
         DrawText(FString(TEXT("W/S  Drive / Brake    A/D  Steer    Q/E  Shift    Space  Handbrake    C  View    R  Reset    ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
+        const FVector P = Car->GetActorLocation();
+        const bool Returning = P.Y>Helsinki::Bend ? Car->GetActorForwardVector().X<-0.5 : Car->GetActorForwardVector().Y<-0.5;
+        FString Route = Returning ? TEXT("HELSINKI     /     Follow the road back to the oval and garage") :
+            P.Y<32000 ? TEXT("EFHK    /    Cross the oval toward the airport signs") :
+            P.Y>Helsinki::Bend && P.X>-4500 ? TEXT("HANGAR 01    /    Park in the white bays. Walk to the blue switch.") :
+            P.Y>Helsinki::Bend-15000 ? TEXT("EFHK    /    Slow for the right bend to Hangar 01") :
+            FString::Printf(TEXT("%s    /    HELSINKI-VANTAA    %.1f km"),P.Y<310000 ? TEXT("HELSINKI") : TEXT("VANTAA"),
+                (Helsinki::Bend-P.Y+41000)/100000.);
+        DrawRect(FLinearColor(0,0.06f,0.12f,0.9f),20,66,465,32);
+        DrawText(Route,FLinearColor::White,30,74);
         const float X0 = Canvas->SizeX - 332;
         const float Y0 = Canvas->SizeY - 112;
         DrawRect(FLinearColor(0,0.01f,0.03f,0.9f),X0,Y0,312,92);

@@ -18,6 +18,7 @@ public:
 
 private:
     void MarkCourse();
+    void BuildHelsinki();
     UPROPERTY()
     TObjectPtr<UMaterialInterface> Surface;
 

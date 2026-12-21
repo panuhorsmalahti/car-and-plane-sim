@@ -23,8 +23,15 @@ void AUseTarget::Configure(AActor* Panel, UPointLightComponent* Lamp)
     SetActorTickEnabled(Door != nullptr);
 }
 
+void AUseTarget::ConfigureHangar(AActor* Panel)
+{
+    Hangar = true;
+    Configure(Panel,nullptr);
+}
+
 FString AUseTarget::Prompt() const
 {
+    if (Hangar) return State.OpenRequested ? TEXT("Close hangar entrance") : TEXT("Open hangar entrance");
     if (Light) return Light->IsVisible() ? TEXT("Turn light off") : TEXT("Turn light on");
     return State.OpenRequested ? TEXT("Close garage") : TEXT("Open garage");
 }
@@ -45,7 +52,7 @@ void AUseTarget::Tick(float Seconds)
     Occupants.AddObjectTypesToQuery(ECC_Vehicle);
     const bool Occupied = GetWorld()->OverlapAnyTestByObjectType(
         ClosedPosition, FQuat::Identity, Occupants,
-        FCollisionShape::MakeBox(FVector(30, 160, 120)));
+        FCollisionShape::MakeBox(Hangar ? FVector(160,30,120) : FVector(30,160,120)));
     State.Advance(Seconds, Occupied);
-    Door->SetActorLocation(ClosedPosition + FVector(0, State.Offset, 0));
+    Door->SetActorLocation(ClosedPosition + (Hangar ? FVector(State.Offset,0,0) : FVector(0,State.Offset,0)));
 }

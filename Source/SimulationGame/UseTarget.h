@@ -14,6 +14,7 @@ class AUseTarget : public AActor
 public:
     AUseTarget();
     void Configure(AActor* Panel, UPointLightComponent* Lamp);
+    void ConfigureHangar(AActor* Panel);
     void ActivateTarget();
     FString Prompt() const;
     virtual void Tick(float Seconds) override;
@@ -25,4 +26,5 @@ private:
     TObjectPtr<UPointLightComponent> Light;
     FVector ClosedPosition = FVector::ZeroVector;
     FGarageState State;
+    bool Hangar = false;
 };

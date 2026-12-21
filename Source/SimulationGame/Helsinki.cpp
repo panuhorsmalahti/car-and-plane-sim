@@ -1,0 +1,284 @@
+#include "Helsinki.h"
+#include "SimGameMode.h"
+#include "VehicleMesh.h"
+#include "UseTarget.h"
+#include "Circuit.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+
+void ASimGameMode::BuildHelsinki()
+{
+    using namespace Helsinki;
+    using namespace VehicleMesh;
+    UWorld* World = GetWorld();
+    auto* Region = World->SpawnActor<AActor>();
+    auto* Root = NewObject<USceneComponent>(Region);
+    Region->SetRootComponent(Root);
+    Root->RegisterComponent();
+    auto Batch = [&](FLinearColor Shade,UStaticMesh* Shape=nullptr,bool Solid=false)
+    {
+        auto* Group = NewObject<UInstancedStaticMeshComponent>(Region);
+        Group->SetupAttachment(Root);
+        Group->SetStaticMesh(Shape ? Shape : Cube.Get());
+        Group->SetCollisionProfileName(Solid ? TEXT("BlockAllDynamic") : TEXT("NoCollision"));
+        Group->RegisterComponent();
+        Group->CreateDynamicMaterialInstance(0,Surface)->SetVectorParameterValue(TEXT("Color"),Shade);
+        return Group;
+    };
+    auto Part = [](UInstancedStaticMeshComponent* Group,FVector P,FVector Size,double Yaw=0.)
+    {
+        Group->AddInstance(FTransform(FRotator(0,Yaw,0),P,Size/100.));
+    };
+    auto Text = [&](FVector P,double Yaw,float Height,const FString& Name)
+    {
+        auto* Label = NewObject<UTextRenderComponent>(Region);
+        Label->SetupAttachment(Root);
+        Label->SetText(FText::FromString(Name));
+        Label->SetHorizontalAlignment(EHTA_Center);
+        Label->SetVerticalAlignment(EVRTA_TextCenter);
+        Label->SetWorldSize(Height);
+        Label->SetRelativeLocationAndRotation(P,FRotator(0,Yaw,0));
+        Label->RegisterComponent();
+    };
+    FPanelMesh Ground;
+    auto Strip = [&](EPaint Shade,FVector A,FVector B,double Width,double Z)
+    {
+        A.Z = B.Z = Z;
+        FVector N = ((B-A)^FVector::UpVector).GetSafeNormal()*(Width*0.5);
+        Ground.Quad(Shade,A-N,B-N,B+N,A+N,FVector::UpVector);
+    };
+    auto Rect = [&](EPaint Shade,double X,double Y,double Length,double Width,double Z)
+    {
+        Strip(Shade,{X-Length/2,Y,0},{X+Length/2,Y,0},Width,Z);
+    };
+    for (int I=-20; I<20; ++I)
+        for (int J=-20; J<20; ++J)
+            Rect(Grass,I*100000.+50000,J*100000.+50000,100000,100000,-3);
+    auto* Cone = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cone.Cone"));
+    auto* Sphere = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    auto* Pine = Batch({0.024f,0.098f,0.049f},Cone);
+    auto* Spruce = Batch({0.055f,0.18f,0.058f},Cone);
+    auto* Leaves = Batch({0.16f,0.32f,0.047f},Sphere);
+    auto* Birch = Batch({0.76f,0.74f,0.63f});
+    auto* Wood = Batch({0.11f,0.065f,0.032f});
+    auto* Slate = Batch({0.033f,0.052f,0.069f});
+    auto* Facade = Batch({0.78f,0.74f,0.61f});
+    auto* Brick = Batch({0.37f,0.103f,0.052f});
+    auto* Windows = Batch({0.031f,0.104f,0.159f});
+    auto* Metal = Batch({0.39f,0.43f,0.46f});
+    auto* Sign = Batch({0.005f,0.064f,0.235f});
+    auto* Wall = Batch({0.51f,0.57f,0.61f},nullptr,true);
+    auto* Rail = Batch({0.32f,0.35f,0.37f},nullptr,true);
+    FRandomStream Random(202606);
+    auto Tree = [&](FVector P,bool Deciduous)
+    {
+        double H = Random.FRandRange(780,1740);
+        Part(Deciduous ? Birch : Wood,P+FVector(0,0,H*0.2),{32,32,H*0.46});
+        if (Deciduous)
+            Part(Leaves,P+FVector(0,0,H*0.65),{H*0.54,H*0.54,H*0.82});
+        else
+        {
+            auto* Crown = Random.FRand()>0.5 ? Pine : Spruce;
+            Part(Crown,P+FVector(0,0,H*0.49),{H*0.42,H*0.42,H*0.70});
+            Part(Crown,P+FVector(0,0,H*0.70),{H*0.32,H*0.32,H*0.64});
+        }
+    };
+    auto Block = [&](FVector P,double H,bool RedBrick)
+    {
+        Part(RedBrick ? Brick : Facade,P+FVector(0,0,H/2),{2600,1880,H});
+        Part(Slate,P+FVector(0,0,H+25),{2670,1950,60});
+        Part(Metal,P+FVector(290,0,H+95),{640,460,160});
+        for (double Z=210; Z<H; Z+=320)
+        {
+            Part(Windows,P+FVector(0,0,Z),{2610,1550,136});
+            Part(Windows,P+FVector(0,0,Z),{2120,1890,136});
+        }
+        for (int I=-2; I<=2; ++I)
+            Part(Facade,P+FVector(0,I*315.,H/2),{2630,36,H});
+    };
+
+    // The common collision slab keeps Chaos wheels clear of seams on the bends.
+    TArray<FVector> Path;
+    for (double Y=RoadStart; Y<=Bend; Y+=1000) Path.Add({RoadX(Y),Y,0});
+    for (int I=1; I<=30; ++I)
+    {
+        double A = I*UE_DOUBLE_PI/60;
+        Path.Add({West+10000*(1-FMath::Cos(A)),Bend+10000*FMath::Sin(A),0});
+    }
+    for (int I=-23; I<=0; ++I) Path.Add({I*1000.,Parking,0});
+    auto Board = [&](FVector P,double Yaw,const FString& Label)
+    {
+        FVector Front = FRotator(0,Yaw,0).Vector();
+        Part(Metal,P+FVector(0,0,180),{18,18,360});
+        Part(Sign,P+FVector(0,0,375),{18,590,154},Yaw);
+        Text(P+FVector(0,0,375)+Front*11,Yaw,55,Label);
+    };
+    for (int I=1; I<Path.Num(); ++I)
+    {
+        const FVector A = Path[I-1], B = Path[I], T=(B-A).GetSafeNormal(), N=T^FVector::UpVector;
+        const double Yaw = T.Rotation().Yaw;
+        Strip(Concrete,A-T*40,B+T*40,1520,0.6);
+        Strip(Asphalt,A-T*40,B+T*40,1260,1.3);
+        Strip(White,A,A+(B-A)*0.43,14,2);
+        for (double S : {-1.,1.})
+        {
+            Strip(White,A+S*N*528-T*22,B+S*N*528+T*22,16,2);
+            if (I<Path.Num()-6)
+            {
+                Part(Rail,(A+B)/2+S*N*762+FVector(0,0,48),{(B-A).Size()+110,18,94},Yaw);
+                Part(Birch,A+S*N*762+FVector(0,0,77),{18,24,80});
+            }
+            if (I<576)
+            {
+                for (int K=0; K<6; ++K)
+                    if (I<155 || S<0 || I<310 || I>410)
+                        Tree(A+S*N*Random.FRandRange(1380,10600)+T*Random.FRandRange(-490,490),K%4==0);
+                if (I<150 && I%5==1) Block(A+N*S*Random.FRandRange(3700,6200),Random.RandRange(3,8)*320,I%3==0);
+                if (I%5==0)
+                {
+                    FVector Pole = A+S*N*860;
+                    Part(Metal,Pole+FVector(0,0,425),{16,16,850});
+                    Part(Slate,Pole-S*N*87+FVector(0,0,850),{42,200,24},Yaw);
+                }
+            }
+        }
+        if (I==4 || I==110 || I==280 || I==445 || I==560)
+        {
+            Board(A-N*1110,Yaw+180,I==280 ? TEXT("VANTAA / VANDA") : I==560 ? TEXT("HEL   >   HANGAR 01") : TEXT("HEL   LENTOASEMA"));
+            Board(A+N*1110,Yaw,TEXT("HELSINKI / HELSINGFORS"));
+        }
+    }
+    Board({-1270,29100,0},-90,TEXT("HEL   LENTOASEMA"));
+    // A timber home on the garage lot, harbour blocks and a white cathedral skyline.
+    Part(Wall,{-1930,-920,305},{1360,1720,610});
+    Part(Brick,{-1930,-920,640},{1540,1870,90});
+    for (double Z : {170.,445.}) for (double Y : {-1350.,-470.})
+        Part(Windows,{-1243,Y,Z},{22,390,166});
+    for (int I=0; I<12; ++I) Tree({-2520.+I*420,-2310,0},I%2==0);
+    for (int I=0; I<300; ++I)
+        Block({(I%20-10)*4800.,-9100.-(I/20)*4200,0},Random.RandRange(3,9)*320,I%4==0);
+    Rect(Water,0,-169000,990000,190000,1);
+    for (int I=-8; I<8; ++I) Rect(Concrete,I*9800.,-79400,1350,13600,3);
+    const FVector Church(56000,-58400,0);
+    Part(Facade,Church+FVector(0,0,1510),{5200,3450,3020});
+    Part(Facade,Church+FVector(0,0,1510),{3140,5200,3020});
+    auto* Dome = Batch({0.025f,0.146f,0.12f},Sphere);
+    for (int I=-2; I<=2; ++I)
+    {
+        FVector P = Church+FVector(I==0 ? 0. : I<0 ? -1650. : 1650.,I==0 ? 0. : I%2 ? 1650. : -1650.,3020);
+        const double R = I==0 ? 1950. : 800.;
+        Part(Facade,P+FVector(0,0,R*0.22),{R*0.8,R*0.8,R*0.52});
+        Part(Dome,P+FVector(0,0,R*0.55),{R,R,R});
+        Part(Metal,P+FVector(0,0,R),{75,75,590});
+    }
+
+    // Lakes, islands and patchwork farmland visible from the traffic pattern.
+    for (int I=0; I<1400; ++I)
+    {
+        const double X=Random.FRandRange(-910000,910000), Y=Random.FRandRange(5000,970000);
+        if (FMath::Abs(X)<80000 || (Y>550000 && Y<710000 && X>-90000 && X<390000)) continue;
+        Rect(I%4 ? Field : Meadow,X,Y,Random.FRandRange(8500,43000),Random.FRandRange(6500,28500),I%4 ? -1.5 : -0.5);
+        if (I%7==0) Block({X,Y,0},Random.RandRange(3,10)*320,I%3==0);
+    }
+    for (const FVector Center : {FVector(44500,398000,1),FVector(-295000,245000,1),
+        FVector(372000,330000,1),FVector(-520000,515000,1),FVector(512000,753000,1)})
+    {
+        auto Shore = [&](int I)
+        {
+            double A=I*UE_DOUBLE_PI/48, R=1+0.12*FMath::Cos(5*A)+0.05*FMath::Sin(11*A);
+            return Center+FVector(42000*R*FMath::Cos(A),61500*R*FMath::Sin(A),0);
+        };
+        for (int I=0; I<96; ++I)
+        {
+            Ground.Quad(Water,Center,Shore(I),Shore(I+1),Center,FVector::UpVector);
+            Tree(Shore(I),I%3==0);
+        }
+    }
+
+    Rect(Asphalt,150000,Runway,340000,6000,1.4);
+    Rect(Concrete,0,Stand,19400,10300,1.2);
+    Rect(Concrete,63000,Runway-30000,179000,7000,1.2);
+    for (double S : {-1.,1.})
+    {
+        Rect(White,150000,Runway+S*2820,340000,40,3);
+        for (double End : {-1.,1.})
+        {
+            for (int I=0; I<8; ++I)
+                Rect(White,150000+End*167500,Runway+S*(300+I*300),3400,145,3);
+            Rect(White,150000+End*140000,Runway+S*1300,5000,600,3);
+        }
+        for (int I=-3; I<54; ++I)
+            Part(Birch,{I*6000.,Runway+S*2950,21},{36,36,42});
+    }
+    for (int I=-2; I<=52; ++I) Rect(White,I*6000.,Runway,3000,70,3);
+    for (bool Return : {false,true})
+    {
+        auto Route = Circuit::TaxiPath(Return);
+        for (size_t I=1; I<Route.size(); ++I)
+        {
+            FVector A=Taxi(Route[I-1].x,Route[I-1].y), B=Taxi(Route[I].x,Route[I].y);
+            FVector T=(B-A).GetSafeNormal();
+            if (FMath::Abs(A.Y-Runway)<1 && FMath::Abs(B.Y-Runway)<1) continue;
+            Strip(Asphalt,A-T*90,B+T*90,3300,1.35);
+            Strip(Yellow,A-T*5,B+T*5,25,3.3);
+        }
+    }
+    // Drive-through hangar with open aircraft ends and a sliding personnel door.
+    Part(Wall,{0,Stand+2500,950},{6200,40,1900});
+    Part(Wall,{-980,Stand-2500,950},{4240,40,1900});
+    Part(Wall,{2280,Stand-2500,950},{1640,40,1900});
+    Part(Wall,{1300,Stand-2500,1070},{320,40,1660});
+    Part(Wall,{0,Stand,1940},{6500,5300,80});
+    for (double S : {-1.,1.})
+    {
+        Part(Sign,{0,Stand+S*2530,1510},{6250,36,430});
+        Part(Windows,{0,Stand+S*2530,1030},{6210,36,405});
+        for (int I=-5; I<=5; ++I)
+            Part(Metal,{I*600.,Stand+S*2560,1030},{35,32,425});
+    }
+    Text({0,Stand-2555,1510},-90,288,TEXT("HEL   /   HANGAR  01"));
+    auto* Door = World->SpawnActor<AStaticMeshActor>(FVector(1300,Stand-2500,120),FRotator::ZeroRotator);
+    auto* Panel = Door->GetStaticMeshComponent();
+    Panel->SetMobility(EComponentMobility::Movable);
+    Panel->SetStaticMesh(Cube);
+    Panel->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+    Panel->CreateDynamicMaterialInstance(0,Surface)->SetVectorParameterValue(TEXT("Color"),Palette[DarkBlue]);
+    Door->SetActorScale3D({3.2,0.12,2.4});
+    auto* Switch = World->SpawnActor<AUseTarget>(FVector(1080,Stand-2500,160),FRotator::ZeroRotator);
+    Switch->SetActorScale3D({0.64,0.86,0.64});
+    Switch->ConfigureHangar(Door);
+    CastChecked<UStaticMeshComponent>(Switch->GetRootComponent())->CreateDynamicMaterialInstance(0,Surface)
+        ->SetVectorParameterValue(TEXT("Color"),FLinearColor(0,0.38f,1));
+    Part(Sign,{1080,Stand-2527,242},{192,12,56});
+    Text({1080,Stand-2536,242},-90,31,TEXT("E   /   ENTRY"));
+    for (int I=-6; I<=6; ++I)
+        Rect(White,1300+I*320,Parking-825,14,585,3);
+    Rect(White,1300,Parking-1120,3850,16,3);
+    for (int I=0; I<10; ++I) Rect(White,1300,Parking-490+I*102,380,43,3);
+    Board({-1570,Parking-850,0},180,TEXT("P    HANGAR  01"));
+    // Terminal concourse, air bridges and glazed tower.
+    Part(Facade,{77700,Stand-2700,930},{92000,4900,1860});
+    Part(Windows,{77700,Stand-215,1030},{92100,135,1180});
+    Part(Slate,{77700,Stand-2700,1910},{93300,5750,165});
+    Part(Sign,{77700,Stand-58,1210},{18200,200,1120});
+    Text({77700,Stand+53,1210},90,820,TEXT("HELSINKI   /   HEL"));
+    for (int I=0; I<12; ++I)
+    {
+        Part(Metal,{38000.+I*7200,Stand+1600,545},{720,3800,420});
+        Part(Windows,{38000.+I*7200,Stand+3500,545},{930,950,520});
+    }
+    Part(Facade,{21500,Stand,2400},{980,980,4800});
+    Part(Windows,{21500,Stand,4900},{2250,2250,850},45);
+    Part(Slate,{21500,Stand,5380},{2460,2460,140},45);
+    Part(Metal,{21500,Stand,5900},{45,45,1040});
+    for (int I=0; I<2600; ++I)
+    {
+        const double X=Random.FRandRange(-100000,385000);
+        const double Y=Runway+(I%2 ? Random.FRandRange(10900,56000) : -Random.FRandRange(40000,69000));
+        if (Y<Runway && X<14000 && X>-60000) continue;
+        Tree({X,Y,0},I%6==0);
+    }
+    Ground.Attach(Root,FVector::ZeroVector,Surface);
+}
