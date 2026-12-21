@@ -260,6 +260,10 @@ void ASimGameMode::BuildHelsinki()
         Rect(White,1300+I*320,Parking-825,14,585,3);
     Rect(White,1300,Parking-1120,3850,16,3);
     for (int I=0; I<10; ++I) Rect(White,1300,Parking-490+I*102,380,43,3);
+    for (int I=-5; I<=5; ++I)
+        Rect(White,Crosswalk,Parking+I*103.,380,45,3.2);
+    Rect(Concrete,Crosswalk,Parking,430,3100,.7);
+    Rect(Concrete,300,Parking+990,5400,520,1.8);
     Board({-1570,Parking-850,0},180,TEXT("P    HANGAR  01"));
     // Terminal concourse, air bridges and glazed tower.
     Part(Facade,{77700,Stand-2700,930},{92000,4900,1860});

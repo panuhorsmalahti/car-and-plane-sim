@@ -67,6 +67,7 @@ void AHelsinkiTraffic::Configure(const TArray<FVector>& Road, UMaterialInterface
         for (int K=1; K<18; ++K) Add(Road[End]+Offset.RotateAngleAxis(-10*K,FVector::UpVector));
     }
     Add(Lane[0]);
+    BuildPeople(Surface);
     for (int I=0; I<36; ++I)
     {
         FCar& Car = Cars.AddDefaulted_GetRef();
@@ -149,5 +150,6 @@ void AHelsinkiTraffic::Tick(float Seconds)
     for (TActorIterator<ASkyline> It(GetWorld()); It; ++It) Obstacles.Add(It->GetActorLocation());
     for (TActorIterator<AWalker> It(GetWorld()); It; ++It)
         if (!It->IsHidden()) Obstacles.Add(It->GetActorLocation());
+    Walk(FMath::Min(Seconds,.1f),Game->Weather.Rain,Obstacles);
     AdvanceCars(FMath::Min(Seconds,.1f),Game->Weather.Wetness,Obstacles);
 }

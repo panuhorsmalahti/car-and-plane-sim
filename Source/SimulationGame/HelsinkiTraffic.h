@@ -19,6 +19,20 @@ public:
 
 private:
     friend class FTrafficSequence;
+    struct FPedestrian
+    {
+        UBoxComponent* Body = nullptr;
+        FVector A, B;
+        double Distance = 0, Phase = 0;
+        bool Crossing = false;
+        USceneComponent* Legs[2] = {};
+        USceneComponent* Arms[2] = {};
+        USceneComponent* Umbrella = nullptr;
+    };
+    TArray<FPedestrian> People;
+    void BuildPeople(UMaterialInterface* Surface);
+    void Walk(double Dt,float Rain,TArray<FVector>& Obstacles);
+
     struct FCar
     {
         UBoxComponent* Body = nullptr;

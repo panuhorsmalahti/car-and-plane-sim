@@ -8,6 +8,7 @@ namespace Helsinki
     constexpr double RoadStart = 32000;
     constexpr double Bend = 610000;
     constexpr double Parking = Bend+10000;
+    constexpr double Crosswalk = -3000;
     constexpr double West = -34000;
     inline double RoadX(double Y)
     {

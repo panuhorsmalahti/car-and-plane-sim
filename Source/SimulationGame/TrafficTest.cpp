@@ -3,6 +3,7 @@
 #include "Helsinki.h"
 #include "SimGameMode.h"
 #include "Walker.h"
+#include "Components/BoxComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -58,6 +59,27 @@ public:
         case 2:
             Test.TestTrue(TEXT("Resumes when clear"),Lead.Distance>Stopped+100);
             if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("Traffic.png"),false,false);
+            Test.TestEqual(TEXT("Residents and passengers"),T->People.Num(),7);
+            T->People[0].A = {-3000,Helsinki::Parking-1380,89};
+            T->People[0].B = {-3000,Helsinki::Parking+1280,89};
+            T->People[0].Distance = 670;
+            T->People[0].Body->SetWorldLocation({-3000,Helsinki::Parking-710,89});
+            Lead.Distance = T->Airport-3900;
+            Lead.Speed = 500;
+            T->Place(Lead);
+            Walker->SetActorLocation({-4100,Helsinki::Parking-670,97});
+            PC->SetControlRotation(FRotator(-6,29,0));
+            Next = Now+4.5;
+            break;
+        case 3:
+            Test.TestTrue(TEXT("Car yields to crossing passenger"),Lead.Speed<1 &&
+                T->CarPosition(0).X<Helsinki::Crosswalk-350);
+            Test.TestTrue(TEXT("Passenger walking across"),T->People[0].Distance>1100);
+            if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("Crossing.png"),false,false);
+            Next = Now+9;
+            break;
+        case 4:
+            Test.TestTrue(TEXT("Car passes after pedestrian clears"),T->CarPosition(0).X>Helsinki::Crosswalk);
             Next = Now+.5;
             break;
         default:
