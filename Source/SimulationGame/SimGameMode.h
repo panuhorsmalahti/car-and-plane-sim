@@ -18,6 +18,9 @@ public:
 
 private:
     UPROPERTY()
+    TObjectPtr<UMaterialInterface> Surface;
+
+    UPROPERTY()
     TObjectPtr<AActor> DrivewayStart;
 };
 

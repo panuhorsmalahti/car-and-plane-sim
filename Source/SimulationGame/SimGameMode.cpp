@@ -4,15 +4,18 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/PointLight.h"
+#include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
 ASimGameMode::ASimGameMode()
@@ -21,6 +24,8 @@ ASimGameMode::ASimGameMode()
     HUDClass = ASimHUD::StaticClass();
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Shape(TEXT("/Engine/BasicShapes/Cube.Cube"));
     Cube = Shape.Object;
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Paint(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+    Surface = Paint.Object;
 }
 
 void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
@@ -36,6 +41,7 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
         auto* Mesh = Block->GetStaticMeshComponent();
         Mesh->SetMobility(EComponentMobility::Movable);
         Mesh->SetStaticMesh(Cube);
+        Mesh->SetMaterial(0, Surface);
         Mesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
         Mesh->SetVectorParameterValueOnMaterials(TEXT("Color"), FVector(Color.R, Color.G, Color.B));
         Block->SetActorScale3D(Size / 100.);
@@ -67,13 +73,24 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     Sunlight->SetAtmosphereSunLight(true);
     auto* Sky = NewObject<USkyAtmosphereComponent>(Sun);
     Sky->RegisterComponent();
+
+    // Capture the summer sky once, above the roof, to light surfaces in shade.
+    auto* Ambient = World->SpawnActor<ASkyLight>(FVector(0,0,600), FRotator::ZeroRotator)->GetLightComponent();
+    Ambient->SetMobility(EComponentMobility::Movable);
+    Ambient->SetIntensity(8.f);
+    Ambient->SetLightColor(FLinearColor(1.f, 0.78f, 0.55f));
+    Ambient->RecaptureSky();
+
     auto* Fill = World->SpawnActor<APointLight>(FVector(550,0,220), FRotator::ZeroRotator);
     Fill->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-    Fill->GetLightComponent()->SetIntensity(350.f);
+    auto* Bounce = CastChecked<UPointLightComponent>(Fill->GetLightComponent());
+    Bounce->SetIntensityUnits(ELightUnits::Candelas);
+    Bounce->SetIntensity(3.f);
     auto* Fixture = World->SpawnActor<APointLight>(FVector(600,0,260), FRotator::ZeroRotator);
     auto* Lamp = CastChecked<UPointLightComponent>(Fixture->GetLightComponent());
     Lamp->SetMobility(EComponentMobility::Movable);
-    Lamp->SetIntensity(4500.f);
+    Lamp->SetIntensityUnits(ELightUnits::Candelas);
+    Lamp->SetIntensity(24.f);
     Lamp->SetVisibility(false);
 
     // Through-wall switches are reachable from either side of the entrance.
@@ -82,8 +99,9 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
         auto* Button = World->SpawnActor<AUseTarget>(FVector(325,Y,160), FRotator::ZeroRotator);
         Button->SetActorScale3D({0.86,0.32,0.44});
         Button->Configure(Panel, Bulb);
-        CastChecked<UStaticMeshComponent>(Button->GetRootComponent())
-            ->SetVectorParameterValueOnMaterials(TEXT("Color"), Color);
+        auto* Mesh = CastChecked<UStaticMeshComponent>(Button->GetRootComponent());
+        Mesh->SetMaterial(0, Surface);
+        Mesh->SetVectorParameterValueOnMaterials(TEXT("Color"), Color);
     };
     Switch(-190, Door, nullptr, {0.1,0.55,0.9});
     Switch(-240, nullptr, Lamp, {1,0.65,0.1});

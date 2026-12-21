@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
+#include "UnrealClient.h"
 #include "Misc/AutomationTest.h"
 
 // Run in a fresh standalone game. Inputs go through the normal Enhanced Input mappings.
@@ -44,10 +45,16 @@ public:
             Walker->SetActorLocation(FVector(X,Y,92));
             PC->SetControlRotation(FRotator::ZeroRotator);
         };
+        auto Capture = [](const TCHAR* Name)
+        {
+            if (FApp::CanEverRender())
+                FScreenshotRequest::RequestScreenshot(FString(Name), false, false);
+        };
         NextTime = Now + 0.2;
         switch (Step++)
         {
         case 0:
+            Capture(TEXT("GarageEntry.png"));
             Test.AddInfo(FString::Printf(TEXT("Spawn %s, aim %s"),
                 *Walker->GetActorLocation().ToString(), *PC->GetControlRotation().ToString()));
             CheckPrompt(TEXT("Open garage"));
@@ -77,6 +84,7 @@ public:
             NextTime = Now + 2.0;
             break;
         case 6:
+            Capture(TEXT("GarageInside.png"));
             Key(EKeys::W, false);
             Test.TestTrue(TEXT("Walk through open doorway"), Walker->GetActorLocation().X > 390);
             break;
@@ -99,9 +107,19 @@ public:
             NextTime = Now + 2.0;
             break;
         case 11:
+        {
             Key(EKeys::W, false);
             const double X = Walker->GetActorLocation().X;
             Test.TestTrue(TEXT("Closed panel blocks walking"), X > 240 && X < 320);
+            Place(-480,-330);
+            PC->SetControlRotation(FRotator(0,20,0));
+            NextTime = Now + 1.0;
+            break;
+        }
+        case 12:
+            Capture(TEXT("GarageDoor.png"));
+            break;
+        case 13:
             return true;
         }
         return false;
