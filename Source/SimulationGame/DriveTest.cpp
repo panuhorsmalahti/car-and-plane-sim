@@ -235,10 +235,54 @@ public:
             {
                 Key(EKeys::S,false);
                 Test.TestTrue(TEXT("Wet stop takes longer"),Metres>DryDistance*1.05);
-                return true;
+                Test.TestTrue(TEXT("Drive consumes fuel"),Car->Systems.Fuel<65);
+                Key(EKeys::M,true);
+                Key(EKeys::Seven,true);
+                Key(EKeys::Eight,true);
+                NextTime = Now+2;
             }
             break;
         }
+        case 33:
+            Key(EKeys::Seven,false);
+            Key(EKeys::Eight,false);
+            Key(EKeys::M,false);
+            Test.TestTrue(TEXT("Pressure drops and coolant leaks"),Car->Systems.Pressure<2.1 && Car->Systems.Leak);
+            if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("R34Systems.png"),false,false);
+            Key(EKeys::P,true);
+            break;
+        case 34:
+            Key(EKeys::P,false);
+            Test.TestTrue(TEXT("Running engine blocks repair"),Car->Systems.Leak);
+            Key(EKeys::I,true);
+            break;
+        case 35:
+            Key(EKeys::I,false);
+            Key(EKeys::P,true);
+            break;
+        case 36:
+            Key(EKeys::P,false);
+            Test.TestTrue(TEXT("Service restores tires and fuel"),!Car->Systems.Running && !Car->Systems.Puncture &&
+                !Car->Systems.Leak && Car->Systems.Fuel==65);
+            Key(EKeys::W,true);
+            NextTime = Now+1;
+            break;
+        case 37:
+            Test.TestTrue(TEXT("No power with ignition off"),FMath::Abs(Speed)<2);
+            Key(EKeys::W,false);
+            Key(EKeys::I,true);
+            NextTime = Now+2;
+            break;
+        case 38:
+            Key(EKeys::I,false);
+            Test.TestTrue(TEXT("Engine starts after repair"),Car->Systems.Running);
+            Key(EKeys::W,true);
+            NextTime = Now+2;
+            break;
+        case 39:
+            Key(EKeys::W,false);
+            Test.TestTrue(TEXT("Torque restored"),FMath::Abs(Speed)>4);
+            return true;
         }
         return false;
     }
@@ -255,6 +299,25 @@ private:
 
 bool FDriveTest::RunTest(const FString& Parameters)
 {
+    FRoadSystems Motor;
+    Motor.Leak = true;
+    for (int I=0; I<170; ++I) Motor.Advance(.1f,1,25,0,20,0);
+    TestTrue(TEXT("Leak derates torque"),Motor.Power()<.5f && Motor.Power()>0);
+    for (int I=0; I<40; ++I) Motor.Advance(.1f,1,25,0,20,0);
+    Motor.Ignition();
+    TestTrue(TEXT("Seized engine blocks restart"),Motor.Seized && Motor.Starter==0 && !Motor.Running);
+    Motor = {};
+    Motor.Fuel = .00001f;
+    Motor.Advance(.1f,1,0,0,21,0);
+    TestTrue(TEXT("Empty tank stops engine"),!Motor.Running);
+    for (int I=0; I<5; ++I)
+    {
+        Motor.Advance(.1f,0,40,0,21,0);
+        Motor.Advance(.1f,0,0,1,21,0);
+    }
+    TestTrue(TEXT("Repeated braking fades"),Motor.BrakeFactor()<.7f);
+    for (int I=0; I<1200; ++I) Motor.Advance(.1f,0,15,0,21,1);
+    TestTrue(TEXT("Cooling restores braking"),Motor.BrakeFactor()==1);
     FSummerWeather Sky;
     for (int I=0; I<2200; ++I) Sky.Advance(.1f);
     TestTrue(TEXT("Automatic front saturates pavement"),Sky.Grip()<.61f && Sky.Wind(200).Size()>Sky.Wind(0).Size());

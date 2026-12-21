@@ -1,6 +1,7 @@
 #include "Skyline.h"
 #include "SimGameMode.h"
 #include "SkylineSound.h"
+#include "GameFramework/HUD.h"
 #include "Components/AudioComponent.h"
 #include "Camera/CameraComponent.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
@@ -123,6 +124,12 @@ void ASkyline::BeginPlay()
 {
     Super::BeginPlay();
     BuildBody();
+    if (GetWorld()->GetAuthGameMode<ASimGameMode>()->ColdStart)
+    {
+        Systems.Running = false;
+        Systems.Coolant = 21;
+        PanelOpen = true;
+    }
     Drive->SetRequiresControllerForInputs(false);
     Drive->SetUseAutomaticGears(false);
     Drive->SetTargetGear(1,true);
@@ -134,6 +141,11 @@ void ASkyline::BeginPlay()
 void ASkyline::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
+    Input->BindKey(EKeys::M,IE_Pressed,this,&ASkyline::TogglePanel);
+    Input->BindKey(EKeys::I,IE_Pressed,this,&ASkyline::Ignition);
+    Input->BindKey(EKeys::Seven,IE_Pressed,this,&ASkyline::Puncture);
+    Input->BindKey(EKeys::Eight,IE_Pressed,this,&ASkyline::Leak);
+    Input->BindKey(EKeys::P,IE_Pressed,this,&ASkyline::Service);
     Input->BindKey(EKeys::E,IE_Pressed,this,&ASkyline::Up);
     Input->BindKey(EKeys::Q,IE_Pressed,this,&ASkyline::Down);
     Input->BindKey(EKeys::C,IE_Pressed,this,&ASkyline::View);
@@ -267,42 +279,37 @@ void ASkyline::ResetCar() { UGameplayStatics::OpenLevel(this,TEXT("/Engine/Maps/
 void ASkyline::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>())
-    {
-        const float Grip = Game->Weather.Grip();
-        if (Grip!=LastGrip && Drive->GetNumWheels()==4)
-        {
-            for (int I=0; I<4; ++I)
-                Drive->SetWheelFrictionMultiplier(I,Grip*Drive->Wheels[I]->FrictionForceMultiplier);
-            LastGrip = Grip;
-        }
-    }
     if (auto* PC = Cast<APlayerController>(GetController()))
     {
         auto Axis = [PC](FKey Key, FKey Analog)
         {
             return PC->IsInputKeyDown(Key) ? 1.f : PC->GetInputAnalogKeyState(Analog);
         };
-        const float Throttle = Axis(EKeys::W,EKeys::Gamepad_RightTriggerAxis);
+        const float Pedal = Axis(EKeys::W,EKeys::Gamepad_RightTriggerAxis);
+        const float Brake = Axis(EKeys::S,EKeys::Gamepad_LeftTriggerAxis);
+        ApplySystems(DeltaSeconds,Pedal,Brake);
+        const float Throttle = Systems.Running ? Pedal : 0.f;
+        MotorSound->TargetGain.Store(Systems.Running ? 1.f : 0.f);
         auto* Chassis = CastChecked<UBoxComponent>(GetRootComponent());
         if ((Throttle > 0 || Drive->GetTargetGear()!=Drive->GetCurrentGear()) &&
             !Chassis->IsAnyRigidBodyAwake()) Chassis->WakeAllRigidBodies();
         Drive->SetThrottleInput(Throttle);
         MotorSound->TargetLoad.Store(Throttle);
         MotorSound->TargetRPM.Store(FMath::Clamp(Drive->GetEngineRotationSpeed(),900.f,8000.f));
-        Drive->SetBrakeInput(Axis(EKeys::S,EKeys::Gamepad_LeftTriggerAxis));
+        Drive->SetBrakeInput(Brake*Systems.BrakeFactor());
         Drive->SetSteeringInput(PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A)
             + PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX));
         Drive->SetHandbrakeInput(PC->IsInputKeyDown(EKeys::SpaceBar));
     }
     else
     {
+        ApplySystems(DeltaSeconds,0,0);
         Drive->SetHandbrakeInput(true);
         MotorSound->TargetRPM.Store(900.f);
         if (const auto* Listener = UGameplayStatics::GetPlayerPawn(this,0))
         {
             const float Distance = GetDistanceTo(Listener);
-            MotorSound->TargetGain.Store(1.f/(1.f+FMath::Square(Distance/250.f)));
+            MotorSound->TargetGain.Store(Systems.Running ? 1.f/(1.f+FMath::Square(Distance/250.f)) : 0.f);
         }
     }
     UpdateInstruments();
@@ -312,4 +319,51 @@ void ASkyline::Tick(float DeltaSeconds)
         Wheels[I]->SetRelativeLocationAndRotation(Drive->WheelSetups[I].AdditionalOffset
             + FVector(0,0,Wheel->GetSuspensionOffset()), FRotator(Wheel->GetRotationAngle(),Wheel->GetSteerAngle(),0));
     }
+}
+
+void ASkyline::Service()
+{
+    if (!PanelOpen || !Stopped() || Systems.Running || Systems.Starter>0) return;
+    Systems = {};
+    Systems.Running = false;
+    Systems.Coolant = 21;
+}
+
+void ASkyline::ApplySystems(float Dt,float Throttle,float Brake)
+{
+    const auto& Weather = GetWorld()->GetAuthGameMode<ASimGameMode>()->Weather;
+    Systems.Advance(Dt,Throttle,FMath::Abs(Drive->GetForwardSpeed())*.01f,Brake,Weather.TemperatureC(),Weather.Rain);
+    const float Power = Systems.Power();
+    if (Power!=LastPower)
+    {
+        Drive->SetMaxEngineTorque(Drive->EngineSetup.MaxTorque*Power);
+        LastPower = Power;
+    }
+    const float Grip = Weather.Grip();
+    const float RightGrip = Grip*Systems.FrontRightGrip();
+    if (Drive->GetNumWheels()==4 && (LastGrip!=Grip || !FMath::IsNearlyEqual(LastRightGrip,RightGrip,.0001f)))
+    {
+        for (int I=0; I<4; ++I)
+            Drive->SetWheelFrictionMultiplier(I,(I==1 ? RightGrip : Grip)*Drive->Wheels[I]->FrictionForceMultiplier);
+        LastGrip = Grip;
+        LastRightGrip = RightGrip;
+    }
+}
+
+void ASkyline::DrawSystems(AHUD& Hud,float Width) const
+{
+    const auto& S = Systems;
+    const bool Warn = S.Leak || S.Puncture || S.BrakeFactor()<1 || !S.Running || S.Fuel<5;
+    const float X = Width-363;
+    Hud.DrawRect(FLinearColor(.005f,.017f,.034f,.9f),X,107,343,PanelOpen ? 137 : 30);
+    Hud.DrawText(FString::Printf(TEXT("M   R34      %s     %.2f L     %s"),S.Status(),S.Fuel,
+        S.Leak ? TEXT("LEAK") : S.Puncture ? TEXT("FLAT") : S.BrakeFactor()<1 ? TEXT("FADE") : TEXT("")),
+        Warn ? FLinearColor::Yellow : FLinearColor::White,X+10,115);
+    if (!PanelOpen) return;
+    auto Row = [&](float Y,const FString& Line) { Hud.DrawText(Line,FLinearColor::White,X+10,Y); };
+    Row(137,FString::Printf(TEXT("Coolant %.0f C     Power %.0f%%     %s"),S.Coolant,S.Power()*100,S.Leak ? TEXT("COOLANT LEAK") : TEXT("")));
+    Row(157,FString::Printf(TEXT("Brakes %.0f C     Effectiveness %.0f%%"),S.Brakes,100*S.BrakeFactor()));
+    Row(177,FString::Printf(TEXT("Front right %.2f bar    Wear %.0f%%    %s"),S.Pressure,S.Wear*100,S.Puncture ? TEXT("PUNCTURE") : TEXT("")));
+    Row(199,TEXT("I  Ignition     7  Puncture     8  Coolant leak"));
+    Row(219,TEXT("P  Repair and refuel when stopped, engine off"));
 }

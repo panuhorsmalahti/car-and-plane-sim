@@ -28,6 +28,7 @@ internal static class Launcher
             bool drive = driveTest || (args.Length == 1 && args[0] == "--drive");
             bool crossing = args.Length == 1 && args[0] == "--traffic";
             string options = crossing ? " /Engine/Maps/Entry?Traffic" : airport ? " /Engine/Maps/Entry?Airport" : fly ? " /Engine/Maps/Entry?Fly" : drive ? " /Engine/Maps/Entry?Drive" : "";
+            if (args.Length == 1 && args[0] == "--cold-drive") options = " /Engine/Maps/Entry?Drive?Cold";
             options += " -game -windowed -ResX=1280 -ResY=720";
             if (test)
                 options += " -RenderOffscreen -unattended -nosplash -NoP4" +

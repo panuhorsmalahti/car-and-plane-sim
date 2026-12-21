@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "ChaosVehicleWheel.h"
 #include "GameFramework/Pawn.h"
+#include "RoadSystems.h"
 #include "Skyline.generated.h"
 
 class UChaosWheeledVehicleMovementComponent;
@@ -38,6 +39,8 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     UPROPERTY()
     TObjectPtr<UChaosWheeledVehicleMovementComponent> Drive;
+    FRoadSystems Systems;
+    void DrawSystems(class AHUD& Hud,float Width) const;
     bool Inside() const { return ViewIndex==2; }
     bool CanEnter(const AWalker& Walker) const;
     void Enter(AWalker& Walker);
@@ -48,7 +51,14 @@ private:
     TObjectPtr<AWalker> Driver;
     bool FindExit(FVector& Location) const;
     bool Stopped() const;
-    float LastGrip = 1.f;
+    float LastGrip = 1.f, LastRightGrip = 1.f, LastPower = 1.f;
+    bool PanelOpen = false;
+    void TogglePanel() { PanelOpen = !PanelOpen; }
+    void Ignition() { Systems.Ignition(); }
+    void Puncture() { if (PanelOpen) Systems.Puncture = true; }
+    void Leak() { if (PanelOpen) Systems.Leak = true; }
+    void Service();
+    void ApplySystems(float Dt,float Throttle,float Brake);
     double BlockedUntil = 0;
     UPROPERTY()
     TObjectPtr<class USkylineSound> MotorSound;

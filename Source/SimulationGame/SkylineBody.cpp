@@ -63,6 +63,6 @@ void ASkyline::UpdateInstruments()
         NextMirror = GetWorld()->GetTimeSeconds()+1./25.;
     }
     Steering->SetRelativeRotation(FRotator(0,0,Drive->GetSteeringInput()*350));
-    Tach->SetRelativeRotation(FRotator(0,0,-126+252*Drive->GetEngineRotationSpeed()/8000));
+    Tach->SetRelativeRotation(FRotator(0,0,-126+252*(Systems.Running ? Drive->GetEngineRotationSpeed() : 0.f)/8000));
     Speedometer->SetRelativeRotation(FRotator(0,0,-126+252*FMath::Abs(Drive->GetForwardSpeed())*0.036/320));
 }

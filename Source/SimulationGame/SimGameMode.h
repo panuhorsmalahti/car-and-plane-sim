@@ -13,6 +13,7 @@ class ASimGameMode : public AGameModeBase
 public:
     ASimGameMode();
     FSummerWeather Weather;
+    bool ColdStart = false;
     UPROPERTY()
     TObjectPtr<class AHelsinkiTraffic> Traffic;
     virtual void Tick(float Seconds) override;

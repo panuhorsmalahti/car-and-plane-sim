@@ -46,6 +46,7 @@ ASimGameMode::ASimGameMode()
 void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
     Super::InitGame(MapName, Options, ErrorMessage);
+    ColdStart = UGameplayStatics::HasOption(Options,TEXT("Cold"));
     UWorld* World = GetWorld();
     if (!MapName.EndsWith(TEXT("Entry"))) return;
 
@@ -239,7 +240,8 @@ void ASimHUD::DrawHUD()
     if (auto* Car = Cast<ASkyline>(PlayerOwner->GetPawn()))
     {
         const int Gear = Car->Drive->GetCurrentGear();
-        const int RPM = FMath::RoundToInt(Car->Drive->GetEngineRotationSpeed());
+        Car->DrawSystems(*this,Canvas->SizeX);
+        const int RPM = Car->Systems.Running ? FMath::RoundToInt(Car->Drive->GetEngineRotationSpeed()) : 0;
         const int Speed = FMath::RoundToInt(FMath::Abs(Car->Drive->GetForwardSpeed()) * 0.036f);
         const FString Label = Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
         DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,640,40);
