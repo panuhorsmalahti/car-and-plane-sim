@@ -65,8 +65,13 @@ int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* sta
         set("fcs/flap-cmd-norm",c.flaps);
         set("gear/gear-cmd-norm",ground ? 1 : c.gear);
         set("fcs/speedbrake-cmd-norm",c.spoilers);
-        set("fcs/left-brake-cmd-norm",c.brake);
-        set("fcs/right-brake-cmd-norm",c.brake);
+        set("atmosphere/wind-north-fps",c.northWindMps/0.3048);
+        set("atmosphere/wind-east-fps",c.eastWindMps/0.3048);
+        set("atmosphere/wind-down-fps",c.downWindMps/0.3048);
+        // Approximate wet braking authority, retaining full parking brakes.
+        const double brake = c.brake*(1-(get("velocities/vg-fps")>8.44 ? 0.35*c.wetness : 0));
+        set("fcs/left-brake-cmd-norm",brake);
+        set("fcs/right-brake-cmd-norm",brake);
         if (!sim.Run()) return 0;
         // Project local north/east velocities onto the flat prototype terrain.
         s.north = model->north += get("velocities/v-north-fps")*0.3048*FlightDelta;
