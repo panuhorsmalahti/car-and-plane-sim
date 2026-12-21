@@ -4,7 +4,7 @@ Double-click **SimulationGame.exe** in this folder to play. Walk toward either f
 
 This local launcher opens a 1280 × 720 game window using the installed Unreal Engine. Keep it alongside the project and its Binaries folder. Run `./Build.ps1` after cloning, moving the engine or changing C++ code. The executable and local engine path are generated and excluded from Git.
 
-The game mode builds the garage and test area at runtime in the engine's Entry map. Press Play in the editor to see it. The detailed summer Helsinki map and photorealistic vehicle models are planned for later phases in the [master plan](master-plan.md).
+The game mode builds the garage and test area at runtime in the engine's Entry map. Press Play in the editor to see it. See the [master plan](master-plan.md) for the visual targets and remaining map work.
 
 ## Drive the Skyline
 
@@ -20,7 +20,7 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 | A / D | Steer left / right |
 | Q / E | Shift down / up through R, N and gears 1–6 |
 | Space | Hold the rear handbrake |
-| C | Toggle chase and hood views |
+| C | Cycle chase, hood, driver and front three-quarter views |
 | R | Reset the session and restart at the grid |
 | Tab | Enter beside a door or exit while stopped |
 
@@ -28,9 +28,9 @@ For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. 
 
 ### Physics and checks
 
-The prototype uses the [Nissan GT-R V·spec II specifications](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/280_skyline_gt-r_v-spec_ii.html) for dimensions, tire size, mass and engine peaks. The [six forward ratios and final drive](https://www.gtrusablog.com/2014/03/nissan-skyline-gt-r-transmissions-and.html) feed the Chaos transmission. Torque between reference points, rear-biased fixed AWD split, suspension, tire grip, brake torque and aerodynamics are approximations. The course uses a single dry surface, including its painted runoff. The simplified body and synthesized engine audio are placeholders.
+The prototype uses the [Nissan GT-R V·spec II specifications](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/280_skyline_gt-r_v-spec_ii.html) for dimensions, tire size, mass and engine peaks. The [six forward ratios and final drive](https://www.gtrusablog.com/2014/03/nissan-skyline-gt-r-transmissions-and.html) feed the Chaos transmission. Torque between reference points, rear-biased fixed AWD split, suspension, tire grip, brake torque and aerodynamics are approximations. The course uses a single dry surface, including its painted runoff. The engine sound is synthesized.
 
-Run `./Build.ps1 -TestDrive` for the headless driving test or `.\SimulationGame.exe --test-drive` for a rendered run. Check `Saved/Logs/DriveTest.log` or `Saved/Logs/LauncherTest.log` respectively for the test result and sampled speeds. Rendered checks also save the chase and hood views under `Saved/Screenshots/WindowsEditor/`.
+Run `./Build.ps1 -TestDrive` for the headless driving test or `.\SimulationGame.exe --test-drive` for a rendered run. Check `Saved/Logs/DriveTest.log` or `Saved/Logs/LauncherTest.log` respectively for the test result and sampled speeds. Rendered checks also save the chase, hood, driver and front three-quarter views under `Saved/Screenshots/WindowsEditor/`.
 
 ## Summer Helsinki to Helsinki-Vantaa
 
@@ -48,7 +48,7 @@ Run `./Build.ps1 -TestWorld` for a headless check or `.\SimulationGame.exe --tes
 
 Run `.\SimulationGame.exe --fly` in PowerShell to start on the prototype runway with both engines running. This shortcut skips the drive and taxi. A guided circuit started here ends on the runway. Boarding and exiting keep the same aircraft, fuel and car in the world.
 
-For a first flight in this game, hold **W** for full power. At 140 kt hold **Down** for about two seconds until the pitch target reads +12, then release. After liftoff press **G**. Use **C** to cycle between chase, forward and exterior views. The HUD shows airspeed in knots, height above the flat field in feet, heading and vertical speed in feet per minute.
+For a first flight in this game, hold **W** for full power. At 140 kt hold **Down** for about two seconds until the pitch target reads +12, then release. After liftoff press **G**. Use **C** to cycle between chase, captain and exterior views. The HUD shows airspeed in knots, height above the flat field in feet, heading and vertical speed in feet per minute.
 
 | Key | Action |
 |---|---|
@@ -74,7 +74,26 @@ JSBSim runs at 120 Hz and handles propulsion, aerodynamics, fuel and wheel conta
 
 The local build adapts the [generic JSBSim 737](https://github.com/JSBSim-Team/jsbsim/blob/v1.3.3/aircraft/737/737.xml) by Dave Culp and Aeromatic. The exterior uses [Boeing's 737-800 dimensions](https://www.boeing.com/Commercial/737ng). Mass, inertia, gear and engine tuning are estimates. Aerodynamic tables remain generic. This is an entertainment prototype, unsuitable for flight training. The upstream beta XML carries a GPL notice and a separate note against sale. Keep the generated data local and resolve permissions or replace it before distribution.
 
-Run `./Build.ps1 -TestFlight` for the native takeoff, touchdown, braking and full circuit checks followed by the Unreal headless flight test. Run `.\SimulationGame.exe --test-flight` for the rendered Unreal test. Check `Saved/Logs/FlightTest.log` or `Saved/Logs/LauncherTest.log` for the result. The rendered run saves United.png and Flight.png under `Saved/Screenshots/WindowsEditor/`.
+Run `./Build.ps1 -TestFlight` for the native takeoff, touchdown, braking and full circuit checks followed by the Unreal headless flight test. Run `.\SimulationGame.exe --test-flight` for the rendered Unreal test. Check `Saved/Logs/FlightTest.log` or `Saved/Logs/LauncherTest.log` for the result. The rendered run saves FlightDeck.png, FlightDeckClimb.png, United.png and Flight.png under `Saved/Screenshots/WindowsEditor/`.
+
+## Vehicle art
+
+Press **C** twice from the Skyline chase camera to sit on the right. The steering wheel, speedometer, tachometer and wheel assemblies follow Chaos Vehicles. The central rear-view mirror updates while driving in the cabin.
+
+Press **C** once from the 737 chase camera for the left seat. The yokes, attitude indicators, fans and landing gear follow the flight simulation. The upper panel shows airspeed, heading, altitude and vertical speed. The centre panel shows both engines’ N1, flap and gear positions, and fuel remaining. Navigation graphics, the car’s secondary gauges, switches and door mirror surfaces are decorative.
+
+The game loads the committed meshes and Unreal materials from `Content/Vehicles`. The two Blender scripts generate the geometry in centimetres, with independent layers for moving parts. To regenerate from PowerShell with Blender 5.2 installed:
+
+```powershell
+$Blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
+& $Blender --background --factory-startup --python-exit-code 1 --python Tools/Art/skyline.py
+& $Blender --background --factory-startup --python-exit-code 1 --python Tools/Art/airliner.py
+python Tools/Art/check.py
+```
+
+This creates editable inspection scenes in `Intermediate/Skyline.blend` and `Intermediate/Airliner.blend`. The scripts are the source of truth. Moving layers in these scenes use pivot-local coordinates. Unreal places them on the vehicle. The compact mesh files store indexed triangles, normals, layer names and material parameters. The material graphs are generated by `materials.py`, `trim.py` and `mirror.py` in `Tools/Art` using Unreal's Python plugin.
+
+Run rendered vehicle tests one at a time to limit GPU memory use. The shapes and cockpit layouts are approximations. The cabin panels, rubber and upholstery use local procedural grain. Paint microstructure, weathering and accurate exterior reflections still need work.
 
 ## Windows build
 

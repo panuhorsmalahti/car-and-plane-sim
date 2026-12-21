@@ -146,6 +146,9 @@ for p,r in [(V((1340,0,-280)),42),(V((-240,-287,-275)),55),(V((-240,287,-275)),5
 part('Body')
 
 # Deck, glare shield, primary displays, navigation displays and controls.
+box('grey',(1460,0,199),(184,226,14),5)
+box('leather',(1550,0,189),(25,178,11),3)
+line('grey',[(1550,0,189),(1596,0,130)],3.5)
 box('panel',(1516,0,81),(54,226,79),7)
 box('leather',(1514,0,126),(70,226,10),4)
 box('grey',(1484,0,124),(9,185,10),1.2)
@@ -157,7 +160,7 @@ for s in (-1,1):
     box('suede',(1353,55*s,143),(19,39,23),7)
     line('grey',[(1436,152*s,98),(1500,126*s,124),(1543,92*s,177),(1557,76*s,192)],4)
     line('leather',[(1436,152*s,95),(1500,126*s,119),(1553,81*s,116),(1600,0,111)],4)
-    line('black',[(1520,110*s,206),(1520,0,215)],3)
+    line('black',[(1543,92*s,177),(1557,76*s,192),(1557,0,193)],4)
     # Radio stack and mode controls.
     for j in range(6):
         y=(j*13+12)*s
@@ -205,7 +208,7 @@ for s in (-1,1):
     for k in range(3):
         box('black',(1476,s*(12+6*k),115),(6,5.3,4),.65)
         box('amber' if k==1 else 'grey',(1472.95,s*(12+6*k),115),(.54,4.4,3),.2)
-    line('leather',[(1452,s*61,37),(1456,s*61,90)],3)
+    line('leather',[(1452,s*61,37),(1456,s*61,100)],3)
     line('alloy',[(1416,6*s,82),(1412,6*s,103)],1.8)
     disc('ivory',(1412,s*6,103),Y,3.8,9)
     for j in range(5):
@@ -215,12 +218,17 @@ box('screen',(1478,0,101),(3,30,27),.8)
 for y in (-7,7):
     for z in (96,107):
         ring('white',(1476,y,z),X,4,.14)
-        line('green',[(1475,y,z),(1475,y+2,z+2)],.2)
-        label('green',(1475,y,z-1.6),'N1' if z>100 else 'EGT',1.5)
-label('white',(1475,0,90),'FUEL   KG',1.5)
-for y in (-33,-11,11,33):
+        for i in range(11):
+            angle=(-125+25*i)*pi/180
+            box('white',(1475.8,y+3.45*sin(angle),z+3.45*cos(angle)),(.12,.12,.59),0,(-angle,0,0))
+        label('green',(1475,y,z-1.6),'N1' if z>100 else ('FLAP' if y<0 else 'GEAR'),1.4)
+label('white',(1475,-5,90),'FUEL   KG',1.5)
+for y,title in zip((-50,-28,-6,16),('IAS','HDG','ALT','V/S')):
     box('screen',(1477,y,135),(5,18,5),.7)
-    label('led',(1474,y,135),'---',2.9)
+    label('white',(1473.8,y,139),title,1.7)
+part('Needle')
+line('green',[(0,0,0),(0,0,3.3)],.15)
+disc('white',(0,0,0),X,.25,.25,12)
 part('Horizon')
 box('horizon',(0,0,4.35),(.18,15.2,8.7))
 box('earth',(0,0,-4.35),(.18,15.2,8.7))

@@ -42,6 +42,12 @@ public:
         const FlightState& State = Jet->Readings();
         Test.AddInfo(FString::Printf(TEXT("Flight stage %d, %.1f kt, %.1f m, %.1f bank, gear %.2f"),
             Stage,State.knots,State.height,State.bank,State.gear));
+        if (Stage==4 && !CapturedDeck)
+        {
+            CapturedDeck = true;
+            if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeck.png"),false,false);
+            return false;
+        }
         switch (Stage++)
         {
         case 0:
@@ -91,10 +97,15 @@ public:
             Key(EKeys::Tab,false);
             Key(EKeys::G,false);
             Key(EKeys::D,false);
+            Key(EKeys::C,true);
             Next = Now+5;
             break;
         case 11:
             Test.TestTrue(TEXT("Right turn, gear retracting"),State.bank>4 && State.gear<1);
+            Key(EKeys::C,false);
+            if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckClimb.png"),false,false);
+            break;
+        case 12:
             Key(EKeys::R,true);
             break;
         default:
@@ -107,6 +118,7 @@ public:
 private:
     FAutomationTestBase& Test;
     TWeakObjectPtr<AAirliner> Original;
+    bool CapturedDeck = false;
     int Stage = 0;
     double Next = 0;
 };

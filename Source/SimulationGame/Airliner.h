@@ -48,9 +48,12 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> Horizons;
     UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> CentreNeedles;
+    UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> Yokes;
     UPROPERTY()
     TArray<TObjectPtr<class UTextRenderComponent>> InstrumentsText;
+    double NextDisplay = 0;
     int32 LastSpeed = -1, LastFeet = -1;
     void UpdateDeck(double Seconds);
     void BuildJet();

@@ -84,7 +84,7 @@ void AAirliner::ChangeView()
     View = (View+1)%3;
     const FVector Offset[] = {{-5550,-420,1480},{1400,-56,149},{2300,-4750,950}};
     Camera->SetRelativeLocation(Offset[View]);
-    Camera->SetRelativeRotation(View==1 ? FRotator(-14,0,0) : (FVector(0,0,105)-Offset[View]).Rotation());
+    Camera->SetRelativeRotation(View==1 ? FRotator(-18,0,0) : (FVector(0,0,105)-Offset[View]).Rotation());
     Camera->SetFieldOfView(View==1 ? 97 : 59);
 }
 
@@ -250,6 +250,17 @@ void AAirliner::Instruments(AHUD& Hud,float ScreenHeight) const
             TEXT("Parked    /    Tab  Exit     R  Start on runway");
     }
     Hud.DrawText(Tip,Failed ? FLinearColor::Yellow : Cyan,32,64);
+    if (View==1)
+    {
+        Hud.DrawRect(Background,20,91,525,45);
+        Hud.DrawText(FString::Printf(TEXT("N1  %.0f / %.0f     THR  %.0f%%     FUEL  %.0f kg     GEAR  %.0f%%     FLAPS  %.0f%%    %s %s %s"),
+            State.n1Left,State.n1Right,Controls.throttle*100,State.fuelKg,State.gear*100,State.flaps*100,
+            Controls.brake ? TEXT("BRAKE") : TEXT(""),Controls.reverse ? TEXT("REV") : TEXT(""),Controls.spoilers ? TEXT("SPD BRK") : TEXT("")),
+            Cyan,32,97);
+        Hud.DrawText(FString::Printf(TEXT("PITCH  %+.1f   TARGET  %+.1f       BANK  %+.1f   TARGET  %+.1f"),
+            State.pitch,PitchTarget,State.bank,BankTarget),FLinearColor::White,32,114);
+        return;
+    }
     const float Y = ScreenHeight-124;
     Hud.DrawRect(Background,20,Y,670,104);
     Hud.DrawText(FString::Printf(TEXT("B738     %03.0f KT      %05.0f FT      %03.0f HDG      %+.0f FPM"),
