@@ -3,15 +3,23 @@ param(
     [switch]$Play
 )
 $ErrorActionPreference = 'Stop'
+$Project = Join-Path $PSScriptRoot 'SimulationGame.uproject'
+$Version = (Get-Content -Raw $Project | ConvertFrom-Json).EngineAssociation
 if (!$EngineRoot) {
-    $EngineRoot = Get-ItemPropertyValue 'HKLM:\SOFTWARE\EpicGames\Unreal Engine\5.7' InstalledDirectory -ErrorAction SilentlyContinue
+    $Candidates = @(
+        "$env:USERPROFILE\Epic Games\UE_$Version"
+        Get-ItemPropertyValue "HKLM:\SOFTWARE\EpicGames\Unreal Engine\$Version" InstalledDirectory -ErrorAction SilentlyContinue
+        "$env:ProgramFiles\Epic Games\UE_$Version"
+    )
+    $EngineRoot = $Candidates | Where-Object {
+        $_ -and (Test-Path -LiteralPath "$_\Engine\Build\BatchFiles\Build.bat")
+    } | Select-Object -First 1
+    if (!$EngineRoot) { throw "Unreal Engine $Version missing. Supply -EngineRoot with the UE_$Version directory." }
 }
-if (!$EngineRoot) { $EngineRoot = "$env:ProgramFiles\Epic Games\UE_5.7" }
 $Build = Join-Path $EngineRoot 'Engine\Build\BatchFiles\Build.bat'
 if (!(Test-Path -LiteralPath $Build)) {
-    throw "Unreal Engine 5.7 build tools missing at $Build. Supply -EngineRoot with the UE_5.7 directory."
+    throw "Unreal build tools missing at $Build."
 }
-$Project = Join-Path $PSScriptRoot 'SimulationGame.uproject'
 & $Build SimulationGameEditor Win64 Development "-Project=$Project" -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw "Editor build failed with exit code $LASTEXITCODE." }
 if ($Play) {
