@@ -153,7 +153,7 @@ SimulationGame/
 | Phase | Deliverable | Progress |
 |---:|---|---|
 | 1 | Unreal C++ project, walking and interaction | Complete (21 December 2026). Windows build, door tests and [gameplay checks](README.md) passed headlessly and through the DirectX 12 launcher. |
-| 2 | Driveable car with realistic physics | Not started |
+| 2 | Driveable car with realistic physics | In progress. Blue R34 GT-R, six-speed manual and a dedicated handling course. |
 | 3 | Entering and exiting vehicles while preserving state | Not started |
 | 4 | Flyable aircraft using JSBSim | Not started |
 | 5 | Summer Helsinki, the drive to Helsinki-Vantaa Airport and the flight circuit | Not started |
