@@ -40,6 +40,8 @@ if ($TestFlight) {
     if ($LASTEXITCODE) { throw 'Runway circuit failed' }
     & "$Bin\CircuitCheck.exe" "$Bin\FlightData" stand
     if ($LASTEXITCODE) { throw 'Hangar circuit failed' }
+    & "$Bin\CircuitCheck.exe" "$Bin\FlightData" stand wet
+    if ($LASTEXITCODE) { throw 'Wet hangar circuit failed' }
 }
 & $Build SimulationGameEditor Win64 Development "-Project=$Project" -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw "Editor build failed with exit code $LASTEXITCODE." }

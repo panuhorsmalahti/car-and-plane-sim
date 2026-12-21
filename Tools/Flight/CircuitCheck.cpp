@@ -1,4 +1,5 @@
 #include "Circuit.h"
+#include "SummerWind.h"
 #include <memory>
 #include <cstdio>
 
@@ -16,6 +17,18 @@ int main(int argc,char** argv)
         auto prev = guide.leg;
         if (guide.fromStand) s.east -= 160;
         guide.Update(s,u);
+        if (argc>3)
+        {
+            // Saturated runway, gusting headwind and crosswind at 8x circuit speed.
+            const double t = std::floor(i*FlightDelta*10/8)*.1;
+            const auto wind = SummerWind::Sample(t,s.height,1);
+            u.wetness = 1;
+            u.northWindMps = wind.north;
+            u.eastWindMps = wind.east;
+            u.downWindMps = -wind.up;
+        }
+        if ((guide.leg==Circuit::Roll || guide.leg==Circuit::Landing) && std::abs(s.east)>20)
+            return 8;
         if (prev!=guide.leg || i%2400==0 || (guide.leg==Circuit::Final && i%600==0))
             std::printf("%3.1f L%d x%.0f y%.1f h%.1f v%.0f hdg%.1f bank%.1f pitch%.1f vs%.1f\n",
                 i*FlightDelta,guide.leg,s.north,s.east,s.height,s.knots,s.heading,s.bank,s.pitch,s.climbFpm*0.00508);

@@ -132,6 +132,9 @@ struct Circuit
         if (leg>=Landing) pitch = bank = u.throttle = 0;
         u.pitch = std::clamp((pitch-s.pitch)*0.12,-0.65,0.8);
         u.roll = std::clamp((bank-s.bank)*0.045,-0.75,0.75);
-        u.yaw = 0;
+        // Hold the runway centerline against weathercocking during ground rolls.
+        const double track = -std::atan2(y,150.)/Rad;
+        u.yaw = s.onGround && (leg==Roll || leg==Landing)
+            ? std::clamp(std::remainder(track-s.heading,360.)*.07,-.45,.45) : 0;
     }
 };
