@@ -43,6 +43,8 @@ UR34FrontWheel::UR34FrontWheel(const FObjectInitializer& Init) : Super(Init)
 
 ASkyline::ASkyline()
 {
+    // The driveway car spawns during world startup and must stay available to the walker.
+    AutoPossessAI = EAutoPossessAI::Disabled;
     PrimaryActorTick.bCanEverTick = true;
     auto* Chassis = CreateDefaultSubobject<UBoxComponent>(TEXT("Chassis"));
     SetRootComponent(Chassis);

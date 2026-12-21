@@ -30,6 +30,7 @@ AWalker::AWalker()
     BaseEyeHeight = 72;
     bUseControllerRotationYaw = true;
     GetCharacterMovement()->MaxWalkSpeed = 145;
+    GetCharacterMovement()->bEnablePhysicsInteraction = false;
 }
 
 void AWalker::RemoveControls()

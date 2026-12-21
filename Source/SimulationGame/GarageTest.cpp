@@ -5,6 +5,7 @@
 #include "UseTarget.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
 #include "UnrealClient.h"
@@ -63,15 +64,22 @@ public:
         case -8:
             Key(EKeys::Tab,false);
             Key(EKeys::W,true);
-            NextTime = Now + 1.65;
+            NextTime = Now + 1.4;
             break;
         case -7:
             Key(EKeys::W,false);
             break;
         case -6:
+            for (TActorIterator<ASkyline> It(World); It; ++It)
+            {
+                Test.TestNull(TEXT("Parked R34 has no driver"),It->GetController());
+                Test.AddInfo(FString::Printf(TEXT("Walker %s, car %s, speed %.2f cm/s, %s"),
+                    *Walker->GetActorLocation().ToString(),*It->GetActorLocation().ToString(),
+                    It->GetVelocity().Size(),*It->ExitPrompt()));
+            }
+            Capture(TEXT("EnterCar.png"));
             Parked = Walker->NearbyCar();
             if (!Test.TestNotNull(TEXT("Reach parked R34 on foot"),Parked.Get())) return true;
-            Capture(TEXT("EnterCar.png"));
             break;
         case -5:
             Key(EKeys::Tab,true);
