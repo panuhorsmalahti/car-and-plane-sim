@@ -21,14 +21,16 @@ internal static class Launcher
             bool driveTest = args.Length == 1 && args[0] == "--test-drive";
             bool flightTest = args.Length == 1 && args[0] == "--test-flight";
             bool fly = flightTest || (args.Length == 1 && args[0] == "--fly");
-            bool test = flightTest || driveTest || (args.Length == 1 && args[0] == "--test");
+            bool worldTest = args.Length == 1 && args[0] == "--test-world";
+            bool airport = worldTest || args.Length == 1 && args[0] == "--airport";
+            bool test = worldTest || flightTest || driveTest || (args.Length == 1 && args[0] == "--test");
             bool drive = driveTest || (args.Length == 1 && args[0] == "--drive");
-            string options = fly ? " /Engine/Maps/Entry?Fly" : drive ? " /Engine/Maps/Entry?Drive" : "";
+            string options = airport ? " /Engine/Maps/Entry?Airport" : fly ? " /Engine/Maps/Entry?Fly" : drive ? " /Engine/Maps/Entry?Drive" : "";
             options += " -game -windowed -ResX=1280 -ResY=720";
             if (test)
                 options += " -RenderOffscreen -unattended -nosplash -NoP4" +
                     " -ExecCmds=\"Automation RunTests Simulation." +
-                    (flightTest ? "Flight.B738" : driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
+                    (worldTest ? "Helsinki.RoundTrip" : flightTest ? "Flight.B738" : driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
                     " -TestExit=\"Automation Test Queue Empty\" -log=LauncherTest.log";
             var start = new ProcessStartInfo(editor, "\"" + project + "\"" + options);
             start.WorkingDirectory = folder;

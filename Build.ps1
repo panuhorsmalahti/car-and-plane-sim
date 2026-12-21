@@ -3,6 +3,7 @@ param(
     [switch]$Play,
     [switch]$Test,
     [switch]$TestDrive,
+    [switch]$TestWorld,
     [switch]$TestFlight
 )
 $ErrorActionPreference = 'Stop'
@@ -56,6 +57,7 @@ function Invoke-SimulationCheck($TestName, $Map, $LogName) {
 if ($Test) { Invoke-SimulationCheck 'Simulation.Garage.WalkAndUse' '/Engine/Maps/Entry' 'GarageTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.R34' '/Engine/Maps/Entry?Drive' 'DriveTest' }
 if ($TestFlight) { Invoke-SimulationCheck 'Simulation.Flight.B738' '/Engine/Maps/Entry?Fly' 'FlightTest' }
+if ($TestWorld) { Invoke-SimulationCheck 'Simulation.Helsinki.RoundTrip' '/Engine/Maps/Entry?Airport' 'WorldTest' }
 if ($Play) {
     & $Launcher
 }

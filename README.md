@@ -32,9 +32,21 @@ The prototype uses the [Nissan GT-R V·spec II specifications](https://www.nissa
 
 Run `./Build.ps1 -TestDrive` for the headless driving test or `.\SimulationGame.exe --test-drive` for a rendered run. Check `Saved/Logs/DriveTest.log` or `Saved/Logs/LauncherTest.log` respectively for the test result and sampled speeds. Rendered checks also save the chase and hood views under `Saved/Screenshots/WindowsEditor/`.
 
+## Summer Helsinki to Helsinki-Vantaa
+
+The compressed route is approximately **6.6 km** from the garage to Hangar 01. The skyline, waterfront, lakes, roads and HEL / EFHK layout are stylized placeholders for a later geographic pass.
+
+1. From the driveway, drive straight across the oval through the opposite opening. Follow the marked road past the apartment blocks and birch trees. The HUD gives the approximate remaining distance.
+2. Slow down before the right bend into the airport. Park in a white bay opposite the blue Hangar 01 sign and press **Tab** to get out. Walk across the zebra crossing.
+3. Aim at the blue switch beside the entrance and press **E**. Walk through to the forward left door of the United 737 and press **Tab**. Use `.\SimulationGame.exe --airport` for a shortcut directly to the switch with the Skyline parked in a bay.
+4. Press **T** at the stand for an optional guided circuit. The aircraft taxis out, takes off, flies a left circuit, lands, brakes and follows the return taxiway to the hangar. Allow about 15 minutes or press **X** for 8× flight simulation speed. Press **T** again to take over manually. Guidance can start only while parked at the starting position.
+5. After the aircraft stops, press **Tab** to return to the same walker. Walk back to the parked Skyline and follow the road back to Helsinki. The open ends of the hangar let aircraft pass through. The personnel entrance switch works from both sides.
+
+Run `./Build.ps1 -TestWorld` for a headless check or `.\SimulationGame.exe --test-world` for the rendered version. The test samples road clearance and ground support, operates the hangar door, boards the plane, runs a full accelerated circuit and verifies the walker, car and stand on return. It uses test placements between walking checkpoints. Logs are in `Saved/Logs/WorldTest.log` and `Saved/Logs/LauncherTest.log` respectively.
+
 ## Fly the 737-800
 
-Run `.\SimulationGame.exe --fly` in PowerShell to start on the prototype runway with both engines running. From the garage, continue straight across the oval through the gap on the far side. Follow the yellow line to the left side of the nose. Park clear of the line, get out and press **Tab** near the forward left door. Boarding and exiting keep the same aircraft, fuel and car in the world.
+Run `.\SimulationGame.exe --fly` in PowerShell to start on the prototype runway with both engines running. This shortcut skips the drive and taxi. A guided circuit started here ends on the runway. Boarding and exiting keep the same aircraft, fuel and car in the world.
 
 For a first flight in this game, hold **W** for full power. At 140 kt hold **Down** for about two seconds until the pitch target reads +12, then release. After liftoff press **G**. Use **C** to cycle between chase, forward and exterior views. The HUD shows airspeed in knots, height above the flat field in feet, heading and vertical speed in feet per minute.
 
@@ -51,17 +63,18 @@ For a first flight in this game, hold **W** for full power. At 140 kt hold **Dow
 | Space | Hold wheel brakes |
 | V | Hold reverse on the ground above 20 kt, throttle returns to idle |
 | Tab | Exit when stopped at idle, or board on foot |
+| T / X | Start guided circuit or take over / toggle 8× while guided |
 | R | Reset the aircraft on the runway |
 
 For a return in the prototype, line up with the long white markings, extend the gear and use power and pitch to manage descent. Ease the nose up before touchdown. Lower the nose, reduce power to idle and hold **Space** to stop. The parking brake engages automatically. Use **R** to recover from a failed flight.
 
 ### Flight model and checks
 
-JSBSim runs at 120 Hz and handles propulsion, aerodynamics, fuel and wheel contact. Unreal displays the local north/east motion over a flat test field. Synthesized turbofan and wind audio follow the simulated fan speeds and airspeed. The short connection to the oval and the 3.4 km runway stand in for the future Helsinki route and airport. The aircraft has simplified collision for boarding. Terrain following, obstacle impacts, detailed cockpit systems and a geographically accurate airport remain open.
+JSBSim runs at 120 Hz and handles propulsion, aerodynamics, fuel and wheel contact. Unreal displays the local north/east motion over a flat test field. Synthesized turbofan and wind audio follow the simulated fan speeds and airspeed. The 3.4 km runway, circuit headings and guidance are local to the game world. The aircraft has simplified collision for boarding. Terrain following, obstacle impacts, detailed cockpit systems and a geographically accurate airport remain open.
 
 The local build adapts the [generic JSBSim 737](https://github.com/JSBSim-Team/jsbsim/blob/v1.3.3/aircraft/737/737.xml) by Dave Culp and Aeromatic. The exterior uses [Boeing's 737-800 dimensions](https://www.boeing.com/Commercial/737ng). Mass, inertia, gear and engine tuning are estimates. Aerodynamic tables remain generic. This is an entertainment prototype, unsuitable for flight training. The upstream beta XML carries a GPL notice and a separate note against sale. Keep the generated data local and resolve permissions or replace it before distribution.
 
-Run `./Build.ps1 -TestFlight` for the native takeoff, touchdown and braking check followed by the Unreal headless flight test. Run `.\SimulationGame.exe --test-flight` for the rendered Unreal test. Check `Saved/Logs/FlightTest.log` or `Saved/Logs/LauncherTest.log` for the result. The rendered run saves United.png and Flight.png under `Saved/Screenshots/WindowsEditor/`.
+Run `./Build.ps1 -TestFlight` for the native takeoff, touchdown, braking and full circuit checks followed by the Unreal headless flight test. Run `.\SimulationGame.exe --test-flight` for the rendered Unreal test. Check `Saved/Logs/FlightTest.log` or `Saved/Logs/LauncherTest.log` for the result. The rendered run saves United.png and Flight.png under `Saved/Screenshots/WindowsEditor/`.
 
 ## Windows build
 
