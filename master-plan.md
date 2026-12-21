@@ -49,7 +49,7 @@ Keep physics and system state separate from rendering, animation and player inpu
 
 ### Walking and interaction
 
-Support walking around buildings, vehicle inspection, opening doors, entering and leaving seats and operating physical controls. Make controls accessible from the first-person camera and support a third-person view for navigation.
+Press Space to jump while standing. Support walking around buildings, vehicle inspection, opening doors, entering and leaving seats and operating physical controls. Make controls accessible from the first-person camera and support a third-person view for navigation.
 
 ### Driving
 
@@ -82,7 +82,7 @@ Use [World Partition](https://dev.epicgames.com/documentation/en-us/unreal-engin
 
 | Mode | Representative speed | Priorities |
 |---|---:|---|
-| Walking | 5 km/h | Nearby objects, interiors and vegetation |
+| On foot | Run at 18 km/h by default, hold Shift to walk at 5.2 km/h or Ctrl to crouch at 4 km/h | Nearby objects, interiors and vegetation |
 | Driving | 100 km/h | Road surface, traffic and roadside scenery |
 | Approach | 250 km/h | Terrain, clouds, airports and distant scenery |
 | Jet cruise | 900 km/h | Long sightlines and advance loading beyond the initial region |

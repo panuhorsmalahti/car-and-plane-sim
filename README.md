@@ -1,6 +1,6 @@
 # Helsinki Drive and Flight
 
-Double-click **SimulationGame.exe** in this folder to play. Walk toward either front door of the blue R34 and press **Tab** when the entry prompt appears. Use **WASD** to walk, the **mouse** to look, **E** to operate the switch under the crosshair and **Alt+F4** to quit. Allow time for Unreal to load on the first launch.
+Double-click **SimulationGame.exe** in this folder to play. Walk toward either front door of the blue R34 and press **Tab** when the entry prompt appears. Use **WASD** to run by default. Hold **Shift** to walk or **Ctrl** to crouch. Release Ctrl to stand and press **Space** to jump. Use the **mouse** to look, **E** to operate the switch under the crosshair and **Alt+F4** to quit. Allow time for Unreal to load on the first launch.
 
 This local launcher opens a 1280 × 720 game window using the installed Unreal Engine. Keep it alongside the project and its Binaries folder. Run `./Build.ps1` after cloning, moving the engine or changing C++ code. The executable and local engine path are generated and excluded from Git.
 
@@ -84,7 +84,7 @@ Run `./Build.ps1 -Play` from PowerShell in this directory to compile and launch.
 
 ## Walking and interaction checks
 
-Run `./Build.ps1 -Test` to build and run the standalone Unreal test without graphics. It checks vehicle entry range, walking controls after exit, the garage and light switches, interaction distance, walking through the opening, closing from inside and collision against the closed door. See `Saved/Logs/GarageTest.log` for the results.
+Run `./Build.ps1 -Test` to build and run the standalone Unreal test without graphics. It checks vehicle entry range, running, Shift walking, crouching, jumping and landing after exit, the garage and light switches, interaction distance, walking through the opening, closing from inside and collision against the closed door. See `Saved/Logs/GarageTest.log` for the results.
 
 1. Confirm the player starts on the driveway facing the R34. Walk around it toward the garage. Check diagonal speed and collisions against the walls and closed door.
 2. Aim at the blue switch on the left jamb. Press **E** to open the door. Hold E to check that it only toggles once. Press again mid-travel to reverse it.

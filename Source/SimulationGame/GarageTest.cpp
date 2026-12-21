@@ -1,6 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Walker.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Skyline.h"
 #include "UseTarget.h"
 #include "Engine/Engine.h"
@@ -63,11 +65,13 @@ public:
             break;
         case -8:
             Key(EKeys::Tab,false);
+            Key(EKeys::LeftShift,true);
             Key(EKeys::W,true);
             NextTime = Now + 1.4;
             break;
         case -7:
             Key(EKeys::W,false);
+            Key(EKeys::LeftShift,false);
             break;
         case -6:
             for (TActorIterator<ASkyline> It(World); It; ++It)
@@ -175,6 +179,48 @@ public:
             Capture(TEXT("GarageDoor.png"));
             break;
         case 13:
+            Place(-840,-440);
+            PC->SetControlRotation(FRotator(0,90,0));
+            break;
+        case 14:
+            Key(EKeys::W,true);
+            NextTime = Now + 0.55;
+            break;
+        case 15:
+            Test.TestTrue(TEXT("Run by default"),Walker->GetVelocity().Size2D()>460);
+            Key(EKeys::RightShift,true);
+            NextTime = Now + 0.45;
+            break;
+        case 16:
+            Test.TestTrue(TEXT("Hold Shift to walk"),FMath::IsNearlyEqual(Walker->GetVelocity().Size2D(),145.,5.));
+            Key(EKeys::RightShift,false);
+            Key(EKeys::LeftControl,true);
+            NextTime = Now + 0.4;
+            break;
+        case 17:
+        {
+            auto* Eyes = Walker->FindComponentByClass<UCameraComponent>();
+            Test.TestTrue(TEXT("Crouch while moving"),Walker->bIsCrouched && Walker->GetVelocity().Size2D()<120);
+            Test.TestTrue(TEXT("Crouch lowers view"),Eyes && Eyes->GetComponentLocation().Z<120);
+            Test.TestTrue(TEXT("Crouched trace matches view"),Eyes && Eyes->GetComponentLocation().Equals(Walker->GetPawnViewLocation(),1));
+            Capture(TEXT("Crouch.png"));
+            Key(EKeys::W,false);
+            Key(EKeys::LeftControl,false);
+            NextTime = Now + 0.4;
+            break;
+        }
+        case 18:
+            Test.TestTrue(TEXT("Stand on release"),!Walker->bIsCrouched && Walker->GetPawnViewLocation().Z>150);
+            Key(EKeys::SpaceBar,true);
+            NextTime = Now + 0.3;
+            break;
+        case 19:
+            Test.TestTrue(TEXT("Jump above pavement"),Walker->GetCharacterMovement()->IsFalling() && Walker->GetActorLocation().Z>125);
+            Key(EKeys::SpaceBar,false);
+            NextTime = Now + 0.8;
+            break;
+        case 20:
+            Test.TestTrue(TEXT("Land after jumping"),Walker->GetCharacterMovement()->IsMovingOnGround());
             return true;
         }
         return false;

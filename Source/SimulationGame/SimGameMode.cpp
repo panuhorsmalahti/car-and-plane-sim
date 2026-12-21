@@ -199,8 +199,8 @@ void ASimHUD::DrawHUD()
     auto* Target = Walker->Focus();
     DrawRect(FLinearColor::Black, X-4, Y-4, 8, 8);
     DrawRect(Target ? FLinearColor::Yellow : FLinearColor::White, X-2, Y-2, 4, 4);
-    DrawRect(FLinearColor(0,0,0,0.75f), 16, 16, 436, 42);
-    DrawText(TEXT("WASD  Walk     Mouse  Look     E  Use     Tab  Board vehicle"), FLinearColor::White, 28, 28, nullptr, 1.15f);
+    DrawRect(FLinearColor(0,0,0,0.75f), 16, 16, 700, 42);
+    DrawText(TEXT("WASD  Run     Shift  Walk     Ctrl  Crouch     Space  Jump     Mouse  Look     E  Use     Tab  Board vehicle"), FLinearColor::White, 28, 28, nullptr, 1.15f);
     if (Target)
     {
         DrawRect(FLinearColor(0,0,0,0.8f), X-100, Y+20, 200, 36);
