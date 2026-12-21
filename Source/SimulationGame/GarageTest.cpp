@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Walker.h"
+#include "Helsinki.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Skyline.h"
@@ -44,9 +45,10 @@ public:
             auto* Hit = Walker->Focus();
             Test.TestEqual(TEXT("Focused action"), Hit ? Hit->Prompt() : FString(TEXT("None")), FString(Expected));
         };
+        // Coordinates below stay relative to the garage, now beside the airport.
         auto Place = [&](double X, double Y)
         {
-            Walker->SetActorLocation(FVector(X,Y,92));
+            Walker->SetActorLocation(FVector(Helsinki::HomeX+X,Helsinki::HomeY+Y,92));
             PC->SetControlRotation(FRotator::ZeroRotator);
         };
         auto Capture = [](const TCHAR* Name)
@@ -84,6 +86,14 @@ public:
             Capture(TEXT("EnterCar.png"));
             Parked = Walker->NearbyCar();
             if (!Test.TestNotNull(TEXT("Reach parked R34 on foot"),Parked.Get())) return true;
+            {
+                // The relocated garage sits about one kilometre from Hangar 01.
+                const double GarageToHangar = FVector::Dist2D(Parked->GetActorLocation(),
+                    FVector(1080,Helsinki::Stand-2660,0));
+                Test.AddInfo(FString::Printf(TEXT("Garage to Hangar 01 entrance: %.0f m"),GarageToHangar/100.));
+                Test.TestTrue(TEXT("Garage about 1 km from airport"),
+                    GarageToHangar>90000. && GarageToHangar<110000.);
+            }
             break;
         case -5:
             Key(EKeys::Tab,true);
@@ -98,7 +108,7 @@ public:
         case -3:
             Key(EKeys::W,false);
             Key(EKeys::S,true);
-            Test.TestTrue(TEXT("Driveway connects to course"),Parked->GetActorLocation().Y>8000);
+            Test.TestTrue(TEXT("Driveway connects to course"),Parked->GetActorLocation().Y>Helsinki::HomeY+8000);
             NextTime = Now + 4.0;
             break;
         case -2:
@@ -145,7 +155,7 @@ public:
         case 6:
             Capture(TEXT("GarageInside.png"));
             Key(EKeys::W, false);
-            Test.TestTrue(TEXT("Walk through open doorway"), Walker->GetActorLocation().X > 390);
+            Test.TestTrue(TEXT("Walk through open doorway"), Walker->GetActorLocation().X > Helsinki::HomeX+390);
             break;
         case 7:
             Place(450,-190);
@@ -169,7 +179,7 @@ public:
         {
             Key(EKeys::W, false);
             const double X = Walker->GetActorLocation().X;
-            Test.TestTrue(TEXT("Closed panel blocks walking"), X > 240 && X < 320);
+            Test.TestTrue(TEXT("Closed panel blocks walking"), X > Helsinki::HomeX+240 && X < Helsinki::HomeX+320);
             Place(-480,-330);
             PC->SetControlRotation(FRotator(0,20,0));
             NextTime = Now + 1.0;

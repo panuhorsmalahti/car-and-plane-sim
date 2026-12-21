@@ -153,13 +153,25 @@ void ASimGameMode::BuildHelsinki()
             Board(A+N*1110,Yaw,TEXT("HELSINKI / HELSINGFORS"));
         }
     }
-    Board({-1270,29100,0},-90,TEXT("HEL   LENTOASEMA"));
-    // A timber home on the garage lot, harbour blocks and a white cathedral skyline.
-    Part(Wall,{-1930,-920,305},{1360,1720,610});
-    Part(Brick,{-1930,-920,640},{1540,1870,90});
+    // A timber home on the relocated garage lot, harbour blocks and a white
+    // cathedral skyline. (The old waterfront skyline remains as the Helsinki backdrop.)
     for (double Z : {170.,445.}) for (double Y : {-1350.,-470.})
-        Part(Windows,{-1243,Y,Z},{22,390,166});
-    for (int I=0; I<12; ++I) Tree({-2520.+I*420,-2310,0},I%2==0);
+        Part(Windows,{HomeX-1243,HomeY+Y,Z},{22,390,166});
+    // The relocated home lot near the airport keeps the timber house and garden.
+    Part(Wall,{HomeX-1930,HomeY-920,305},{1360,1720,610});
+    Part(Brick,{HomeX-1930,HomeY-920,640},{1540,1870,90});
+    for (int I=0; I<12; ++I) Tree({HomeX-2520.+I*420,HomeY-2310,0},I%2==0);
+    for (int I=0; I<6; ++I)
+    {
+        Tree({HomeX-2300,HomeY+1500+I*960,0},I%2==0);
+        Tree({HomeX+1750,HomeY+1550+I*960,0},I%2==1);
+    }
+    for (int I=0; I<11; ++I)
+    {
+        Tree({HomeX-43900,HomeY+9800+I*1950,0},I%3==0);
+        Tree({HomeX+43900,HomeY+9800+I*1950,0},I%3==1);
+    }
+    Board({HomeX-1270,HomeY+29100,0},-90,TEXT("HEL   LENTOASEMA"));
     for (int I=0; I<300; ++I)
         Block({(I%20-10)*4800.,-9100.-(I/20)*4200,0},Random.RandRange(3,9)*320,I%4==0);
     Rect(Water,0,-169000,990000,190000,1);
@@ -182,6 +194,9 @@ void ASimGameMode::BuildHelsinki()
     {
         const double X=Random.FRandRange(-910000,910000), Y=Random.FRandRange(5000,970000);
         if (FMath::Abs(X)<80000 || (Y>550000 && Y<710000 && X>-90000 && X<390000)) continue;
+        // Keep the relocated home/course and its airport connector clear of random fields.
+        if (X>HomeX-47000 && X<HomeX+47000 && Y>HomeY-5000 && Y<HomeY+39000) continue;
+        if (X>HomeX-2000 && X<-15000 && Y>HomeY+31000 && Y<HomeY+38500) continue;
         Rect(I%4 ? Field : Meadow,X,Y,Random.FRandRange(8500,43000),Random.FRandRange(6500,28500),I%4 ? -1.5 : -0.5);
         if (I%7==0) Block({X,Y,0},Random.RandRange(3,10)*320,I%3==0);
     }
@@ -282,11 +297,50 @@ void ASimGameMode::BuildHelsinki()
     Part(Metal,{21500,Stand,5900},{45,45,1040});
     for (int I=0; I<2600; ++I)
     {
-        const double X=Random.FRandRange(-100000,385000);
+        const double X=Random.FRandRange(-140000,385000);
         const double Y=Runway+(I%2 ? Random.FRandRange(10900,56000) : -Random.FRandRange(40000,69000));
         if (Y<Runway && X<14000 && X>-60000) continue;
+        if (X>HomeX-47000 && X<HomeX+47000 && Y>HomeY-5000 && Y<HomeY+39000) continue;
+        if (X>HomeX-2000 && X<-15000 && Y>HomeY+31000 && Y<HomeY+38500) continue;
         Tree({X,Y,0},I%6==0);
     }
+
+    // Short access road (about 1 km from the garage) joining the relocated
+    // handling course to the airport parking approach and Hangar 01.
+    const FVector Connector[] = {
+        {HomeX-420,HomeY+31900,0},{HomeX-420,HomeY+33150,0},{HomeX-1600,HomeY+34350,0},
+        {HomeX+2500,HomeY+34550,0},{HomeX+20000,HomeY+34550,0},{HomeX+44000,HomeY+34550,0},
+        {HomeX+56000,HomeY+34300,0},{HomeX+60500,HomeY+33600,0},{HomeX+64000,HomeY+32650,0},
+        {HomeX+67500,HomeY+31300,0},{HomeX+70000,HomeY+30500,0},{HomeX+72500,HomeY+30000,0},
+        {HomeX+75000,HomeY+30000,0}
+    };
+    for (int I=1; I<UE_ARRAY_COUNT(Connector); ++I)
+    {
+        const FVector A=Connector[I-1], B=Connector[I], T=(B-A).GetSafeNormal(), N=T^FVector::UpVector;
+        const double Yaw=T.Rotation().Yaw;
+        Strip(Concrete,A-T*40,B+T*40,1520,0.6);
+        Strip(Asphalt,A-T*40,B+T*40,1260,1.3);
+        Strip(White,A,A+(B-A)*0.43,14,2);
+        for (double S : {-1.,1.})
+        {
+            Strip(White,A+S*N*528-T*22,B+S*N*528+T*22,16,2);
+            if (I>=3 && I<=9)
+            {
+                const double Mid=0.5;
+                Part(Rail,(A+B)*Mid+S*N*762+FVector(0,0,48),{(B-A).Size()+110,18,94},Yaw);
+                Part(Birch,(A+B)*Mid+S*N*762+FVector(0,0,77),{18,24,80});
+                if (I%2==1)
+                {
+                    FVector Pole=A+S*N*860+T*Random.FRandRange(0.,(B-A).Size());
+                    Part(Metal,Pole+FVector(0,0,425),{16,16,850});
+                    Part(Slate,Pole-S*N*87+FVector(0,0,850),{42,200,24},Yaw);
+                }
+            }
+        }
+    }
+    Board({HomeX+14000,HomeY+36150,0},180,TEXT("HEL   LENTOASEMA"));
+    Board({HomeX+50500,HomeY+36200,0},180,TEXT("P   HANGAR 01"));
+    Board({HomeX-3600,HomeY+30000,0},-90,TEXT("AIRPORT   >"));
     auto* Terrain = Ground.Attach(Root,FVector::ZeroVector,Surface);
     if (auto* Wet = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Pavement.M_Pavement")))
     {

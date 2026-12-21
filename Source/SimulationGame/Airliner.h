@@ -62,17 +62,52 @@ private:
     void ToggleCircuit();
     void ToggleSpeed();
     UPROPERTY()
-    TArray<TObjectPtr<USceneComponent>> Fans;
+    TObjectPtr<class UProceduralMeshComponent> BodyMesh;
     UPROPERTY()
-    TArray<TObjectPtr<USceneComponent>> Horizons;
+    TObjectPtr<class UCanvasRenderTarget2D> PfdImage;
+    UPROPERTY()
+    TObjectPtr<class UTexture2D> PfdBaseTexture;
+    UPROPERTY()
+    TObjectPtr<class UTexture2D> WhiteTexture;
+    UPROPERTY()
+    TArray<TObjectPtr<class UMaterialInstanceDynamic>> PfdMaterials;
+    UPROPERTY()
+    TObjectPtr<class UCanvasRenderTarget2D> StbyImage;
+    UPROPERTY()
+    TObjectPtr<class UTexture2D> StbyBaseTexture;
+    UPROPERTY()
+    TArray<TObjectPtr<class UMaterialInstanceDynamic>> StbyMaterials;
+    UFUNCTION()
+    void RenderPfd(class UCanvas* Canvas, int32 Width, int32 Height);
+    UFUNCTION()
+    void RenderStbyAdi(class UCanvas* Canvas, int32 Width, int32 Height);
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> Fans;
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> CentreNeedles;
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> Yokes;
     UPROPERTY()
+    TObjectPtr<USceneComponent> YokeClip;
+    UPROPERTY()
     TArray<TObjectPtr<class UTextRenderComponent>> InstrumentsText;
+    UPROPERTY()
+    TArray<TObjectPtr<class UTextRenderComponent>> PfdSpeed;
+    UPROPERTY()
+    TArray<TObjectPtr<class UTextRenderComponent>> PfdAlt;
+    UPROPERTY()
+    TArray<TObjectPtr<class UTextRenderComponent>> PfdVs;
+    UPROPERTY()
+    TArray<TObjectPtr<class UTextRenderComponent>> PfdHdg;
+    UPROPERTY()
+    TArray<TObjectPtr<class UTextRenderComponent>> NdTrk;
+    UPROPERTY()
+    TArray<TObjectPtr<class UTextRenderComponent>> EicasN1;
+    UPROPERTY()
+    TArray<TObjectPtr<class UTextRenderComponent>> AuxN2;
+    UPROPERTY()
+    TArray<TObjectPtr<class UTextRenderComponent>> McpDisplays;
     double NextDisplay = 0;
-    int32 LastSpeed = -1, LastFeet = -1;
     void UpdateDeck(double Seconds);
     void BuildJet();
     void RestartJet();

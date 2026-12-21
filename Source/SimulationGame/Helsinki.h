@@ -10,6 +10,10 @@ namespace Helsinki
     constexpr double Parking = Bend+10000;
     constexpr double Crosswalk = -3000;
     constexpr double West = -34000;
+    // The garage, car and default spawn sit about 1 km south-west of Hangar 01.
+    // The old course layout is translated by this offset next to the airport.
+    constexpr double HomeX = -95000.0;
+    constexpr double HomeY = 590000.0;
     inline double RoadX(double Y)
     {
         const double T = FMath::Clamp((Y-RoadStart)/(Bend-RoadStart),0.,1.);

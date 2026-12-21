@@ -66,20 +66,26 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 
     const FLinearColor Timber(0.42f, 0.12f, 0.07f);
     const FLinearColor Trim(0.85f, 0.85f, 0.78f);
-    Box({0,0,-12}, {6000,6000,20}, {0.14f,0.33f,0.09f});
-    Box({0,0,-5}, {2000,1100,10}, {0.32f,0.32f,0.32f});
-    Box({900,0,150}, {20,1100,300}, Timber);
+    // Home, garage, driveway and handling course now sit beside Helsinki-Vantaa.
+    const double HX = Helsinki::HomeX, HY = Helsinki::HomeY;
+    auto HB = [&](FVector Center, FVector Size, FLinearColor Color)
+    {
+        return Box(Center + FVector(HX, HY, 0), Size, Color);
+    };
+    HB({0,0,-12}, {6000,6000,20}, {0.14f,0.33f,0.09f});
+    HB({0,0,-5}, {2000,1100,10}, {0.32f,0.32f,0.32f});
+    HB({900,0,150}, {20,1100,300}, Timber);
     for (int Sign : {-1, 1})
     {
-        Box({Sign*2990.,0,55}, {20,6000,114}, Trim);
-        Box({600,Sign*540.,150}, {600,20,300}, Timber);
-        Box({300,Sign*350.,150}, {20,380,300}, Timber);
+        HB({Sign*2990.,0,55}, {20,6000,114}, Trim);
+        HB({600,Sign*540.,150}, {600,20,300}, Timber);
+        HB({300,Sign*350.,150}, {20,380,300}, Timber);
         // Keep the panel pocket inaccessible from inside.
-        Box({350,Sign*350.,150}, {20,380,300}, Timber);
+        HB({350,Sign*350.,150}, {20,380,300}, Timber);
     }
-    Box({300,0,270}, {20,320,60}, Trim);
-    Box({600,0,310}, {690,1180,20}, Trim);
-    auto* Door = Box({325,0,120}, {12,320,240}, {0.12f,0.21f,0.31f});
+    HB({300,0,270}, {20,320,60}, Trim);
+    HB({600,0,310}, {690,1180,20}, Trim);
+    auto* Door = HB({325,0,120}, {12,320,240}, {0.12f,0.21f,0.31f});
 
     auto* Sun = World->SpawnActor<ADirectionalLight>(FVector(0,0,900), FRotator(-45,25,0));
     Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
@@ -111,12 +117,12 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     }
     Haze->SetFogInscatteringColor(FLinearColor(.44f,.53f,.62f));
 
-    auto* Fill = World->SpawnActor<APointLight>(FVector(550,0,220), FRotator::ZeroRotator);
+    auto* Fill = World->SpawnActor<APointLight>(FVector(HX+550,HY+0,220), FRotator::ZeroRotator);
     Fill->GetLightComponent()->SetMobility(EComponentMobility::Movable);
     auto* Bounce = CastChecked<UPointLightComponent>(Fill->GetLightComponent());
     Bounce->SetIntensityUnits(ELightUnits::Candelas);
     Bounce->SetIntensity(3.f);
-    auto* Fixture = World->SpawnActor<APointLight>(FVector(600,0,260), FRotator::ZeroRotator);
+    auto* Fixture = World->SpawnActor<APointLight>(FVector(HX+600,HY+0,260), FRotator::ZeroRotator);
     auto* Lamp = CastChecked<UPointLightComponent>(Fixture->GetLightComponent());
     Lamp->SetMobility(EComponentMobility::Movable);
     Lamp->SetIntensityUnits(ELightUnits::Candelas);
@@ -126,7 +132,7 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     // Through-wall switches are reachable from either side of the entrance.
     auto Switch = [&](double Y, AActor* Panel, UPointLightComponent* Bulb, FVector Color)
     {
-        auto* Button = World->SpawnActor<AUseTarget>(FVector(325,Y,160), FRotator::ZeroRotator);
+        auto* Button = World->SpawnActor<AUseTarget>(FVector(HX+325,HY+Y,160), FRotator::ZeroRotator);
         Button->SetActorScale3D({0.86,0.32,0.44});
         Button->Configure(Panel, Bulb);
         auto* Mesh = CastChecked<UStaticMeshComponent>(Button->GetRootComponent());
@@ -137,18 +143,18 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     Switch(-240, nullptr, Lamp, {1,0.65,0.1});
     // Connect the driveway to the oval with a 10 m wide access road.
     const FLinearColor Asphalt(0.055f,0.062f,0.073f);
-    Box({0,-2990,55},{6000,20,114},Trim);
-    Box({-1960,2990,55},{2080,20,114},Trim);
-    Box({1540,2990,55},{2920,20,114},Trim);
-    auto* Approach = Box({-420,4275,-10},{1000,7450,20},Asphalt);
-    auto* Course = Box({0,20000,-10},{80000,24000,20},Asphalt);
+    HB({0,-2990,55},{6000,20,114},Trim);
+    HB({-1960,2990,55},{2080,20,114},Trim);
+    HB({1540,2990,55},{2920,20,114},Trim);
+    auto* Approach = HB({-420,4275,-10},{1000,7450,20},Asphalt);
+    auto* Course = HB({0,20000,-10},{80000,24000,20},Asphalt);
     MarkCourse();
     for (double Sign : {-1.,1.})
     {
-        Box({-420+Sign*510,5500,45},{20,5000,90},Trim);
-        Box({Sign*40000,20000,45},{60,24000,90},Trim);
+        HB({-420+Sign*510,5500,45},{20,5000,90},Trim);
+        HB({Sign*40000,20000,45},{60,24000,90},Trim);
     }
-    for (double Sign : {-1.,1.}) Box({Sign*21000,32000,45},{38000,60,90},Trim);
+    for (double Sign : {-1.,1.}) HB({Sign*21000,32000,45},{38000,60,90},Trim);
     // Giant scaled cube LODs can cover paint. Keep collision separate from the tiled visual ground.
     Box({0,516000,-25},{2000000,968000,50},{0.095f,0.205f,0.055f})->SetActorHiddenInGame(true);
     BuildHelsinki();
@@ -160,29 +166,29 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     Box({0,0,-115},{4000000,4000000,200},{0.095f,0.205f,0.055f})->SetActorHiddenInGame(true);
     if (UGameplayStatics::HasOption(Options,TEXT("Fly")))
     {
-        World->SpawnActor<ASkyline>(FVector(-420,140,75),FRotator(0,90,0));
+        World->SpawnActor<ASkyline>(FVector(HX-420,HY+140,75),FRotator(0,90,0));
         DefaultPawnClass = AAirliner::StaticClass();
         DrivewayStart = World->SpawnActor<APlayerStart>(AAirliner::Start,FRotator::ZeroRotator);
         return;
     }
     World->SpawnActor<AAirliner>(FVector(0,Helsinki::Stand,330),FRotator::ZeroRotator);
-    Box({-20460,8000,45},{39080,60,90},Trim);
-    Box({20040,8000,45},{39920,60,90},Trim);
+    HB({-20460,8000,45},{39080,60,90},Trim);
+    HB({20040,8000,45},{39920,60,90},Trim);
     if (UGameplayStatics::HasOption(Options,TEXT("Drive")))
     {
         DefaultPawnClass = ASkyline::StaticClass();
-        DrivewayStart = World->SpawnActor<APlayerStart>(FVector(-32000,14000,100), FRotator::ZeroRotator);
+        DrivewayStart = World->SpawnActor<APlayerStart>(FVector(HX-32000,HY+14000,100), FRotator::ZeroRotator);
     }
     else
     {
         const bool AtCrossing = UGameplayStatics::HasOption(Options,TEXT("Traffic"));
         const bool AtAirport = AtCrossing || UGameplayStatics::HasOption(Options,TEXT("Airport"));
-        World->SpawnActor<ASkyline>(AtAirport ? FVector(180,Helsinki::Parking-825,75) : FVector(-420,140,75),FRotator(0,90,0));
+        World->SpawnActor<ASkyline>(AtAirport ? FVector(180,Helsinki::Parking-825,75) : FVector(HX-420,HY+140,75),FRotator(0,90,0));
         if (AtCrossing)
             DrivewayStart = World->SpawnActor<APlayerStart>(FVector(-4050,Helsinki::Parking-760,100),FRotator(0,39,0));
         else if (AtAirport)
             DrivewayStart = World->SpawnActor<APlayerStart>(FVector(1080,Helsinki::Stand-2660,100),FRotator(0,90,0));
-        else DrivewayStart = World->SpawnActor<APlayerStart>(FVector(-730,-85,100), FRotator(0,36,0));
+        else DrivewayStart = World->SpawnActor<APlayerStart>(FVector(HX-730,HY-85,100), FRotator(0,36,0));
     }
 }
 
@@ -226,7 +232,7 @@ void ASimHUD::DrawHUD()
     if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>())
     {
         DrawWeather(Game->Weather);
-        if (Game->Traffic && PlayerOwner->GetPawn() && PlayerOwner->GetPawn()->GetActorLocation().Y>Helsinki::Bend-10000)
+        if (Game->Traffic && PlayerOwner->GetPawn() && PlayerOwner->GetPawn()->GetActorLocation().Y>Helsinki::HomeY+29000)
         {
             DrawRect(FLinearColor(0,.06f,.12f,.85f),Canvas->SizeX-363,74,343,28);
             DrawText(Game->Traffic->ArrivalStatus(),FLinearColor::White,Canvas->SizeX-352,81);
@@ -248,13 +254,12 @@ void ASimHUD::DrawHUD()
         DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,640,40);
         DrawText(FString(TEXT("W/S  Drive / Brake    A/D  Steer    Q/E  Shift    Space  Handbrake    C  View    R  Reset    ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
         const FVector P = Car->GetActorLocation();
-        const bool Returning = P.Y>Helsinki::Bend ? Car->GetActorForwardVector().X<-0.5 : Car->GetActorForwardVector().Y<-0.5;
-        FString Route = Returning ? TEXT("HELSINKI     /     Follow the road back to the oval and garage") :
-            P.Y<32000 ? TEXT("EFHK    /    Cross the oval toward the airport signs") :
-            P.Y>Helsinki::Bend && P.X>-4500 ? TEXT("HANGAR 01    /    Park in the white bays. Walk to the blue switch.") :
-            P.Y>Helsinki::Bend-15000 ? TEXT("EFHK    /    Slow for the right bend to Hangar 01") :
-            FString::Printf(TEXT("%s    /    HELSINKI-VANTAA    %.1f km"),P.Y<310000 ? TEXT("HELSINKI") : TEXT("VANTAA"),
-                (Helsinki::Bend-P.Y+41000)/100000.);
+        // The garage is about 1 km south-west of Hangar 01; join the airport
+        // parking approach from the relocated handling course via the access road.
+        const double ToAirport = FVector::Dist2D(FVector(P.X,P.Y,0),FVector(1080,Helsinki::Stand-2660,0))/100000.;
+        const bool AtAirport = P.Y>Helsinki::HomeY+29200 && P.X>-26500;
+        FString Route = AtAirport ? TEXT("EFHK    /    HANGAR 01    /    Park in the white bays. Walk to the blue switch.") :
+            FString::Printf(TEXT("HOME  >  EFHK    /    Follow the oval and access road to Hangar 01    %.1f km"),ToAirport);
         DrawRect(FLinearColor(0,0.06f,0.12f,0.9f),20,66,465,32);
         DrawText(Route,FLinearColor::White,30,74);
         const float X0 = Canvas->SizeX - 332;

@@ -1,4 +1,5 @@
 #include "SimGameMode.h"
+#include "Helsinki.h"
 #include "VehicleMesh.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -27,6 +28,8 @@ void ASimGameMode::MarkCourse()
     auto* Orange = Batch({1,0.27f,0.012f});
     auto Part = [](UInstancedStaticMeshComponent* Group, FVector Position, FVector Size, double Yaw=0.)
     {
+        // The whole oval, lane and braking-board layout follows the relocated home.
+        Position += FVector(Helsinki::HomeX, Helsinki::HomeY, 0);
         Group->AddInstance(FTransform(FRotator(0,Yaw,0), Position, Size/100.));
     };
     Part(Green,{0,20000,0},{58400,7400,1});

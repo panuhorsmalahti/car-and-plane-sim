@@ -73,7 +73,7 @@ void AHelsinkiTraffic::BuildPeople(UMaterialInterface* Surface)
     for (int I=0; I<3; ++I)
     {
         Add({-2110,Parking+820+I*165.,89},{2700,Parking+820+I*165.,89},700+1370*I);
-        Add({-2350,1000+I*325.,87},{-990,1000+I*325.,87},200+I*390);
+        Add({HomeX-2350,HomeY+1000+I*325.,87},{HomeX-990,HomeY+1000+I*325.,87},200+I*390);
     }
 }
 

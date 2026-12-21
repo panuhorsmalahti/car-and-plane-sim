@@ -4,7 +4,7 @@ Double-click **SimulationGame.exe** in this folder to play. Walk toward either f
 
 This local launcher opens a 1280 × 720 game window using the installed Unreal Engine. Keep it alongside the project and its Binaries folder. Run `./Build.ps1` after cloning, moving the engine or changing C++ code. The executable and local engine path are generated and excluded from Git.
 
-The game mode builds the garage and test area at runtime in the engine's Entry map. Press Play in the editor to see it. See the [master plan](master-plan.md) for the visual targets and remaining map work.
+The game mode builds the garage, handling oval and airport at runtime in the engine's Entry map. The house, garage, parked Skyline and default starting point now sit about **1 km south-west of Helsinki-Vantaa Airport (HEL / EFHK)**, joined to Hangar 01 by a short access road. Press Play in the editor to see it. See the [master plan](master-plan.md) for the visual targets and remaining map work.
 
 ## Summer weather
 
@@ -85,13 +85,13 @@ Run `./Build.ps1 -TestDrive` for the headless driving test or `.\SimulationGame.
 
 ## Summer Helsinki to Helsinki-Vantaa
 
-The compressed route is approximately **6.6 km** from the garage to Hangar 01. The skyline, waterfront, lakes, roads and HEL / EFHK layout are stylized placeholders for a later geographic pass.
+The home, garage and handling oval were moved beside the airport, so the drive from the garage to Hangar 01 is now approximately **1 km**. The skyline, waterfront, lakes, background ring road and HEL / EFHK layout are stylized placeholders for a later geographic pass.
 
-1. From the driveway, drive straight across the oval through the opposite opening. Follow the marked road past the apartment blocks and birch trees. The HUD gives the approximate remaining distance.
-2. Slow down before the right bend into the airport. Park in a white bay opposite the blue Hangar 01 sign and press **Tab** to get out. Walk across the zebra crossing.
+1. From the driveway, drive straight across the oval and through the opposite opening. Turn right at the **AIRPORT >** sign and follow the short access road east past the birch and lamp posts, then curve right onto the airport parking approach. The HUD gives the approximate remaining distance to the hangar.
+2. Park in a white bay opposite the blue Hangar 01 sign and press **Tab** to get out. Walk across the zebra crossing.
 3. Aim at the blue switch beside the entrance and press **E**. Walk through to the forward left door of the United 737 and press **Tab**. Use `.\SimulationGame.exe --airport` for a shortcut directly to the switch with the Skyline parked in a bay.
 4. Press **T** at the stand for an optional guided circuit. The aircraft taxis out, takes off, flies a left circuit, lands, brakes and follows the return taxiway to the hangar. Allow about 15 minutes or press **X** for 8× flight simulation speed. Press **T** again to take over manually. Guidance can start only while parked at the starting position.
-5. After the aircraft stops, press **Tab** to return to the same walker. Walk back to the parked Skyline and follow the road back to Helsinki. The open ends of the hangar let aircraft pass through. The personnel entrance switch works from both sides.
+5. After the aircraft stops, press **Tab** to return to the same walker. Walk back to the parked Skyline and follow the access road back to the garage. The open ends of the hangar let aircraft pass through. The personnel entrance switch works from both sides.
 
 Run `./Build.ps1 -TestWorld` for a headless check or `.\SimulationGame.exe --test-world` for the rendered version. The test samples road clearance and ground support, operates the hangar door, boards the plane, runs a full accelerated circuit and verifies the walker, car and stand on return. It uses test placements between walking checkpoints. Logs are in `Saved/Logs/WorldTest.log` and `Saved/Logs/LauncherTest.log` respectively.
 
@@ -99,8 +99,8 @@ Run `./Build.ps1 -TestWorld` for a headless check or `.\SimulationGame.exe --tes
 
 Launch `.\SimulationGame.exe --traffic` to start on foot beside the marked crossing west of Hangar 01. The Skyline is parked in the white bays to the east. Look toward the runway beyond the hangar to see passing aircraft. The small HEL panel below the weather readout shows the current arrival phase and height above ground. Traffic runs in the same world when you start at home, drive, walk or fly.
 
-- **Road traffic** follows the two right-hand lanes from the north edge of the handling course to the airport. The 36 cars and vans slow for turnarounds, the hangar approach and wet pavement. They follow one another, brake for the walker and Skyline, and yield at the marked passenger crossing. Keep right when entering the airport road and slow down near the zebra stripes.
-- **Pedestrians** walk near the Helsinki house and outside the hangar. Passengers check approaching traffic before crossing. They carry umbrellas and walk faster during showers.
+- **Road traffic** follows the separate background ring road (two right-hand lanes from the southern fields to the airport parking approach, where it meets the new home access road). The 36 cars and vans slow for turnarounds, the hangar approach and wet pavement. They follow one another, brake for the walker and Skyline, and yield at the marked passenger crossing. Keep right when joining the parking approach and slow down near the zebra stripes.
+- **Pedestrians** walk near the relocated home beside the airport and outside the hangar. Passengers check approaching traffic before crossing. They carry umbrellas and walk faster during showers.
 - **Air traffic** uses two non-boardable United 737s on right-hand circuits opposite the guided player's left-hand circuit. They make touch-and-go passes when clear. Occupying the runway with the player, car or jet, piloting the playable 737, or heavy fog triggers a go-around on approach. Once committed, the aircraft continues climbing even if the runway clears. Wind changes ground speed.
 
 These are simplified background agents. Drivers stay on the route and cannot overtake or reroute around a blockage. Pedestrians use fixed paths. The aircraft use scripted flight paths with runway checks, without JSBSim, air traffic control or airborne collision avoidance. Only the original blue Skyline and hangar 737 can be entered.
@@ -133,7 +133,7 @@ For a return in the prototype, line up with the long white markings, extend the 
 
 ### Flight model and checks
 
-JSBSim runs at 120 Hz and handles propulsion, aerodynamics, fuel and wheel contact. Unreal displays the local north/east motion over a flat test field. Synthesized turbofan and wind audio follow the simulated fan speeds and airspeed. The 3.4 km runway, circuit headings and guidance are local to the game world. The aircraft has simplified collision for boarding. Terrain following, obstacle impacts, detailed cockpit systems and a geographically accurate airport remain open.
+JSBSim runs at 120 Hz and handles propulsion, aerodynamics, fuel and wheel contact. Unreal displays the local north/east motion over a flat test field. Synthesized turbofan and wind audio follow the simulated fan speeds and airspeed. The 3.4 km runway, circuit headings and guidance are local to the game world. The aircraft has simplified collision for boarding. Terrain following, obstacle impacts, programmable FMC/navigation logic, physically simulated cockpit switches and a geographically accurate airport remain open.
 
 The local build adapts the [generic JSBSim 737](https://github.com/JSBSim-Team/jsbsim/blob/v1.3.3/aircraft/737/737.xml) by Dave Culp and Aeromatic. The exterior uses [Boeing's 737-800 dimensions](https://www.boeing.com/Commercial/737ng). Mass, inertia, gear and engine tuning are estimates. Aerodynamic tables remain generic. This is an entertainment prototype, unsuitable for flight training. The upstream beta XML carries a GPL notice and a separate note against sale. Keep the generated data local and resolve permissions or replace it before distribution.
 
@@ -143,20 +143,32 @@ Run `./Build.ps1 -TestFlight` for the native takeoff, touchdown, braking and ful
 
 Press **C** twice from the Skyline chase camera to sit on the right. The steering wheel, speedometer, tachometer and wheel assemblies follow Chaos Vehicles. The central rear-view mirror updates while driving in the cabin.
 
-Press **C** once from the 737 chase camera for the left seat. The yokes, attitude indicators, fans and landing gear follow the flight simulation. The upper panel shows airspeed, heading, altitude and vertical speed. The centre panel shows both engines’ N1, flap and gear positions, and fuel remaining. Navigation graphics, the car’s secondary gauges, switches and door mirror surfaces are decorative.
+Press **C** once from the 737 chase camera for the left seat. The flight deck was rebuilt towards the **United Boeing 737-824 N35204** flight deck photographed on 28 November 2024 ([JetPhotos 11631903](https://www.jetphotos.com/photo/11631903)):
 
-The game loads the committed meshes and Unreal materials from `Content/Vehicles`. The two Blender scripts generate the geometry in centimetres, with independent layers for moving parts. To regenerate from PowerShell with Blender 5.2 installed:
+- Six display units: captain and first officer PFD/ND pairs, the upper EICAS and the lower centre engine/system display. Both PFDs and the standby attitude indicator are drawn live to render targets, so their horizon, pitch and bank follow JSBSim; speed, altitude, vertical speed, heading and engine readouts update in place.
+- Mode control panel on the glare shield with live LED windows, the left/right `A/C 0204` placards, warning annunciators, painted legends and 3D knobs and switches.
+- Overhead panel with switch rows, a detailed centre pedestal with CDUs, thrust levers, speed brake and flap handles and stabiliser trim wheels, control yokes with the captain's clipped checklist, landing-gear lever, standby instruments, chronometer, window frames, pillars, tinted visors, sun visors and side consoles.
+- The exterior now carries `N35204`; window and cockpit materials use PBR trim, printed decals, emissive screen textures and glass.
+
+The flight deck is still an approximation rather than a photorealistic, certification-accurate replica. PFD roll/pitch and live numbers work, while the ND map and EICAS lower pages use fixed artwork, the thrust/gear/handle geometry is not yet animated, cockpit switches remain decorative and exterior livery/shape detail, reflections and lighting still need further passes. The car's secondary gauges and door mirror surfaces remain decorative too.
+
+The game loads the committed meshes, textures and Unreal materials from `Content/Vehicles`. The Blender scripts generate geometry in centimetres, with independent layers for moving parts. Generated source textures live in `Tools/Art/Textures`. To regenerate from PowerShell with Blender 5.2 and Pillow installed:
 
 ```powershell
 $Blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
+python -m pip install pillow
+python Tools/Art/cockpit_textures.py
+& "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" `
+  "$PWD\SimulationGame.uproject" -run=pythonscript -script="$PWD\Tools\Art\cockpit_assets.py" `
+  -unattended -nullrhi -nosplash -nopause -NoP4
 & $Blender --background --factory-startup --python-exit-code 1 --python Tools/Art/skyline.py
 & $Blender --background --factory-startup --python-exit-code 1 --python Tools/Art/airliner.py
 python Tools/Art/check.py
 ```
 
-This creates editable inspection scenes in `Intermediate/Skyline.blend` and `Intermediate/Airliner.blend`. The scripts are the source of truth. Moving layers in these scenes use pivot-local coordinates. Unreal places them on the vehicle. The compact mesh files store indexed triangles, normals, layer names and material parameters. The material graphs are generated by `materials.py`, `trim.py` and `mirror.py` in `Tools/Art` using Unreal's Python plugin.
+This creates editable inspection scenes in `Intermediate/Skyline.blend` and `Intermediate/Airliner.blend`. The scripts and layout constants (`Tools/Art/cockpit_layout.py`) are the source of truth. Moving layers use pivot-local coordinates. Unreal places them on the vehicle. The version 2 `.vmesh` files store indexed triangles, normals, UVs, layer/finish names and material parameters. The material graphs are generated by `materials.py`, `trim.py`, `mirror.py` and `cockpit_assets.py` in `Tools/Art` using Unreal's Python plugin; display/decal surfaces resolve to `M_Screen` and `M_Decal` plus textures under `Content/Vehicles/Textures`.
 
-Run rendered vehicle tests one at a time to limit GPU memory use. The shapes and cockpit layouts are approximations. The cabin panels, rubber and upholstery use local procedural grain. Paint microstructure, weathering and accurate exterior reflections still need work.
+Run rendered vehicle tests one at a time to limit GPU memory use. The car and exterior airframe shapes remain approximations. Cabin panels, rubber and upholstery use local procedural grain. Paint microstructure, weathering, external airframe panel shapes and accurate exterior reflections still need work.
 
 ## Windows build
 

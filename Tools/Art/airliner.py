@@ -21,7 +21,9 @@ for start,end in [(0,10),(10,12),(12,15),(15,len(stations)-1)]:
     while first<112:
         def finish(j):
             h=sin((j+.5)*tau/112)
-            if (start==10 and .43<h<.83) or (start==12 and h>.43): return 'glass'
+            # Generous greenhouse cutout; the modelled flight-deck shell and window
+            # frames define the actual glazed openings from inside the cockpit.
+            if (start==10 and .22<h<.84) or (start==12 and h>.22): return 'glass_air'
             return 'alloy' if h<-.43 else 'ocean' if h<-.38 else 'jet'
         m=finish(first)
         last=first+1
@@ -63,7 +65,7 @@ for s in (-1,1):
     # Large titles conform to the upper curve of the hull.
     for j,ch in enumerate('UNITED'):
         label('ocean',(800+s*(j-2.5)*91,s*169,176),ch,111,s*X,Z*.88-Y*s*.47)
-    label('navy',(-1030,s*188,65),'N738UA',23,s*X)
+    label('navy',(-1030,s*188,65),'N35204',23,s*X)
     for j in range(5):
         box('red' if j%2==0 else 'jet',(-865,s*188.2,57+3*j),(32,1,3))
     box('navy',(-865+s*9,s*188.85,66),(14,1,9))
@@ -145,100 +147,10 @@ for p,r in [(V((1340,0,-280)),42),(V((-240,-287,-275)),55),(V((-240,287,-275)),5
             disc('black',q+V((r*.45*cos(j*pi/4),s*19,r*.45*sin(j*pi/4))),Y,2,1,8)
 part('Body')
 
-# Deck, glare shield, primary displays, navigation displays and controls.
-box('grey',(1460,0,199),(184,226,14),5)
-box('leather',(1550,0,189),(25,178,11),3)
-line('grey',[(1550,0,189),(1596,0,130)],3.5)
-box('panel',(1516,0,81),(54,226,79),7)
-box('leather',(1514,0,126),(70,226,10),4)
-box('grey',(1484,0,124),(9,185,10),1.2)
-box('grey',(1421,0,53),(142,39,58),4)
-box('black',(1410,0,152),(7,5,116),1.7)
-for s in (-1,1):
-    box('leather',(1357,55*s,92),(21,54,94),8)
-    box('suede',(1392,55*s,57),(61,56,19),6)
-    box('suede',(1353,55*s,143),(19,39,23),7)
-    line('grey',[(1436,152*s,98),(1500,126*s,124),(1543,92*s,177),(1557,76*s,192)],4)
-    line('leather',[(1436,152*s,95),(1500,126*s,119),(1553,81*s,116),(1600,0,111)],4)
-    line('black',[(1543,92*s,177),(1557,76*s,192),(1557,0,193)],4)
-    # Radio stack and mode controls.
-    for j in range(6):
-        y=(j*13+12)*s
-        disc('black',(1478,y,124),X,2.7,4.2,20)
-        disc('ivory',(1475,y,124),X,1.96,2.7,20)
-        box('black',(1473.6,y,125),(.35,.34,1.4))
-        label('white',(1479,y,128),['IAS','HDG','ALT','V/S','VOR','BARO'][j],1.45)
-    for j in range(2):
-        y=s*(38+28*j)
-        box('black',(1485,y,101),(12,27.8,29.3),1.7)
-        box('screen',(1478.8,y,101),(1,25.9,25.8),.4)
-        for k in (-1,1):
-            for l in (-1,1):
-                disc('alloy',(1478.3,y+12.7*k,101+13.5*l),X,.41,.38,8)
-        if j==1:
-            # Printed attitude index and fixed aircraft symbol over the moving horizon.
-            for k in (-1,1):
-                box('amber',(1476,y+k*4,101),(.24,4,.34))
-                box('amber',(1476,y+k*2.15,100.48),(.24,.34,1.2))
-            box('amber',(1476,y,101),(.24,.5,.5))
-            label('green',(1477,y,112),'SPD    FD    ALT',1.45)
-            for k in (-1,1):
-                box('grey',(1477,y+k*10.15,101),(.46,4.5,18.3))
-                for tick in range(-4,5):
-                    box('white',(1476.6,y+k*8.46,101+tick*2),(.15,.83,.12))
-                box('black',(1476.45,y+k*10.2,101),(.16,5.25,2.7))
-            label('cyan',(1477,y,90),'KT          FT',1.32)
-        else:
-            for r in (3.4,6.8,10.2):
-                ring('grey',(1477.8,y,99),X,r,.089)
-            for k in range(36):
-                a=k*tau/36
-                box('white',(1477.6,y+10.2*sin(a),99+10.2*cos(a)),(.14,.11,.73),0,(-a,0,0))
-            line('green',[(1477,y-5,94),(1477,y-1,98),(1477,y+1,104),(1477,y+6,107)],.12)
-            line('pink',[(1476.8,y,93),(1476.8,y,108)],.14)
-            label('cyan',(1477.6,y,112),'EFHK     MAP',1.55)
-            label('white',(1477,y,98),'A',2.4)
-    # Side panels and annunciator caps.
-    for col in range(3):
-        for row in range(4):
-            y=(85+col*6)*s
-            z=94+row*6
-            box('black',(1488,y,z),(4,5.4,5.4),.84)
-            box('green' if col==1 else 'grey',(1485.91,y,z),(1,4,2.1),.34)
-    for k in range(3):
-        box('black',(1476,s*(12+6*k),115),(6,5.3,4),.65)
-        box('amber' if k==1 else 'grey',(1472.95,s*(12+6*k),115),(.54,4.4,3),.2)
-    line('leather',[(1452,s*61,37),(1456,s*61,100)],3)
-    line('alloy',[(1416,6*s,82),(1412,6*s,103)],1.8)
-    disc('ivory',(1412,s*6,103),Y,3.8,9)
-    for j in range(5):
-        box('black',(1388+j*4,12*s,82),(2.6,5,.9))
-box('black',(1485,0,101),(12,33,30),1.6)
-box('screen',(1478,0,101),(3,30,27),.8)
-for y in (-7,7):
-    for z in (96,107):
-        ring('white',(1476,y,z),X,4,.14)
-        for i in range(11):
-            angle=(-125+25*i)*pi/180
-            box('white',(1475.8,y+3.45*sin(angle),z+3.45*cos(angle)),(.12,.12,.59),0,(-angle,0,0))
-        label('green',(1475,y,z-1.6),'N1' if z>100 else ('FLAP' if y<0 else 'GEAR'),1.4)
-label('white',(1475,-5,90),'FUEL   KG',1.5)
-for y,title in zip((-50,-28,-6,16),('IAS','HDG','ALT','V/S')):
-    box('screen',(1477,y,135),(5,18,5),.7)
-    label('white',(1473.8,y,139),title,1.7)
+# Detailed 737-800 NG flight deck modelled from the N35204 reference photo.
+from cockpit import build_cockpit
+build_cockpit()
 part('Needle')
-line('green',[(0,0,0),(0,0,3.3)],.15)
+line('green',[(0,0,0),(0,0,3.1)],.15)
 disc('white',(0,0,0),X,.25,.25,12)
-part('Horizon')
-box('horizon',(0,0,4.35),(.18,15.2,8.7))
-box('earth',(0,0,-4.35),(.18,15.2,8.7))
-for i in range(-4,5):
-    box('white',(-.25,0,i*1.72),(.14,14 if i==0 else 4.6 if i%2==0 else 2.4,.15))
-part('Yoke')
-line('leather',[(0,-14,5),(0,-14,-4),(0,-11,-7),(0,11,-7),(0,14,-4),(0,14,5)],1.55,14)
-box('carbon',(0,0,-4),(6,11,10),1.8)
-for k in (-1,1):
-    box('leather',(0,k*14,4),(5.4,4.9,6.2),1.6)
-    box('red',(-2.2,k*14,5),(2,2,2),.7)
-label('silver',(-3.1,0,-3),'738',2.9)
 export('Airliner')

@@ -32,10 +32,11 @@ def part(name):
     global group
     group = name
 
-def add(mat, vertices, faces, smooth=False, out=None):
-    points, polys, flags = meshes.setdefault((group,mat),([],[],[]))
+def add(mat, vertices, faces, smooth=False, out=None, uvs=None):
+    points, polys, flags, coords = meshes.setdefault((group,mat),([],[],[],[]))
     base = len(points)
     points.extend(map(V,vertices))
+    coords.extend(uvs if uvs is not None else [(0.,0.)]*len(vertices))
     for f in faces:
         if out is not None:
             a,b,c = (points[base+i] for i in f[:3])
@@ -46,6 +47,35 @@ def add(mat, vertices, faces, smooth=False, out=None):
 
 def panel(m,a,b,c,d,out):
     add(m,[a,b,c,d],[(0,1,2,3)],out=out)
+
+def texquad(m,tl,tr,br,bl,out=None,uv=(0.,0.,1.,1.)):
+    """Textured quad in image order: top-left, top-right, bottom-right, bottom-left."""
+    u0,v0,u1,v1=uv
+    add(m,[tl,tr,br,bl],[(0,1,2,3)],out=out,uvs=[(u0,v0),(u1,v0),(u1,v1),(u0,v1)])
+
+def texplane(m,center,right,up,width,height,out=None,uv=(0.,0.,1.,1.)):
+    """Textured rectangle centred at center with image-right and image-up axes."""
+    c,r,u=map(V,(center,right,up))
+    r=r.normalized(); u=u.normalized()
+    if out is None: out=-r.cross(u)
+    tl,tr,br,bl=c-r*(width*.5)+u*(height*.5),c+r*(width*.5)+u*(height*.5),c+r*(width*.5)-u*(height*.5),c-r*(width*.5)-u*(height*.5)
+    texquad(m,tl,tr,br,bl,out,uv)
+    return lambda x,y: c+r*x+u*y
+
+def disc_uv(m,center,right,up,radius,out=None,uv=(0.,0.,1.,1.),n=48):
+    """Planar-UV disc for round gauge faces; texture fills the bounding square."""
+    c,r,u=map(V,(center,right,up))
+    r=r.normalized(); u=u.normalized()
+    if out is None: out=-r.cross(u)
+    u0,v0,u1,v1=uv
+    cu,cv=(u0+u1)*.5,(v0+v1)*.5
+    du,dv=(u1-u0)*.5,(v1-v0)*.5
+    pts=[c]; coords=[(cu,cv)]
+    for i in range(n):
+        a=(i+.5)*tau/n
+        pts.append(c+radius*(cos(a)*r+sin(a)*u))
+        coords.append((cu+du*cos(a),cv-dv*sin(a)))
+    add(m,pts,[(0,1+i,1+(i+1)%n) for i in range(n)],True,out,coords)
 
 def grid(m,rows,wrap=False,out=None,smooth=True):
     n=len(rows[0])
@@ -127,9 +157,9 @@ def label(m,p,text,h,right=Y,up=Z):
 def export(name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.unit_settings.scale_length=.01
-    stream=bytearray(struct.pack('<II',1,len(meshes)))
+    stream=bytearray(struct.pack('<II',2,len(meshes)))
     triangles=0
-    for (layer,finish),(pts,faces,smooth) in meshes.items():
+    for (layer,finish),(pts,faces,smooth,uvs) in meshes.items():
         data=bpy.data.meshes.new(layer+'_'+finish)
         # Reflect Y for Blender's right-handed coordinate system.
         data.from_pydata([(p.x,-p.y,p.z) for p in pts],[],[f[::-1] for f in faces])
@@ -155,7 +185,8 @@ def export(name):
                     lookup[key]=len(lookup)
                     a=data.vertices[i]
                     n=a.normal if face.use_smooth else face.normal
-                    verts.extend(struct.pack('<6f',a.co.x,-a.co.y,a.co.z,n.x,-n.y,n.z))
+                    uv=uvs[i] if i<len(uvs) else (0.,0.)
+                    verts.extend(struct.pack('<8f',a.co.x,-a.co.y,a.co.z,n.x,-n.y,n.z,uv[0],uv[1]))
                 indices.extend(struct.pack('<I',lookup[key]))
         triangles+=len(indices)//12
         assert len(indices) and len(verts)

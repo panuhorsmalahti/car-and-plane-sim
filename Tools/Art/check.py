@@ -7,13 +7,13 @@ import zlib
 folder = Path(__file__).resolve().parents[2] / 'Content' / 'Vehicles'
 for model, layers, minimum, maximum in [
     ('Skyline', {'Body','Wheel','Steering','Speed','Tach'}, 450, 480),
-    ('Airliner', {'Body','Gear','Fan','Horizon','Yoke','Needle'}, 3930, 3970)
+    ('Airliner', {'Body','Gear','Fan','Yoke','YokeClip','Needle'}, 3930, 3970)
 ]:
     packed = (folder/(model+'.vmesh')).read_bytes()
     data = zlib.decompress(packed[4:])
     assert len(data) == struct.unpack_from('<I', packed)[0]
     version, count = struct.unpack_from('<II',data)
-    assert version==1
+    assert version==2
     pos = 8
     groups = set()
     length = []
@@ -24,10 +24,10 @@ for model, layers, minimum, maximum in [
         nv,ni = fields[-2:]
         pos += 84
         assert ni%3==0 and 0<nv and ni>0
-        for vertex in struct.iter_unpack('<6f',data[pos:pos+24*nv]):
+        for vertex in struct.iter_unpack('<8f',data[pos:pos+32*nv]):
             assert all(map(math.isfinite,vertex))
             if layer=='Body': length.append(vertex[0])
-        pos += nv*24
+        pos += nv*32
         assert max(i[0] for i in struct.iter_unpack('<I',data[pos:pos+ni*4]))<nv
         pos += ni*4
     assert pos==len(data) and groups==layers
