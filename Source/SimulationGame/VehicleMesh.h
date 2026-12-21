@@ -1,0 +1,94 @@
+#pragma once
+#include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
+
+namespace VehicleMesh
+{
+enum EPaint { Blue, Glass, Rubber, Alloy, Red, White, Amber, DarkBlue };
+const FLinearColor Palette[] = {
+    {0.008f,0.055f,0.53f}, {0.011f,0.024f,0.04f}, {0.007f,0.008f,0.01f},
+    {0.27f,0.29f,0.32f}, {0.85f,0.003f,0.003f}, {0.75f,0.81f,0.88f},
+    {0.94f,0.18f,0.006f}, {0.004f,0.015f,0.11f}
+};
+
+// One section per finish, with the four wheel assemblies on independent hubs.
+// Body coordinates are centimetres from the road at nominal ride height.
+struct FPanelMesh
+{
+    struct FSection
+    {
+        TArray<FVector> Points, Normals;
+        TArray<int32> Indices;
+    };
+    FSection Sections[UE_ARRAY_COUNT(Palette)];
+
+    void Quad(EPaint Paint, FVector A, FVector B, FVector C, FVector D, FVector Out)
+    {
+        auto& S = Sections[Paint];
+        FVector Normal = ((B-A) ^ (C-A)).GetSafeNormal();
+        if ((Normal | Out) < 0)
+        {
+            Normal *= -1;
+            Swap(B,D);
+        }
+        int Base = S.Points.Num();
+        S.Points.Append({A,B,C,D});
+        S.Normals.Append({Normal,Normal,Normal,Normal});
+        S.Indices.Append({Base,Base+2,Base+1,Base,Base+3,Base+2});
+    }
+
+    void Box(EPaint Paint, FVector Center, FVector Size, FRotator Rotation = FRotator::ZeroRotator)
+    {
+        FVector Half[] = {Rotation.RotateVector({Size.X/2,0,0}),
+                          Rotation.RotateVector({0,Size.Y/2,0}),
+                          Rotation.RotateVector({0,0,Size.Z/2})};
+        for (int I=0; I<3; ++I)
+        {
+            FVector U = Half[(I+1)%3], V = Half[(I+2)%3];
+            for (double Sign : {-1.,1.})
+            {
+                FVector N = Half[I]*Sign;
+                FVector P = Center+N;
+                Quad(Paint,P-U-V,P+U-V,P+U+V,P-U+V,N);
+            }
+        }
+    }
+
+    void Disc(EPaint Paint, FVector Center, FVector Axis, double Radius, double Width)
+    {
+        const FVector H = Axis * (Width/2);
+        const FVector U = FVector::UpVector * Radius;
+        const FVector V = U ^ Axis;
+        FVector A = U;
+        for (int I=1; I<=36; ++I)
+        {
+            const double T = I * UE_DOUBLE_PI / 18;
+            FVector B = U*FMath::Cos(T) + V*FMath::Sin(T);
+            Quad(Paint,Center+A-H,Center+B-H,Center+B+H,Center+A+H,A+B);
+            for (double Sign : {-1.,1.})
+            {
+                FVector P = Center+Sign*H;
+                Quad(Paint,P,P+A,P+B,P,Sign*H);
+            }
+            A = B;
+        }
+    }
+
+    void Attach(USceneComponent* Parent, FVector Offset, UMaterialInterface* Base)
+    {
+        auto* Mesh = NewObject<UProceduralMeshComponent>(Parent->GetOwner());
+        Mesh->SetupAttachment(Parent);
+        Mesh->SetRelativeLocation(Offset);
+        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Mesh->RegisterComponent();
+        for (int I=0; I<UE_ARRAY_COUNT(Palette); ++I)
+        {
+            auto& S = Sections[I];
+            if (S.Points.IsEmpty()) continue;
+            Mesh->CreateMeshSection(I,S.Points,S.Indices,S.Normals,{}, {}, {},false);
+            auto* Finish = Mesh->CreateDynamicMaterialInstance(I,Base);
+            Finish->SetVectorParameterValue(TEXT("Color"),Palette[I]);
+        }
+    }
+};
+}

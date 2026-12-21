@@ -1,10 +1,14 @@
 using UnrealBuildTool;
+using System.IO;
 
 public class SimulationGame : ModuleRules
 {
     public SimulationGame(ReadOnlyTargetRules Target) : base(Target)
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+        string Root = Path.GetFullPath(Path.Combine(ModuleDirectory, "../.."));
+        PublicIncludePaths.Add(Path.Combine(Root, "Tools/Flight"));
+        PublicAdditionalLibraries.Add(Path.Combine(Root, "Intermediate/BridgeBuild/Release/SimFlight.lib"));
         PublicDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "PhysicsCore", "InputCore", "EnhancedInput",
             "ChaosVehicles", "ProceduralMeshComponent", "AudioExtensions"

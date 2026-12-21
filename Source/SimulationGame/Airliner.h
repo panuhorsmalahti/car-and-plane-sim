@@ -1,0 +1,45 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Pawn.h"
+#include "SimFlight.h"
+#include "Airliner.generated.h"
+
+class AWalker;
+
+UCLASS()
+class AAirliner : public APawn
+{
+    GENERATED_BODY()
+public:
+    AAirliner();
+    static const FVector Start;
+    bool CanBoard(const AWalker& Person) const;
+    void Board(AWalker& Person);
+    void Instruments(class AHUD& Hud, float ScreenHeight) const;
+    const FlightState& Readings() const { return State; }
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    virtual void Tick(float Seconds) override;
+    virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
+private:
+    UPROPERTY()
+    TObjectPtr<class UCameraComponent> Camera;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Wheels;
+    UPROPERTY()
+    TObjectPtr<AWalker> Pilot;
+    FlightModel* Model = nullptr;
+    FlightInput Controls;
+    FlightState State;
+    double Pending = 0, PitchTarget = 0, BankTarget = 0;
+    int View = 0;
+    bool Failed = false;
+    bool Parked = true;
+    void BuildJet();
+    void RestartJet();
+    void ChangeView();
+    void Walk();
+    void CycleFlaps();
+    void ToggleGear();
+    FVector Door() const;
+};

@@ -59,7 +59,10 @@ void ASimGameMode::MarkCourse()
             Part(Orange,{I*1000.,Lane+790,32},{18,18,64});
             Part(White,{I*1000.,Lane+790,47},{20,20,11});
         }
-        if (Sign>0) Part(Green,{0,29900,0},{79500,4000,1});
+        if (Sign>0)
+        {
+            for (double Side : {-1.,1.}) Part(Green,{Side*20875,29900,0},{37750,4000,1});
+        }
         else
         {
             Part(Green,{-20335,9900,0},{38830,3800,1});
@@ -67,10 +70,39 @@ void ASimGameMode::MarkCourse()
         }
         for (int I=-39; I<=39; ++I)
         {
-            if (Sign<0 && (I==-1 || I==0)) continue;
+            if (Sign>0 ? FMath::Abs(I)<=2 : (I==-1 || I==0)) continue;
             for (double Height : {35.,74.})
                 Part(I%2 ? White : Red,{I*1000.,20000+Sign*11965,Height},{998,25,25});
         }
+    }
+    // Runway and access lane share the same ground datum as the JSBSim contact plane.
+    for (double Side : {-1.,1.})
+    {
+        Part(White,{150000,52000+Side*2820,1},{340000,40,1});
+        Part(Orange,{Side*1870,40500,1},{25,17000,1});
+        for (double End : {-1.,1.})
+        {
+            for (int I=0; I<8; ++I)
+                Part(White,{150000+End*167500,52000+Side*(300+I*300),1},{3400,145,1});
+            Part(White,{150000+End*140000,52000+Side*1300,1},{5000,600,1});
+        }
+    }
+    for (int I=-2; I<=52; ++I) Part(White,{I*6000.,52000,1},{3000,70,1});
+    Part(Orange,{1300,40900,1},{22,18500,1});
+    auto* Forest = Batch({0.024f,0.095f,0.032f});
+    FRandomStream Random(738);
+    for (int I=0; I<2400; ++I)
+    {
+        double X = Random.FRandRange(-900000,900000), Y = Random.FRandRange(-900000,900000);
+        if (FMath::Abs(Y-52000)<100000 && X>-100000 && X<400000) continue;
+        Part(I%3 ? Forest : Green,{X,Y,-60},{Random.FRandRange(5000,40000),Random.FRandRange(5000,18000),100});
+    }
+    for (int I=0; I<1200; ++I)
+    {
+        double X = Random.FRandRange(-50000,380000);
+        double Y = 52000+(I%2 ? 1 : -1)*Random.FRandRange(10000,29000);
+        if (Y<52000 && X<50000) continue;
+        Part(I%3 ? Forest : Green,{X,Y,250},{650,650,Random.FRandRange(800,2000)});
     }
     for (int I=0; I<26; ++I)
         Part(White,{-30800.+(I%2)*49,13375.+I*50,1},{50,50,1});

@@ -1,0 +1,195 @@
+#include "Airliner.h"
+#include "Walker.h"
+#include "Camera/CameraComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/InputComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/PlayerController.h"
+
+const FVector AAirliner::Start(0,52000,330);
+
+AAirliner::AAirliner()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    AutoPossessAI = EAutoPossessAI::Disabled;
+    auto* Hull = CreateDefaultSubobject<UBoxComponent>(TEXT("Fuselage"));
+    SetRootComponent(Hull);
+    Hull->InitBoxExtent({1550,175,125});
+    Hull->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+    Wheels = CreateDefaultSubobject<USceneComponent>(TEXT("Undercarriage"));
+    Wheels->SetupAttachment(Hull);
+    Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("FlightCamera"));
+    Camera->SetupAttachment(Hull);
+    auto& Exposure = Camera->PostProcessSettings;
+    Exposure.bOverride_AutoExposureMethod = true;
+    Exposure.AutoExposureMethod = AEM_Manual;
+    Exposure.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+    Exposure.AutoExposureApplyPhysicalCameraExposure = false;
+    Exposure.bOverride_AutoExposureBias = true;
+    Exposure.AutoExposureBias = -0.25f;
+}
+
+void AAirliner::BeginPlay()
+{
+    Super::BeginPlay();
+    BuildJet();
+    RestartJet();
+}
+
+void AAirliner::EndPlay(const EEndPlayReason::Type Reason)
+{
+    FlightStop(Model);
+    Model = nullptr;
+    Super::EndPlay(Reason);
+}
+
+void AAirliner::RestartJet()
+{
+    FlightStop(Model);
+    const FString Root = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()/TEXT("Binaries/Win64/FlightData"));
+    Model = FlightStart(TCHAR_TO_UTF8(*Root));
+    Controls = {};
+    State = {};
+    Failed = !FlightStep(Model,&Controls,&State);
+    if (Failed) UE_LOG(LogTemp,Error,TEXT("Cannot initialize JSBSim from %s"),*Root);
+    Parked = true;
+    Pending = PitchTarget = BankTarget = 0;
+    SetActorLocationAndRotation(Start,FRotator::ZeroRotator);
+    Wheels->SetVisibility(true,true);
+    Wheels->SetRelativeLocation(FVector::ZeroVector);
+    View = 2;
+    ChangeView();
+}
+
+void AAirliner::ChangeView()
+{
+    View = (View+1)%3;
+    const FVector Offset[] = {{-4700,-760,1480},{1710,-48,153},{2300,-4750,950}};
+    Camera->SetRelativeLocation(Offset[View]);
+    Camera->SetRelativeRotation(View==1 ? FRotator(-4,0,0) : (FVector(0,0,250)-Offset[View]).Rotation());
+    Camera->SetFieldOfView(View==1 ? 83 : 59);
+}
+
+void AAirliner::SetupPlayerInputComponent(UInputComponent* Input)
+{
+    Super::SetupPlayerInputComponent(Input);
+    Input->BindKey(EKeys::R,IE_Pressed,this,&AAirliner::RestartJet);
+    Input->BindKey(EKeys::Tab,IE_Pressed,this,&AAirliner::Walk);
+    Input->BindKey(EKeys::C,IE_Pressed,this,&AAirliner::ChangeView);
+    Input->BindKey(EKeys::F,IE_Pressed,this,&AAirliner::CycleFlaps);
+    Input->BindKey(EKeys::G,IE_Pressed,this,&AAirliner::ToggleGear);
+}
+
+void AAirliner::CycleFlaps() { Controls.flaps = Controls.flaps>=1 ? 0 : Controls.flaps+0.25; }
+void AAirliner::ToggleGear() { if (!State.onGround && State.height>8) Controls.gear = 1-Controls.gear; }
+
+FVector AAirliner::Door() const
+{
+    return GetActorLocation()+FRotator(0,GetActorRotation().Yaw,0).RotateVector({1300,-340,-230});
+}
+
+bool AAirliner::CanBoard(const AWalker& Person) const
+{
+    return !GetController() && Parked && FVector::Dist(Person.GetActorLocation(),Door())<255;
+}
+
+void AAirliner::Board(AWalker& Person)
+{
+    auto* PC = Cast<APlayerController>(Person.GetController());
+    if (!PC || !CanBoard(Person)) return;
+    Pilot = &Person;
+    Person.GetCharacterMovement()->StopMovementImmediately();
+    Person.GetCharacterMovement()->DisableMovement();
+    Person.SetActorEnableCollision(false);
+    Person.SetActorHiddenInGame(true);
+    Person.AttachToActor(this,FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+    PC->Possess(this);
+}
+
+void AAirliner::Walk()
+{
+    auto* PC = Cast<APlayerController>(GetController());
+    if (!PC || !Parked) return;
+    const FRotator Facing(0,GetActorRotation().Yaw+90,0);
+    if (GetWorld()->OverlapBlockingTestByChannel(Door(),FQuat::Identity,ECC_Pawn,
+        FCollisionShape::MakeCapsule(42,96),FCollisionQueryParams(SCENE_QUERY_STAT(FlightExit),false,this))) return;
+    if (!Pilot) Pilot = GetWorld()->SpawnActor<AWalker>(Door(),Facing);
+    if (!Pilot) return;
+    Pilot->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+    Pilot->SetActorLocationAndRotation(Door(),Facing);
+    Pilot->SetActorEnableCollision(true);
+    Pilot->SetActorHiddenInGame(false);
+    Pilot->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    PC->Possess(Pilot);
+    PC->SetControlRotation(Facing);
+}
+
+void AAirliner::Tick(float Seconds)
+{
+    Super::Tick(Seconds);
+    auto* PC = Cast<APlayerController>(GetController());
+    if (!PC || Failed) return;
+    auto Down = [PC](FKey Key) { return PC->IsInputKeyDown(Key); };
+    Pending += FMath::Min(Seconds,0.25f);
+    while (Pending>=FlightDelta)
+    {
+        Pending -= FlightDelta;
+        Controls.throttle = FMath::Clamp(Controls.throttle+(Down(EKeys::W)-Down(EKeys::S))*FlightDelta*0.4,0.,1.);
+        Controls.reverse = State.onGround && Down(EKeys::V) && State.groundKnots>20;
+        if (Controls.reverse) Controls.throttle = 0;
+        Parked = State.onGround && State.groundKnots<0.5 && Controls.throttle==0;
+        Controls.brake = Parked || Down(EKeys::SpaceBar);
+        Controls.spoilers = Down(EKeys::B);
+        Controls.yaw = Down(EKeys::E)-Down(EKeys::Q);
+        // Keyboard attitude demand, with JSBSim still integrating all forces and moments.
+        PitchTarget = FMath::Clamp(PitchTarget+(Down(EKeys::Down)-Down(EKeys::Up))*FlightDelta*6,-15.,20.);
+        BankTarget = FMath::Clamp(BankTarget+(Down(EKeys::D)-Down(EKeys::A))*FlightDelta*16,-45.,45.);
+        if (State.onGround) BankTarget = 0;
+        if (Parked || Down(EKeys::Home)) PitchTarget = BankTarget = 0;
+        Controls.pitch = FMath::Clamp((PitchTarget-State.pitch)*0.12,-0.65,0.8);
+        Controls.roll = FMath::Clamp((BankTarget-State.bank)*0.045,-0.75,0.75);
+        if (!FlightStep(Model,&Controls,&State) || State.height<2 || (State.height<4 && FMath::Abs(State.bank)>12))
+        {
+            Failed = true;
+            Parked = false;
+            return;
+        }
+    }
+    SetActorLocationAndRotation({State.north*100,Start.Y+State.east*100,State.height*100},
+        FRotator(State.pitch,State.heading,State.bank));
+    Wheels->SetRelativeLocation({0,0,(1-State.gear)*220});
+    Wheels->SetVisibility(State.gear>0.05,true);
+    // Keep the chase camera above the runway during rotation.
+    if (!View)
+    {
+        const double Lift = FMath::Max(0.,State.pitch)*80;
+        Camera->SetRelativeLocation({-4700,-760,1480+Lift});
+        Camera->SetRelativeRotation((FVector(0,0,250)-Camera->GetRelativeLocation()).Rotation());
+    }
+}
+
+void AAirliner::Instruments(AHUD& Hud,float ScreenHeight) const
+{
+    const FLinearColor Background(0.003f,0.014f,0.036f,0.92f), Cyan(0.12f,0.79f,1);
+    Hud.DrawRect(Background,20,20,685,66);
+    Hud.DrawText(TEXT("W/S  Throttle     Down/Up  Nose up/down     A/D  Bank     Q/E  Steer     Home  Level     C  View     R  Reset"),
+        FLinearColor::White,32,28);
+    Hud.DrawText(TEXT("Space  Brakes     V  Reverse     B  Speed brake     F  Flaps     G  Gear     Tab  Exit at idle when stopped"),
+        FLinearColor::White,32,46);
+    FString Tip = Failed ? TEXT("Flight stopped   /   R to restart") :
+        Parked ? TEXT("EFHK    /    Hold W for full power. At 140 kt hold Down until pitch target reaches +12.") :
+        State.onGround ? TEXT("RUNWAY    /    Q and E to steer") : TEXT("AIRBORNE    /    Release keys to hold pitch and bank targets");
+    Hud.DrawText(Tip,Failed ? FLinearColor::Yellow : Cyan,32,64);
+    const float Y = ScreenHeight-124;
+    Hud.DrawRect(Background,20,Y,670,104);
+    Hud.DrawText(FString::Printf(TEXT("B738     %03.0f KT      %05.0f FT      %03.0f HDG      %+.0f FPM"),
+        State.knots,FMath::Max(0.,State.height-3.3)/0.3048,State.heading,State.climbFpm),FLinearColor::White,34,Y+9,nullptr,1.55f);
+    Hud.DrawText(FString::Printf(TEXT("N1  %.0f / %.0f     THR  %.0f%%     FUEL  %.0f kg     GEAR  %.0f%%     FLAPS  %.0f%%    %s %s %s"),
+        State.n1Left,State.n1Right,Controls.throttle*100,State.fuelKg,State.gear*100,State.flaps*100,
+        Controls.brake ? TEXT("BRAKE") : TEXT(""),Controls.reverse ? TEXT("REV") : TEXT(""),Controls.spoilers ? TEXT("SPD BRK") : TEXT("")),
+        Cyan,34,Y+43);
+    Hud.DrawText(FString::Printf(TEXT("PITCH  %+.1f   /   TARGET  %+.1f          BANK  %+.1f   /   TARGET  %+.1f"),
+        State.pitch,PitchTarget,State.bank,BankTarget),FLinearColor::White,34,Y+68,nullptr,1.15f);
+}

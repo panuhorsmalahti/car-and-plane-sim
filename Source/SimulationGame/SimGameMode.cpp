@@ -1,6 +1,7 @@
 #include "SimGameMode.h"
 #include "UseTarget.h"
 #include "Walker.h"
+#include "Airliner.h"
 #include "Skyline.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -120,7 +121,18 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
         Box({-420+Sign*510,5500,45},{20,5000,90},Trim);
         Box({Sign*40000,20000,45},{60,24000,90},Trim);
     }
-    Box({0,32000,45},{80000,60,90},Trim);
+    for (double Sign : {-1.,1.}) Box({Sign*21000,32000,45},{38000,60,90},Trim);
+    Box({0,40500,-10},{4000,17000,20},Asphalt);
+    Box({150000,52000,-10},{340000,6000,20},Asphalt);
+    Box({0,0,-115},{4000000,4000000,200},{0.095f,0.205f,0.055f});
+    if (UGameplayStatics::HasOption(Options,TEXT("Fly")))
+    {
+        World->SpawnActor<ASkyline>(FVector(-420,140,75),FRotator(0,90,0));
+        DefaultPawnClass = AAirliner::StaticClass();
+        DrivewayStart = World->SpawnActor<APlayerStart>(AAirliner::Start,FRotator::ZeroRotator);
+        return;
+    }
+    World->SpawnActor<AAirliner>(AAirliner::Start,FRotator::ZeroRotator);
     Box({-20460,8000,45},{39080,60,90},Trim);
     Box({20040,8000,45},{39920,60,90},Trim);
     if (UGameplayStatics::HasOption(Options,TEXT("Drive")))
@@ -144,6 +156,11 @@ void ASimHUD::DrawHUD()
 {
     Super::DrawHUD();
     if (!Canvas || !PlayerOwner) return;
+    if (auto* Jet = Cast<AAirliner>(PlayerOwner->GetPawn()))
+    {
+        Jet->Instruments(*this, Canvas->SizeY);
+        return;
+    }
     if (auto* Car = Cast<ASkyline>(PlayerOwner->GetPawn()))
     {
         const int Gear = Car->Drive->GetCurrentGear();
@@ -168,13 +185,18 @@ void ASimHUD::DrawHUD()
     DrawRect(FLinearColor::Black, X-4, Y-4, 8, 8);
     DrawRect(Target ? FLinearColor::Yellow : FLinearColor::White, X-2, Y-2, 4, 4);
     DrawRect(FLinearColor(0,0,0,0.75f), 16, 16, 436, 42);
-    DrawText(TEXT("WASD  Walk     Mouse  Look     E  Use     Tab  Beside car"), FLinearColor::White, 28, 28, nullptr, 1.15f);
+    DrawText(TEXT("WASD  Walk     Mouse  Look     E  Use     Tab  Board vehicle"), FLinearColor::White, 28, 28, nullptr, 1.15f);
     if (Target)
     {
         DrawRect(FLinearColor(0,0,0,0.8f), X-100, Y+20, 200, 36);
         DrawText(FString(TEXT("[E]  ")) + Target->Prompt(), FLinearColor::White, X-86, Y+28, nullptr, 1.15f);
     }
-    if (Walker->NearbyCar())
+    if (Walker->NearbyJet())
+    {
+        DrawRect(FLinearColor(0,0,0,0.8f),X-120,Y+72,240,40);
+        DrawText(TEXT("[Tab]  Board United 737-800"),FLinearColor::White,X-106,Y+82,nullptr,1.15f);
+    }
+    else if (Walker->NearbyCar())
     {
         DrawRect(FLinearColor(0,0,0,0.8f),X-120,Y+72,240,40);
         DrawText(TEXT("[Tab]  Enter Skyline GT-R"),FLinearColor::White,X-106,Y+82,nullptr,1.15f);

@@ -1,4 +1,5 @@
 #include "Walker.h"
+#include "Airliner.h"
 #include "UseTarget.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/LocalPlayer.h"
@@ -61,7 +62,7 @@ void AWalker::UnPossessed()
 void AWalker::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
-    Input->BindKey(EKeys::Tab, IE_Pressed, this, &AWalker::EnterCar);
+    Input->BindKey(EKeys::Tab, IE_Pressed, this, &AWalker::EnterVehicle);
     RemoveControls();
     auto* PC = CastChecked<APlayerController>(GetController());
     auto* System = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer());
@@ -133,7 +134,15 @@ ASkyline* AWalker::NearbyCar() const
     return nullptr;
 }
 
-void AWalker::EnterCar()
+AAirliner* AWalker::NearbyJet() const
+{
+    for (TActorIterator<AAirliner> It(GetWorld()); It; ++It)
+        if (It->CanBoard(*this)) return *It;
+    return nullptr;
+}
+
+void AWalker::EnterVehicle()
 {
     if (auto* Car = NearbyCar()) Car->Enter(*this);
+    else if (auto* Jet = NearbyJet()) Jet->Board(*this);
 }

@@ -4,7 +4,7 @@ Double-click **SimulationGame.exe** in this folder to play. Walk toward either f
 
 This local launcher opens a 1280 × 720 game window using the installed Unreal Engine. Keep it alongside the project and its Binaries folder. Run `./Build.ps1` after cloning, moving the engine or changing C++ code. The executable and local engine path are generated and excluded from Git.
 
-The game mode builds the garage and test area at runtime in the engine's Entry map. Press Play in the editor to see it. The Helsinki map and aircraft are planned for later phases in the [master plan](master-plan.md).
+The game mode builds the garage and test area at runtime in the engine's Entry map. Press Play in the editor to see it. The detailed summer Helsinki map and photorealistic vehicle models are planned for later phases in the [master plan](master-plan.md).
 
 ## Drive the Skyline
 
@@ -32,9 +32,40 @@ The prototype uses the [Nissan GT-R V·spec II specifications](https://www.nissa
 
 Run `./Build.ps1 -TestDrive` for the headless driving test or `.\SimulationGame.exe --test-drive` for a rendered run. Check `Saved/Logs/DriveTest.log` or `Saved/Logs/LauncherTest.log` respectively for the test result and sampled speeds. Rendered checks also save the chase and hood views under `Saved/Screenshots/WindowsEditor/`.
 
+## Fly the 737-800
+
+Run `.\SimulationGame.exe --fly` in PowerShell to start on the prototype runway with both engines running. From the garage, continue straight across the oval through the gap on the far side. Follow the yellow line to the left side of the nose. Park clear of the line, get out and press **Tab** near the forward left door. Boarding and exiting keep the same aircraft, fuel and car in the world.
+
+For a first flight in this game, hold **W** for full power. At 140 kt hold **Down** for about two seconds until the pitch target reads +12, then release. After liftoff press **G**. Use **C** to cycle between chase, forward and exterior views. The HUD shows airspeed in knots, height above the flat field in feet, heading and vertical speed in feet per minute.
+
+| Key | Action |
+|---|---|
+| W / S | Increase / decrease throttle, release to maintain |
+| Down / Up | Raise / lower pitch target |
+| A / D | Bank left / right, release to maintain target |
+| Home | Set both attitude targets to zero |
+| Q / E | Rudder and ground steering left / right |
+| F | Cycle flap command in quarter steps, then retract |
+| G | Toggle gear when clear of the ground |
+| B | Hold speed brake |
+| Space | Hold wheel brakes |
+| V | Hold reverse on the ground above 20 kt, throttle returns to idle |
+| Tab | Exit when stopped at idle, or board on foot |
+| R | Reset the aircraft on the runway |
+
+For a return in the prototype, line up with the long white markings, extend the gear and use power and pitch to manage descent. Ease the nose up before touchdown. Lower the nose, reduce power to idle and hold **Space** to stop. The parking brake engages automatically. Use **R** to recover from a failed flight.
+
+### Flight model and checks
+
+JSBSim runs at 120 Hz and handles propulsion, aerodynamics, fuel and wheel contact. Unreal displays the local north/east motion over a flat test field. The short connection to the oval and the 3.4 km runway stand in for the future Helsinki route and airport. The aircraft has simplified collision for boarding. Terrain following, obstacle impacts, detailed cockpit systems and a geographically accurate airport remain open.
+
+The local build adapts the [generic JSBSim 737](https://github.com/JSBSim-Team/jsbsim/blob/v1.3.3/aircraft/737/737.xml) by Dave Culp and Aeromatic. The exterior uses [Boeing's 737-800 dimensions](https://www.boeing.com/Commercial/737ng). Mass, inertia, gear and engine tuning are estimates. Aerodynamic tables remain generic. This is an entertainment prototype, unsuitable for flight training. The upstream beta XML carries a GPL notice and a separate note against sale. Keep the generated data local and resolve permissions or replace it before distribution.
+
+Run `./Build.ps1 -TestFlight` for the native takeoff, touchdown and braking check followed by the Unreal headless flight test. Run `.\SimulationGame.exe --test-flight` for the rendered Unreal test. Check `Saved/Logs/FlightTest.log` or `Saved/Logs/LauncherTest.log` for the result. The rendered run saves United.png and Flight.png under `Saved/Screenshots/WindowsEditor/`.
+
 ## Windows build
 
-Use [Unreal Engine 5.9](https://dev.epicgames.com/documentation/en-us/unreal-engine/install-unreal-engine) and the [Visual Studio 2022 C++ toolchain and Windows SDK](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine?application_version=5.9). Include the .NET Framework 4.8 SDK under Individual components in Visual Studio Installer. The engine association is provisional until JSBSim validation.
+Use [Unreal Engine 5.9](https://dev.epicgames.com/documentation/en-us/unreal-engine/install-unreal-engine) and the [Visual Studio 2022 C++ toolchain and Windows SDK](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine?application_version=5.9). Include the .NET Framework 4.8 SDK under Individual components in Visual Studio Installer. The first build also needs Git, Python with pip and internet access. Tools/PrepareFlight.ps1 fetches pinned JSBSim and CMake versions under Intermediate and builds the native DLLs and local aircraft files under Binaries/Win64. Subsequent play works offline.
 
 Run `./Build.ps1 -Play` from PowerShell in this directory to compile and launch. Omit `-Play` to build only. The script checks your user profile, the Unreal registry entry and Program Files. For a custom installation, pass `-EngineRoot 'D:\Epic Games\UE_5.9'`.
 

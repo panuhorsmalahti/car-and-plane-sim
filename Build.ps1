@@ -2,7 +2,8 @@ param(
     [string]$EngineRoot = $env:UE_ROOT,
     [switch]$Play,
     [switch]$Test,
-    [switch]$TestDrive
+    [switch]$TestDrive,
+    [switch]$TestFlight
 )
 $ErrorActionPreference = 'Stop'
 $Project = Join-Path $PSScriptRoot 'SimulationGame.uproject'
@@ -22,6 +23,19 @@ $Build = Join-Path $EngineRoot 'Engine\Build\BatchFiles\Build.bat'
 if (!(Test-Path -LiteralPath $Build)) {
     throw "Unreal build tools missing at $Build."
 }
+$Bin = "$PSScriptRoot\Binaries\Win64"
+$Required = @("$Bin\SimFlight.dll","$Bin\JSBSim.dll","$Bin\FlightCheck.exe",
+    "$Bin\FlightData\aircraft\B738\B738.xml","$Bin\FlightData\engine\CFM56.xml",
+    "$Bin\FlightData\engine\direct.xml","$PSScriptRoot\Intermediate\BridgeBuild\Release\SimFlight.lib")
+$Sources = Get-Item "$PSScriptRoot\Tools\PrepareFlight.ps1","$PSScriptRoot\Tools\Flight\*"
+if (($Required | Where-Object { !(Test-Path $_) }) -or
+    ($Sources | Where-Object { $_.LastWriteTime -gt (Get-Item "$Bin\FlightData\aircraft\B738\B738.xml").LastWriteTime })) {
+    & "$PSScriptRoot\Tools\PrepareFlight.ps1"
+}
+if ($TestFlight) {
+    & "$Bin\FlightCheck.exe" "$Bin\FlightData"
+    if ($LASTEXITCODE) { throw 'Native flight test failed' }
+}
 & $Build SimulationGameEditor Win64 Development "-Project=$Project" -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw "Editor build failed with exit code $LASTEXITCODE." }
 $Launcher = Join-Path $PSScriptRoot 'SimulationGame.exe'
@@ -37,6 +51,7 @@ function Invoke-SimulationCheck($TestName, $Map, $LogName) {
 }
 if ($Test) { Invoke-SimulationCheck 'Simulation.Garage.WalkAndUse' '/Engine/Maps/Entry' 'GarageTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.R34' '/Engine/Maps/Entry?Drive' 'DriveTest' }
+if ($TestFlight) { Invoke-SimulationCheck 'Simulation.Flight.B738' '/Engine/Maps/Entry?Fly' 'FlightTest' }
 if ($Play) {
     & $Launcher
 }

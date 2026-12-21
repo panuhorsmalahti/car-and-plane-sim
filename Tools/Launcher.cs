@@ -19,14 +19,16 @@ internal static class Launcher
                 throw new FileNotFoundException("Missing game files or Unreal Engine.");
 
             bool driveTest = args.Length == 1 && args[0] == "--test-drive";
-            bool test = driveTest || (args.Length == 1 && args[0] == "--test");
+            bool flightTest = args.Length == 1 && args[0] == "--test-flight";
+            bool fly = flightTest || (args.Length == 1 && args[0] == "--fly");
+            bool test = flightTest || driveTest || (args.Length == 1 && args[0] == "--test");
             bool drive = driveTest || (args.Length == 1 && args[0] == "--drive");
-            string options = drive ? " /Engine/Maps/Entry?Drive" : "";
+            string options = fly ? " /Engine/Maps/Entry?Fly" : drive ? " /Engine/Maps/Entry?Drive" : "";
             options += " -game -windowed -ResX=1280 -ResY=720";
             if (test)
                 options += " -RenderOffscreen -unattended -nosplash -NoP4" +
                     " -ExecCmds=\"Automation RunTests Simulation." +
-                    (driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
+                    (flightTest ? "Flight.B738" : driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
                     " -TestExit=\"Automation Test Queue Empty\" -log=LauncherTest.log";
             var start = new ProcessStartInfo(editor, "\"" + project + "\"" + options);
             start.WorkingDirectory = folder;
