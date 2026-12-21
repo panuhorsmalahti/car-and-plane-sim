@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Walker.h"
+#include "Skyline.h"
 #include "UseTarget.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -23,7 +24,7 @@ public:
         UWorld* World = GEngine->GetCurrentPlayWorld();
         auto* PC = World ? World->GetFirstPlayerController() : nullptr;
         auto* Walker = PC ? Cast<AWalker>(PC->GetPawn()) : nullptr;
-        if (!Walker)
+        if (!PC || (!Walker && (Step < -5 || Step > -2)))
         {
             Test.AddError(TEXT("Expected a possessed walker in the Entry map"));
             return true;
@@ -53,9 +54,55 @@ public:
         NextTime = Now + 0.2;
         switch (Step++)
         {
+        case -9:
+            OriginalWalker = Walker;
+            Capture(TEXT("Driveway.png"));
+            Test.TestNull(TEXT("Out of reach at spawn"), Walker->NearbyCar());
+            Key(EKeys::Tab,true);
+            break;
+        case -8:
+            Key(EKeys::Tab,false);
+            Key(EKeys::W,true);
+            NextTime = Now + 1.65;
+            break;
+        case -7:
+            Key(EKeys::W,false);
+            break;
+        case -6:
+            Parked = Walker->NearbyCar();
+            if (!Test.TestNotNull(TEXT("Reach parked R34 on foot"),Parked.Get())) return true;
+            Capture(TEXT("EnterCar.png"));
+            break;
+        case -5:
+            Key(EKeys::Tab,true);
+            break;
+        case -4:
+            Key(EKeys::Tab,false);
+            if (!Test.TestTrue(TEXT("Possess parked car"),PC->GetPawn()==Parked.Get())) return true;
+            Test.TestTrue(TEXT("Driver capsule disabled"),!OriginalWalker->GetActorEnableCollision());
+            Key(EKeys::W,true);
+            NextTime = Now + 8.0;
+            break;
+        case -3:
+            Key(EKeys::W,false);
+            Key(EKeys::S,true);
+            Test.TestTrue(TEXT("Driveway connects to course"),Parked->GetActorLocation().Y>8000);
+            NextTime = Now + 4.0;
+            break;
+        case -2:
+            Key(EKeys::S,false);
+            Key(EKeys::Tab,true);
+            break;
+        case -1:
+            Key(EKeys::Tab,false);
+            Test.TestTrue(TEXT("Same walker restored"),Walker==OriginalWalker.Get());
+            Test.TestTrue(TEXT("Collision restored"),Walker->GetActorEnableCollision());
+            Test.TestTrue(TEXT("Still beside same car"),Walker->NearbyCar()==Parked.Get());
+            Place(100,-190);
+            break;
         case 0:
             Capture(TEXT("GarageEntry.png"));
-            Test.AddInfo(FString::Printf(TEXT("Spawn %s, aim %s"),
+            Test.AddInfo(FString::Printf(TEXT("Garage switch approach %s, aim %s"),
                 *Walker->GetActorLocation().ToString(), *PC->GetControlRotation().ToString()));
             CheckPrompt(TEXT("Open garage"));
             Key(EKeys::E, true);
@@ -127,7 +174,9 @@ public:
 
 private:
     FAutomationTestBase& Test;
-    int32 Step = 0;
+    TWeakObjectPtr<AWalker> OriginalWalker;
+    TWeakObjectPtr<ASkyline> Parked;
+    int32 Step = -9;
     double NextTime = 0;
 };
 

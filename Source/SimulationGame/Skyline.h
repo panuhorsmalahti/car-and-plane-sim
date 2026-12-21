@@ -8,6 +8,7 @@
 class UChaosWheeledVehicleMovementComponent;
 class UCameraComponent;
 class USpringArmComponent;
+class AWalker;
 
 UCLASS()
 class UR34RearWheel : public UChaosVehicleWheel
@@ -37,8 +38,16 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     UPROPERTY()
     TObjectPtr<UChaosWheeledVehicleMovementComponent> Drive;
+    bool CanEnter(const AWalker& Walker) const;
+    void Enter(AWalker& Walker);
+    FString ExitPrompt() const;
 
 private:
+    UPROPERTY()
+    TObjectPtr<AWalker> Driver;
+    bool FindExit(FVector& Location) const;
+    bool Stopped() const;
+    double BlockedUntil = 0;
     UPROPERTY()
     TObjectPtr<class USkylineSound> MotorSound;
     UPROPERTY()

@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Skyline.h"
 #include "Walker.h"
+#include "Components/BoxComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "Engine/Engine.h"
@@ -22,26 +23,7 @@ public:
         UWorld* World = GEngine->GetCurrentPlayWorld();
         auto* PC = World ? World->GetFirstPlayerController() : nullptr;
         auto* Car = PC ? Cast<ASkyline>(PC->GetPawn()) : nullptr;
-        if (Step==13 && PC && Cast<AWalker>(PC->GetPawn()))
-        {
-            PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0),
-                EKeys::Tab, IE_Pressed, 1.f, false, FPlatformTime::Cycles64()));
-            Step = 14;
-            NextTime = 0;
-            return false;
-        }
-        if (Step >= 13)
-        {
-            if (Step==14 && Car && World->GetTimeSeconds()>1.0)
-            {
-                Test.TestEqual(TEXT("Return to first gear after walking"),Car->Drive->GetCurrentGear(),1);
-                return true;
-            }
-            if (FPlatformTime::Seconds() < Timeout) return false;
-            Test.AddError(TEXT("Tab failed to switch between driving and walking"));
-            return true;
-        }
-        if (!Car)
+        if (!PC || (!Car && Step!=17 && Step!=18))
         {
             Test.AddError(TEXT("Launch Entry?Drive to run the R34 test"));
             return true;
@@ -54,6 +36,18 @@ public:
             PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0),
                 Button, Pressed ? IE_Pressed : IE_Released, Pressed ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
         };
+        if (Step==17 || Step==18)
+        {
+            auto* Walker = Cast<AWalker>(PC->GetPawn());
+            if (!Test.TestNotNull(TEXT("Exit on unobstructed side"),Walker)) return true;
+            Test.TestTrue(TEXT("Left side used when right side blocked"),
+                ParkedTransform.InverseTransformPosition(Walker->GetActorLocation()).Y < -100);
+            Test.TestTrue(TEXT("Same R34 waiting beside walker"),Walker->NearbyCar()==Parked.Get());
+            Key(EKeys::Tab,Step==18);
+            NextTime = Now + 0.5;
+            ++Step;
+            return false;
+        }
         auto* Drive = Car->Drive.Get();
         const float Speed = Drive->GetForwardSpeed() * 0.036f;
         const int Gear = Drive->GetCurrentGear();
@@ -112,18 +106,62 @@ public:
             Key(EKeys::D,false);
             Key(EKeys::C,true);
             Key(EKeys::SpaceBar,true);
+            Key(EKeys::Tab,true); // Must stay in the seat while moving.
             break;
         case 11:
+            Key(EKeys::Tab,false);
             Key(EKeys::C,false);
             Test.TestTrue(TEXT("Hood view"),Car->FindComponentByClass<USpringArmComponent>()->TargetArmLength==0);
             Test.TestTrue(TEXT("Handbrake applied"),Drive->GetHandbrakeInput());
             if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("R34Hood.png"),false,false);
             break;
         case 12:
+            Key(EKeys::S,true);
             Key(EKeys::SpaceBar,false);
-            Key(EKeys::Tab,true);
-            Timeout = FPlatformTime::Seconds()+30;
+            NextTime = Now + 1.5;
             break;
+        case 13:
+        {
+            Parked = Car;
+            ParkedTransform = Car->GetActorTransform();
+            auto BlockDoor = [&](float Side)
+            {
+                auto* Wall = World->SpawnActor<AActor>();
+                auto* Box = NewObject<UBoxComponent>(Wall);
+                Box->InitBoxExtent({20,20,90});
+                Box->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+                Wall->SetRootComponent(Box);
+                Box->SetWorldLocation(ParkedTransform.TransformPosition({0,Side*170.,35}));
+                Box->RegisterComponent();
+                return Wall;
+            };
+            Left = BlockDoor(-1);
+            Right = BlockDoor(1);
+            break;
+        }
+        case 14:
+            Key(EKeys::Tab,true);
+            break;
+        case 15:
+            Test.TestTrue(TEXT("Both doors blocked"),Car->ExitPrompt()==TEXT("Exit blocked"));
+            Key(EKeys::Tab,false);
+            Left->Destroy();
+            break;
+        case 16:
+            Key(EKeys::S,false);
+            Key(EKeys::Tab,true);
+            break;
+        case 19:
+            Right->Destroy();
+            Key(EKeys::Tab,false);
+            Test.TestTrue(TEXT("Same vehicle after re-entry"),Car==Parked.Get());
+            Test.TestTrue(TEXT("Parked position preserved"),
+                Car->GetActorLocation().Equals(ParkedTransform.GetLocation(),2));
+            Test.TestTrue(TEXT("Heading preserved"),
+                Car->GetActorRotation().Equals(ParkedTransform.Rotator(),1));
+            Test.TestEqual(TEXT("Still in reverse"),Gear,-1);
+            Test.TestTrue(TEXT("Hood view retained"),Car->FindComponentByClass<USpringArmComponent>()->TargetArmLength==0);
+            return true;
         }
         return false;
     }
@@ -131,7 +169,9 @@ private:
     FAutomationTestBase& Test;
     int Step = 0;
     double NextTime = 0;
-    double Timeout = 0;
+    TWeakObjectPtr<ASkyline> Parked;
+    TWeakObjectPtr<AActor> Left, Right;
+    FTransform ParkedTransform;
 };
 
 bool FDriveTest::RunTest(const FString& Parameters)

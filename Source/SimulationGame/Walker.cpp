@@ -10,7 +10,8 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
-#include "Kismet/GameplayStatics.h"
+#include "Skyline.h"
+#include "EngineUtils.h"
 
 AWalker::AWalker()
 {
@@ -50,10 +51,16 @@ void AWalker::EndPlay(const EEndPlayReason::Type Reason)
     Super::EndPlay(Reason);
 }
 
+void AWalker::UnPossessed()
+{
+    RemoveControls();
+    Super::UnPossessed();
+}
+
 void AWalker::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
-    Input->BindKey(EKeys::Tab, IE_Pressed, this, &AWalker::DriveCourse);
+    Input->BindKey(EKeys::Tab, IE_Pressed, this, &AWalker::EnterCar);
     RemoveControls();
     auto* PC = CastChecked<APlayerController>(GetController());
     auto* System = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer());
@@ -118,7 +125,14 @@ void AWalker::Use()
     if (auto* Target = Focus()) Target->ActivateTarget();
 }
 
-void AWalker::DriveCourse()
+ASkyline* AWalker::NearbyCar() const
 {
-    UGameplayStatics::OpenLevel(this,TEXT("/Engine/Maps/Entry"),true,TEXT("Drive"));
+    for (TActorIterator<ASkyline> It(GetWorld()); It; ++It)
+        if (It->CanEnter(*this)) return *It;
+    return nullptr;
+}
+
+void AWalker::EnterCar()
+{
+    if (auto* Car = NearbyCar()) Car->Enter(*this);
 }

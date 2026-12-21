@@ -8,6 +8,10 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Walker.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Engine/World.h"
 
 UR34RearWheel::UR34RearWheel(const FObjectInitializer& Init) : Super(Init)
 {
@@ -116,6 +120,7 @@ void ASkyline::BeginPlay()
 {
     Super::BeginPlay();
     BuildBody();
+    Drive->SetRequiresControllerForInputs(false);
     Drive->SetUseAutomaticGears(false);
     Drive->SetTargetGear(1,true);
     MotorSound = NewObject<USkylineSound>(this);
@@ -156,7 +161,101 @@ void ASkyline::View()
     Boom->SetRelativeRotation(FRotator(Hood ? -5 : -13,0,0));
 }
 
-void ASkyline::Walk() { UGameplayStatics::OpenLevel(this,TEXT("/Engine/Maps/Entry")); }
+bool ASkyline::Stopped() const
+{
+    auto* Chassis = CastChecked<UBoxComponent>(GetRootComponent());
+    return Chassis->GetPhysicsLinearVelocity().Size() < 15 &&
+        Chassis->GetPhysicsAngularVelocityInDegrees().Size() < 5;
+}
+
+bool ASkyline::CanEnter(const AWalker& Walker) const
+{
+    if (GetController() || !Stopped() || GetActorUpVector().Z < 0.8) return false;
+    const FVector Position = Walker.GetActorLocation();
+    const FVector Local = GetActorTransform().InverseTransformPosition(Position);
+    const FVector Door = GetActorTransform().TransformPosition({0,Local.Y>0 ? 89. : -89.,30});
+    if (FVector::DistSquared(Position, Door) > FMath::Square(155.)) return false;
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(CarEntry), false, this);
+    Query.AddIgnoredActor(&Walker);
+    return !GetWorld()->LineTraceTestByChannel(Position,Door,ECC_Pawn,Query);
+}
+
+void ASkyline::Enter(AWalker& Walker)
+{
+    auto* PC = Cast<APlayerController>(Walker.GetController());
+    if (!PC || !CanEnter(Walker)) return;
+    Driver = &Walker;
+    Walker.GetCharacterMovement()->StopMovementImmediately();
+    Walker.GetCharacterMovement()->DisableMovement();
+    Walker.SetActorEnableCollision(false);
+    Walker.SetActorHiddenInGame(true);
+    Walker.AttachToActor(this,FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+    PC->Possess(this);
+    MotorSound->TargetGain.Store(1.f);
+    Drive->SetHandbrakeInput(false);
+    BlockedUntil = 0;
+}
+
+bool ASkyline::FindExit(FVector& Location) const
+{
+    const AWalker* Person = Driver ? Driver.Get() : GetDefault<AWalker>();
+    const auto* Capsule = Person->GetCapsuleComponent();
+    const float Half = Capsule->GetScaledCapsuleHalfHeight();
+    const auto Shape = FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(),Half);
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(CarExit),false,this);
+    if (Driver) Query.AddIgnoredActor(Driver.Get());
+    // Try the right-hand driver's door first. Sweep the entire path to avoid crossing walls.
+    for (double Side : {1.,-1.})
+    {
+        const FVector Point = GetActorLocation()+Side*180*GetActorRightVector();
+        FHitResult Floor;
+        if (!GetWorld()->LineTraceSingleByChannel(Floor,Point+FVector(0,0,45),
+            Point-FVector(0,0,115),ECC_Pawn,Query)) continue;
+        if (Floor.ImpactNormal.Z < 0.8 || FMath::Abs(Floor.ImpactPoint.Z-GetActorLocation().Z+58)>30) continue;
+        Location = Floor.ImpactPoint + FVector(0,0,Half+4);
+        FVector Start = GetActorLocation();
+        Start.Z = Location.Z;
+        if (!GetWorld()->SweepTestByChannel(Start,Location,FQuat::Identity,ECC_Pawn,Shape,Query))
+            return true;
+    }
+    return false;
+}
+
+FString ASkyline::ExitPrompt() const
+{
+    if (!Stopped()) return TEXT("Stop to exit");
+    if (GetWorld()->GetTimeSeconds()<BlockedUntil) return TEXT("Exit blocked");
+    return TEXT("Tab  Exit");
+}
+
+void ASkyline::Walk()
+{
+    auto* PC = Cast<APlayerController>(GetController());
+    if (!PC || !Stopped()) return;
+    FVector Location;
+    if (!FindExit(Location))
+    {
+        BlockedUntil = GetWorld()->GetTimeSeconds()+2.5;
+        return;
+    }
+    FRotator Facing = (GetActorLocation()-Location).Rotation();
+    Facing.Pitch = 0;
+    // Direct starts on the grid have no on-foot pawn yet.
+    if (!Driver) Driver = GetWorld()->SpawnActor<AWalker>(Location,Facing);
+    if (!Driver) return;
+    Driver->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+    Driver->SetActorLocationAndRotation(Location,Facing,false,nullptr,ETeleportType::TeleportPhysics);
+    Driver->SetActorEnableCollision(true);
+    Driver->SetActorHiddenInGame(false);
+    Driver->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    Drive->SetThrottleInput(0);
+    Drive->SetBrakeInput(0);
+    Drive->SetSteeringInput(0);
+    Drive->SetHandbrakeInput(true);
+    MotorSound->TargetLoad.Store(0);
+    PC->Possess(Driver);
+    PC->SetControlRotation(Facing);
+}
 void ASkyline::ResetCar() { UGameplayStatics::OpenLevel(this,TEXT("/Engine/Maps/Entry"),true,TEXT("Drive")); }
 
 void ASkyline::Tick(float DeltaSeconds)
@@ -179,6 +278,16 @@ void ASkyline::Tick(float DeltaSeconds)
         Drive->SetSteeringInput(PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A)
             + PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX));
         Drive->SetHandbrakeInput(PC->IsInputKeyDown(EKeys::SpaceBar));
+    }
+    else
+    {
+        Drive->SetHandbrakeInput(true);
+        MotorSound->TargetRPM.Store(900.f);
+        if (const auto* Listener = UGameplayStatics::GetPlayerPawn(this,0))
+        {
+            const float Distance = GetDistanceTo(Listener);
+            MotorSound->TargetGain.Store(1.f/(1.f+FMath::Square(Distance/250.f)));
+        }
     }
     for (int32 I=0; I<Wheels.Num() && I<Drive->Wheels.Num(); ++I)
     {

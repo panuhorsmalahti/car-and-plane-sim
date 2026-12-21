@@ -15,6 +15,8 @@ class AWalker : public ACharacter
 public:
     AWalker();
     AUseTarget* Focus() const;
+    class ASkyline* NearbyCar() const;
+    virtual void UnPossessed() override;
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
@@ -26,5 +28,5 @@ private:
     void Move(const FInputActionValue& Value);
     void Look(const FInputActionValue& Value);
     void Use();
-    void DriveCourse();
+    void EnterCar();
 };

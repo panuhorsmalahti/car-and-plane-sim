@@ -41,8 +41,10 @@ void AUseTarget::Tick(float Seconds)
     if (!IsValid(Door.Get())) return;
     if (State.Offset == (State.OpenRequested ? FGarageState::Travel : 0.f)) return;
 
+    FCollisionObjectQueryParams Occupants(ECC_Pawn);
+    Occupants.AddObjectTypesToQuery(ECC_Vehicle);
     const bool Occupied = GetWorld()->OverlapAnyTestByObjectType(
-        ClosedPosition, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+        ClosedPosition, FQuat::Identity, Occupants,
         FCollisionShape::MakeBox(FVector(30, 160, 120)));
     State.Advance(Seconds, Occupied);
     Door->SetActorLocation(ClosedPosition + FVector(0, State.Offset, 0));

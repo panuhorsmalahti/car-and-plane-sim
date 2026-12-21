@@ -59,7 +59,6 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     for (int Sign : {-1, 1})
     {
         Box({Sign*2990.,0,55}, {20,6000,114}, Trim);
-        Box({0,Sign*2990.,55}, {6000,20,114}, Trim);
         Box({600,Sign*540.,150}, {600,20,300}, Timber);
         Box({300,Sign*350.,150}, {20,380,300}, Timber);
         // Keep the panel pocket inaccessible from inside.
@@ -108,22 +107,31 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     };
     Switch(-190, Door, nullptr, {0.1,0.55,0.9});
     Switch(-240, nullptr, Lamp, {1,0.65,0.1});
+    // Connect the driveway to the oval with a 10 m wide access road.
+    const FLinearColor Asphalt(0.055f,0.062f,0.073f);
+    Box({0,-2990,55},{6000,20,114},Trim);
+    Box({-1960,2990,55},{2080,20,114},Trim);
+    Box({1540,2990,55},{2920,20,114},Trim);
+    Box({-420,4275,-10},{1000,7450,20},Asphalt);
+    Box({0,20000,-10},{80000,24000,20},Asphalt);
+    MarkCourse();
+    for (double Sign : {-1.,1.})
+    {
+        Box({-420+Sign*510,5500,45},{20,5000,90},Trim);
+        Box({Sign*40000,20000,45},{60,24000,90},Trim);
+    }
+    Box({0,32000,45},{80000,60,90},Trim);
+    Box({-20460,8000,45},{39080,60,90},Trim);
+    Box({20040,8000,45},{39920,60,90},Trim);
     if (UGameplayStatics::HasOption(Options,TEXT("Drive")))
     {
         DefaultPawnClass = ASkyline::StaticClass();
-        const FLinearColor Asphalt(0.055f,0.062f,0.073f);
-        Box({0,20000,-10},{80000,24000,20},Asphalt);
-        MarkCourse();
-        for (int Sign : {-1,1})
-        {
-            Box({Sign*40000.,20000,45},{60,24000,90},Trim);
-            Box({0,20000+Sign*12000.,45},{80000,60,90},Trim);
-        }
         DrivewayStart = World->SpawnActor<APlayerStart>(FVector(-32000,14000,100), FRotator::ZeroRotator);
     }
     else
     {
-        DrivewayStart = World->SpawnActor<APlayerStart>(FVector(100,-190,100), FRotator::ZeroRotator);
+        World->SpawnActor<ASkyline>(FVector(-420,140,75),FRotator(0,90,0));
+        DrivewayStart = World->SpawnActor<APlayerStart>(FVector(-730,-85,100), FRotator(0,36,0));
     }
 }
 
@@ -142,8 +150,8 @@ void ASimHUD::DrawHUD()
         const int RPM = FMath::RoundToInt(Car->Drive->GetEngineRotationSpeed());
         const int Speed = FMath::RoundToInt(FMath::Abs(Car->Drive->GetForwardSpeed()) * 0.036f);
         const FString Label = Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
-        DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,600,40);
-        DrawText(TEXT("W/S  Drive / Brake    A/D  Steer    Q/E  Shift    Space  Handbrake    C  View    R  Reset    Tab  Walk"), FLinearColor::White,30,32);
+        DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,640,40);
+        DrawText(FString(TEXT("W/S  Drive / Brake    A/D  Steer    Q/E  Shift    Space  Handbrake    C  View    R  Reset    ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
         const float X0 = Canvas->SizeX - 332;
         const float Y0 = Canvas->SizeY - 112;
         DrawRect(FLinearColor(0,0.01f,0.03f,0.9f),X0,Y0,312,92);
@@ -160,10 +168,15 @@ void ASimHUD::DrawHUD()
     DrawRect(FLinearColor::Black, X-4, Y-4, 8, 8);
     DrawRect(Target ? FLinearColor::Yellow : FLinearColor::White, X-2, Y-2, 4, 4);
     DrawRect(FLinearColor(0,0,0,0.75f), 16, 16, 436, 42);
-    DrawText(TEXT("WASD  Walk     Mouse  Look     E  Use     Tab  Drive R34"), FLinearColor::White, 28, 28, nullptr, 1.15f);
+    DrawText(TEXT("WASD  Walk     Mouse  Look     E  Use     Tab  Beside car"), FLinearColor::White, 28, 28, nullptr, 1.15f);
     if (Target)
     {
         DrawRect(FLinearColor(0,0,0,0.8f), X-100, Y+20, 200, 36);
         DrawText(FString(TEXT("[E]  ")) + Target->Prompt(), FLinearColor::White, X-86, Y+28, nullptr, 1.15f);
+    }
+    if (Walker->NearbyCar())
+    {
+        DrawRect(FLinearColor(0,0,0,0.8f),X-120,Y+72,240,40);
+        DrawText(TEXT("[Tab]  Enter Skyline GT-R"),FLinearColor::White,X-106,Y+82,nullptr,1.15f);
     }
 }

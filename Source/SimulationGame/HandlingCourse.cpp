@@ -59,9 +59,15 @@ void ASimGameMode::MarkCourse()
             Part(Orange,{I*1000.,Lane+790,32},{18,18,64});
             Part(White,{I*1000.,Lane+790,47},{20,20,11});
         }
-        Part(Green,{0,20000+Sign*9900,0},{79500,4000,1});
+        if (Sign>0) Part(Green,{0,29900,0},{79500,4000,1});
+        else
+        {
+            Part(Green,{-20335,9900,0},{38830,3800,1});
+            Part(Green,{19915,9900,0},{39670,3800,1});
+        }
         for (int I=-39; I<=39; ++I)
         {
+            if (Sign<0 && (I==-1 || I==0)) continue;
             for (double Height : {35.,74.})
                 Part(I%2 ? White : Red,{I*1000.,20000+Sign*11965,Height},{998,25,25});
         }
