@@ -79,7 +79,7 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     // Through-wall switches are reachable from either side of the entrance.
     auto Switch = [&](double Y, AActor* Panel, UPointLightComponent* Bulb, FVector Color)
     {
-        auto* Button = World->SpawnActor<AUseTarget>(FVector(325,Y,148), FRotator::ZeroRotator);
+        auto* Button = World->SpawnActor<AUseTarget>(FVector(325,Y,160), FRotator::ZeroRotator);
         Button->SetActorScale3D({0.86,0.32,0.44});
         Button->Configure(Panel, Bulb);
         CastChecked<UStaticMeshComponent>(Button->GetRootComponent())
@@ -87,7 +87,12 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     };
     Switch(-190, Door, nullptr, {0.1,0.55,0.9});
     Switch(-240, nullptr, Lamp, {1,0.65,0.1});
-    World->SpawnActor<APlayerStart>(FVector(100,-190,100), FRotator::ZeroRotator);
+    DrivewayStart = World->SpawnActor<APlayerStart>(FVector(100,-190,100), FRotator::ZeroRotator);
+}
+
+AActor* ASimGameMode::ChoosePlayerStart_Implementation(AController* Player)
+{
+    return DrivewayStart ? DrivewayStart.Get() : Super::ChoosePlayerStart_Implementation(Player);
 }
 
 void ASimHUD::DrawHUD()

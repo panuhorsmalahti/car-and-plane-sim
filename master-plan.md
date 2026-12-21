@@ -152,7 +152,7 @@ SimulationGame/
 
 | Phase | Deliverable | Progress |
 |---:|---|---|
-| 1 | Unreal C++ project, walking and interaction | In progress. Project and controls implemented, door logic tested. [Unreal build and play checks](README.md) pending. |
+| 1 | Unreal C++ project, walking and interaction | In progress. Windows build and [Unreal gameplay test](README.md) passed. Rendered launch check pending. |
 | 2 | Driveable car with realistic physics | Not started |
 | 3 | Entering and exiting vehicles while preserving state | Not started |
 | 4 | Flyable aircraft using JSBSim | Not started |

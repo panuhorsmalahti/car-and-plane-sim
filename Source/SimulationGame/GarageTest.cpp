@@ -1,0 +1,122 @@
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Walker.h"
+#include "UseTarget.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "InputKeyEventArgs.h"
+#include "Misc/AutomationTest.h"
+
+// Run in a fresh standalone game. Inputs go through the normal Enhanced Input mappings.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGarageWalkTest, "Simulation.Garage.WalkAndUse",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+class FGarageWalkSequence final : public IAutomationLatentCommand
+{
+public:
+    explicit FGarageWalkSequence(FAutomationTestBase& InTest) : Test(InTest) {}
+
+    virtual bool Update() override
+    {
+        UWorld* World = GEngine->GetCurrentPlayWorld();
+        auto* PC = World ? World->GetFirstPlayerController() : nullptr;
+        auto* Walker = PC ? Cast<AWalker>(PC->GetPawn()) : nullptr;
+        if (!Walker)
+        {
+            Test.AddError(TEXT("Expected a possessed walker in the Entry map"));
+            return true;
+        }
+        const double Now = World->GetTimeSeconds();
+        if (Now < NextTime) return false;
+        auto Key = [PC](FKey Button, bool Pressed)
+        {
+            PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0),
+                Button, Pressed ? IE_Pressed : IE_Released, Pressed ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
+        };
+        auto CheckPrompt = [&](const TCHAR* Expected)
+        {
+            auto* Hit = Walker->Focus();
+            Test.TestEqual(TEXT("Focused action"), Hit ? Hit->Prompt() : FString(TEXT("None")), FString(Expected));
+        };
+        auto Place = [&](double X, double Y)
+        {
+            Walker->SetActorLocation(FVector(X,Y,92));
+            PC->SetControlRotation(FRotator::ZeroRotator);
+        };
+        NextTime = Now + 0.2;
+        switch (Step++)
+        {
+        case 0:
+            Test.AddInfo(FString::Printf(TEXT("Spawn %s, aim %s"),
+                *Walker->GetActorLocation().ToString(), *PC->GetControlRotation().ToString()));
+            CheckPrompt(TEXT("Open garage"));
+            Key(EKeys::E, true);
+            break;
+        case 1:
+            CheckPrompt(TEXT("Close garage"));
+            Key(EKeys::E, false);
+            Place(100,-240);
+            break;
+        case 2:
+            CheckPrompt(TEXT("Turn light on"));
+            Key(EKeys::E, true);
+            break;
+        case 3:
+            CheckPrompt(TEXT("Turn light off"));
+            Key(EKeys::E, false);
+            Place(0,-190);
+            break;
+        case 4:
+            CheckPrompt(TEXT("None"));
+            Place(150,0);
+            NextTime = Now + 1.6;
+            break;
+        case 5:
+            Key(EKeys::W, true);
+            NextTime = Now + 2.0;
+            break;
+        case 6:
+            Key(EKeys::W, false);
+            Test.TestTrue(TEXT("Walk through open doorway"), Walker->GetActorLocation().X > 390);
+            break;
+        case 7:
+            Place(450,-190);
+            PC->SetControlRotation(FRotator(0,180,0));
+            break;
+        case 8:
+            CheckPrompt(TEXT("Close garage"));
+            Key(EKeys::E, true);
+            break;
+        case 9:
+            Key(EKeys::E, false);
+            CheckPrompt(TEXT("Open garage"));
+            NextTime = Now + 2.1;
+            break;
+        case 10:
+            Place(150,0);
+            Key(EKeys::W, true);
+            NextTime = Now + 2.0;
+            break;
+        case 11:
+            Key(EKeys::W, false);
+            const double X = Walker->GetActorLocation().X;
+            Test.TestTrue(TEXT("Closed panel blocks walking"), X > 240 && X < 320);
+            return true;
+        }
+        return false;
+    }
+
+private:
+    FAutomationTestBase& Test;
+    int32 Step = 0;
+    double NextTime = 0;
+};
+
+bool FGarageWalkTest::RunTest(const FString& Parameters)
+{
+    ADD_LATENT_AUTOMATION_COMMAND(FGarageWalkSequence(*this));
+    return true;
+}
+
+#endif

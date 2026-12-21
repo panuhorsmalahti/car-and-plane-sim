@@ -10,6 +10,8 @@ Run `./Build.ps1 -Play` from PowerShell in this directory to compile and launch.
 
 ## Phase 1 play checks
 
+Run `./Build.ps1 -Test` to build and run the standalone Unreal test without graphics. It checks spawn focus, the garage and light switches, interaction distance, walking through the opening, closing from inside and collision against the closed door. See `Saved/Logs/GarageTest.log` for the results.
+
 1. Confirm the player starts on the driveway facing the garage. Use **WASD** and the **mouse**. Check diagonal speed and collisions against the walls and closed door.
 2. Aim at the blue switch on the left jamb. Press **E** to open the door. Hold E to check that it only toggles once. Press again mid-travel to reverse it.
 3. Walk through. Try to close the door from the threshold. It should reopen while the player obstructs it. Move clear and close it from inside.

@@ -1,6 +1,7 @@
 param(
     [string]$EngineRoot = $env:UE_ROOT,
-    [switch]$Play
+    [switch]$Play,
+    [switch]$Test
 )
 $ErrorActionPreference = 'Stop'
 $Project = Join-Path $PSScriptRoot 'SimulationGame.uproject'
@@ -22,6 +23,14 @@ if (!(Test-Path -LiteralPath $Build)) {
 }
 & $Build SimulationGameEditor Win64 Development "-Project=$Project" -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw "Editor build failed with exit code $LASTEXITCODE." }
+if ($Test) {
+    $Log = Join-Path $PSScriptRoot 'Saved\Logs\GarageTest.log'
+    $TestName = 'Simulation.Garage.WalkAndUse'
+    & "$EngineRoot\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project -game -unattended -nullrhi -nosound -nosplash -nopause -NoP4 "-abslog=$Log" "-ExecCmds=Automation RunTests $TestName" "-TestExit=Automation Test Queue Empty"
+    if ($LASTEXITCODE -ne 0 -or !(Select-String -LiteralPath $Log -SimpleMatch "Result={Success}" -Quiet)) {
+        throw "Garage test failed or did not run. See $Log"
+    }
+}
 if ($Play) {
     & "$EngineRoot\Engine\Binaries\Win64\UnrealEditor.exe" $Project -game -windowed -log
 }

@@ -14,6 +14,11 @@ public:
     UPROPERTY()
     TObjectPtr<UStaticMesh> Cube;
     virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+    virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+
+private:
+    UPROPERTY()
+    TObjectPtr<AActor> DrivewayStart;
 };
 
 UCLASS()
