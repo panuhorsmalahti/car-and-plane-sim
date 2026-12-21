@@ -140,8 +140,8 @@ void AWalker::Move(const FInputActionValue& Value)
 void AWalker::Look(const FInputActionValue& Value)
 {
     const FVector2D Delta = Value.Get<FVector2D>();
-    AddControllerYawInput(Delta.X * 0.1);
-    AddControllerPitchInput(-Delta.Y * 0.1);
+    AddControllerYawInput(Delta.X * LookSensitivity);
+    AddControllerPitchInput(-Delta.Y * LookSensitivity);
 }
 
 AUseTarget* AWalker::Focus() const

@@ -28,6 +28,8 @@ private:
 
     static constexpr float RunSpeed = 500.f;
     static constexpr float WalkSpeed = 145.f;
+    // Degrees applied per Mouse2D unit; 0.1 felt sluggish at desktop mouse speeds.
+    static constexpr float LookSensitivity = 0.25f;
     void RemoveControls();
     void BeginCrouch();
     void EndCrouch();
