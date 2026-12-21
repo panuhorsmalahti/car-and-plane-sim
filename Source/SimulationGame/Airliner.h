@@ -1,7 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
-#include "SimFlight.h"
+#include "Circuit.h"
 #include "Airliner.generated.h"
 
 class AWalker;
@@ -37,6 +37,12 @@ private:
     int View = 0;
     bool Failed = false;
     bool Parked = true;
+    double EastOffset = 0;
+    Circuit Guide;
+    bool Guided = false;
+    bool Accelerated = false;
+    void ToggleCircuit();
+    void ToggleSpeed();
     void BuildJet();
     void RestartJet();
     void ChangeView();

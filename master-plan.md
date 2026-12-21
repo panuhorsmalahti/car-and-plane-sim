@@ -156,7 +156,7 @@ SimulationGame/
 | 2 | Driveable car with realistic physics | Prototype complete (21 December 2026). [R34 driving and handling course](README.md#drive-the-skyline) passed rendered and headless tests. Real-world handling calibration remains open. |
 | 3 | Entering and exiting vehicles while preserving state | R34 complete (21 December 2026). [In-world entry and exit](README.md#drive-the-skyline), blocked-door handling and same-session persistence passed both rendered tests. Phase 4 extends boarding to the aircraft. |
 | 4 | Flyable aircraft using JSBSim | Prototype complete (21 December 2026). [United 737-800](README.md#fly-the-737-800) passed native takeoff, touchdown and stop checks plus rendered and headless Unreal boarding, climb, bank, gear and reset tests. Walking and driving regressions passed. Aircraft calibration and distribution permissions remain open. |
-| 5 | Summer Helsinki, the drive to Helsinki-Vantaa Airport and the flight circuit | In progress. Native JSBSim runway and hangar circuits tested. World and player integration underway. |
+| 5 | Summer Helsinki, the drive to Helsinki-Vantaa Airport and the flight circuit | In progress. Guided JSBSim taxi, takeoff, circuit, landing and stand return passed in Unreal. Checking terrain rendering and transfer back to the Skyline. |
 | 6 | Photorealistic interiors and exteriors for both vehicles | Not started |
 | 7 | Dynamic weather and environmental physics | Not started |
 | 8 | Road traffic, pedestrians and AI aircraft | Not started |

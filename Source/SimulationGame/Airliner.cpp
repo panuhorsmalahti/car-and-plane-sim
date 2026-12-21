@@ -1,5 +1,6 @@
 #include "Airliner.h"
 #include "Walker.h"
+#include "Helsinki.h"
 #include "TurbofanSound.h"
 #include "Kismet/GameplayStatics.h"
 #include "Camera/CameraComponent.h"
@@ -10,7 +11,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 
-const FVector AAirliner::Start(0,52000,330);
+const FVector AAirliner::Start(0,Helsinki::Runway,330);
 
 AAirliner::AAirliner()
 {
@@ -36,11 +37,18 @@ AAirliner::AAirliner()
 void AAirliner::BeginPlay()
 {
     Super::BeginPlay();
+    const bool InHangar = GetActorLocation().Y < Helsinki::Runway-8000;
     BuildJet();
     EngineSound = NewObject<UTurbofanSound>(this);
     UGameplayStatics::SpawnSoundAttached(EngineSound,GetRootComponent(),NAME_None,
         FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
     RestartJet();
+    if (InHangar)
+    {
+        EastOffset = -160;
+        State.east += EastOffset;
+        SetActorLocation({0,Helsinki::Stand,330});
+    }
 }
 
 void AAirliner::EndPlay(const EEndPlayReason::Type Reason)
@@ -55,6 +63,9 @@ void AAirliner::RestartJet()
     FlightStop(Model);
     const FString Root = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()/TEXT("Binaries/Win64/FlightData"));
     Model = FlightStart(TCHAR_TO_UTF8(*Root));
+    Guided = Accelerated = false;
+    Guide = {};
+    EastOffset = 0;
     Controls = {};
     State = {};
     Failed = !FlightStep(Model,&Controls,&State);
@@ -80,12 +91,31 @@ void AAirliner::ChangeView()
 void AAirliner::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
+    Input->BindKey(EKeys::T,IE_Pressed,this,&AAirliner::ToggleCircuit);
+    Input->BindKey(EKeys::X,IE_Pressed,this,&AAirliner::ToggleSpeed);
     Input->BindKey(EKeys::R,IE_Pressed,this,&AAirliner::RestartJet);
     Input->BindKey(EKeys::Tab,IE_Pressed,this,&AAirliner::Walk);
     Input->BindKey(EKeys::C,IE_Pressed,this,&AAirliner::ChangeView);
     Input->BindKey(EKeys::F,IE_Pressed,this,&AAirliner::CycleFlaps);
     Input->BindKey(EKeys::G,IE_Pressed,this,&AAirliner::ToggleGear);
 }
+
+void AAirliner::ToggleCircuit()
+{
+    if (Guided)
+    {
+        Guided = Accelerated = false;
+        Controls.reverse = Controls.spoilers = 0;
+        return;
+    }
+    if (!Parked || Failed || FMath::Abs(State.north)>6 || FMath::Abs(FRotator::NormalizeAxis(State.heading))>2 ||
+        FMath::Abs(State.east-EastOffset)>3) return;
+    Guide.Begin(EastOffset!=0);
+    Guided = true;
+    Parked = false;
+}
+
+void AAirliner::ToggleSpeed() { if (Guided) Accelerated = !Accelerated; }
 
 void AAirliner::CycleFlaps() { Controls.flaps = Controls.flaps>=1 ? 0 : Controls.flaps+0.25; }
 void AAirliner::ToggleGear() { if (!State.onGround && State.height>8) Controls.gear = 1-Controls.gear; }
@@ -142,30 +172,45 @@ void AAirliner::Tick(float Seconds)
     EngineSound->Gain.Store(Failed ? 0.f : PC ? (View==1 ? 0.55f : 1.f) : 1.f/(1.f+FMath::Square(Distance/2500.f)));
     if (!PC || Failed) return;
     auto Down = [PC](FKey Key) { return PC->IsInputKeyDown(Key); };
-    Pending += FMath::Min(Seconds,0.25f);
+    Pending += FMath::Min(Seconds,0.25f)*(Accelerated ? 8 : 1);
     while (Pending>=FlightDelta)
     {
         Pending -= FlightDelta;
-        Controls.throttle = FMath::Clamp(Controls.throttle+(Down(EKeys::W)-Down(EKeys::S))*FlightDelta*0.4,0.,1.);
-        Controls.reverse = State.onGround && Down(EKeys::V) && State.groundKnots>20;
-        if (Controls.reverse) Controls.throttle = 0;
-        Parked = State.onGround && State.groundKnots<0.5 && Controls.throttle==0;
-        Controls.brake = Parked || Down(EKeys::SpaceBar);
-        Controls.spoilers = Down(EKeys::B);
-        Controls.yaw = Down(EKeys::E)-Down(EKeys::Q);
-        // Keyboard attitude demand, with JSBSim still integrating all forces and moments.
-        PitchTarget = FMath::Clamp(PitchTarget+(Down(EKeys::Down)-Down(EKeys::Up))*FlightDelta*6,-15.,20.);
-        BankTarget = FMath::Clamp(BankTarget+(Down(EKeys::D)-Down(EKeys::A))*FlightDelta*16,-45.,45.);
-        if (State.onGround) BankTarget = 0;
-        if (Parked || Down(EKeys::Home)) PitchTarget = BankTarget = 0;
-        Controls.pitch = FMath::Clamp((PitchTarget-State.pitch)*0.12,-0.65,0.8);
-        Controls.roll = FMath::Clamp((BankTarget-State.bank)*0.045,-0.75,0.75);
+        if (Guided)
+        {
+            Guide.Update(State,Controls);
+            PitchTarget = Guide.pitch;
+            BankTarget = Guide.bank;
+            if (Guide.leg==Circuit::Complete)
+            {
+                Guided = Accelerated = false;
+                Parked = true;
+            }
+        }
+        else
+        {
+            Controls.throttle = FMath::Clamp(Controls.throttle+(Down(EKeys::W)-Down(EKeys::S))*FlightDelta*0.4,0.,1.);
+            Controls.reverse = State.onGround && Down(EKeys::V) && State.groundKnots>20;
+            if (Controls.reverse) Controls.throttle = 0;
+            Parked = State.onGround && State.groundKnots<0.5 && Controls.throttle==0;
+            Controls.brake = Parked || Down(EKeys::SpaceBar);
+            Controls.spoilers = Down(EKeys::B);
+            Controls.yaw = Down(EKeys::E)-Down(EKeys::Q);
+            // Keyboard attitude demand, with JSBSim still integrating all forces and moments.
+            PitchTarget = FMath::Clamp(PitchTarget+(Down(EKeys::Down)-Down(EKeys::Up))*FlightDelta*6,-15.,20.);
+            BankTarget = FMath::Clamp(BankTarget+(Down(EKeys::D)-Down(EKeys::A))*FlightDelta*16,-45.,45.);
+            if (State.onGround) BankTarget = 0;
+            if (Parked || Down(EKeys::Home)) PitchTarget = BankTarget = 0;
+            Controls.pitch = FMath::Clamp((PitchTarget-State.pitch)*0.12,-0.65,0.8);
+            Controls.roll = FMath::Clamp((BankTarget-State.bank)*0.045,-0.75,0.75);
+        }
         if (!FlightStep(Model,&Controls,&State) || State.height<2 || (State.height<4 && FMath::Abs(State.bank)>12))
         {
             Failed = true;
             Parked = false;
             return;
         }
+        State.east += EastOffset;
     }
     SetActorLocationAndRotation({State.north*100,Start.Y+State.east*100,State.height*100},
         FRotator(State.pitch,State.heading,State.bank));
@@ -191,6 +236,18 @@ void AAirliner::Instruments(AHUD& Hud,float ScreenHeight) const
     FString Tip = Failed ? TEXT("Flight stopped   /   R to restart") :
         Parked ? TEXT("EFHK    /    Hold W for full power. At 140 kt hold Down until pitch target reaches +12.") :
         State.onGround ? TEXT("RUNWAY    /    Q and E to steer") : TEXT("AIRBORNE    /    Release keys to hold pitch and bank targets");
+    if (!Failed && Guided)
+    {
+        const TCHAR* Legs[] = {TEXT("Taxi out"),TEXT("Takeoff"),TEXT("Departure"),TEXT("Crosswind"),
+            TEXT("Downwind"),TEXT("Base"),TEXT("Final"),TEXT("Rollout"),TEXT("Taxi to hangar"),TEXT("Parked")};
+        Tip = FString::Printf(TEXT("EFHK   /   %s     %dx     X  Change speed     T  Take control"),Legs[Guide.leg],Accelerated ? 8 : 1);
+    }
+    else if (!Failed && Parked)
+    {
+        Tip = Guide.leg==Circuit::Complete ? TEXT("Circuit complete    /    Tab  Exit     R  Reset on runway") :
+            FMath::Abs(State.north)<6 ? TEXT("EFHK   /   T  Guided circuit     W  Manual power     R  Start on runway") :
+            TEXT("Parked    /    Tab  Exit     R  Start on runway");
+    }
     Hud.DrawText(Tip,Failed ? FLinearColor::Yellow : Cyan,32,64);
     const float Y = ScreenHeight-124;
     Hud.DrawRect(Background,20,Y,670,104);
