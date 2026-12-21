@@ -1,7 +1,8 @@
 param(
     [string]$EngineRoot = $env:UE_ROOT,
     [switch]$Play,
-    [switch]$Test
+    [switch]$Test,
+    [switch]$TestDrive
 )
 $ErrorActionPreference = 'Stop'
 $Project = Join-Path $PSScriptRoot 'SimulationGame.uproject'
@@ -27,14 +28,15 @@ $Launcher = Join-Path $PSScriptRoot 'SimulationGame.exe'
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ "/out:$Launcher" "$PSScriptRoot\Tools\Launcher.cs"
 if ($LASTEXITCODE -ne 0) { throw 'Failed to build SimulationGame.exe.' }
 [IO.File]::WriteAllText("$PSScriptRoot\Binaries\EngineRoot.txt", (Resolve-Path $EngineRoot).Path)
-if ($Test) {
-    $Log = Join-Path $PSScriptRoot 'Saved\Logs\GarageTest.log'
-    $TestName = 'Simulation.Garage.WalkAndUse'
-    & "$EngineRoot\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project -game -unattended -nullrhi -nosound -nosplash -nopause -NoP4 "-abslog=$Log" "-ExecCmds=Automation RunTests $TestName" "-TestExit=Automation Test Queue Empty"
-    if ($LASTEXITCODE -ne 0 -or !(Select-String -LiteralPath $Log -SimpleMatch "Result={Success}" -Quiet)) {
-        throw "Garage test failed or did not run. See $Log"
+function Invoke-SimulationCheck($TestName, $Map, $LogName) {
+    $Log = Join-Path $PSScriptRoot "Saved\Logs\$LogName.log"
+    & "$EngineRoot\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project $Map -game -unattended -nullrhi -nosound -nosplash -nopause -NoP4 "-abslog=$Log" "-ExecCmds=Automation RunTests $TestName" "-TestExit=Automation Test Queue Empty"
+    if ($LASTEXITCODE -ne 0 -or !(Select-String -LiteralPath $Log -Pattern ("Result=\{Success\}.*Path=\{" + [regex]::Escape($TestName) + "\}") -Quiet)) {
+        throw "$TestName failed or did not run. See $Log"
     }
 }
+if ($Test) { Invoke-SimulationCheck 'Simulation.Garage.WalkAndUse' '/Engine/Maps/Entry' 'GarageTest' }
+if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.R34' '/Engine/Maps/Entry?Drive' 'DriveTest' }
 if ($Play) {
     & $Launcher
 }

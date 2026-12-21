@@ -1,10 +1,32 @@
 # Helsinki Drive and Flight
 
-Double-click **SimulationGame.exe** in this folder to play. Use **WASD** to walk, the **mouse** to look, **E** to operate the switch under the crosshair and **Alt+F4** to exit. Allow time for Unreal to load on the first launch.
+Double-click **SimulationGame.exe** in this folder to play. Press **Tab** to drive the blue R34. Use **WASD** to walk, the **mouse** to look, **E** to operate the switch under the crosshair and **Alt+F4** to exit. Allow time for Unreal to load on the first launch.
 
 This local launcher opens a 1280 × 720 game window using the installed Unreal Engine. Keep it alongside the project and its Binaries folder. Run `./Build.ps1` after cloning, moving the engine or changing C++ code. The executable and local engine path are generated and excluded from Git.
 
-The first prototype is a first-person garage test area. The game mode creates the scene at runtime in the engine's Entry map. Press Play in the editor to see it. The Helsinki map, car and aircraft are planned for later phases in the [master plan](master-plan.md).
+The game mode builds the garage and test area at runtime in the engine's Entry map. Press Play in the editor to see it. The Helsinki map and aircraft are planned for later phases in the [master plan](master-plan.md).
+
+## Drive the Skyline
+
+Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. The engine is running in first gear. Hold **W** to accelerate and tap **E** as the rev bar turns red. Brake before the right-hand bend. The three, two and one stripe boards mark 150, 100 and 50 metres to the turn.
+
+| Key | Action |
+|---|---|
+| W / S | Throttle / brake |
+| A / D | Steer left / right |
+| Q / E | Shift down / up through R, N and gears 1–6 |
+| Space | Hold the rear handbrake |
+| C | Toggle chase and hood views |
+| R | Restart at the grid |
+| Tab | Switch between the course and walking at the garage |
+
+For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. Use **W** to back up. The clutch is assisted. The gearbox rejects shifts that would over-rev the engine or engage the opposite direction at speed. Switching scenes resets the session. Physical entry, exit and vehicle persistence belong to Phase 3.
+
+### Physics and checks
+
+The prototype uses the [Nissan GT-R V·spec II specifications](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/280_skyline_gt-r_v-spec_ii.html) for dimensions, tire size, mass and engine peaks. The [six forward ratios and final drive](https://www.gtrusablog.com/2014/03/nissan-skyline-gt-r-transmissions-and.html) feed the Chaos transmission. Torque between reference points, rear-biased fixed AWD split, suspension, tire grip, brake torque and aerodynamics are approximations. The course uses a single dry surface, including its painted runoff. The simplified body and synthesized engine audio are placeholders.
+
+Run `./Build.ps1 -TestDrive` for the headless driving test or `.\SimulationGame.exe --test-drive` for a rendered run. Check `Saved/Logs/DriveTest.log` or `Saved/Logs/LauncherTest.log` respectively for the test result and sampled speeds. Rendered checks also save the chase and hood views under `Saved/Screenshots/WindowsEditor/`.
 
 ## Windows build
 
