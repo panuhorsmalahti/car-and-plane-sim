@@ -43,6 +43,16 @@ private:
     bool Accelerated = false;
     void ToggleCircuit();
     void ToggleSpeed();
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> Fans;
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> Horizons;
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> Yokes;
+    UPROPERTY()
+    TArray<TObjectPtr<class UTextRenderComponent>> InstrumentsText;
+    int32 LastSpeed = -1, LastFeet = -1;
+    void UpdateDeck(double Seconds);
     void BuildJet();
     void RestartJet();
     void ChangeView();

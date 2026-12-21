@@ -82,10 +82,10 @@ void AAirliner::RestartJet()
 void AAirliner::ChangeView()
 {
     View = (View+1)%3;
-    const FVector Offset[] = {{-5550,-420,1480},{1710,-48,153},{2300,-4750,950}};
+    const FVector Offset[] = {{-5550,-420,1480},{1400,-56,149},{2300,-4750,950}};
     Camera->SetRelativeLocation(Offset[View]);
-    Camera->SetRelativeRotation(View==1 ? FRotator(-4,0,0) : (FVector(0,0,105)-Offset[View]).Rotation());
-    Camera->SetFieldOfView(View==1 ? 83 : 59);
+    Camera->SetRelativeRotation(View==1 ? FRotator(-14,0,0) : (FVector(0,0,105)-Offset[View]).Rotation());
+    Camera->SetFieldOfView(View==1 ? 97 : 59);
 }
 
 void AAirliner::SetupPlayerInputComponent(UInputComponent* Input)
@@ -170,6 +170,7 @@ void AAirliner::Tick(float Seconds)
     EngineSound->N1.Store(FMath::Clamp((State.n1Left+State.n1Right)/200.,0.,1.));
     EngineSound->Airspeed.Store(FMath::Clamp(State.knots/350.,0.,1.));
     EngineSound->Gain.Store(Failed ? 0.f : PC ? (View==1 ? 0.55f : 1.f) : 1.f/(1.f+FMath::Square(Distance/2500.f)));
+    if (!Failed) UpdateDeck(Seconds);
     if (!PC || Failed) return;
     auto Down = [PC](FKey Key) { return PC->IsInputKeyDown(Key); };
     Pending += FMath::Min(Seconds,0.25f)*(Accelerated ? 8 : 1);

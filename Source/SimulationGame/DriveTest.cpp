@@ -161,6 +161,21 @@ public:
                 Car->GetActorRotation().Equals(ParkedTransform.Rotator(),1));
             Test.TestEqual(TEXT("Still in reverse"),Gear,-1);
             Test.TestTrue(TEXT("Hood view retained"),Car->FindComponentByClass<USpringArmComponent>()->TargetArmLength==0);
+            Key(EKeys::C,true);
+            break;
+        case 20:
+            Key(EKeys::C,false);
+            Test.TestTrue(TEXT("Driver eye inside cabin"),Car->FindComponentByClass<USpringArmComponent>()->GetRelativeLocation().X<0);
+            if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("Driver.png"),false,false);
+            break;
+        case 21:
+            Key(EKeys::C,true);
+            break;
+        case 22:
+            Key(EKeys::C,false);
+            if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("SkylineFront.png"),false,false);
+            break;
+        case 23:
             return true;
         }
         return false;

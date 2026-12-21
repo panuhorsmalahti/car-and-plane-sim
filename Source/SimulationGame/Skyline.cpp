@@ -157,10 +157,13 @@ void ASkyline::Shift(int Direction)
 
 void ASkyline::View()
 {
-    Hood = !Hood;
-    Boom->TargetArmLength = Hood ? 0 : 690;
-    Boom->SetRelativeLocation(Hood ? FVector(85,30,72) : FVector(0,0,85));
-    Boom->SetRelativeRotation(FRotator(Hood ? -5 : -13,0,0));
+    ViewIndex = (ViewIndex+1)%4;
+    const FVector Position[] = {{0,0,85},{85,30,72},{-26,34,62},{0,0,42}};
+    const FRotator Rotation[] = {{-13,0,0},{-5,0,0},{-12,0,0},{-10,149,0}};
+    Boom->TargetArmLength = ViewIndex==0 ? 690 : ViewIndex==3 ? 610 : 0;
+    Boom->SetRelativeLocation(Position[ViewIndex]);
+    Boom->SetRelativeRotation(Rotation[ViewIndex]);
+    Camera->SetFieldOfView(ViewIndex==2 ? 92 : ViewIndex==3 ? 59 : 78);
 }
 
 bool ASkyline::Stopped() const
@@ -291,6 +294,7 @@ void ASkyline::Tick(float DeltaSeconds)
             MotorSound->TargetGain.Store(1.f/(1.f+FMath::Square(Distance/250.f)));
         }
     }
+    UpdateInstruments();
     for (int32 I=0; I<Wheels.Num() && I<Drive->Wheels.Num(); ++I)
     {
         auto* Wheel = Drive->Wheels[I].Get();

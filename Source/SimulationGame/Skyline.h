@@ -63,5 +63,12 @@ private:
     void View();
     void ResetCar();
     void Walk();
-    bool Hood = false;
+    void UpdateInstruments();
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Steering;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Tach;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Speedometer;
+    int32 ViewIndex = 0;
 };
