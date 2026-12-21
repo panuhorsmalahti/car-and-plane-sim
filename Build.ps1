@@ -24,7 +24,7 @@ if (!(Test-Path -LiteralPath $Build)) {
     throw "Unreal build tools missing at $Build."
 }
 $Bin = "$PSScriptRoot\Binaries\Win64"
-$Required = @("$Bin\SimFlight.dll","$Bin\JSBSim.dll","$Bin\FlightCheck.exe",
+$Required = @("$Bin\SimFlight.dll","$Bin\JSBSim.dll","$Bin\FlightCheck.exe","$Bin\CircuitCheck.exe",
     "$Bin\FlightData\aircraft\B738\B738.xml","$Bin\FlightData\engine\CFM56.xml",
     "$Bin\FlightData\engine\direct.xml","$PSScriptRoot\Intermediate\BridgeBuild\Release\SimFlight.lib")
 $Sources = Get-Item "$PSScriptRoot\Tools\PrepareFlight.ps1","$PSScriptRoot\Tools\Flight\*"
@@ -35,6 +35,10 @@ if (($Required | Where-Object { !(Test-Path $_) }) -or
 if ($TestFlight) {
     & "$Bin\FlightCheck.exe" "$Bin\FlightData"
     if ($LASTEXITCODE) { throw 'Native flight test failed' }
+    & "$Bin\CircuitCheck.exe" "$Bin\FlightData"
+    if ($LASTEXITCODE) { throw 'Runway circuit failed' }
+    & "$Bin\CircuitCheck.exe" "$Bin\FlightData" stand
+    if ($LASTEXITCODE) { throw 'Hangar circuit failed' }
 }
 & $Build SimulationGameEditor Win64 Development "-Project=$Project" -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw "Editor build failed with exit code $LASTEXITCODE." }

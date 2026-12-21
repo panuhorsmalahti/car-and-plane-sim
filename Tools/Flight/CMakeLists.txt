@@ -11,3 +11,6 @@ target_link_libraries(SimFlight PRIVATE "${ROOT}/Intermediate/FlightBuild/src/Re
 add_executable(FlightCheck FlightCheck.cpp)
 target_link_libraries(FlightCheck PRIVATE SimFlight)
 target_compile_features(FlightCheck PRIVATE cxx_std_17)
+add_executable(CircuitCheck CircuitCheck.cpp)
+target_link_libraries(CircuitCheck PRIVATE SimFlight)
+target_compile_features(CircuitCheck PRIVATE cxx_std_17)
