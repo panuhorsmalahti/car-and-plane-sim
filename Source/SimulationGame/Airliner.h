@@ -16,6 +16,7 @@ public:
     bool Inside() const { return View==1; }
     bool CanBoard(const AWalker& Person) const;
     void Board(AWalker& Person);
+    void DrawSystems(class AHUD& Hud,float Width) const;
     void Instruments(class AHUD& Hud, float ScreenHeight) const;
     const FlightState& Readings() const { return State; }
     virtual void BeginPlay() override;
@@ -42,6 +43,22 @@ private:
     Circuit Guide;
     bool Guided = false;
     bool Accelerated = false;
+    bool Battery = true, PanelOpen = false;
+    bool Requested[2] = {true,true}, Fault[2] = {};
+    double Charge = 100;
+    bool BusPowered() const;
+    bool Ready() const;
+    void TogglePanel() { PanelOpen = !PanelOpen; }
+    void ToggleBattery() { Battery = !Battery; PanelOpen = true; }
+    void LeftSwitch() { ToggleEngine(0); }
+    void RightSwitch() { ToggleEngine(1); }
+    void FailLeft() { FailEngine(0); }
+    void FailRight() { FailEngine(1); }
+    void ToggleEngine(int Index);
+    void FailEngine(int Index);
+    void Service();
+    void UpdatePower();
+
     void ToggleCircuit();
     void ToggleSpeed();
     UPROPERTY()

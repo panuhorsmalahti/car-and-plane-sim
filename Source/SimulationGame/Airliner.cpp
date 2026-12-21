@@ -63,11 +63,17 @@ void AAirliner::RestartJet()
 {
     FlightStop(Model);
     const FString Root = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()/TEXT("Binaries/Win64/FlightData"));
-    Model = FlightStart(TCHAR_TO_UTF8(*Root));
+    const bool Cold = GetWorld()->GetAuthGameMode<ASimGameMode>()->ColdStart;
+    Model = FlightStart(TCHAR_TO_UTF8(*Root),Cold);
+    PanelOpen = Cold;
+    Battery = Requested[0] = Requested[1] = !Cold;
+    Fault[0] = Fault[1] = false;
+    Charge = 100;
     Guided = Accelerated = false;
     Guide = {};
     EastOffset = 0;
     Controls = {};
+    Controls.engineOn[0] = Controls.engineOn[1] = !Cold;
     State = {};
     Failed = !FlightStep(Model,&Controls,&State);
     if (Failed) UE_LOG(LogTemp,Error,TEXT("Cannot initialize JSBSim from %s"),*Root);
@@ -92,6 +98,13 @@ void AAirliner::ChangeView()
 void AAirliner::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
+    Input->BindKey(EKeys::M,IE_Pressed,this,&AAirliner::TogglePanel);
+    Input->BindKey(EKeys::I,IE_Pressed,this,&AAirliner::ToggleBattery);
+    Input->BindKey(EKeys::P,IE_Pressed,this,&AAirliner::Service);
+    Input->BindKey(EKeys::One,IE_Pressed,this,&AAirliner::LeftSwitch);
+    Input->BindKey(EKeys::Two,IE_Pressed,this,&AAirliner::RightSwitch);
+    Input->BindKey(EKeys::Seven,IE_Pressed,this,&AAirliner::FailLeft);
+    Input->BindKey(EKeys::Eight,IE_Pressed,this,&AAirliner::FailRight);
     Input->BindKey(EKeys::T,IE_Pressed,this,&AAirliner::ToggleCircuit);
     Input->BindKey(EKeys::X,IE_Pressed,this,&AAirliner::ToggleSpeed);
     Input->BindKey(EKeys::R,IE_Pressed,this,&AAirliner::RestartJet);
@@ -109,7 +122,7 @@ void AAirliner::ToggleCircuit()
         Controls.reverse = Controls.spoilers = 0;
         return;
     }
-    if (!Parked || Failed || FMath::Abs(State.north)>6 || FMath::Abs(FRotator::NormalizeAxis(State.heading))>2 ||
+    if (!Ready() || !Parked || Failed || FMath::Abs(State.north)>6 || FMath::Abs(FRotator::NormalizeAxis(State.heading))>2 ||
         FMath::Abs(State.east-EastOffset)>3) return;
     Guide.Begin(EastOffset!=0);
     Guided = true;
@@ -118,8 +131,8 @@ void AAirliner::ToggleCircuit()
 
 void AAirliner::ToggleSpeed() { if (Guided) Accelerated = !Accelerated; }
 
-void AAirliner::CycleFlaps() { Controls.flaps = Controls.flaps>=1 ? 0 : Controls.flaps+0.25; }
-void AAirliner::ToggleGear() { if (!State.onGround && State.height>8) Controls.gear = 1-Controls.gear; }
+void AAirliner::CycleFlaps() { if (BusPowered()) Controls.flaps = Controls.flaps>=1 ? 0 : Controls.flaps+0.25; }
+void AAirliner::ToggleGear() { if (BusPowered() && !State.onGround && State.height>8) Controls.gear = 1-Controls.gear; }
 
 FVector AAirliner::Door() const
 {
@@ -193,6 +206,7 @@ void AAirliner::Tick(float Seconds)
         else
         {
             Controls.throttle = FMath::Clamp(Controls.throttle+(Down(EKeys::W)-Down(EKeys::S))*FlightDelta*0.4,0.,1.);
+            if (!State.running[0] && !State.running[1]) Controls.throttle = 0;
             Controls.reverse = State.onGround && Down(EKeys::V) && State.groundKnots>20;
             if (Controls.reverse) Controls.throttle = 0;
             Parked = State.onGround && State.groundKnots<0.5 && Controls.throttle==0;
@@ -218,6 +232,7 @@ void AAirliner::Tick(float Seconds)
             Controls.seaLevelHpa = Game->Weather.PressureHpa();
             Controls.humidityPct = Game->Weather.HumidityPct();
         }
+        UpdatePower();
         if (!FlightStep(Model,&Controls,&State) || State.height<2 || (State.height<4 && FMath::Abs(State.bank)>12))
         {
             Failed = true;
@@ -262,7 +277,9 @@ void AAirliner::Instruments(AHUD& Hud,float ScreenHeight) const
             FMath::Abs(State.north)<6 ? TEXT("EFHK   /   T  Guided circuit     W  Manual power     R  Start on runway") :
             TEXT("Parked    /    Tab  Exit     R  Start on runway");
     }
+    if (!Failed && !Ready()) Tip = TEXT("M   Systems     I   Battery     1 / 2   Engine switches     Manual control");
     Hud.DrawText(Tip,Failed ? FLinearColor::Yellow : Cyan,32,64);
+    if (!BusPowered()) return;
     if (View==1)
     {
         Hud.DrawRect(Background,20,91,525,45);

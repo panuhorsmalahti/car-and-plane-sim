@@ -29,11 +29,39 @@ This is a synthetic summer front over the whole map. Timings and grip coefficien
 
 `./Build.ps1 -TestDrive` checks the automatic cycle, F6 transitions and a pair of dry and saturated braking runs with an initial chassis speed of 60 km/h. The rendered `.\SimulationGame.exe --test-drive` also captures Shower.png and Mist.png under Saved/Screenshots/WindowsEditor. `./Build.ps1 -TestFlight` compares wet and dry landing rolls, checks headwind and density, and runs guided circuits with and without gusts. `./Build.ps1 -TestWorld` starts a shower on foot, flies from the hangar and checks the wet road on returning to the car.
 
+## Mechanical systems
+
+Normal launches keep the engines running at spawn. Use these optional Windows shortcuts to practice starting from rest.
+
+| PowerShell command | Starting state |
+|---|---|
+| `.\SimulationGame.exe --cold` | On foot at home, both vehicles shut down |
+| `.\SimulationGame.exe --cold-drive` | Seated in the Skyline with ignition off |
+| `.\SimulationGame.exe --cold-fly` | In the runway 737 with battery and engines off |
+
+Press **M** to expand the systems panel. **7** and **8** inject failures only while the panel is open. They persist after you close it and when you leave and re-enter a vehicle. The top number row controls the systems. **P** services the current vehicle with the panel open under the conditions below.
+
+| Key | Skyline | 737 |
+|---|---|---|
+| I | Start or stop the engine | Connect or disconnect the battery |
+| 1 / 2 | | Start or cut the left / right engine |
+| 7 | Puncture the front-right tire | Fail the left engine |
+| 8 | Start a coolant leak | Fail the right engine |
+| P | Repair, cool and refuel when stopped with ignition off | Repair engines and charge battery when parked at idle with both engines off |
+
+**Skyline.** Press **I** and wait for RUNNING. Fuel consumption depends on throttle and speed. A leaking cooling system leads to reduced torque and eventually a seized engine. A puncture progressively lowers the front-right tire pressure and grip. Repeated heavy braking can cause fade. The brakes cool with airflow and rain. Use **I** to switch off before leaving the car if you want to avoid idle fuel use. An empty tank or seized engine requires service.
+
+**737.** In the cold start, switch on the battery with **I**. Leave throttle at idle and press **1** and **2** once each. Watch N2 rise and wait for both engines to show RUN before using **T** for the guided circuit. Each starter spools its own JSBSim engine before fuel is admitted. Either running engine powers the bus. Switching off the battery with both engines off blanks the electronic readouts and prevents starting. An engine cut or failure returns guidance to manual control at normal speed. A normal cut allows a restart at idle with power available. A failure stays latched until service. Aircraft service keeps the current fuel load. **R** resets the aircraft on the runway.
+
+These are simplified simulator controls with accelerated wear and thermal behavior. The single electrical bus, automatic starter sequence and failure modes are gameplay approximations. The parked aircraft simulation pauses when unoccupied. The cockpit switches remain decorative.
+
+Run `./Build.ps1 -TestDrive` for cooling, brake fade, tire pressure, fuel exhaustion, service and restored torque. `./Build.ps1 -TestFlight` checks native engine starts, thrust loss, restart and an airborne failure in Unreal. `./Build.ps1 -TestCold` checks the cold aircraft startup and service controls.
+
 ## Drive the Skyline
 
 The parked R34 points down the access road toward the oval. Drive straight through the opening, slow down at the end of the road and turn right onto the marked straight. The garage, road and course share one world.
 
-Stop and press **Tab** to get out. The driver tries the right door first, then the left. If both sides are blocked, move the car to a clear spot. The parking brake engages automatically while you walk around. Re-entering releases it and keeps the position, orientation, selected gear and camera view. The engine stays running. This state lasts until you quit or deliberately restart with **R**.
+Stop and press **Tab** to get out. The driver tries the right door first, then the left. If both sides are blocked, move the car to a clear spot. The parking brake engages automatically while you walk around. Re-entering releases it and keeps the position, orientation, selected gear and camera view. The engine keeps its ignition state. This state lasts until you quit or deliberately restart with **R**.
 
 Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. The engine is running in first gear. Hold **W** to accelerate and tap **E** as the rev bar turns red. Brake before the right-hand bend. The three, two and one stripe boards mark 150, 100 and 50 metres to the turn.
 

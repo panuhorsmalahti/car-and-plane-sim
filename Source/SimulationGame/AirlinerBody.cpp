@@ -51,6 +51,8 @@ void AAirliner::BuildJet()
 void AAirliner::UpdateDeck(double Seconds)
 {
     if (Fans.Num()!=2) return;
+    for (auto& Display : InstrumentsText) Display->SetVisibility(BusPowered());
+    for (auto& Horizon : Horizons) Horizon->SetVisibility(BusPowered());
     const int32 Speed = FMath::RoundToInt(State.knots);
     const int32 Feet = FMath::Max(0,FMath::RoundToInt((State.height-3.3)/.3048));
     for (int I=0; I<2; ++I)

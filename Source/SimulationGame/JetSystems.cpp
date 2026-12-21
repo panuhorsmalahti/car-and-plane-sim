@@ -1,0 +1,86 @@
+#include "Airliner.h"
+#include "GameFramework/HUD.h"
+
+bool AAirliner::BusPowered() const
+{
+    return (Battery && Charge>0) || State.running[0] || State.running[1];
+}
+
+bool AAirliner::Ready() const
+{
+    return !Fault[0] && !Fault[1] && Requested[0] && Requested[1] && State.running[0] && State.running[1];
+}
+
+void AAirliner::ToggleEngine(int Index)
+{
+    PanelOpen = true;
+    if (Requested[Index])
+    {
+        Requested[Index] = false;
+        Guided = Accelerated = false;
+    }
+    else if (!Fault[Index] && BusPowered() && Controls.throttle<.01 && State.fuelKg>0)
+        Requested[Index] = true;
+}
+
+void AAirliner::FailEngine(int Index)
+{
+    if (!PanelOpen) return;
+    Fault[Index] = true;
+    Requested[Index] = false;
+    Guided = Accelerated = false;
+}
+
+void AAirliner::Service()
+{
+    if (!PanelOpen || !Parked || !State.onGround || State.groundKnots>=.5 ||
+        Requested[0] || Requested[1] || State.running[0] || State.running[1]) return;
+    Charge = 100;
+    Fault[0] = Fault[1] = false;
+}
+
+void AAirliner::UpdatePower()
+{
+    // One simplified electrical bus. Either engine generator can support both starters.
+    const bool Generator = State.running[0] || State.running[1];
+    const int Starters = int(Requested[0] && !State.running[0])+int(Requested[1] && !State.running[1]);
+    if (Battery)
+        Charge = FMath::Clamp(Charge+FlightDelta*(Generator ? .45 : -.05-.34*Starters),0.,100.);
+    for (int I=0; I<2; ++I)
+    {
+        if (!BusPowered() || State.fuelKg<=0 || Fault[I]) Requested[I] = false;
+        Controls.engineOn[I] = Requested[I];
+    }
+    if (!Requested[0] && !Requested[1]) Controls.throttle = Controls.reverse = 0;
+}
+
+void AAirliner::DrawSystems(AHUD& Hud,float Width) const
+{
+    const FLinearColor Background(.005f,.017f,.034f,.94f);
+    const FLinearColor Cyan(.15f,.84f,1);
+    const float X = Width-363;
+    const auto Source = State.running[0] && State.running[1] ? TEXT("GEN 1 + 2") :
+        State.running[0] ? TEXT("GEN 1") : State.running[1] ? TEXT("GEN 2") :
+        BusPowered() ? TEXT("BATTERY") : TEXT("BUS OFF");
+    Hud.DrawRect(Background,X,107,343,PanelOpen ? 174 : 30);
+    Hud.DrawText(FString::Printf(TEXT("M   B738      %s     %s"),Source,
+        Fault[0] && Fault[1] ? TEXT("DUAL FAILURE") : Fault[0] ? TEXT("LEFT FAILURE") :
+        Fault[1] ? TEXT("RIGHT FAILURE") : Ready() ? TEXT("NORMAL") : TEXT("CHECK ENGINES")),
+        Ready() ? Cyan : FLinearColor::Yellow,X+10,115);
+    if (!PanelOpen) return;
+    Hud.DrawText(FString::Printf(TEXT("I   Battery %s     %.0f%%     Fuel %.0f kg"),
+        Battery ? TEXT("ON") : TEXT("OFF"),Charge,State.fuelKg),FLinearColor::White,X+10,138);
+    for (int I=0; I<2; ++I)
+    {
+        const auto Mode = Fault[I] ? TEXT("FAILED") : !Requested[I] ? TEXT("OFF") :
+            State.running[I] ? TEXT("RUN") : TEXT("START");
+        Hud.DrawText(FString::Printf(TEXT("%d   %s   %s     N2 %.0f%%     Thrust %.0f lbf"),
+            I+1,I ? TEXT("R") : TEXT("L"),Mode,State.n2[I],State.thrustLbs[I]),
+            Fault[I] ? FLinearColor::Yellow : FLinearColor::White,X+10,159+20*I);
+    }
+    Hud.DrawText(TEXT("1 / 2   Start or cut engine     7 / 8   Fail L / R"),Cyan,X+10,205);
+    Hud.DrawText(TEXT("P   Repair parked with both engines off"),Cyan,X+10,226);
+    Hud.DrawText(!BusPowered() ? TEXT("Switch battery on or service the aircraft") :
+        Ready() ? TEXT("Generators online") : TEXT("Start at idle and wait for RUN"),
+        Ready() ? Cyan : FLinearColor::Yellow,X+10,252);
+}

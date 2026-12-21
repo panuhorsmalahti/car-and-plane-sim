@@ -234,6 +234,7 @@ void ASimHUD::DrawHUD()
     }
     if (auto* Jet = Cast<AAirliner>(PlayerOwner->GetPawn()))
     {
+        Jet->DrawSystems(*this,Canvas->SizeX);
         Jet->Instruments(*this, Canvas->SizeY);
         return;
     }

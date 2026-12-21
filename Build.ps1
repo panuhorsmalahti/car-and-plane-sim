@@ -5,6 +5,7 @@ param(
     [switch]$TestDrive,
     [switch]$TestWorld,
     [switch]$TestTraffic,
+    [switch]$TestCold,
     [switch]$TestFlight
 )
 $ErrorActionPreference = 'Stop'
@@ -62,6 +63,7 @@ if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.R34' '/Engine/Maps/En
 if ($TestFlight) { Invoke-SimulationCheck 'Simulation.Flight.B738' '/Engine/Maps/Entry?Fly' 'FlightTest' }
 if ($TestTraffic) { Invoke-SimulationCheck 'Simulation.Helsinki.Traffic' '/Engine/Maps/Entry?Airport' 'TrafficTest' }
 if ($TestWorld) { Invoke-SimulationCheck 'Simulation.Helsinki.RoundTrip' '/Engine/Maps/Entry?Airport' 'WorldTest' }
+if ($TestCold) { Invoke-SimulationCheck 'Simulation.Flight.ColdStart' '/Engine/Maps/Entry?Fly?Cold' 'ColdTest' }
 if ($Play) {
     & $Launcher
 }

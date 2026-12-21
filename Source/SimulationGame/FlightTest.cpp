@@ -106,6 +106,20 @@ public:
             if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckClimb.png"),false,false);
             break;
         case 12:
+            Key(EKeys::M,true);
+            break;
+        case 13:
+            Key(EKeys::M,false);
+            Key(EKeys::Seven,true);
+            Next = Now+2;
+            break;
+        case 14:
+            Key(EKeys::Seven,false);
+            Test.TestTrue(TEXT("Left engine lost in climb"),!State.running[0] && State.running[1] &&
+                State.thrustLbs[0]<10 && State.thrustLbs[1]>1000);
+            if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("EngineFailure.png"),false,false);
+            break;
+        case 15:
             Key(EKeys::R,true);
             break;
         default:
@@ -126,6 +140,91 @@ private:
 bool FB738Test::RunTest(const FString& Parameters)
 {
     ADD_LATENT_AUTOMATION_COMMAND(FB738Sequence(*this));
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FColdStartTest,"Simulation.Flight.ColdStart",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+class FColdStartSequence final : public IAutomationLatentCommand
+{
+public:
+    explicit FColdStartSequence(FAutomationTestBase& InTest) : Test(InTest) {}
+    virtual bool Update() override
+    {
+        auto* World = GEngine->GetCurrentPlayWorld();
+        auto* PC = World ? World->GetFirstPlayerController() : nullptr;
+        auto* Jet = PC ? Cast<AAirliner>(PC->GetPawn()) : nullptr;
+        if (!Test.TestNotNull(TEXT("Launch Entry?Fly?Cold"),Jet)) return true;
+        const double Now = World->GetTimeSeconds();
+        if (Now<Next) return false;
+        const auto& S = Jet->Readings();
+        auto Tap = [PC](FKey Key)
+        {
+            for (bool Pressed : {true,false})
+                PC->InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),
+                    Key,Pressed ? IE_Pressed : IE_Released,Pressed ? 1.f : 0.f,false,FPlatformTime::Cycles64()));
+        };
+        Next = Now+.6;
+        switch (Stage++)
+        {
+        case 0:
+            Test.TestTrue(TEXT("Cold and stationary"),!S.running[0] && !S.running[1] && S.groundKnots<.5);
+            Tap(EKeys::One);
+            Next = Now+2;
+            break;
+        case 1:
+            Test.TestTrue(TEXT("No starter without bus power"),S.n2[0]<1);
+            Tap(EKeys::I);
+            break;
+        case 2:
+            Tap(EKeys::One);
+            Tap(EKeys::Two);
+            Deadline = Now+60;
+            Next = Now+3;
+            break;
+        case 3:
+            Test.TestTrue(TEXT("Both starters spin"),S.n2[0]>1 && S.n2[1]>1);
+            break;
+        case 4:
+            if ((!S.running[0] || !S.running[1]) && Now<Deadline) { --Stage; break; }
+            Test.TestTrue(TEXT("Both engines started"),S.running[0] && S.running[1]);
+            Tap(EKeys::I);
+            Tap(EKeys::Seven);
+            break;
+        case 5:
+            Test.TestTrue(TEXT("Right engine alone powers jet"),!S.running[0] && S.running[1]);
+            Tap(EKeys::P);
+            Tap(EKeys::One);
+            Next = Now+2;
+            break;
+        case 6:
+            Test.TestTrue(TEXT("Failed engine remains off"),!S.running[0] && S.n2[0]<55);
+            Tap(EKeys::Two);
+            break;
+        case 7:
+            Tap(EKeys::P);
+            Tap(EKeys::I);
+            break;
+        case 8:
+            Tap(EKeys::One);
+            Deadline = Now+60;
+            break;
+        default:
+            if (!S.running[0] && Now<Deadline) return false;
+            Test.TestTrue(TEXT("Service unlocks left starter"),S.running[0] && !S.running[1]);
+            return true;
+        }
+        return false;
+    }
+private:
+    FAutomationTestBase& Test;
+    double Next = 0, Deadline = 0;
+    int Stage = 0;
+};
+
+bool FColdStartTest::RunTest(const FString& Parameters)
+{
+    ADD_LATENT_AUTOMATION_COMMAND(FColdStartSequence(*this));
     return true;
 }
 #endif
