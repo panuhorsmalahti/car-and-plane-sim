@@ -1,12 +1,16 @@
 # Helsinki Drive and Flight
 
-Double-click **SimulationGame.exe** in this folder to play. Press **Tab** to drive the blue R34. Use **WASD** to walk, the **mouse** to look, **E** to operate the switch under the crosshair and **Alt+F4** to exit. Allow time for Unreal to load on the first launch.
+Double-click **SimulationGame.exe** in this folder to play. Walk toward either front door of the blue R34 and press **Tab** when the entry prompt appears. Use **WASD** to walk, the **mouse** to look, **E** to operate the switch under the crosshair and **Alt+F4** to quit. Allow time for Unreal to load on the first launch.
 
 This local launcher opens a 1280 × 720 game window using the installed Unreal Engine. Keep it alongside the project and its Binaries folder. Run `./Build.ps1` after cloning, moving the engine or changing C++ code. The executable and local engine path are generated and excluded from Git.
 
 The game mode builds the garage and test area at runtime in the engine's Entry map. Press Play in the editor to see it. The Helsinki map and aircraft are planned for later phases in the [master plan](master-plan.md).
 
 ## Drive the Skyline
+
+The parked R34 points down the access road toward the oval. Drive straight through the opening, slow down at the end of the road and turn right onto the marked straight. The garage, road and course share one world.
+
+Stop and press **Tab** to get out. The driver tries the right door first, then the left. If both sides are blocked, move the car to a clear spot. The parking brake engages automatically while you walk around. Re-entering releases it and keeps the position, orientation, selected gear and camera view. The engine stays running. This state lasts until you quit or deliberately restart with **R**.
 
 Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. The engine is running in first gear. Hold **W** to accelerate and tap **E** as the rev bar turns red. Brake before the right-hand bend. The three, two and one stripe boards mark 150, 100 and 50 metres to the turn.
 
@@ -17,10 +21,10 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 | Q / E | Shift down / up through R, N and gears 1–6 |
 | Space | Hold the rear handbrake |
 | C | Toggle chase and hood views |
-| R | Restart at the grid |
-| Tab | Switch between the course and walking at the garage |
+| R | Reset the session and restart at the grid |
+| Tab | Enter beside a door or exit while stopped |
 
-For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. Use **W** to back up. The clutch is assisted. The gearbox rejects shifts that would over-rev the engine or engage the opposite direction at speed. Switching scenes resets the session. Physical entry, exit and vehicle persistence belong to Phase 3.
+For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. Use **W** to back up. The clutch is assisted. The gearbox rejects shifts that would over-rev the engine or engage the opposite direction at speed.
 
 ### Physics and checks
 
@@ -34,11 +38,11 @@ Use [Unreal Engine 5.9](https://dev.epicgames.com/documentation/en-us/unreal-eng
 
 Run `./Build.ps1 -Play` from PowerShell in this directory to compile and launch. Omit `-Play` to build only. The script checks your user profile, the Unreal registry entry and Program Files. For a custom installation, pass `-EngineRoot 'D:\Epic Games\UE_5.9'`.
 
-## Phase 1 play checks
+## Walking and interaction checks
 
-Run `./Build.ps1 -Test` to build and run the standalone Unreal test without graphics. It checks spawn focus, the garage and light switches, interaction distance, walking through the opening, closing from inside and collision against the closed door. See `Saved/Logs/GarageTest.log` for the results.
+Run `./Build.ps1 -Test` to build and run the standalone Unreal test without graphics. It checks vehicle entry range, walking controls after exit, the garage and light switches, interaction distance, walking through the opening, closing from inside and collision against the closed door. See `Saved/Logs/GarageTest.log` for the results.
 
-1. Confirm the player starts on the driveway facing the garage. Use **WASD** and the **mouse**. Check diagonal speed and collisions against the walls and closed door.
+1. Confirm the player starts on the driveway facing the R34. Walk around it toward the garage. Check diagonal speed and collisions against the walls and closed door.
 2. Aim at the blue switch on the left jamb. Press **E** to open the door. Hold E to check that it only toggles once. Press again mid-travel to reverse it.
 3. Walk through. Try to close the door from the threshold. It should reopen while the player obstructs it. Move clear and close it from inside.
 4. Use the amber switch to turn the light on and off. Check the prompt matches its state.
