@@ -1,5 +1,9 @@
 # Helsinki Drive and Flight
 
+Double-click **SimulationGame.exe** in this folder to play. Use **WASD** to walk, the **mouse** to look, **E** to operate the switch under the crosshair and **Alt+F4** to exit. Allow time for Unreal to load on the first launch.
+
+This local launcher opens a 1280 × 720 game window using the installed Unreal Engine. Keep it alongside the project and its Binaries folder. Run `./Build.ps1` after cloning, moving the engine or changing C++ code. The executable and local engine path are generated and excluded from Git.
+
 The first prototype is a first-person garage test area. The game mode creates the scene at runtime in the engine's Entry map. Press Play in the editor to see it. The Helsinki map, car and aircraft are planned for later phases in the [master plan](master-plan.md).
 
 ## Windows build

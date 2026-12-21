@@ -23,6 +23,10 @@ if (!(Test-Path -LiteralPath $Build)) {
 }
 & $Build SimulationGameEditor Win64 Development "-Project=$Project" -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw "Editor build failed with exit code $LASTEXITCODE." }
+$Launcher = Join-Path $PSScriptRoot 'SimulationGame.exe'
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ "/out:$Launcher" "$PSScriptRoot\Tools\Launcher.cs"
+if ($LASTEXITCODE -ne 0) { throw 'Failed to build SimulationGame.exe.' }
+[IO.File]::WriteAllText("$PSScriptRoot\Binaries\EngineRoot.txt", (Resolve-Path $EngineRoot).Path)
 if ($Test) {
     $Log = Join-Path $PSScriptRoot 'Saved\Logs\GarageTest.log'
     $TestName = 'Simulation.Garage.WalkAndUse'
@@ -32,5 +36,5 @@ if ($Test) {
     }
 }
 if ($Play) {
-    & "$EngineRoot\Engine\Binaries\Win64\UnrealEditor.exe" $Project -game -windowed -log
+    & $Launcher
 }
