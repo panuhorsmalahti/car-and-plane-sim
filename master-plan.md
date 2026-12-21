@@ -19,6 +19,12 @@ For now, support exactly one playable car and one playable aircraft.
 - **Car** — Blue Nissan Skyline R34 with a manual transmission.
 - **Aircraft** — Boeing 737-800 in a mostly white United Airlines livery.
 
+**Cockpit reference for future modeling**
+
+Use United Airlines **Boeing 737-824** (737-800 NG), registration **N35204**, serial **30576**, manufactured in **2000** per the [FAA aircraft record](https://registry.faa.gov/AircraftInquiry/Search/NNumberResult?nNumberTxt=N35204). Match the flight deck as photographed on [28 November 2024](https://www.jetphotos.com/photo/11631903). Search for `N35204 cockpit` or `United 737-824 30576 flight deck` and check photo dates for equipment changes.
+
+The current Blender model and flight dynamics are generic prototypes without a specific build year. The painted `N738UA` in `Tools/Art/airliner.py` is a placeholder. Use `N35204` for reference searches.
+
 Build the route around one character, a house with a garage, a connecting road and an airport with a runway, taxiways, apron and hangar sized for the 737-800. Include forests, fields, lakes, dynamic sunlight and interactive vehicle controls.
 
 ## Technology stack
