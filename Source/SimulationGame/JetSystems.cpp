@@ -62,25 +62,26 @@ void AAirliner::DrawSystems(AHUD& Hud,float Width) const
     const auto Source = State.running[0] && State.running[1] ? TEXT("GEN 1 + 2") :
         State.running[0] ? TEXT("GEN 1") : State.running[1] ? TEXT("GEN 2") :
         BusPowered() ? TEXT("BATTERY") : TEXT("BUS OFF");
-    Hud.DrawRect(Background,X,107,343,PanelOpen ? 174 : 30);
+    Hud.DrawRect(Background,X,107,343,PanelOpen ? 136 : 30);
     Hud.DrawText(FString::Printf(TEXT("M   B738      %s     %s"),Source,
         Fault[0] && Fault[1] ? TEXT("DUAL FAILURE") : Fault[0] ? TEXT("LEFT FAILURE") :
         Fault[1] ? TEXT("RIGHT FAILURE") : Ready() ? TEXT("NORMAL") : TEXT("CHECK ENGINES")),
         Ready() ? Cyan : FLinearColor::Yellow,X+10,115);
     if (!PanelOpen) return;
     Hud.DrawText(FString::Printf(TEXT("I   Battery %s     %.0f%%     Fuel %.0f kg"),
-        Battery ? TEXT("ON") : TEXT("OFF"),Charge,State.fuelKg),FLinearColor::White,X+10,138);
+        Battery ? TEXT("ON") : TEXT("OFF"),Charge,State.fuelKg),FLinearColor::White,X+10,133);
     for (int I=0; I<2; ++I)
     {
         const auto Mode = Fault[I] ? TEXT("FAILED") : !Requested[I] ? TEXT("OFF") :
             State.running[I] ? TEXT("RUN") : TEXT("START");
         Hud.DrawText(FString::Printf(TEXT("%d   %s   %s     N2 %.0f%%     Thrust %.0f lbf"),
             I+1,I ? TEXT("R") : TEXT("L"),Mode,State.n2[I],State.thrustLbs[I]),
-            Fault[I] ? FLinearColor::Yellow : FLinearColor::White,X+10,159+20*I);
+            Fault[I] ? FLinearColor::Yellow : FLinearColor::White,X+10,151+18*I);
     }
-    Hud.DrawText(TEXT("1 / 2   Start or cut engine     7 / 8   Fail L / R"),Cyan,X+10,205);
-    Hud.DrawText(TEXT("P   Repair parked with both engines off"),Cyan,X+10,226);
-    Hud.DrawText(!BusPowered() ? TEXT("Switch battery on or service the aircraft") :
+    Hud.DrawText(TEXT("1 / 2   Start or cut engine     7 / 8   Fail L / R"),Cyan,X+10,187);
+    Hud.DrawText(TEXT("P   Repair parked with both engines off"),Cyan,X+10,205);
+    Hud.DrawText(Fault[0] || Fault[1] ? TEXT("Engine failure    /    Ground service required") :
+        !BusPowered() ? TEXT("Switch battery on or service the aircraft") :
         Ready() ? TEXT("Generators online") : TEXT("Start at idle and wait for RUN"),
-        Ready() ? Cyan : FLinearColor::Yellow,X+10,252);
+        Ready() ? Cyan : FLinearColor::Yellow,X+10,223);
 }
