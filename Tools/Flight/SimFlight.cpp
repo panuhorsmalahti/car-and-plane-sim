@@ -10,7 +10,7 @@ struct FlightModel
     double temperatureC = 15, seaLevelHpa = 1013.25;
 };
 
-FlightModel* FlightStart(const char* root)
+FlightModel* FlightStart(const char* root, int cold)
 {
     try
     {
@@ -31,8 +31,9 @@ FlightModel* FlightStart(const char* root)
         sim.SetPropertyValue("gear/gear-cmd-norm",1);
         sim.SetPropertyValue("gear/gear-pos-norm",1);
         if (!sim.RunIC()) return nullptr;
-        sim.SetPropertyValue("propulsion/set-running",-1);
         FlightInput idle;
+        if (cold) idle.engineOn[0] = idle.engineOn[1] = 0;
+        else sim.SetPropertyValue("propulsion/set-running",-1);
         FlightState state;
         for (int i=0; i<600; ++i)
             if (!FlightStep(model.get(),&idle,&state)) return nullptr;
@@ -51,6 +52,17 @@ int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* sta
         auto& s = *state;
         auto set = [&](const char* name,double value) { sim.SetPropertyValue(name,value); };
         auto get = [&](const char* name) { return sim.GetPropertyValue(name); };
+        const char* running[] = {"propulsion/engine/set-running","propulsion/engine[1]/set-running"};
+        const char* spool[] = {"propulsion/engine/n2","propulsion/engine[1]/n2"};
+        for (int i=0; i<2; ++i)
+        {
+            // Let JSBSim spin the core on the starter before admitting fuel.
+            const bool start = c.engineOn[i] && !get(running[i]);
+            set("propulsion/active_engine",i);
+            set("propulsion/starter_cmd",start);
+            set("propulsion/cutoff_cmd",!c.engineOn[i] || (start && get(spool[i])<=15));
+        }
+        set("propulsion/active_engine",-1);
         const bool ground = get("gear/wow") > 0;
         const bool reverse = ground && c.reverse>0;
         const double power = reverse ? 0.62 : c.throttle;
@@ -93,6 +105,13 @@ int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* sta
         s.knots = get("velocities/vc-kts");
         s.groundKnots = get("velocities/vg-fps")*0.592484;
         s.climbFpm = -get("velocities/v-down-fps")*60;
+        for (int i=0; i<2; ++i)
+        {
+            s.running[i] = get(running[i])>0;
+            s.n2[i] = get(spool[i]);
+        }
+        s.thrustLbs[0] = get("propulsion/engine/thrust-lbs");
+        s.thrustLbs[1] = get("propulsion/engine[1]/thrust-lbs");
         s.n1Left = get("propulsion/engine/n1");
         s.n1Right = get("propulsion/engine[1]/n1");
         s.fuelKg = get("propulsion/total-fuel-lbs")*0.45359237;

@@ -36,9 +36,36 @@ int Run(const char* root, double wetness, double& stop)
         s.north<3200 && fuel>s.fuelKg ? 0 : 4;
 }
 
+static bool CheckEngines(const char* root)
+{
+    std::unique_ptr<FlightModel,decltype(&FlightStop)> model(FlightStart(root,1),FlightStop);
+    FlightInput u;
+    FlightState s;
+    auto run = [&](int seconds)
+    {
+        for (int i=0;i<120*seconds;++i)
+            if (!FlightStep(model.get(),&u,&s)) return false;
+        std::printf("Running %d/%d N2 %.1f/%.1f thrust %.0f/%.0f fuel %.2f\n",
+            s.running[0],s.running[1],s.n2[0],s.n2[1],s.thrustLbs[0],s.thrustLbs[1],s.fuelKg);
+        return true;
+    };
+    u.engineOn[0] = u.engineOn[1] = 0;
+    if (!run(3) || s.running[0] || s.running[1] || s.n2[0]>1 || s.n2[1]>1) return false;
+    const double fuel = s.fuelKg;
+    u.engineOn[0] = 1;
+    if (!run(55) || !s.running[0] || s.running[1] || s.thrustLbs[0]<100 || s.thrustLbs[1]>1) return false;
+    u.engineOn[1] = 1;
+    if (!run(55) || !s.running[0] || !s.running[1] || s.fuelKg>=fuel) return false;
+    u.engineOn[0] = 0;
+    if (!run(15) || s.running[0] || !s.running[1] || s.thrustLbs[0]>1 || s.thrustLbs[1]<100) return false;
+    u.engineOn[0] = 1;
+    return run(55) && s.running[0] && s.running[1];
+}
+
 int main(int argc, char** argv)
 {
     const char* root = argc>1 ? argv[1] : "FlightData";
+    if (!CheckEngines(root)) return 10;
     double dry, wet;
     if (int result = Run(root,0,dry)) return result;
     if (int result = Run(root,1,wet)) return result;
