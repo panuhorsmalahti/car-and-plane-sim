@@ -1,4 +1,5 @@
 #include "SimGameMode.h"
+#include "HelsinkiTraffic.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Components/InputComponent.h"
@@ -173,9 +174,12 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     }
     else
     {
-        const bool AtAirport = UGameplayStatics::HasOption(Options,TEXT("Airport"));
+        const bool AtCrossing = UGameplayStatics::HasOption(Options,TEXT("Traffic"));
+        const bool AtAirport = AtCrossing || UGameplayStatics::HasOption(Options,TEXT("Airport"));
         World->SpawnActor<ASkyline>(AtAirport ? FVector(180,Helsinki::Parking-825,75) : FVector(-420,140,75),FRotator(0,90,0));
-        if (AtAirport)
+        if (AtCrossing)
+            DrivewayStart = World->SpawnActor<APlayerStart>(FVector(-4050,Helsinki::Parking-760,100),FRotator(0,39,0));
+        else if (AtAirport)
             DrivewayStart = World->SpawnActor<APlayerStart>(FVector(1080,Helsinki::Stand-2660,100),FRotator(0,90,0));
         else DrivewayStart = World->SpawnActor<APlayerStart>(FVector(-730,-85,100), FRotator(0,36,0));
     }
@@ -218,7 +222,15 @@ void ASimHUD::DrawHUD()
 {
     Super::DrawHUD();
     if (!Canvas || !PlayerOwner) return;
-    if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>()) DrawWeather(Game->Weather);
+    if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>())
+    {
+        DrawWeather(Game->Weather);
+        if (Game->Traffic && PlayerOwner->GetPawn() && PlayerOwner->GetPawn()->GetActorLocation().Y>Helsinki::Bend-10000)
+        {
+            DrawRect(FLinearColor(0,.06f,.12f,.85f),Canvas->SizeX-363,74,343,28);
+            DrawText(Game->Traffic->ArrivalStatus(),FLinearColor::White,Canvas->SizeX-352,81);
+        }
+    }
     if (auto* Jet = Cast<AAirliner>(PlayerOwner->GetPawn()))
     {
         Jet->Instruments(*this, Canvas->SizeY);

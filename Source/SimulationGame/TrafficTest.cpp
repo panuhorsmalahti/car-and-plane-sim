@@ -80,8 +80,35 @@ public:
             break;
         case 4:
             Test.TestTrue(TEXT("Car passes after pedestrian clears"),T->CarPosition(0).X>Helsinki::Crosswalk);
-            Next = Now+.5;
+            Test.TestEqual(TEXT("Two background aircraft"),T->Flights.Num(),2);
+            // Watch the first arrival from beside the runway.
+            Walker->SetActorLocation({30000,Helsinki::Runway-8200,98});
+            PC->SetControlRotation(FRotator(2,90,0));
+            T->Flights[0].Distance = 5660;
+            T->Flights[0].Height = 5.4;
+            T->Flights[0].Abort = false;
+            Next = Now+.52;
             break;
+        case 5:
+            Test.TestTrue(TEXT("Clear runway allows touch and go"),
+                !T->Flights[0].Abort && T->Flights[0].Height<4);
+            if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("Arrival.png"),false,false);
+            Next = Now+.4;
+            break;
+        case 6:
+            T->Flights[0].Distance = 4650;
+            T->Flights[0].Height = 58;
+            Walker->SetActorLocation({20000,Helsinki::Runway,98});
+            Next = Now+1;
+            break;
+        case 7:
+            Test.TestTrue(TEXT("Occupied runway triggers climb"),T->Flights[0].Abort && T->Flights[0].Height>62);
+            Walker->SetActorLocation({20000,Helsinki::Runway-8200,98});
+            Next = Now+.7;
+            break;
+        case 8:
+            Test.TestTrue(TEXT("Go-around remains committed"),T->Flights[0].Abort && T->Flights[0].Height>67);
+            return true;
         default:
             return true;
         }

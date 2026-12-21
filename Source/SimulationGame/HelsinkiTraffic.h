@@ -14,11 +14,23 @@ public:
     AHelsinkiTraffic();
     void Configure(const TArray<FVector>& Road, UMaterialInterface* Surface);
     virtual void Tick(float Seconds) override;
+    FString ArrivalStatus() const;
     int32 CarCount() const { return Cars.Num(); }
     FVector CarPosition(int32 Index) const;
 
 private:
     friend class FTrafficSequence;
+    struct FFlight
+    {
+        USceneComponent* Root = nullptr;
+        USceneComponent* Gear = nullptr;
+        double Distance = 0, Height = 0, Bank = 0;
+        bool Abort = false;
+    };
+    TArray<FFlight> Flights;
+    void BuildFlights();
+    void Fly(double Dt,const struct FSummerWeather& Weather,const TArray<FVector>& Players);
+
     struct FPedestrian
     {
         UBoxComponent* Body = nullptr;

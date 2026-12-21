@@ -67,6 +67,18 @@ The compressed route is approximately **6.6 km** from the garage to Hangar 01. T
 
 Run `./Build.ps1 -TestWorld` for a headless check or `.\SimulationGame.exe --test-world` for the rendered version. The test samples road clearance and ground support, operates the hangar door, boards the plane, runs a full accelerated circuit and verifies the walker, car and stand on return. It uses test placements between walking checkpoints. Logs are in `Saved/Logs/WorldTest.log` and `Saved/Logs/LauncherTest.log` respectively.
 
+## Helsinki traffic
+
+Launch `.\SimulationGame.exe --traffic` to start on foot beside the marked crossing west of Hangar 01. The Skyline is parked in the white bays to the east. Look toward the runway beyond the hangar to see passing aircraft. The small HEL panel below the weather readout shows the current arrival phase and height above ground. Traffic runs in the same world when you start at home, drive, walk or fly.
+
+- **Road traffic** follows the two right-hand lanes from the north edge of the handling course to the airport. The 36 cars and vans slow for turnarounds, the hangar approach and wet pavement. They follow one another, brake for the walker and Skyline, and yield at the marked passenger crossing. Keep right when entering the airport road and slow down near the zebra stripes.
+- **Pedestrians** walk near the Helsinki house and outside the hangar. Passengers check approaching traffic before crossing. They carry umbrellas and walk faster during showers.
+- **Air traffic** uses two non-boardable United 737s on right-hand circuits opposite the guided player's left-hand circuit. They make touch-and-go passes when clear. Occupying the runway with the player, car or jet, piloting the playable 737, or heavy fog triggers a go-around on approach. Once committed, the aircraft continues climbing even if the runway clears. Wind changes ground speed.
+
+These are simplified background agents. Drivers stay on the route and cannot overtake or reroute around a blockage. Pedestrians use fixed paths. The aircraft use scripted flight paths with runway checks, without JSBSim, air traffic control or airborne collision avoidance. Only the original blue Skyline and hangar 737 can be entered.
+
+Run `./Build.ps1 -TestTraffic` or `.\SimulationGame.exe --test-traffic` to exercise lane placement, stopping and restarting for the walker, passenger priority, touchdown and a go-around. The rendered check writes Traffic.png, Crossing.png and Arrival.png under Saved/Screenshots/WindowsEditor. The road clearance check in `-TestWorld` ignores moving traffic while checking static scenery.
+
 ## Fly the 737-800
 
 Run `.\SimulationGame.exe --fly` in PowerShell to start on the prototype runway with both engines running. This shortcut skips the drive and taxi. A guided circuit started here ends on the runway. Boarding and exiting keep the same aircraft, fuel and car in the world.
