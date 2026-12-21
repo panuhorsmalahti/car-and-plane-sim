@@ -1,0 +1,92 @@
+#include "SimFlight.h"
+#include <FGFDMExec.h>
+#include <cmath>
+#include <memory>
+
+struct FlightModel
+{
+    JSBSim::FGFDMExec sim;
+    double north = 0, east = 0;
+};
+
+FlightModel* FlightStart(const char* root)
+{
+    try
+    {
+        auto model = std::make_unique<FlightModel>();
+        auto& sim = model->sim;
+        sim.SetDebugLevel(0);
+        sim.SetRootDir(SGPath::fromUtf8(root));
+        sim.SetAircraftPath(SGPath("aircraft"));
+        sim.SetEnginePath(SGPath("engine"));
+        sim.SetSystemsPath(SGPath("systems"));
+        sim.Setdt(FlightDelta);
+        if (!sim.LoadModel("B738")) return nullptr;
+        sim.SetPropertyValue("ic/lat-geod-deg",60.32);
+        sim.SetPropertyValue("ic/long-gc-deg",24.96);
+        sim.SetPropertyValue("ic/psi-true-deg",0);
+        sim.SetPropertyValue("ic/h-agl-ft",11);
+        sim.SetPropertyValue("ic/u-fps",0);
+        sim.SetPropertyValue("gear/gear-cmd-norm",1);
+        sim.SetPropertyValue("gear/gear-pos-norm",1);
+        if (!sim.RunIC()) return nullptr;
+        sim.SetPropertyValue("propulsion/set-running",-1);
+        FlightInput idle;
+        FlightState state;
+        for (int i=0; i<600; ++i)
+            if (!FlightStep(model.get(),&idle,&state)) return nullptr;
+        return model.release();
+    }
+    catch (...) { return nullptr; }
+}
+
+int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* state)
+{
+    if (!model || !controls || !state) return 0;
+    try
+    {
+        auto& sim = model->sim;
+        const auto& c = *controls;
+        auto& s = *state;
+        auto set = [&](const char* name,double value) { sim.SetPropertyValue(name,value); };
+        auto get = [&](const char* name) { return sim.GetPropertyValue(name); };
+        const bool ground = get("gear/wow") > 0;
+        const bool reverse = ground && c.reverse>0;
+        const double power = reverse ? 0.62 : c.throttle;
+        set("fcs/throttle-cmd-norm",power);
+        set("fcs/throttle-cmd-norm[1]",power);
+        set("propulsion/engine/reverser-angle-rad",reverse ? 2.15 : 0);
+        set("propulsion/engine[1]/reverser-angle-rad",reverse ? 2.15 : 0);
+        set("fcs/elevator-cmd-norm",-c.pitch);
+        set("fcs/pitch-trim-cmd-norm",-c.trim);
+        set("fcs/aileron-cmd-norm",c.roll);
+        set("fcs/rudder-cmd-norm",-c.yaw);
+        set("fcs/steer-cmd-norm",c.yaw/(1+std::abs(get("velocities/vg-fps"))/15));
+        set("fcs/flap-cmd-norm",c.flaps);
+        set("gear/gear-cmd-norm",ground ? 1 : c.gear);
+        set("fcs/speedbrake-cmd-norm",c.spoilers);
+        set("fcs/left-brake-cmd-norm",c.brake);
+        set("fcs/right-brake-cmd-norm",c.brake);
+        if (!sim.Run()) return 0;
+        // Project local north/east velocities onto the flat prototype terrain.
+        s.north = model->north += get("velocities/v-north-fps")*0.3048*FlightDelta;
+        s.east = model->east += get("velocities/v-east-fps")*0.3048*FlightDelta;
+        s.height = get("position/h-agl-ft")*0.3048;
+        s.pitch = get("attitude/theta-deg");
+        s.bank = get("attitude/phi-deg");
+        s.heading = get("attitude/psi-deg");
+        s.knots = get("velocities/vc-kts");
+        s.groundKnots = get("velocities/vg-fps")*0.592484;
+        s.climbFpm = -get("velocities/v-down-fps")*60;
+        s.n1Left = get("propulsion/engine/n1");
+        s.n1Right = get("propulsion/engine[1]/n1");
+        s.fuelKg = get("propulsion/total-fuel-lbs")*0.45359237;
+        s.gear = get("gear/gear-pos-norm");
+        s.flaps = get("fcs/flap-pos-norm");
+        s.onGround = get("gear/wow") > 0;
+        return std::isfinite(s.north+s.east+s.height+s.bank+s.pitch+s.heading+s.knots+s.climbFpm)
+            && s.height > -1 && s.height < 50000;
+    }
+    catch (...) { return 0; }
+}
+void FlightStop(FlightModel* model) { delete model; }

@@ -1,0 +1,26 @@
+#pragma once
+
+// Plain data across the Unreal / JSBSim module boundary. SI position, aviation instruments.
+struct FlightInput
+{
+    double throttle = 0, pitch = 0, roll = 0, yaw = 0, trim = 0;
+    double flaps = 0.25, gear = 1, brake = 1, spoilers = 0, reverse = 0;
+};
+struct FlightState
+{
+    double north = 0, east = 0, height = 0;
+    double pitch = 0, bank = 0, heading = 0;
+    double knots = 0, groundKnots = 0, climbFpm = 0;
+    double n1Left = 0, n1Right = 0, fuelKg = 0, gear = 1, flaps = 0;
+    int onGround = 1;
+};
+struct FlightModel;
+#ifdef SIMFLIGHT_BUILD
+#define SIM_API extern "C" __declspec(dllexport)
+#else
+#define SIM_API extern "C" __declspec(dllimport)
+#endif
+SIM_API FlightModel* FlightStart(const char* root);
+SIM_API int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* state);
+SIM_API void FlightStop(FlightModel* model);
+inline constexpr double FlightDelta = 1.0/120.0;
