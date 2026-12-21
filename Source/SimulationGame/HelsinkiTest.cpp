@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Helsinki.h"
+#include "SimGameMode.h"
 #include "Airliner.h"
 #include "Walker.h"
 #include "UseTarget.h"
@@ -78,8 +79,10 @@ public:
         }
         case 1:
             Capture(TEXT("HelsinkiRoad.png"));
+            Key(EKeys::F6,true);
             break;
         case 2:
+            Key(EKeys::F6,false);
             Person->SetActorLocation({0,Parking-2030,95});
             PC->SetControlRotation(FRotator(11,90,0));
             break;
@@ -103,6 +106,8 @@ public:
             break;
         case 6:
             Key(EKeys::Tab,false);
+            Test.TestTrue(TEXT("Shower follows pilot aboard"),
+                World->GetAuthGameMode<ASimGameMode>()->Weather.Rain>.9f);
             Key(EKeys::T,true);
             Key(EKeys::X,true);
             Started = Now;
@@ -154,6 +159,8 @@ public:
         case 12:
             Test.TestTrue(TEXT("Re-enter the same Skyline after flight"),PC->GetPawn()==Car.Get());
             Key(EKeys::Tab,false);
+            Test.TestTrue(TEXT("Wet road on return to Skyline"),
+                World->GetAuthGameMode<ASimGameMode>()->Weather.Wetness>.99f);
             return true;
         }
         return false;

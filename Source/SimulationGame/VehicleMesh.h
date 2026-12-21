@@ -76,7 +76,7 @@ struct FPanelMesh
         }
     }
 
-    void Attach(USceneComponent* Parent, FVector Offset, UMaterialInterface* Base)
+    UProceduralMeshComponent* Attach(USceneComponent* Parent, FVector Offset, UMaterialInterface* Base)
     {
         auto* Mesh = NewObject<UProceduralMeshComponent>(Parent->GetOwner());
         Mesh->SetupAttachment(Parent);
@@ -91,6 +91,7 @@ struct FPanelMesh
             auto* Finish = Mesh->CreateDynamicMaterialInstance(I,Base);
             Finish->SetVectorParameterValue(TEXT("Color"),Palette[I]);
         }
+        return Mesh;
     }
 };
 }

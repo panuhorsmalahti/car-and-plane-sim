@@ -13,6 +13,7 @@ class AAirliner : public APawn
 public:
     AAirliner();
     static const FVector Start;
+    bool Inside() const { return View==1; }
     bool CanBoard(const AWalker& Person) const;
     void Board(AWalker& Person);
     void Instruments(class AHUD& Hud, float ScreenHeight) const;

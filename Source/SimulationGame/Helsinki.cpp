@@ -280,5 +280,10 @@ void ASimGameMode::BuildHelsinki()
         if (Y<Runway && X<14000 && X>-60000) continue;
         Tree({X,Y,0},I%6==0);
     }
-    Ground.Attach(Root,FVector::ZeroVector,Surface);
+    auto* Terrain = Ground.Attach(Root,FVector::ZeroVector,Surface);
+    if (auto* Wet = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Pavement.M_Pavement")))
+    {
+        Pavement = Terrain->CreateDynamicMaterialInstance(Asphalt,Wet);
+        Pavement->SetVectorParameterValue(TEXT("Color"),Palette[Asphalt]);
+    }
 }

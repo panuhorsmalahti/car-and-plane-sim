@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Skyline.h"
 #include "Walker.h"
+#include "SimGameMode.h"
 #include "Components/BoxComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
@@ -57,7 +58,8 @@ public:
         Test.AddInfo(FString::Printf(TEXT("Stage %d: %.1f km/h, gear %d, %.0f rpm, %d planted, %s"),
             Step,Speed,Gear,Drive->GetEngineRotationSpeed(),Contact,*Car->GetActorLocation().ToString()));
         NextTime = Now + 0.45;
-        switch (Step++)
+        const int Stage = Step++;
+        switch (Stage)
         {
         case 0:
             Test.TestEqual(TEXT("All wheels supported"),Contact,4);
@@ -176,7 +178,67 @@ public:
             if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("SkylineFront.png"),false,false);
             break;
         case 23:
-            return true;
+            Key(EKeys::F6,true);
+            NextTime = Now + 4.5;
+            break;
+        case 24:
+        {
+            Key(EKeys::F6,false);
+            const auto& Sky = World->GetAuthGameMode<ASimGameMode>()->Weather;
+            Test.TestTrue(TEXT("Shower reaches the road"),Sky.Rain>.95f && Sky.Wetness>.1f && Sky.Grip()<.96f);
+            if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("Shower.png"),false,false);
+            break;
+        }
+        case 25:
+            Key(EKeys::F6,true);
+            NextTime = Now + 4;
+            break;
+        case 26:
+        {
+            Key(EKeys::F6,false);
+            const auto& Sky = World->GetAuthGameMode<ASimGameMode>()->Weather;
+            Test.TestTrue(TEXT("Fog follows rain on wet pavement"),Sky.Mist>.95f && Sky.Rain==0 && Sky.Wetness>.1f);
+            if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("Mist.png"),false,false);
+            break;
+        }
+        case 27:
+        case 30:
+        {
+            // Use identical pavement, pose and initial velocity for both braking runs.
+            auto& Sky = World->GetAuthGameMode<ASimGameMode>()->Weather;
+            Sky.Mode = Stage==27 ? FSummerWeather::Clear : FSummerWeather::Shower;
+            Sky.Mist = 0;
+            Sky.Wetness = Sky.Rain = Stage==27 ? 0.f : 1.f;
+            Car->SetActorLocationAndRotation(ParkedTransform.GetLocation(),ParkedTransform.Rotator(),
+                false,nullptr,ETeleportType::TeleportPhysics);
+            Key(EKeys::S,true);
+            NextTime = Now + 1.;
+            break;
+        }
+        case 28:
+        case 31:
+        {
+            BrakeStart = Car->GetActorLocation();
+            auto* Body = CastChecked<UBoxComponent>(Car->GetRootComponent());
+            Body->SetPhysicsLinearVelocity(Car->GetActorForwardVector()*(60./.036));
+            NextTime = Now + 5.;
+            break;
+        }
+        case 29:
+        case 32:
+        {
+            const double Metres = FVector::Dist2D(Car->GetActorLocation(),BrakeStart)*.01;
+            Test.AddInfo(FString::Printf(TEXT("60 km/h braking distance %.2f m"),Metres));
+            Test.TestTrue(TEXT("Car stopped"),FMath::Abs(Speed)<2 && Metres>3);
+            if (Stage==29) DryDistance = Metres;
+            else
+            {
+                Key(EKeys::S,false);
+                Test.TestTrue(TEXT("Wet stop takes longer"),Metres>DryDistance*1.05);
+                return true;
+            }
+            break;
+        }
         }
         return false;
     }
@@ -187,10 +249,19 @@ private:
     TWeakObjectPtr<ASkyline> Parked;
     TWeakObjectPtr<AActor> Left, Right;
     FTransform ParkedTransform;
+    FVector BrakeStart;
+    double DryDistance = 0;
 };
 
 bool FDriveTest::RunTest(const FString& Parameters)
 {
+    FSummerWeather Sky;
+    for (int I=0; I<2200; ++I) Sky.Advance(.1f);
+    TestTrue(TEXT("Automatic front saturates pavement"),Sky.Grip()<.61f && Sky.Wind(200).Size()>Sky.Wind(0).Size());
+    for (int I=0; I<1400; ++I) Sky.Advance(.1f);
+    TestTrue(TEXT("Mist persists while pavement drains"),Sky.Mist==1 && Sky.Wetness>.5f);
+    for (int I=0; I<1800; ++I) Sky.Advance(.1f);
+    TestTrue(TEXT("Dry traction returns"),Sky.Grip()==1 && Sky.Wind(200).IsZero());
     ADD_LATENT_AUTOMATION_COMMAND(FDriveSequence(*this));
     return true;
 }

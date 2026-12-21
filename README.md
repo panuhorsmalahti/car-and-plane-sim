@@ -6,6 +6,29 @@ This local launcher opens a 1280 × 720 game window using the installed Unreal E
 
 The game mode builds the garage and test area at runtime in the engine's Entry map. Press Play in the editor to see it. See the [master plan](master-plan.md) for the visual targets and remaining map work.
 
+## Summer weather
+
+Press **F6** on foot, in the Skyline or in the 737 to cycle **Auto ? Shower ? Fog ? Clear ? Auto**. Start with one press to bring in rain. The top-right readout shows the selected mode, rain intensity, accumulated surface water, wind speed at the camera and surface atmospheric conditions. The weather stays with you when you change vehicles. Restarting the map resets it.
+
+| Auto time | Conditions |
+|---|---|
+| 0?3 min | Clear summer daylight |
+| 3?5 min 15 s | Shower with gusts and lower clouds |
+| 5 min 15 s?6 min 30 s | Low fog and damp pavement |
+| 6 min 30 s?9 min | Clear and drying, then the cycle repeats |
+
+Manual changes blend over roughly three seconds. Auto blends over twenty seconds and follows world time even during accelerated flight. Water builds up over about 14 seconds of full rain. After the rain stops, a saturated road takes about 85 clear seconds to dry. Fog slows drying. Allow extra braking room even after visibility improves.
+
+- **Driving** uses all four Chaos wheel friction multipliers. Full wetness reduces grip by 40%. Glossy patches show where water collects. The tire model uses the regional wetness value across the entire driving surface.
+- **Flying** uses JSBSim wind, vertical gusts, pressure, temperature and relative humidity. Full wetness reduces available wheel braking by 35% above 5 knots. Guided circuits steer against crosswinds on takeoff and rollout.
+- **Visuals** use a volumetric cloud layer, height fog, sun and sky lighting, screen-space rain and windshield beads. Roof checks suppress rain under shelter. The pavement material source is in `Tools/Art/pavement.py`.
+
+This is a synthetic summer front over the whole map. Timings and grip coefficients are gameplay approximations. The simulation currently keeps summer daylight and omits local storm cells, individual puddle depths, hydroplaning, working wipers and winter conditions.
+
+### Weather checks
+
+`./Build.ps1 -TestDrive` checks the automatic cycle, F6 transitions and a pair of dry and saturated braking runs with an initial chassis speed of 60 km/h. The rendered `.\SimulationGame.exe --test-drive` also captures Shower.png and Mist.png under Saved/Screenshots/WindowsEditor. `./Build.ps1 -TestFlight` compares wet and dry landing rolls, checks headwind and density, and runs guided circuits with and without gusts. `./Build.ps1 -TestWorld` starts a shower on foot, flies from the hangar and checks the wet road on returning to the car.
+
 ## Drive the Skyline
 
 The parked R34 points down the access road toward the oval. Drive straight through the opening, slow down at the end of the road and turn right onto the marked straight. The garage, road and course share one world.

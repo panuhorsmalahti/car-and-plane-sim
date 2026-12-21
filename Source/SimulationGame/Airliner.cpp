@@ -1,4 +1,5 @@
 #include "Airliner.h"
+#include "SimGameMode.h"
 #include "Walker.h"
 #include "Helsinki.h"
 #include "TurbofanSound.h"
@@ -173,6 +174,7 @@ void AAirliner::Tick(float Seconds)
     if (!Failed) UpdateDeck(Seconds);
     if (!PC || Failed) return;
     auto Down = [PC](FKey Key) { return PC->IsInputKeyDown(Key); };
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
     Pending += FMath::Min(Seconds,0.25f)*(Accelerated ? 8 : 1);
     while (Pending>=FlightDelta)
     {
@@ -204,6 +206,17 @@ void AAirliner::Tick(float Seconds)
             if (Parked || Down(EKeys::Home)) PitchTarget = BankTarget = 0;
             Controls.pitch = FMath::Clamp((PitchTarget-State.pitch)*0.12,-0.65,0.8);
             Controls.roll = FMath::Clamp((BankTarget-State.bank)*0.045,-0.75,0.75);
+        }
+        if (Game)
+        {
+            const FVector Wind = Game->Weather.Wind(State.height);
+            Controls.northWindMps = Wind.X;
+            Controls.eastWindMps = Wind.Y;
+            Controls.downWindMps = -Wind.Z;
+            Controls.wetness = Game->Weather.Wetness;
+            Controls.temperatureC = Game->Weather.TemperatureC();
+            Controls.seaLevelHpa = Game->Weather.PressureHpa();
+            Controls.humidityPct = Game->Weather.HumidityPct();
         }
         if (!FlightStep(Model,&Controls,&State) || State.height<2 || (State.height<4 && FMath::Abs(State.bank)>12))
         {

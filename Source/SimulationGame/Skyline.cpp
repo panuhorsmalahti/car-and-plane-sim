@@ -1,4 +1,5 @@
 #include "Skyline.h"
+#include "SimGameMode.h"
 #include "SkylineSound.h"
 #include "Components/AudioComponent.h"
 #include "Camera/CameraComponent.h"
@@ -266,6 +267,16 @@ void ASkyline::ResetCar() { UGameplayStatics::OpenLevel(this,TEXT("/Engine/Maps/
 void ASkyline::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>())
+    {
+        const float Grip = Game->Weather.Grip();
+        if (Grip!=LastGrip && Drive->GetNumWheels()==4)
+        {
+            for (int I=0; I<4; ++I)
+                Drive->SetWheelFrictionMultiplier(I,Grip*Drive->Wheels[I]->FrictionForceMultiplier);
+            LastGrip = Grip;
+        }
+    }
     if (auto* PC = Cast<APlayerController>(GetController()))
     {
         auto Axis = [PC](FKey Key, FKey Analog)

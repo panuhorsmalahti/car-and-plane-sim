@@ -1,4 +1,9 @@
 #include "SimGameMode.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "Components/InputComponent.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "UseTarget.h"
 #include "Walker.h"
 #include "Helsinki.h"
@@ -12,6 +17,8 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Canvas.h"
+#include "CanvasItem.h"
+#include "GlobalRenderResources.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/PointLight.h"
 #include "Engine/SkyLight.h"
@@ -25,6 +32,8 @@
 
 ASimGameMode::ASimGameMode()
 {
+    PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.TickInterval = 0.1f;
     DefaultPawnClass = AWalker::StaticClass();
     HUDClass = ASimHUD::StaticClass();
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Shape(TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -72,18 +81,33 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 
     auto* Sun = World->SpawnActor<ADirectionalLight>(FVector(0,0,900), FRotator(-45,25,0));
     Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-    auto* Sunlight = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
+    Sunlight = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
     Sunlight->SetIntensity(6.f);
     Sunlight->SetAtmosphereSunLight(true);
     auto* Sky = NewObject<USkyAtmosphereComponent>(Sun);
     Sky->RegisterComponent();
 
     // Capture the summer sky once, above the roof, to light surfaces in shade.
-    auto* Ambient = World->SpawnActor<ASkyLight>(FVector(0,0,600), FRotator::ZeroRotator)->GetLightComponent();
+    Ambient = World->SpawnActor<ASkyLight>(FVector(0,0,600), FRotator::ZeroRotator)->GetLightComponent();
     Ambient->SetMobility(EComponentMobility::Movable);
     Ambient->SetIntensity(8.f);
     Ambient->SetLightColor(FLinearColor(1.f, 0.78f, 0.55f));
     Ambient->RecaptureSky();
+    Haze = World->SpawnActor<AExponentialHeightFog>()->GetComponent();
+    Haze->SetMobility(EComponentMobility::Movable);
+    Haze->SetFogDensity(0);
+    if (FApp::CanEverRender())
+    {
+        Clouds = NewObject<UVolumetricCloudComponent>(Sun);
+        Clouds->SetMobility(EComponentMobility::Movable);
+        Clouds->SetMaterial(LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst")));
+        Clouds->SetViewSampleCountScale(.5f);
+        Clouds->SetLayerBottomAltitude(2.4f);
+        Clouds->SetLayerHeight(.65f);
+        Clouds->RegisterComponent();
+    }
+    Haze->SetFogInscatteringColor(FLinearColor(.44f,.53f,.62f));
 
     auto* Fill = World->SpawnActor<APointLight>(FVector(550,0,220), FRotator::ZeroRotator);
     Fill->GetLightComponent()->SetMobility(EComponentMobility::Movable);
@@ -114,8 +138,8 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     Box({0,-2990,55},{6000,20,114},Trim);
     Box({-1960,2990,55},{2080,20,114},Trim);
     Box({1540,2990,55},{2920,20,114},Trim);
-    Box({-420,4275,-10},{1000,7450,20},Asphalt);
-    Box({0,20000,-10},{80000,24000,20},Asphalt);
+    auto* Approach = Box({-420,4275,-10},{1000,7450,20},Asphalt);
+    auto* Course = Box({0,20000,-10},{80000,24000,20},Asphalt);
     MarkCourse();
     for (double Sign : {-1.,1.})
     {
@@ -126,6 +150,11 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     // Giant scaled cube LODs can cover paint. Keep collision separate from the tiled visual ground.
     Box({0,516000,-25},{2000000,968000,50},{0.095f,0.205f,0.055f})->SetActorHiddenInGame(true);
     BuildHelsinki();
+    if (Pavement)
+    {
+        Approach->GetStaticMeshComponent()->SetMaterial(0,Pavement);
+        Course->GetStaticMeshComponent()->SetMaterial(0,Pavement);
+    }
     Box({0,0,-115},{4000000,4000000,200},{0.095f,0.205f,0.055f})->SetActorHiddenInGame(true);
     if (UGameplayStatics::HasOption(Options,TEXT("Fly")))
     {
@@ -157,10 +186,39 @@ AActor* ASimGameMode::ChoosePlayerStart_Implementation(AController* Player)
     return DrivewayStart ? DrivewayStart.Get() : Super::ChoosePlayerStart_Implementation(Player);
 }
 
+void ASimGameMode::BeginPlay()
+{
+    Super::BeginPlay();
+    if (auto* PC = GetWorld()->GetFirstPlayerController())
+    {
+        EnableInput(PC);
+        InputComponent->BindKey(EKeys::F6,IE_Pressed,this,&ASimGameMode::CycleWeather);
+    }
+}
+
+void ASimGameMode::Tick(float Seconds)
+{
+    Super::Tick(Seconds);
+    if (!Haze) return;
+    Weather.Advance(Seconds);
+    const float Cover = FMath::Min(1.f,Weather.Rain+.7f*Weather.Mist);
+    if (Clouds)
+    {
+        Clouds->SetLayerBottomAltitude(2.4f-1.6f*Cover);
+        Clouds->SetLayerHeight(.65f+2.f*Cover);
+    }
+    Sunlight->SetIntensity(6.f-5.3f*Cover);
+    Ambient->SetLightColor(FMath::Lerp(FLinearColor(1,.78f,.55f),FLinearColor(.5f,.64f,.83f),Cover));
+    Haze->SetFogHeightFalloff(.05f+Weather.Mist*.65f);
+    Haze->SetFogDensity(.032f*Weather.Rain+.16f*Weather.Mist);
+    if (Pavement) Pavement->SetScalarParameterValue(TEXT("Wetness"),Weather.Wetness);
+}
+
 void ASimHUD::DrawHUD()
 {
     Super::DrawHUD();
     if (!Canvas || !PlayerOwner) return;
+    if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>()) DrawWeather(Game->Weather);
     if (auto* Jet = Cast<AAirliner>(PlayerOwner->GetPawn()))
     {
         Jet->Instruments(*this, Canvas->SizeY);
@@ -216,4 +274,63 @@ void ASimHUD::DrawHUD()
         DrawRect(FLinearColor(0,0,0,0.8f),X-120,Y+72,240,40);
         DrawText(TEXT("[Tab]  Enter Skyline GT-R"),FLinearColor::White,X-106,Y+82,nullptr,1.15f);
     }
+}
+
+void ASimHUD::DrawWeather(const FSummerWeather& Sky)
+{
+    FVector Eye;
+    FRotator Look;
+    PlayerOwner->GetPlayerViewPoint(Eye,Look);
+    const FVector Wind = Sky.Wind(Eye.Z*.01);
+    const float W = Canvas->SizeX, H = Canvas->SizeY;
+    if (Sky.Rain>0 && Eye.Z<160000)
+    {
+        APawn* Pawn = PlayerOwner->GetPawn();
+        const auto* Car = Cast<ASkyline>(Pawn);
+        const auto* Jet = Cast<AAirliner>(Pawn);
+        const bool Glass = (Car && Car->Inside()) || (Jet && Jet->Inside());
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(RainCover),false,Pawn);
+        if (!GetWorld()->LineTraceTestByChannel(Eye,Eye+FVector(0,0,5000),ECC_Visibility,Query))
+        {
+            FRandomStream Drops(737);
+            const float T = GetWorld()->GetTimeSeconds();
+            const float Drift = FVector::DotProduct(Wind,FRotationMatrix(Look).GetUnitAxis(EAxis::Y))
+                *(Glass ? .015f : .065f);
+            const double LocalRain = Sky.Rain*FMath::Clamp((160000.-Eye.Z)/80000.,0.,1.);
+            // Canvas lines ignore alpha. Batch tapered drops with translucent vertex colours.
+            FCanvasTriangleItem Streaks(FVector2D::ZeroVector,FVector2D::ZeroVector,FVector2D::ZeroVector,GWhiteTexture);
+            Streaks.BlendMode = SE_BLEND_Translucent;
+            Streaks.TriangleList.Reset(400);
+            for (int I=0; I<400*LocalRain; ++I)
+            {
+                const float Speed = Drops.FRandRange(.7f,1.6f);
+                const float Phase = FMath::Frac(Drops.FRand()+T*Speed*(Glass ? .32f : 1.4f));
+                const float X = W*FMath::Frac(1+Drops.FRand()+Phase*Drift);
+                const float Y = H*Phase;
+                if (Glass)
+                {
+                    if (Y>H*(Jet ? .39f : .52f) || X<W*.12f || X>W*.88f) continue;
+                    DrawRect(FLinearColor(.01f,.03f,.05f,.22f),X,Y,2,Speed*2);
+                    DrawRect(FLinearColor(.84f,.93f,1,.5f),X,Y,1.3f,1);
+                }
+                else
+                {
+                    const float Length = Speed*H*.016f;
+                    auto& Drop = Streaks.TriangleList.AddDefaulted_GetRef();
+                    Drop.V0_Pos = FVector2D(X,Y);
+                    Drop.V1_Pos = FVector2D(X+Drift*Length*W/H,Y+Length);
+                    Drop.V2_Pos = Drop.V1_Pos+FVector2D(1.45f,0);
+                    Drop.V0_UV = Drop.V1_UV = Drop.V2_UV = FVector2D::ZeroVector;
+                    Drop.V0_Color = FLinearColor(.66f,.8f,1,.025f);
+                    Drop.V1_Color = Drop.V2_Color = FLinearColor(.66f,.8f,1,.19f*Speed);
+                }
+            }
+            if (!Streaks.TriangleList.IsEmpty()) Canvas->DrawItem(Streaks);
+        }
+    }
+    DrawRect(FLinearColor(0,.01f,.03f,.78f),W-363,20,343,51);
+    DrawText(FString::Printf(TEXT("F6  %s     Rain %.0f%%     Wet %.0f%%     Wind %.1f m/s"),
+        Sky.Name(),Sky.Rain*100,Sky.Wetness*100,Wind.Size2D()),FLinearColor::White,W-352,29);
+    DrawText(FString::Printf(TEXT("Surface   %.0f C     %.0f hPa     Humidity %.0f%%"),
+        Sky.TemperatureC(),Sky.PressureHpa(),Sky.HumidityPct()),FLinearColor(.67f,.85f,1),W-352,47);
 }
