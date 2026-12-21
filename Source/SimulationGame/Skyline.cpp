@@ -1,12 +1,16 @@
 #include "Skyline.h"
 #include "SimGameMode.h"
 #include "SkylineSound.h"
+#include "TireScreechSound.h"
 #include "GameFramework/HUD.h"
 #include "Components/AudioComponent.h"
 #include "Camera/CameraComponent.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/InputComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -136,6 +140,88 @@ void ASkyline::BeginPlay()
     MotorSound = NewObject<USkylineSound>(this);
     UGameplayStatics::SpawnSoundAttached(MotorSound,GetRootComponent(),NAME_None,
         FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
+    ScreechSound = NewObject<UTireScreechSound>(this);
+    UGameplayStatics::SpawnSoundAttached(ScreechSound,GetRootComponent(),NAME_None,
+        FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
+    BuildSkidMarks();
+}
+
+void ASkyline::BuildSkidMarks()
+{
+    UWorld* World = GetWorld();
+    if (!World) return;
+    SkidMarkActor = World->SpawnActor<AActor>();
+    auto* Root = NewObject<USceneComponent>(SkidMarkActor);
+    SkidMarkActor->SetRootComponent(Root);
+    Root->RegisterComponent();
+    SkidMarks = NewObject<UInstancedStaticMeshComponent>(SkidMarkActor);
+    SkidMarks->SetupAttachment(Root);
+    SkidMarks->SetMobility(EComponentMobility::Movable);
+    SkidMarks->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
+    SkidMarks->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SkidMarks->SetCastShadow(false);
+    SkidMarks->RegisterComponent();
+    // Engine basic material already supports instanced static mesh usage.
+    if (auto* Rubber = SkidMarks->CreateDynamicMaterialInstance(0,
+        LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"))))
+    {
+        Rubber->SetVectorParameterValue(TEXT("Color"),FLinearColor(.008f,.008f,.010f));
+    }
+}
+
+int32 ASkyline::SkidMarkCount() const
+{
+    return SkidMarks ? SkidMarks->GetInstanceCount() : 0;
+}
+
+void ASkyline::PlaceSkidMark(const FTransform& Transform)
+{
+    if (!SkidMarks) return;
+    if (SkidMarks->GetInstanceCount() < MaxSkidMarks)
+        SkidMarks->AddInstance(Transform,true);
+    else
+    {
+        SkidMarks->UpdateInstanceTransform(SkidMarkWriteIndex,Transform,true,true,true);
+        SkidMarkWriteIndex = (SkidMarkWriteIndex+1)%MaxSkidMarks;
+    }
+}
+
+void ASkyline::UpdateSkidMarks()
+{
+    if (!SkidMarks || Drive->GetNumWheels()<4) return;
+    const float Speed = FMath::Abs(Drive->GetForwardSpeed());
+    const float BrakeAssist = Drive->GetBrakeInput()*FMath::Clamp((Speed-450.f)/1200.f,0.f,1.f)*240.f;
+    for (int32 I=0; I<4; ++I)
+    {
+        FSkidTrail& Trail = SkidTrails[I];
+        const FWheelStatus& Wheel = Drive->GetWheelState(I);
+        const float Slip = FMath::Sqrt(FMath::Square(Wheel.SlipMagnitude)+FMath::Square(Wheel.SkidMagnitude))+BrakeAssist;
+        if (!Wheel.bInContact || Slip < 95.f || Wheel.ContactPoint.IsNearlyZero())
+        {
+            Trail.bActive = false;
+            continue;
+        }
+        const FVector Point = Wheel.ContactPoint;
+        if (!Trail.bActive)
+        {
+            Trail.LastPoint = Point;
+            Trail.bActive = true;
+            continue;
+        }
+        const FVector Delta = Point-Trail.LastPoint;
+        const float Distance = Delta.Size2D();
+        if (Distance < 7.f) continue;
+        if (Distance > 350.f)
+        {
+            Trail.LastPoint = Point;
+            continue;
+        }
+        const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Delta.Y,Delta.X));
+        const FVector Center = (Trail.LastPoint+Point)*.5f+FVector(0,0,1.65f);
+        const FVector Scale((Distance+2.f)/100.f,23.f/100.f,.0018f);
+        PlaceSkidMark(FTransform(FRotator(0.f,(float)Yaw,0.f),Center,Scale));
+        Trail.LastPoint = Point;
+    }
 }
 
 void ASkyline::SetupPlayerInputComponent(UInputComponent* Input)
@@ -151,14 +237,29 @@ void ASkyline::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::C,IE_Pressed,this,&ASkyline::View);
     Input->BindKey(EKeys::R,IE_Pressed,this,&ASkyline::ResetCar);
     Input->BindKey(EKeys::Tab,IE_Pressed,this,&ASkyline::Walk);
+    Input->BindKey(EKeys::H,IE_Pressed,this,&ASkyline::RecenterLook);
+    Input->BindKey(EKeys::LeftShift,IE_Pressed,this,&ASkyline::PressClutch);
+    Input->BindKey(EKeys::LeftShift,IE_Released,this,&ASkyline::ReleaseClutch);
+    Input->BindKey(EKeys::RightShift,IE_Pressed,this,&ASkyline::PressClutch);
+    Input->BindKey(EKeys::RightShift,IE_Released,this,&ASkyline::ReleaseClutch);
 }
 
 void ASkyline::Shift(int Direction)
 {
+    const float Speed = Drive->GetForwardSpeed();
+    if (bClutchHeld)
+    {
+        // With the clutch pedal down the gearbox is open: preselect any gear
+        // without engaging it, then release Shift to drop the clutch.
+        const int Next = ClutchGear + Direction;
+        if (Next < -1 || Next > 6) return;
+        if ((Next < 0 && Speed > 50) || (Next > 0 && Speed < -50)) return;
+        ClutchGear = Next;
+        return;
+    }
     const int Gear = Drive->GetCurrentGear();
     const int Next = Gear + Direction;
     if (Gear != Drive->GetTargetGear() || Next < -1 || Next > 6) return;
-    const float Speed = Drive->GetForwardSpeed();
     if ((Next < 0 && Speed > 50) || (Next > 0 && Speed < -50)) return;
     const float Ratio = Drive->TransmissionSetup.GetGearRatio(Next);
     if (FMath::Abs(Speed * Ratio) * 60 / (2 * PI * 32.66f) > Drive->EngineSetup.MaxRPM) return;
@@ -168,9 +269,47 @@ void ASkyline::Shift(int Direction)
     Drive->SetTargetGear(Next,FMath::Abs(Speed)<10);
 }
 
+void ASkyline::PressClutch()
+{
+    if (bClutchHeld) return;
+    bClutchHeld = true;
+    ClutchGear = Drive->GetTargetGear();
+    if (ClutchGear < -1 || ClutchGear > 6) ClutchGear = Drive->GetCurrentGear();
+    CastChecked<UBoxComponent>(GetRootComponent())->WakeAllRigidBodies();
+    Drive->SetSleeping(false);
+    // Neutral disconnects the engine so it can rev freely while the car coasts.
+    Drive->SetTargetGear(0,true);
+}
+
+void ASkyline::ReleaseClutch()
+{
+    if (!bClutchHeld) return;
+    bClutchHeld = false;
+    const float Speed = Drive->GetForwardSpeed();
+    int Gear = ClutchGear;
+    if ((Gear < 0 && Speed > 50) || (Gear > 0 && Speed < -50)) Gear = 0;
+    ClutchGear = 0;
+    CastChecked<UBoxComponent>(GetRootComponent())->WakeAllRigidBodies();
+    Drive->SetSleeping(false);
+    Drive->SetTargetGear(Gear,FMath::Abs(Speed)<10);
+}
+
+void ASkyline::ApplyLookInput(float DeltaX, float DeltaY)
+{
+    LookYaw = FMath::Clamp(LookYaw + DeltaX * LookSensitivity,-150.f,150.f);
+    LookPitch = FMath::Clamp(LookPitch - DeltaY * LookSensitivity,-55.f,50.f);
+}
+
+void ASkyline::RecenterLook()
+{
+    LookYaw = LookPitch = 0.f;
+    if (ViewIndex==2) Boom->SetRelativeRotation(FRotator(DriverBasePitch,0.f,0.f));
+}
+
 void ASkyline::View()
 {
     ViewIndex = (ViewIndex+1)%4;
+    LookYaw = LookPitch = 0.f;
     const FVector Position[] = {{0,0,85},{85,30,72},{-26,34,62},{0,0,42}};
     const FRotator Rotation[] = {{-13,0,0},{-5,0,0},{-12,0,0},{-10,149,0}};
     Boom->TargetArmLength = ViewIndex==0 ? 690 : ViewIndex==3 ? 610 : 0;
@@ -266,6 +405,7 @@ void ASkyline::Walk()
     Driver->SetActorEnableCollision(true);
     Driver->SetActorHiddenInGame(false);
     Driver->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    ReleaseClutch();
     Drive->SetThrottleInput(0);
     Drive->SetBrakeInput(0);
     Drive->SetSteeringInput(0);
@@ -291,7 +431,7 @@ void ASkyline::Tick(float DeltaSeconds)
         const float Throttle = Systems.Running ? Pedal : 0.f;
         MotorSound->TargetGain.Store(Systems.Running ? 1.f : 0.f);
         auto* Chassis = CastChecked<UBoxComponent>(GetRootComponent());
-        if ((Throttle > 0 || Drive->GetTargetGear()!=Drive->GetCurrentGear()) &&
+        if ((Throttle > 0 || bClutchHeld || Drive->GetTargetGear()!=Drive->GetCurrentGear()) &&
             !Chassis->IsAnyRigidBodyAwake()) Chassis->WakeAllRigidBodies();
         Drive->SetThrottleInput(Throttle);
         MotorSound->TargetLoad.Store(Throttle);
@@ -300,24 +440,68 @@ void ASkyline::Tick(float DeltaSeconds)
         Drive->SetSteeringInput(PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A)
             + PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX));
         Drive->SetHandbrakeInput(PC->IsInputKeyDown(EKeys::SpaceBar));
+        if (ViewIndex==2)
+        {
+            // Driver view free look: mouse turns the head inside the cabin.
+            float DeltaX = 0.f, DeltaY = 0.f;
+            PC->GetInputMouseDelta(DeltaX,DeltaY);
+            ApplyLookInput(DeltaX,DeltaY);
+            Boom->SetRelativeRotation(FRotator(DriverBasePitch+LookPitch,(float)LookYaw,0.f));
+        }
+        if (ScreechSound) ScreechSound->TargetGain.Store(1.f);
     }
     else
     {
+        if (bClutchHeld) ReleaseClutch();
         ApplySystems(DeltaSeconds,0,0);
         Drive->SetHandbrakeInput(true);
         MotorSound->TargetRPM.Store(900.f);
+        float Attenuation = 0.f;
         if (const auto* Listener = UGameplayStatics::GetPlayerPawn(this,0))
         {
             const float Distance = GetDistanceTo(Listener);
             MotorSound->TargetGain.Store(Systems.Running ? 1.f/(1.f+FMath::Square(Distance/250.f)) : 0.f);
+            Attenuation = 1.f/(1.f+FMath::Square(Distance/350.f));
         }
+        if (ScreechSound) ScreechSound->TargetGain.Store(Attenuation);
     }
+    UpdateScreech(DeltaSeconds);
+    UpdateSkidMarks();
     UpdateInstruments();
     for (int32 I=0; I<Wheels.Num() && I<Drive->Wheels.Num(); ++I)
     {
         auto* Wheel = Drive->Wheels[I].Get();
         Wheels[I]->SetRelativeLocationAndRotation(Drive->WheelSetups[I].AdditionalOffset
             + FVector(0,0,Wheel->GetSuspensionOffset()), FRotator(Wheel->GetRotationAngle(),Wheel->GetSteerAngle(),0));
+    }
+}
+
+void ASkyline::UpdateScreech(float DeltaSeconds)
+{
+    float MaxSlip = 0.f;
+    const float Speed = FMath::Abs(Drive->GetForwardSpeed());
+    for (int32 I=0; I<Drive->GetNumWheels(); ++I)
+    {
+        const FWheelStatus& Wheel = Drive->GetWheelState(I);
+        if (!Wheel.bInContact) continue;
+        const float Slip = FMath::Sqrt(FMath::Square(Wheel.SlipMagnitude)+FMath::Square(Wheel.SkidMagnitude));
+        MaxSlip = FMath::Max(MaxSlip,Slip);
+    }
+    // Slip magnitudes are wheel-vs-road speed differences in cm/s. The R34
+    // has ABS, so hard braking can keep raw slip small while the tyres still
+    // chirp: add a speed-scaled braking contribution when the brake is buried.
+    const float BrakeAssist = Drive->GetBrakeInput()*FMath::Clamp((Speed-450.f)/1200.f,0.f,1.f);
+    const float EffectiveSlip = MaxSlip + BrakeAssist*240.f;
+    const float Target = Speed > 90.f
+        ? FMath::Clamp((EffectiveSlip-70.f)/500.f,0.f,1.f)*FMath::Clamp(Speed/420.f,0.f,1.f)
+        : 0.f;
+    TireScreechLevel = FMath::FInterpTo(TireScreechLevel,Target,DeltaSeconds,Target>TireScreechLevel ? 18.f : 7.f);
+    if (TireScreechLevel < 0.002f) TireScreechLevel = 0.f;
+    ScreechPeakLevel = FMath::Max(ScreechPeakLevel,TireScreechLevel);
+    if (ScreechSound)
+    {
+        ScreechSound->TargetStrength.Store(TireScreechLevel);
+        ScreechSound->TargetPitch.Store(.86f+.36f*FMath::Clamp(Speed/1800.f,0.f,1.f));
     }
 }
 

@@ -55,7 +55,7 @@ Press **M** to expand the systems panel. **7** and **8** inject failures only wh
 
 These are simplified simulator controls with accelerated wear and thermal behavior. The single electrical bus, automatic starter sequence and failure modes are gameplay approximations. The parked aircraft simulation pauses when unoccupied. The cockpit switches remain decorative.
 
-Run `./Build.ps1 -TestDrive` for cooling, brake fade, tire pressure, fuel exhaustion, service and restored torque. `./Build.ps1 -TestFlight` checks native engine starts, thrust loss, restart and an airborne failure in Unreal. `./Build.ps1 -TestCold` checks the cold aircraft startup and service controls.
+Run `./Build.ps1 -TestDrive` for cooling, brake fade, tire pressure, fuel exhaustion, service, restored torque, the optional clutch, tire-squeal synthesis, skid marks and cabin mouse look. `./Build.ps1 -TestFlight` checks native engine starts, thrust loss, restart, an airborne failure and cockpit mouse look in Unreal. `./Build.ps1 -TestCold` checks the cold aircraft startup and service controls.
 
 ## Drive the Skyline
 
@@ -71,15 +71,18 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 | A / D | Steer left / right |
 | Q / E | Shift down / up through R, N and gears 1–6 |
 | Space | Hold the rear handbrake |
+| Shift | Optional clutch pedal: hold to coast and rev, tap **Q/E** to preselect a gear, release to engage |
+| Mouse | Look around from the driver view (hold nothing extra) |
+| H | Recenter the driver view |
 | C | Cycle chase, hood, driver and front three-quarter views |
 | R | Reset the session and restart at the grid |
 | Tab | Enter beside a door or exit while stopped |
 
-For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. Use **W** to back up. The clutch is assisted. The gearbox rejects shifts that would over-rev the engine or engage the opposite direction at speed.
+For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. Use **W** to back up. The clutch is assisted and remains automatic unless you hold **Shift**. With the clutch held, the gearbox opens into neutral so the engine can rev freely and a gear can be preselected; releasing **Shift** drops the clutch into that gear. The gearbox rejects shifts that would over-rev the engine or engage the opposite direction at speed. Hard braking, wheelspin, handbrake slides and sideways skids trigger procedural tire squeal and leave persistent black skid marks on the road (the newest 1,600 trail segments are kept).
 
 ### Physics and checks
 
-The prototype uses the [Nissan GT-R V·spec II specifications](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/280_skyline_gt-r_v-spec_ii.html) for dimensions, tire size, mass and engine peaks. The [six forward ratios and final drive](https://www.gtrusablog.com/2014/03/nissan-skyline-gt-r-transmissions-and.html) feed the Chaos transmission. Torque between reference points, rear-biased fixed AWD split, suspension, tire grip, brake torque and aerodynamics are approximations. The course uses a single dry surface, including its painted runoff. The engine sound is synthesized.
+The prototype uses the [Nissan GT-R V·spec II specifications](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/280_skyline_gt-r_v-spec_ii.html) for dimensions, tire size, mass and engine peaks. The [six forward ratios and final drive](https://www.gtrusablog.com/2014/03/nissan-skyline-gt-r-transmissions-and.html) feed the Chaos transmission. Torque between reference points, rear-biased fixed AWD split, suspension, tire grip, brake torque and aerodynamics are approximations. The course uses a single dry surface, including its painted runoff. Engine and tire-squeal audio are synthesized.
 
 Run `./Build.ps1 -TestDrive` for the headless driving test or `.\SimulationGame.exe --test-drive` for a rendered run. Check `Saved/Logs/DriveTest.log` or `Saved/Logs/LauncherTest.log` respectively for the test result and sampled speeds. Rendered checks also save the chase, hood, driver and front three-quarter views under `Saved/Screenshots/WindowsEditor/`.
 
@@ -111,7 +114,7 @@ Run `./Build.ps1 -TestTraffic` or `.\SimulationGame.exe --test-traffic` to exerc
 
 Run `.\SimulationGame.exe --fly` in PowerShell to start on the prototype runway with both engines running. This shortcut skips the drive and taxi. A guided circuit started here ends on the runway. Boarding and exiting keep the same aircraft, fuel and car in the world.
 
-For a first flight in this game, hold **W** for full power. At 140 kt hold **Down** for about two seconds until the pitch target reads +12, then release. After liftoff press **G**. Use **C** to cycle between chase, captain and exterior views. The HUD shows airspeed in knots, height above the flat field in feet, heading and vertical speed in feet per minute.
+For a first flight in this game, hold **W** for full power. At 140 kt hold **Down** for about two seconds until the pitch target reads +12, then release. After liftoff press **G**. Use **C** to cycle between chase, captain and exterior views. In the captain view, move the **mouse** to look around the flight deck and press **H** to recenter. The HUD shows airspeed in knots, height above the flat field in feet, heading and vertical speed in feet per minute.
 
 | Key | Action |
 |---|---|
@@ -127,6 +130,7 @@ For a first flight in this game, hold **W** for full power. At 140 kt hold **Dow
 | V | Hold reverse on the ground above 20 kt, throttle returns to idle |
 | Tab | Exit when stopped at idle, or board on foot |
 | T / X | Start guided circuit or take over / toggle 8× while guided |
+| Mouse / H | Look around the cockpit / recenter the view |
 | R | Reset the aircraft on the runway |
 
 For a return in the prototype, line up with the long white markings, extend the gear and use power and pitch to manage descent. Ease the nose up before touchdown. Lower the nose, reduce power to idle and hold **Space** to stop. The parking brake engages automatically. Use **R** to recover from a failed flight.

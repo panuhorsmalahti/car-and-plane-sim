@@ -251,8 +251,8 @@ void ASimHUD::DrawHUD()
         const int RPM = Car->Systems.Running ? FMath::RoundToInt(Car->Drive->GetEngineRotationSpeed()) : 0;
         const int Speed = FMath::RoundToInt(FMath::Abs(Car->Drive->GetForwardSpeed()) * 0.036f);
         const FString Label = Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
-        DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,640,40);
-        DrawText(FString(TEXT("W/S  Drive / Brake    A/D  Steer    Q/E  Shift    Space  Handbrake    C  View    R  Reset    ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
+        DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,860,40);
+        DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Handbrake  Mouse Look  H Center  C View  R Reset  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
         const FVector P = Car->GetActorLocation();
         // The garage is about 1 km south-west of Hangar 01; join the airport
         // parking approach from the relocated handling course via the access road.
@@ -266,7 +266,8 @@ void ASimHUD::DrawHUD()
         const float Y0 = Canvas->SizeY - 112;
         DrawRect(FLinearColor(0,0.01f,0.03f,0.9f),X0,Y0,312,92);
         DrawText(FString::Printf(TEXT("%03d km/h    %s"), Speed,*Label), FLinearColor::White,X0+16,Y0+10,nullptr,2.1f);
-        DrawText(FString::Printf(TEXT("%d RPM    /    SKYLINE GT-R    R34"),RPM), FLinearColor::White,X0+16,Y0+49);
+        DrawText(FString::Printf(TEXT("%d RPM    %s    /    SKYLINE GT-R    R34"),RPM,
+            Car->IsClutchHeld() ? TEXT("CLUTCH") : (Car->Inside() ? TEXT("MOUSE LOOK") : TEXT(""))), FLinearColor::White,X0+16,Y0+49);
         DrawRect(RPM>6800 ? FLinearColor::Red : FLinearColor(0.03f,0.6f,1),X0+16,Y0+73,280*FMath::Clamp(RPM/8000.f,0.f,1.f),6);
         return;
     }

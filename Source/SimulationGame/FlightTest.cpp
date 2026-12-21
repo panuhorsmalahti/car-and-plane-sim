@@ -27,6 +27,10 @@ public:
             PC->InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),
                 Button,Pressed ? IE_Pressed : IE_Released,Pressed ? 1.f : 0.f,false,FPlatformTime::Cycles64()));
         };
+        auto Mouse = [PC](FKey Axis,float Delta)
+        {
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Axis,IE_Axis,Delta,1));
+        };
         Next = Now+0.5;
         if (Stage==2 || Stage==3)
         {
@@ -122,9 +126,29 @@ public:
         case 15:
             Key(EKeys::R,true);
             break;
-        default:
+        case 16:
             Key(EKeys::R,false);
             Test.TestTrue(TEXT("Reset to runway"),State.onGround && State.knots<1 && State.gear==1);
+            Key(EKeys::C,true);
+            Next = Now+0.4;
+            break;
+        case 17:
+            Key(EKeys::C,false);
+            Test.TestTrue(TEXT("Captain view for mouse look"),Jet->Inside());
+            Mouse(EKeys::MouseX,120.f);
+            Mouse(EKeys::MouseY,-60.f);
+            Next = Now+0.25;
+            break;
+        case 18:
+            Test.AddInfo(FString::Printf(TEXT("Cockpit mouse look yaw %.2f, pitch %.2f"),Jet->GetLookYaw(),Jet->GetLookPitch()));
+            Test.TestTrue(TEXT("Mouse looks around the 737 flight deck"),Jet->GetLookYaw()>1.f && Jet->GetLookPitch()>0.5f);
+            Key(EKeys::H,true);
+            break;
+        case 19:
+            Key(EKeys::H,false);
+            Test.TestTrue(TEXT("H recenters cockpit view"),FMath::Abs(Jet->GetLookYaw())<.01f && FMath::Abs(Jet->GetLookPitch())<.01f);
+            return true;
+        default:
             return true;
         }
         return false;

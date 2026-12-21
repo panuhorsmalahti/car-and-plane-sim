@@ -2,6 +2,7 @@
 #include "Skyline.h"
 #include "Walker.h"
 #include "SimGameMode.h"
+#include "TireScreechSound.h"
 #include "Components/BoxComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
@@ -37,6 +38,10 @@ public:
             PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0),
                 Button, Pressed ? IE_Pressed : IE_Released, Pressed ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
         };
+        auto Mouse = [PC](FKey Axis, float Delta)
+        {
+            PC->InputKey(FInputKeyEventArgs::CreateSimulated(Axis,IE_Axis,Delta,1));
+        };
         if (Step==17 || Step==18)
         {
             auto* Walker = Cast<AWalker>(PC->GetPawn());
@@ -49,14 +54,26 @@ public:
             ++Step;
             return false;
         }
+        PeakScreech = FMath::Max(PeakScreech,Car->PeakScreechLevel());
+        PeakMarks = FMath::Max(PeakMarks,Car->SkidMarkCount());
         auto* Drive = Car->Drive.Get();
         const float Speed = Drive->GetForwardSpeed() * 0.036f;
         const int Gear = Drive->GetCurrentGear();
         int Contact = 0;
         for (int I=0; I<Drive->GetNumWheels(); ++I)
             if (Drive->GetWheelState(I).bInContact) ++Contact;
-        Test.AddInfo(FString::Printf(TEXT("Stage %d: %.1f km/h, gear %d, %.0f rpm, %d planted, %s"),
-            Step,Speed,Gear,Drive->GetEngineRotationSpeed(),Contact,*Car->GetActorLocation().ToString()));
+        {
+            float SlipLong=0,SkidLat=0,SlipAngle=0;
+            for (int I=0; I<Drive->GetNumWheels(); ++I)
+            {
+                const auto& WS=Drive->GetWheelState(I);
+                SlipLong=FMath::Max(SlipLong,FMath::Abs(WS.SlipMagnitude));
+                SkidLat=FMath::Max(SkidLat,FMath::Abs(WS.SkidMagnitude));
+                SlipAngle=FMath::Max(SlipAngle,FMath::Abs(WS.SlipAngle));
+            }
+            Test.AddInfo(FString::Printf(TEXT("Stage %d: %.1f km/h, gear %d, %.0f rpm, %d planted, longSlip %.0f, latSkid %.0f, slipAngle %.1f, screech %.2f, marks %d"),
+                Step,Speed,Gear,Drive->GetEngineRotationSpeed(),Contact,SlipLong,SkidLat,SlipAngle,Car->ScreechLevel(),Car->SkidMarkCount()));
+        }
         NextTime = Now + 0.45;
         const int Stage = Step++;
         switch (Stage)
@@ -82,6 +99,10 @@ public:
             NextTime = Now + 4.5;
             break;
         case 3:
+            Test.AddInfo(FString::Printf(TEXT("Hard braking peaks: screech %.2f, skid marks %d"),PeakScreech,PeakMarks));
+            Test.TestTrue(TEXT("Hard braking screeches tyres"),PeakScreech>0.15f);
+            Test.TestTrue(TEXT("Hard braking leaves skid marks"),PeakMarks>12);
+            if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("SkidMarks.png"),false,false);
             Test.TestTrue(TEXT("Brakes to a stop"),FMath::Abs(Speed)<2);
             Key(EKeys::Q,true);
             break;
@@ -282,6 +303,82 @@ public:
         case 39:
             Key(EKeys::W,false);
             Test.TestTrue(TEXT("Torque restored"),FMath::Abs(Speed)>4);
+            Key(EKeys::S,true);
+            Key(EKeys::SpaceBar,true);
+            NextTime = Now+3.0;
+            break;
+        case 40:
+            Key(EKeys::S,false);
+            Key(EKeys::SpaceBar,false);
+            Test.TestTrue(TEXT("Stopped for clutch check"),FMath::Abs(Speed)<2);
+            ClutchStartGear = Drive->GetTargetGear();
+            Key(EKeys::LeftShift,true);
+            NextTime = Now+0.5;
+            break;
+        case 41:
+            Test.TestTrue(TEXT("Clutch pedal opens the driveline"),Car->IsClutchHeld() && Drive->GetTargetGear()==0);
+            Key(EKeys::W,true);
+            NextTime = Now+2.2;
+            break;
+        case 42:
+            Test.AddInfo(FString::Printf(TEXT("Clutch neutral: %.0f rpm at %.1f km/h"),Drive->GetEngineRotationSpeed(),Speed));
+            Test.TestTrue(TEXT("Clutch lets engine rev without driving wheels"),
+                Car->IsClutchHeld() && FMath::Abs(Speed)<2 && Drive->GetEngineRotationSpeed()>1150.f);
+            Key(EKeys::E,true);
+            break;
+        case 43:
+            Key(EKeys::E,false);
+            Key(EKeys::E,true);
+            break;
+        case 44:
+            Key(EKeys::E,false);
+            Test.TestTrue(TEXT("Gear can be preselected with clutch held"),
+                Car->IsClutchHeld() && Drive->GetTargetGear()==0);
+            Key(EKeys::LeftShift,false);
+            NextTime = Now+2.2;
+            break;
+        case 45:
+            Key(EKeys::W,false);
+            Test.AddInfo(FString::Printf(TEXT("After clutch release: target gear %d, %.1f km/h"),Drive->GetTargetGear(),Speed));
+            Test.TestTrue(TEXT("Releasing clutch engages the selected gear and drives"),
+                !Car->IsClutchHeld() && Drive->GetTargetGear()>ClutchStartGear && FMath::Abs(Speed)>4);
+            PeakScreech = FMath::Max(PeakScreech,Car->PeakScreechLevel());
+            PeakMarks = FMath::Max(PeakMarks,Car->SkidMarkCount());
+            Test.TestTrue(TEXT("Skid marks were laid down"),PeakMarks>12);
+            Test.AddInfo(FString::Printf(TEXT("Tire effects: peak screech %.2f, skid mark instances %d"),PeakScreech,PeakMarks));
+            Key(EKeys::S,true);
+            Key(EKeys::SpaceBar,true);
+            NextTime = Now+3.0;
+            break;
+        case 46:
+            Key(EKeys::S,false);
+            Key(EKeys::SpaceBar,false);
+            Test.TestTrue(TEXT("Stopped for cabin look check"),FMath::Abs(Speed)<2);
+            Key(EKeys::C,true);
+            break;
+        case 47:
+            Key(EKeys::C,false);
+            Key(EKeys::C,true);
+            break;
+        case 48:
+            Key(EKeys::C,false);
+            Key(EKeys::C,true);
+            break;
+        case 49:
+            Key(EKeys::C,false);
+            Test.TestTrue(TEXT("Driver view for mouse look"),Car->Inside());
+            Mouse(EKeys::MouseX,120.f);
+            Mouse(EKeys::MouseY,-60.f);
+            NextTime = Now+0.25;
+            break;
+        case 50:
+            Test.AddInfo(FString::Printf(TEXT("Car mouse look yaw %.2f, pitch %.2f"),Car->GetLookYaw(),Car->GetLookPitch()));
+            Test.TestTrue(TEXT("Mouse looks around the car cabin"),Car->GetLookYaw()>1.f && Car->GetLookPitch()>0.5f);
+            Key(EKeys::H,true);
+            break;
+        case 51:
+            Key(EKeys::H,false);
+            Test.TestTrue(TEXT("H recenters car view"),FMath::Abs(Car->GetLookYaw())<.01f && FMath::Abs(Car->GetLookPitch())<.01f);
             return true;
         }
         return false;
@@ -295,10 +392,33 @@ private:
     FTransform ParkedTransform;
     FVector BrakeStart;
     double DryDistance = 0;
+    float PeakScreech = 0;
+    int32 PeakMarks = 0, ClutchStartGear = 0;
 };
 
 bool FDriveTest::RunTest(const FString& Parameters)
 {
+    // Exercise the procedural tire-squeal generator even when audio is disabled.
+    if (auto* Screech = NewObject<UTireScreechSound>(GetTransientPackage()))
+    {
+        Screech->TargetStrength.Store(1.f);
+        Screech->TargetGain.Store(1.f);
+        TArray<uint8> Audio;
+        Screech->OnGeneratePCMAudio(Audio,4096);
+        const int16* Samples = reinterpret_cast<const int16*>(Audio.GetData());
+        int32 Peak = 0;
+        bool bNonZero = false;
+        for (int32 I=0; I<Audio.Num()/2; ++I)
+        {
+            Peak = FMath::Max(Peak,FMath::Abs((int32)Samples[I]));
+            bNonZero |= Samples[I]!=0;
+        }
+        TestTrue(TEXT("Tire screech synthesizer produces bounded audio"),Audio.Num()==8192 && bNonZero && Peak>500 && Peak<32767);
+        Screech->TargetStrength.Store(0.f);
+        Screech->OnGeneratePCMAudio(Audio,16384);
+        Samples = reinterpret_cast<const int16*>(Audio.GetData());
+        TestTrue(TEXT("Tire screech fades to silence"),FMath::Abs((int32)Samples[Audio.Num()/2-1])<40);
+    }
     FRoadSystems Motor;
     Motor.Leak = true;
     for (int I=0; I<170; ++I) Motor.Advance(.1f,1,25,0,20,0);

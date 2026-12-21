@@ -9,6 +9,7 @@
 class UChaosWheeledVehicleMovementComponent;
 class UCameraComponent;
 class USpringArmComponent;
+class UInstancedStaticMeshComponent;
 class AWalker;
 
 UCLASS()
@@ -42,6 +43,15 @@ public:
     FRoadSystems Systems;
     void DrawSystems(class AHUD& Hud,float Width) const;
     bool Inside() const { return ViewIndex==2; }
+    bool IsClutchHeld() const { return bClutchHeld; }
+    float ScreechLevel() const { return TireScreechLevel; }
+    float PeakScreechLevel() const { return ScreechPeakLevel; }
+    int32 SkidMarkCount() const;
+    float GetLookYaw() const { return LookYaw; }
+    float GetLookPitch() const { return LookPitch; }
+    // Mouse delta in PlayerInput units; also used by automated camera checks.
+    void ApplyLookInput(float DeltaX, float DeltaY);
+    void RecenterLook();
     bool CanEnter(const AWalker& Walker) const;
     void Enter(AWalker& Walker);
     FString ExitPrompt() const;
@@ -62,6 +72,29 @@ private:
     double BlockedUntil = 0;
     UPROPERTY()
     TObjectPtr<class USkylineSound> MotorSound;
+    UPROPERTY()
+    TObjectPtr<class UTireScreechSound> ScreechSound;
+    float TireScreechLevel = 0.f, ScreechPeakLevel = 0.f;
+    bool bClutchHeld = false;
+    int32 ClutchGear = 0;
+    float LookYaw = 0.f, LookPitch = 0.f;
+    static constexpr float LookSensitivity = 0.25f;
+    static constexpr float DriverBasePitch = -12.f;
+    void PressClutch();
+    void ReleaseClutch();
+    void UpdateScreech(float DeltaSeconds);
+    // Skid marks live on a world-space instanced mesh so they stay behind the car.
+    UPROPERTY()
+    TObjectPtr<AActor> SkidMarkActor;
+    UPROPERTY()
+    TObjectPtr<UInstancedStaticMeshComponent> SkidMarks;
+    struct FSkidTrail { FVector LastPoint = FVector::ZeroVector; bool bActive = false; };
+    FSkidTrail SkidTrails[4];
+    int32 SkidMarkWriteIndex = 0;
+    static constexpr int32 MaxSkidMarks = 1600;
+    void BuildSkidMarks();
+    void PlaceSkidMark(const FTransform& Transform);
+    void UpdateSkidMarks();
     UPROPERTY()
     TObjectPtr<USpringArmComponent> Boom;
     UPROPERTY()

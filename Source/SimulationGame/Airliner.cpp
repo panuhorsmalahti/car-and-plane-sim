@@ -89,10 +89,23 @@ void AAirliner::RestartJet()
 void AAirliner::ChangeView()
 {
     View = (View+1)%3;
+    LookYaw = LookPitch = 0;
     const FVector Offset[] = {{-5550,-420,1480},{1344,-38,152},{2300,-4750,950}};
     Camera->SetRelativeLocation(Offset[View]);
-    Camera->SetRelativeRotation(View==1 ? FRotator(-17,0,0) : (FVector(0,0,105)-Offset[View]).Rotation());
+    Camera->SetRelativeRotation(View==1 ? FRotator(CockpitBasePitch,0,0) : (FVector(0,0,105)-Offset[View]).Rotation());
     Camera->SetFieldOfView(View==1 ? 94 : 59);
+}
+
+void AAirliner::ApplyLookInput(float DeltaX,float DeltaY)
+{
+    LookYaw = FMath::Clamp(LookYaw+DeltaX*LookSensitivity,-150.,150.);
+    LookPitch = FMath::Clamp(LookPitch-DeltaY*LookSensitivity,-55.,48.);
+}
+
+void AAirliner::RecenterLook()
+{
+    LookYaw = LookPitch = 0;
+    if (View==1) Camera->SetRelativeRotation(FRotator(CockpitBasePitch,0,0));
 }
 
 void AAirliner::SetupPlayerInputComponent(UInputComponent* Input)
@@ -112,6 +125,7 @@ void AAirliner::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::C,IE_Pressed,this,&AAirliner::ChangeView);
     Input->BindKey(EKeys::F,IE_Pressed,this,&AAirliner::CycleFlaps);
     Input->BindKey(EKeys::G,IE_Pressed,this,&AAirliner::ToggleGear);
+    Input->BindKey(EKeys::H,IE_Pressed,this,&AAirliner::RecenterLook);
 }
 
 void AAirliner::ToggleCircuit()
@@ -186,6 +200,14 @@ void AAirliner::Tick(float Seconds)
     EngineSound->Gain.Store(Failed ? 0.f : PC ? (View==1 ? 0.55f : 1.f) : 1.f/(1.f+FMath::Square(Distance/2500.f)));
     if (!Failed) UpdateDeck(Seconds);
     if (!PC || Failed) return;
+    if (View==1)
+    {
+        // Captain-view free look: mouse turns the head inside the flight deck.
+        float DeltaX = 0.f, DeltaY = 0.f;
+        PC->GetInputMouseDelta(DeltaX,DeltaY);
+        ApplyLookInput(DeltaX,DeltaY);
+        Camera->SetRelativeRotation(FRotator((float)(CockpitBasePitch+LookPitch),(float)LookYaw,0));
+    }
     auto Down = [PC](FKey Key) { return PC->IsInputKeyDown(Key); };
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
     Pending += FMath::Min(Seconds,0.25f)*(Accelerated ? 8 : 1);
@@ -257,11 +279,13 @@ void AAirliner::Tick(float Seconds)
 void AAirliner::Instruments(AHUD& Hud,float ScreenHeight) const
 {
     const FLinearColor Background(0.003f,0.014f,0.036f,0.92f), Cyan(0.12f,0.79f,1);
-    Hud.DrawRect(Background,20,20,685,66);
-    Hud.DrawText(TEXT("W/S  Throttle     Down/Up  Nose up/down     A/D  Bank     Q/E  Steer     Home  Level     C  View     R  Reset"),
-        FLinearColor::White,32,28);
-    Hud.DrawText(TEXT("Space  Brakes     V  Reverse     B  Speed brake     F  Flaps     G  Gear     Tab  Exit at idle when stopped"),
-        FLinearColor::White,32,46);
+    Hud.DrawRect(Background,20,14,720,84);
+    Hud.DrawText(TEXT("W/S  Throttle    Up/Down  Pitch    A/D  Bank    Q/E  Steer    Home  Level    C  View"),
+        FLinearColor::White,32,20);
+    Hud.DrawText(TEXT("Space  Brakes    V  Reverse    B  Speed brake    F  Flaps    G  Gear    Tab  Exit at idle"),
+        FLinearColor::White,32,38);
+    Hud.DrawText(TEXT("Mouse Look (cockpit)    H  Recenter    R  Reset    M  Systems"),
+        FLinearColor::White,32,56);
     FString Tip = Failed ? TEXT("Flight stopped   /   R to restart") :
         Parked ? TEXT("EFHK    /    Hold W for full power. At 140 kt hold Down until pitch target reaches +12.") :
         State.onGround ? TEXT("RUNWAY    /    Q and E to steer") : TEXT("AIRBORNE    /    Release keys to hold pitch and bank targets");
@@ -278,17 +302,17 @@ void AAirliner::Instruments(AHUD& Hud,float ScreenHeight) const
             TEXT("Parked    /    Tab  Exit     R  Start on runway");
     }
     if (!Failed && !Ready()) Tip = TEXT("M   Systems     I   Battery     1 / 2   Engine switches     Manual control");
-    Hud.DrawText(Tip,Failed ? FLinearColor::Yellow : Cyan,32,64);
+    Hud.DrawText(Tip,Failed ? FLinearColor::Yellow : Cyan,32,74);
     if (!BusPowered()) return;
     if (View==1)
     {
-        Hud.DrawRect(Background,20,91,525,45);
+        Hud.DrawRect(Background,20,94,525,45);
         Hud.DrawText(FString::Printf(TEXT("N1  %.0f / %.0f     THR  %.0f%%     FUEL  %.0f kg     GEAR  %.0f%%     FLAPS  %.0f%%    %s %s %s"),
             State.n1Left,State.n1Right,Controls.throttle*100,State.fuelKg,State.gear*100,State.flaps*100,
             Controls.brake ? TEXT("BRAKE") : TEXT(""),Controls.reverse ? TEXT("REV") : TEXT(""),Controls.spoilers ? TEXT("SPD BRK") : TEXT("")),
-            Cyan,32,97);
+            Cyan,32,100);
         Hud.DrawText(FString::Printf(TEXT("PITCH  %+.1f   TARGET  %+.1f       BANK  %+.1f   TARGET  %+.1f"),
-            State.pitch,PitchTarget,State.bank,BankTarget),FLinearColor::White,32,114);
+            State.pitch,PitchTarget,State.bank,BankTarget),FLinearColor::White,32,117);
         return;
     }
     const float Y = ScreenHeight-124;

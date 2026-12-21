@@ -14,6 +14,11 @@ public:
     AAirliner();
     static const FVector Start;
     bool Inside() const { return View==1; }
+    // Mouse delta in PlayerInput units; also used by automated camera checks.
+    void ApplyLookInput(float DeltaX, float DeltaY);
+    void RecenterLook();
+    float GetLookYaw() const { return (float)LookYaw; }
+    float GetLookPitch() const { return (float)LookPitch; }
     bool CanBoard(const AWalker& Person) const;
     void Board(AWalker& Person);
     void DrawSystems(class AHUD& Hud,float Width) const;
@@ -36,6 +41,9 @@ private:
     FlightInput Controls;
     FlightState State;
     double Pending = 0, PitchTarget = 0, BankTarget = 0;
+    double LookYaw = 0, LookPitch = 0;
+    static constexpr float LookSensitivity = 0.25f;
+    static constexpr float CockpitBasePitch = -17.f;
     int View = 0;
     bool Failed = false;
     bool Parked = true;
