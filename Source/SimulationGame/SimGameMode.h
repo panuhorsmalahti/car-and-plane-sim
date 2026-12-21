@@ -17,6 +17,7 @@ public:
     virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 
 private:
+    void MarkCourse();
     UPROPERTY()
     TObjectPtr<UMaterialInterface> Surface;
 

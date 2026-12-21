@@ -10,6 +10,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "Kismet/GameplayStatics.h"
 
 AWalker::AWalker()
 {
@@ -52,6 +53,7 @@ void AWalker::EndPlay(const EEndPlayReason::Type Reason)
 void AWalker::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
+    Input->BindKey(EKeys::Tab, IE_Pressed, this, &AWalker::DriveCourse);
     RemoveControls();
     auto* PC = CastChecked<APlayerController>(GetController());
     auto* System = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer());
@@ -114,4 +116,9 @@ AUseTarget* AWalker::Focus() const
 void AWalker::Use()
 {
     if (auto* Target = Focus()) Target->ActivateTarget();
+}
+
+void AWalker::DriveCourse()
+{
+    UGameplayStatics::OpenLevel(this,TEXT("/Engine/Maps/Entry"),true,TEXT("Drive"));
 }

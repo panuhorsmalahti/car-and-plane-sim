@@ -1,6 +1,9 @@
 #include "SimGameMode.h"
 #include "UseTarget.h"
 #include "Walker.h"
+#include "Skyline.h"
+#include "ChaosWheeledVehicleMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -105,7 +108,23 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     };
     Switch(-190, Door, nullptr, {0.1,0.55,0.9});
     Switch(-240, nullptr, Lamp, {1,0.65,0.1});
-    DrivewayStart = World->SpawnActor<APlayerStart>(FVector(100,-190,100), FRotator::ZeroRotator);
+    if (UGameplayStatics::HasOption(Options,TEXT("Drive")))
+    {
+        DefaultPawnClass = ASkyline::StaticClass();
+        const FLinearColor Asphalt(0.055f,0.062f,0.073f);
+        Box({0,20000,-10},{80000,24000,20},Asphalt);
+        MarkCourse();
+        for (int Sign : {-1,1})
+        {
+            Box({Sign*40000.,20000,45},{60,24000,90},Trim);
+            Box({0,20000+Sign*12000.,45},{80000,60,90},Trim);
+        }
+        DrivewayStart = World->SpawnActor<APlayerStart>(FVector(-32000,14000,100), FRotator::ZeroRotator);
+    }
+    else
+    {
+        DrivewayStart = World->SpawnActor<APlayerStart>(FVector(100,-190,100), FRotator::ZeroRotator);
+    }
 }
 
 AActor* ASimGameMode::ChoosePlayerStart_Implementation(AController* Player)
@@ -117,6 +136,22 @@ void ASimHUD::DrawHUD()
 {
     Super::DrawHUD();
     if (!Canvas || !PlayerOwner) return;
+    if (auto* Car = Cast<ASkyline>(PlayerOwner->GetPawn()))
+    {
+        const int Gear = Car->Drive->GetCurrentGear();
+        const int RPM = FMath::RoundToInt(Car->Drive->GetEngineRotationSpeed());
+        const int Speed = FMath::RoundToInt(FMath::Abs(Car->Drive->GetForwardSpeed()) * 0.036f);
+        const FString Label = Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
+        DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,600,40);
+        DrawText(TEXT("W/S  Drive / Brake    A/D  Steer    Q/E  Shift    Space  Handbrake    C  View    R  Reset    Tab  Walk"), FLinearColor::White,30,32);
+        const float X0 = Canvas->SizeX - 332;
+        const float Y0 = Canvas->SizeY - 112;
+        DrawRect(FLinearColor(0,0.01f,0.03f,0.9f),X0,Y0,312,92);
+        DrawText(FString::Printf(TEXT("%03d km/h    %s"), Speed,*Label), FLinearColor::White,X0+16,Y0+10,nullptr,2.1f);
+        DrawText(FString::Printf(TEXT("%d RPM    /    SKYLINE GT-R    R34"),RPM), FLinearColor::White,X0+16,Y0+49);
+        DrawRect(RPM>6800 ? FLinearColor::Red : FLinearColor(0.03f,0.6f,1),X0+16,Y0+73,280*FMath::Clamp(RPM/8000.f,0.f,1.f),6);
+        return;
+    }
     auto* Walker = Cast<AWalker>(PlayerOwner->GetPawn());
     if (!Walker) return;
     const float X = Canvas->SizeX * 0.5f;
@@ -124,8 +159,8 @@ void ASimHUD::DrawHUD()
     auto* Target = Walker->Focus();
     DrawRect(FLinearColor::Black, X-4, Y-4, 8, 8);
     DrawRect(Target ? FLinearColor::Yellow : FLinearColor::White, X-2, Y-2, 4, 4);
-    DrawRect(FLinearColor(0,0,0,0.75f), 16, 16, 350, 42);
-    DrawText(TEXT("WASD  Walk     Mouse  Look     E  Use"), FLinearColor::White, 28, 28, nullptr, 1.15f);
+    DrawRect(FLinearColor(0,0,0,0.75f), 16, 16, 436, 42);
+    DrawText(TEXT("WASD  Walk     Mouse  Look     E  Use     Tab  Drive R34"), FLinearColor::White, 28, 28, nullptr, 1.15f);
     if (Target)
     {
         DrawRect(FLinearColor(0,0,0,0.8f), X-100, Y+20, 200, 36);
