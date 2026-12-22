@@ -18,13 +18,14 @@ void ASimGameMode::BuildHelsinki()
     auto* Root = NewObject<USceneComponent>(Region);
     Region->SetRootComponent(Root);
     Root->RegisterComponent();
+    TArray<UInstancedStaticMeshComponent*> Batches;
     auto Batch = [&](FLinearColor Shade,UStaticMesh* Shape=nullptr,bool Solid=false)
     {
         auto* Group = NewObject<UInstancedStaticMeshComponent>(Region);
         Group->SetupAttachment(Root);
         Group->SetStaticMesh(Shape ? Shape : Cube.Get());
         Group->SetCollisionProfileName(Solid ? TEXT("BlockAllDynamic") : TEXT("NoCollision"));
-        Group->RegisterComponent();
+        Batches.Add(Group);
         Group->CreateDynamicMaterialInstance(0,Surface)->SetVectorParameterValue(TEXT("Color"),Shade);
         return Group;
     };
@@ -70,6 +71,8 @@ void ASimGameMode::BuildHelsinki()
     auto* Windows = Batch({0.031f,0.104f,0.159f});
     auto* Metal = Batch({0.39f,0.43f,0.46f});
     auto* Sign = Batch({0.005f,0.064f,0.235f});
+    for (auto* Foliage : {Pine,Spruce,Leaves}) Foliage->SetCullDistances(260000,320000);
+    for (auto* Detail : {Wood,Birch,Windows}) Detail->SetCullDistances(110000,150000);
     auto* Wall = Batch({0.51f,0.57f,0.61f},nullptr,true);
     auto* Rail = Batch({0.32f,0.35f,0.37f},nullptr,true);
     FRandomStream Random(202606);
@@ -341,6 +344,8 @@ void ASimGameMode::BuildHelsinki()
     Board({HomeX+14000,HomeY+36150,0},180,TEXT("HEL   LENTOASEMA"));
     Board({HomeX+50500,HomeY+36200,0},180,TEXT("P   HANGAR 01"));
     Board({HomeX-3600,HomeY+30000,0},-90,TEXT("AIRPORT   >"));
+    // Build the instance buffers once, including collision for the rails and walls.
+    for (auto* Group : Batches) Group->RegisterComponent();
     auto* Terrain = Ground.Attach(Root,FVector::ZeroVector,Surface);
     if (auto* Wet = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Pavement.M_Pavement")))
     {

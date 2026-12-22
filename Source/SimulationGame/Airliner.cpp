@@ -198,7 +198,7 @@ void AAirliner::Tick(float Seconds)
     EngineSound->N1.Store(FMath::Clamp((State.n1Left+State.n1Right)/200.,0.,1.));
     EngineSound->Airspeed.Store(FMath::Clamp(State.knots/350.,0.,1.));
     EngineSound->Gain.Store(Failed ? 0.f : PC ? (View==1 ? 0.55f : 1.f) : 1.f/(1.f+FMath::Square(Distance/2500.f)));
-    if (!Failed) UpdateDeck(Seconds);
+    if (!Failed && (PC || Distance<15000)) UpdateDeck(Seconds);
     if (!PC || Failed) return;
     if (View==1)
     {

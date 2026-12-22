@@ -1,5 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Helsinki.h"
+#include "HelsinkiTraffic.h"
+#include "SimGameMode.h"
 #include "Walker.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -33,20 +35,23 @@ public:
             Start = Now;
             Frames.Reset();
         }
+        const uint64 Work = World->GetAuthGameMode<ASimGameMode>()->Traffic->UpdateCount();
+        if (Last-Start<3) InitialWork = Work;
         if (Now-Start>=3 && Last-Start>=3) Frames.Add((Now-Last)*1000);
         Last = Now;
         if (Now-Start<9 || Frames.IsEmpty()) return false;
         double Total = 0;
         for (double Ms : Frames) Total += Ms;
         Frames.Sort();
-        Test.AddInfo(FString::Printf(TEXT("Scene benchmark %s  %d frames  %.1f FPS  %.2f ms p95"),
-            Names[Scene],Frames.Num(),Frames.Num()*1000./Total,Frames[FMath::CeilToInt(.95*Frames.Num())-1]));
+        Test.AddInfo(FString::Printf(TEXT("Scene benchmark %s  %d frames  %.1f FPS  %.2f ms p95  %.1f car updates/frame"),
+            Names[Scene],Frames.Num(),Frames.Num()*1000./Total,Frames[FMath::CeilToInt(.95*Frames.Num())-1],double(Work-InitialWork)/Frames.Num()));
         Start = 0;
         return ++Scene==UE_ARRAY_COUNT(Eyes);
     }
 private:
     FAutomationTestBase& Test;
     TArray<double> Frames;
+    uint64 InitialWork = 0;
     int32 Scene = 0;
     double Start = 0, Last = 0;
 };

@@ -8,6 +8,7 @@
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 
 AHelsinkiTraffic::AHelsinkiTraffic()
 {
@@ -41,7 +42,7 @@ static void BuildCommuter(USceneComponent* Parent,UMaterialInterface* Surface,in
     }
     Mesh.Box(Rubber,{216,0,67},{5,72,25});
     Mesh.Box(White,{-216,0,57},{4,46,12});
-    Mesh.Attach(Parent,{0,0,-70},Surface);
+    Mesh.Attach(Parent,{0,0,-70},Surface)->SetCullDistance(125000);
 }
 
 void AHelsinkiTraffic::Configure(const TArray<FVector>& Road, UMaterialInterface* Surface)
@@ -73,6 +74,8 @@ void AHelsinkiTraffic::Configure(const TArray<FVector>& Road, UMaterialInterface
     {
         FCar& Car = Cars.AddDefaulted_GetRef();
         Car.Distance = Wrap(Airport-7400+I*Arc.Last()/36);
+        // Stagger the first distant updates across frames.
+        Car.Accumulated = -0.1*I/36.;
         Car.Cruise = 1450+(I%5)*90;
         Car.Speed = 420;
         Car.Body = NewObject<UBoxComponent>(this);
@@ -109,12 +112,19 @@ FVector AHelsinkiTraffic::CarPosition(int32 Index) const
     return Cars[Index].Body->GetComponentLocation();
 }
 
-void AHelsinkiTraffic::AdvanceCars(double Dt,double Wetness,const TArray<FVector>& Obstacles)
+void AHelsinkiTraffic::AdvanceCars(double FrameTime,double Wetness,const TArray<FVector>& Obstacles)
 {
     // Cars never pass. The next index is the leader even across the route seam.
     for (int I=0; I<Cars.Num(); ++I)
     {
         FCar& Car = Cars[I];
+        const FVector Position = CarPosition(I);
+        Car.Accumulated += FrameTime;
+        const bool Distant = FVector::DistSquared(Viewer,Position)>FMath::Square(20000.);
+        if (Distant && Car.Accumulated<.1) continue;
+        const double Dt = Distant ? .1 : FMath::Max(FrameTime,Car.Accumulated);
+        Car.Accumulated = Distant ? Car.Accumulated-Dt : 0.;
+        ++RoadUpdates;
         const double D = Car.Distance;
         const double ToTurn = FMath::Min(Wrap(Airport-D+900),Wrap(900-D));
         const double Braking = 410-155*Wetness;
@@ -124,7 +134,7 @@ void AHelsinkiTraffic::AdvanceCars(double Dt,double Wetness,const TArray<FVector
         double Gap = Wrap(Cars[(I+1)%Cars.Num()].Distance-D)-650;
         for (const FVector& P : Obstacles)
         {
-            if (P.Z>300 || FVector::DistSquared2D(P,CarPosition(I))>FMath::Square(9000.)) continue;
+            if (P.Z>300 || FVector::DistSquared2D(P,Position)>FMath::Square(9000.)) continue;
             // Sample the lane ahead rather than a straight ray through a bend.
             for (double Ahead=0; Ahead<=8500 && Ahead<Gap+500; Ahead+=130)
                 if (FVector::DistSquared2D(Point(D+Ahead),P)<FMath::Square(270.))
@@ -147,6 +157,8 @@ void AHelsinkiTraffic::Tick(float Seconds)
     Super::Tick(Seconds);
     if (Cars.IsEmpty()) return;
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    if (const auto* PC = GetWorld()->GetFirstPlayerController())
+        if (const APawn* Pawn = PC->GetPawn()) Viewer = Pawn->GetActorLocation();
     TArray<FVector> Obstacles;
     for (TActorIterator<ASkyline> It(GetWorld()); It; ++It) Obstacles.Add(It->GetActorLocation());
     for (TActorIterator<AWalker> It(GetWorld()); It; ++It)

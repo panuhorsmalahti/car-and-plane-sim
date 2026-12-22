@@ -15,6 +15,7 @@ public:
     void Configure(const TArray<FVector>& Road, UMaterialInterface* Surface);
     virtual void Tick(float Seconds) override;
     FString ArrivalStatus() const;
+    uint64 UpdateCount() const { return RoadUpdates; }
     int32 CarCount() const { return Cars.Num(); }
     FVector CarPosition(int32 Index) const;
 
@@ -48,8 +49,10 @@ private:
     struct FCar
     {
         UBoxComponent* Body = nullptr;
-        double Distance = 0, Speed = 0, Cruise = 0;
+        double Distance = 0, Speed = 0, Cruise = 0, Accumulated = 0;
     };
+    uint64 RoadUpdates = 0;
+    FVector Viewer = FVector::ZeroVector;
     TArray<FCar> Cars;
     TArray<FVector> Lane;
     TArray<double> Arc;

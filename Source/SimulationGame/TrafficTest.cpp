@@ -32,6 +32,8 @@ public:
         {
         case 0:
         {
+            InitialWork = T->UpdateCount();
+            InitialFrame = GFrameCounter;
             Test.TestTrue(TEXT("Airport bound lane on right"),T->Point(T->Airport-4000).Y>Helsinki::Parking);
             Test.TestTrue(TEXT("Home bound lane on right"),T->Point(T->Airport+4000).Y<Helsinki::Parking);
             Test.TestTrue(TEXT("Route seam"),T->Point(-1).Equals(T->Point(T->Arc.Last()-1),.01));
@@ -49,6 +51,8 @@ public:
             break;
         }
         case 1:
+            Test.TestTrue(TEXT("Distant traffic advances within update budget"),
+                T->UpdateCount()-InitialWork>=1500 && T->UpdateCount()-InitialWork<=1900+3*(GFrameCounter-InitialFrame));
             Test.TestTrue(TEXT("Stops before walker"),Lead.Speed<1 &&
                 FMath::IsWithinInclusive(FVector::Dist2D(T->CarPosition(0),Walker->GetActorLocation()),400.,850.));
             Stopped = Lead.Distance;
@@ -116,6 +120,7 @@ public:
     }
 private:
     FAutomationTestBase& Test;
+    uint64 InitialWork = 0, InitialFrame = 0;
     int Stage = 0;
     double Next = 0, Stopped = 0;
 };

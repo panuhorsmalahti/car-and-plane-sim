@@ -31,6 +31,7 @@ void AHelsinkiTraffic::BuildPeople(UMaterialInterface* Surface)
             Mesh->SetupAttachment(Parent);
             Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Mesh->SetStaticMesh(Sphere);
+            Mesh->SetCullDistance(30000);
             Mesh->SetRelativeLocation(Centre);
             Mesh->SetRelativeScale3D(Size/100.);
             Mesh->RegisterComponent();
@@ -125,10 +126,10 @@ void AHelsinkiTraffic::Walk(double Dt, float Rain, TArray<FVector>& Obstacles)
         const FVector Position = Person.A+T*Person.Distance;
         Person.Body->SetWorldLocationAndRotation(Position,T.Rotation());
         Obstacles.Add(Position);
-        if (!Person.Umbrella) continue;
+        if (!Person.Umbrella || FVector::DistSquared(Viewer,P)>FMath::Square(30000.)) continue;
         const double Swing = Wait ? 0 : 22*FMath::Sin(Person.Phase);
         const bool Open = Rain>.2f;
-        Person.Umbrella->SetVisibility(Open,true);
+        if (Person.Umbrella->IsVisible()!=Open) Person.Umbrella->SetVisibility(Open,true);
         for (int I=0; I<2; ++I)
         {
             const double Angle = I ? Swing : -Swing;
