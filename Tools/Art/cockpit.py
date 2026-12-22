@@ -365,25 +365,43 @@ def build_pedestal():
         line('ck_metal', [(-3, y, 10), (1, y, 15)], .82)
         wbox('ivory', (1, y, 15.4), (2.4, 5.45, 2.2), .72)
         part('Body')
-    # Throttle housing block with A/T disengage plate.
-    wbox('ck_darkmetal', (qx - 6.0, 0.0, qz + .4), (38.0, 14.0, 2.0), .75)
+    # Segmented cylindrical housing, with separate throttle tracks.
+    for y, width, finish in ((0, 3.2, 'ck_ridge'), (-3.1, 3, 'trim:rubber'),
+                              (3.1, 3, 'trim:rubber'), (-7, 4.8, 'ck_ridge'), (7, 4.8, 'ck_ridge')):
+        disc(finish, (qx, y, 56.5), Y, 15 if abs(y)!=3.1 else 14.45, width, 64)
+    for side in (-1, 1):
+        for dy in (4.72, 9.3):
+            ring('ck_metal', (qx, side*dy, 56.5), Y, 15, .16, 64)
+        for i in range(-5, 6):
+            a = i*.125
+            pos = V((qx+15.03*sin(a), side*7, 56.5+15.03*cos(a)))
+            line('ck_black', [pos-Y, pos+Y], .089, 5)
+        for y in (14, 23):
+            for x in (1402, 1418, 1431, 1452):
+                fastener(C + fwd*(x-C.x) + Y*side*y + N*.15, N)
+        # Recessed document bins beside the forward pedestal.
+        wbox('trim:cockpit', (1448, side*20.8, 65.7), (15, 9, 2), .75)
+        wbox('trim:rubber', (1448, side*20.8, 66.7), (13, 7.5, .45), .2)
+        for k in range(3):
+            wbox('paper', (1447+k*.36, side*20.8, 67+k*.16), (10, 6, .16), .07)
+        label('ck_black', (1448, side*20.8, 67.45), 'EFHK', 1.65, Y, X)
+        for k in range(4):
+            wbox('ck_btn', (1446-k*.55, side*20.8, 67.44), (.13, 4.3-k*.32, .04))
 
-    # Speed brake lever (left) and flap lever (right).
-    for s, lx, lmat in ((-1, 1397.0, 'ck_darkmetal'), (1, 1400.0, 'trim:cockpit')):
-        ly = s * 16.85
-        base = V((lx, ly, 66.0))
-        top = V((lx - 2.2, ly, 75.4))
-        line('ck_darkmetal', [base, top], .55, 8)
-        ring(lmat, top + V((-.4, 0, .6)), X, 1.25, .62, 22)
-        disc('ck_black', top + V((.05, 0, .6)), X, .82, .5, 18)
-        wbox('ck_metal', (lx + .2, ly, 66.0), (3.2, 2.2, .8), .3)
-        # Ivory handles and labelled gates sit proud of the metal quadrant.
-        wbox('ivory', top+Z*.8, (3.4, 5.2, 2.1), .65)
-        label('ck_black', top+Z*1.89, 'FLAP' if s>0 else 'SPD BRK', 1.03, Y, X)
+    # Locations follow the slot centre lines at x=135 and 633 in T_PEDESTAL.
+    for side, v, title in ((-1, .34, 'SPD BRK'), (1, .59, 'FLAP')):
+        base = C + fwd*((.5-v)*78) + Y*(side*249/768*52)
+        top = base + Z*12 - X*2
+        wbox('ck_black', base, (4, 3.7, 1.4), .54)
+        line('ck_metal', [base, top], .77, 12)
+        line('ck_ridge', [base+Z*2, top], .61, 10)
+        wbox('ivory', top, (3.8, 6, 2.4), .66)
+        label('ck_black', top+Z*1.24, title, 1.17, Y, X)
+        disc('ck_metal', top+Y*side*3, Y, .61, .38, 12)
     # Stabiliser trim wheels flanking the throttle quadrant.
     for s in (-1, 1):
         cy = s * 11.4
-        pos = V((1414.0, cy, 65.5))
+        pos = V((1421.0, cy, 66.5))
         disc('trim:rubber', pos, Y, 8.1, 2.6, 44)
         disc('ck_metal', pos + V((0, s * 1.36, 0)), Y, 2.5, .5, 24)
         ring('ck_black', pos + V((0, s * 1.32, 0)), Y, 7.3, .28, 40)
