@@ -15,6 +15,8 @@ void ASimGameMode::BuildHelsinki()
     using namespace VehicleMesh;
     UWorld* World = GetWorld();
     auto* Region = World->SpawnActor<AActor>();
+    RegionActor = Region;
+    Lake.Layout();
     auto* Root = NewObject<USceneComponent>(Region);
     Region->SetRootComponent(Root);
     Root->RegisterComponent();
@@ -60,6 +62,7 @@ void ASimGameMode::BuildHelsinki()
             Rect(Grass,I*100000.+50000,J*100000.+50000,100000,100000,-3);
     auto* Cone = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cone.Cone"));
     auto* Sphere = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    TreeShape = Cone;
     auto* Pine = Batch({0.024f,0.098f,0.049f},Cone);
     auto* Spruce = Batch({0.055f,0.18f,0.058f},Cone);
     auto* Leaves = Batch({0.16f,0.32f,0.047f},Sphere);
@@ -201,7 +204,7 @@ void ASimGameMode::BuildHelsinki()
         if (X>HomeX-47000 && X<HomeX+47000 && Y>HomeY-5000 && Y<HomeY+39000) continue;
         if (X>HomeX-2000 && X<-15000 && Y>HomeY+31000 && Y<HomeY+38500) continue;
         Rect(I%4 ? Field : Meadow,X,Y,Random.FRandRange(8500,43000),Random.FRandRange(6500,28500),I%4 ? -1.5 : -0.5);
-        if (I%7==0) Block({X,Y,0},Random.RandRange(3,10)*320,I%3==0);
+        if (I%7==0 && !Lake.NearRoad({X,Y,0},9500)) Block({X,Y,0},Random.RandRange(3,10)*320,I%3==0);
     }
     for (const FVector Center : {FVector(44500,398000,1),FVector(-295000,245000,1),
         FVector(372000,330000,1),FVector(-520000,515000,1),FVector(512000,753000,1)})
@@ -214,7 +217,7 @@ void ASimGameMode::BuildHelsinki()
         for (int I=0; I<96; ++I)
         {
             Ground.Quad(Water,Center,Shore(I),Shore(I+1),Center,FVector::UpVector);
-            Tree(Shore(I),I%3==0);
+            if (Center.X!=FLakeRoad::X || FMath::Abs(Shore(I).Y-FLakeRoad::Y)>4800) Tree(Shore(I),I%3==0);
         }
     }
 
@@ -305,7 +308,7 @@ void ASimGameMode::BuildHelsinki()
         if (Y<Runway && X<14000 && X>-60000) continue;
         if (X>HomeX-47000 && X<HomeX+47000 && Y>HomeY-5000 && Y<HomeY+39000) continue;
         if (X>HomeX-2000 && X<-15000 && Y>HomeY+31000 && Y<HomeY+38500) continue;
-        Tree({X,Y,0},I%6==0);
+        if (!Lake.NearRoad({X,Y,0},1200)) Tree({X,Y,0},I%6==0);
     }
 
     // Short access road (about 1 km from the garage) joining the relocated
@@ -344,6 +347,71 @@ void ASimGameMode::BuildHelsinki()
     Board({HomeX+14000,HomeY+36150,0},180,TEXT("HEL   LENTOASEMA"));
     Board({HomeX+50500,HomeY+36200,0},180,TEXT("P   HANGAR 01"));
     Board({HomeX-3600,HomeY+30000,0},-90,TEXT("AIRPORT   >"));
+    // West branch from the airport connector, then a complete two-way lakeside loop.
+    const auto& PathWest = Lake.Path;
+    const FVector Bay = PathWest[Lake.Junction];
+    for (int I=1; I<PathWest.Num(); ++I)
+    {
+        const FVector A=PathWest[I-1], B=PathWest[I], T=(B-A).GetSafeNormal(), N=T^FVector::UpVector;
+        Strip(Concrete,A-T*22,B+T*22,1200,.65);
+        Strip(Asphalt,A-T*24,B+T*24,1030,1.35);
+        if (I<=2 || FVector::Dist2D(A,Bay)<1600) continue;
+        Strip(White,A,A+(B-A)*.4,11,2.4);
+        for (double S : {-1.,1.})
+        {
+            Strip(White,A+S*N*468-T*12,B+S*N*468+T*12,12,2.45);
+            if (I%4==0 && I>7 && FVector::Dist2D(A,Bay)>9000)
+                Tree(A+S*N*Random.FRandRange(1200,4800),I%12==0);
+        }
+    }
+    Board({HomeX-2130,HomeY+35700,0},-90,TEXT("<   JARVI    /    LAKE"));
+    Board({HomeX-5900,HomeY+33250,0},0,TEXT("LAKE    /    4 km"));
+    Board({HomeX-6300,HomeY+35600,0},180,TEXT("HOME   >    /    HEL"));
+    Board(Bay+FVector(5800,1020,0),0,TEXT("LAKE LOOP    /    P"));
+    Board(Bay+FVector(-1150,4000,0),90,TEXT("HEL   <    /    HOME"));
+    Board(Bay+FVector(1130,-4200,0),-90,TEXT("HEL   >    /    HOME"));
+
+    // A summer cove, parking apron, timber jetty and red lakeside huts.
+    // Keep the lane and parking on the same collision slab as the rest of the route.
+    Rect(Concrete,Bay.X-2800,Bay.Y,5200,7400,1.15);
+    Rect(Asphalt,Bay.X-2780,Bay.Y,4900,7100,1.45);
+    for (int S : {-1,1})
+        for (int I=0; I<=6; ++I)
+            Rect(White,Bay.X-3870,Bay.Y+S*(950+I*335),610,13,2.7);
+    Rect(Water,Bay.X-14500,Bay.Y,16000,9000,1.2);
+    Part(Wall,Bay+FVector(-8200,0,1),{5000,480,22});
+    Part(Wall,Bay+FVector(-10600,0,1),{460,1800,22});
+    for (int I=0; I<10; ++I)
+        for (int S : {-1,1})
+            Part(Birch,Bay+FVector(-6600.-I*410,S*212.,36),{20,20,76});
+    for (int S : {-1,1})
+    {
+        const FVector Hut = Bay+FVector(-4920,S*5110.,0);
+        Part(Wall,Hut+FVector(0,0,170),{1140,840,340});
+        Part(Brick,Hut+FVector(0,0,180),{1160,860,340});
+        Part(Slate,Hut+FVector(-240,180,510),{95,90,360});
+        for (int Side : {-1,1})
+        {
+            Slate->AddInstance(FTransform(FRotator(0,0,Side*23.),Hut+FVector(0,Side*238.,437),{13.6,5.7,.42}));
+            const FVector Eave = Hut+FVector(Side*579.,0,350);
+            Ground.Quad(Red,Eave-FVector(0,433,0),Eave+FVector(0,433,0),
+                Eave+FVector(0,0,190),Eave+FVector(0,0,190),FVector(Side,0,0));
+            Part(Birch,Hut+FVector(Side*559.,-S*438.,171),{34,23,342});
+            Part(Windows,Hut+FVector(Side*324.,-S*438.,195),{252,20,135});
+        }
+        Part(Wood,Hut+FVector(0,-S*440.,118),{137,20,235});
+        Text(Hut+FVector(0,-S*454.,302),-S*90,46,S>0 ? TEXT("SAUNA") : TEXT("KAHVILA"));
+    }
+    for (int I=0; I<9; ++I)
+    {
+        const FVector Sail = Bay+FVector(Random.FRandRange(-64700,-21900),Random.FRandRange(-20900,20900),0);
+        Part(Wood,Sail+FVector(0,0,62),{670,208,120},I*40);
+        Part(Metal,Sail+FVector(0,0,540),{14,14,1040});
+        const FVector Bottom=Sail+FVector(0,0,158), Top=Bottom+FVector(0,0,866);
+        const FVector End=Bottom+FRotator(0,I*40,0).Vector()*315;
+        for (int S : {-1,1})
+            Ground.Quad(I%3 ? White : Red,Bottom,End,Top,Top,((End-Bottom)^FVector::UpVector)*S);
+    }
     // Build the instance buffers once, including collision for the rails and walls.
     for (auto* Group : Batches) Group->RegisterComponent();
     auto* Terrain = Ground.Attach(Root,FVector::ZeroVector,Surface);

@@ -3,6 +3,7 @@ param(
     [switch]$Play,
     [switch]$Test,
     [switch]$TestDrive,
+    [switch]$TestLake,
     [switch]$TestWorld,
     [switch]$TestTraffic,
     [switch]$TestCold,
@@ -59,6 +60,7 @@ function Invoke-SimulationCheck($TestName, $Map, $LogName) {
     }
 }
 if ($Test) { Invoke-SimulationCheck 'Simulation.Garage.WalkAndUse' '/Engine/Maps/Entry' 'GarageTest' }
+if ($TestLake) { Invoke-SimulationCheck 'Simulation.Helsinki.Lake' '/Engine/Maps/Entry?Lake' 'LakeTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.R34' '/Engine/Maps/Entry?Drive' 'DriveTest' }
 if ($TestFlight) { Invoke-SimulationCheck 'Simulation.Flight.B738' '/Engine/Maps/Entry?Fly' 'FlightTest' }
 if ($TestTraffic) { Invoke-SimulationCheck 'Simulation.Helsinki.Traffic' '/Engine/Maps/Entry?Airport' 'TrafficTest' }

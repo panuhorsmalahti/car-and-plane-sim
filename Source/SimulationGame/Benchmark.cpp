@@ -19,9 +19,10 @@ public:
     virtual bool Update() override
     {
         using namespace Helsinki;
-        const FVector Eyes[] = {{HomeX-730,HomeY-85,105},{-4100,Parking-670,97},{-32000,Runway-41000,30500}};
-        const FRotator Views[] = {{0,36,0},{-6,29,0},{-19,28,0}};
-        const TCHAR* Names[] = {TEXT("Home"),TEXT("Crossing"),TEXT("Approach")};
+        const FVector Eyes[] = {{HomeX-730,HomeY-85,105},{-4100,Parking-670,97},{-32000,Runway-41000,30500},
+            {FLakeRoad::JunctionX-2600,FLakeRoad::Y,200}};
+        const FRotator Views[] = {{0,36,0},{-6,29,0},{-19,28,0},{-4,180,0}};
+        const TCHAR* Names[] = {TEXT("Home"),TEXT("Crossing"),TEXT("Approach"),TEXT("Lake")};
         auto* World = GEngine->GetCurrentPlayWorld();
         auto* PC = World ? World->GetFirstPlayerController() : nullptr;
         auto* Walker = PC ? Cast<AWalker>(PC->GetPawn()) : nullptr;

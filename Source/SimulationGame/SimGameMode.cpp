@@ -174,7 +174,13 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     World->SpawnActor<AAirliner>(FVector(0,Helsinki::Stand,330),FRotator::ZeroRotator);
     HB({-20460,8000,45},{39080,60,90},Trim);
     HB({20040,8000,45},{39920,60,90},Trim);
-    if (UGameplayStatics::HasOption(Options,TEXT("Drive")))
+    if (UGameplayStatics::HasOption(Options,TEXT("Lake")))
+    {
+        DefaultPawnClass = ASkyline::StaticClass();
+        DrivewayStart = World->SpawnActor<APlayerStart>(FVector(FLakeRoad::JunctionX+12500,FLakeRoad::Y-240,95),
+            FRotator(0,180,0));
+    }
+    else if (UGameplayStatics::HasOption(Options,TEXT("Drive")))
     {
         DefaultPawnClass = ASkyline::StaticClass();
         DrivewayStart = World->SpawnActor<APlayerStart>(FVector(HX-32000,HY+14000,100), FRotator::ZeroRotator);
@@ -203,6 +209,7 @@ void ASimGameMode::BeginPlay()
     if (auto* PC = GetWorld()->GetFirstPlayerController())
     {
         EnableInput(PC);
+        InputComponent->BindKey(EKeys::F7,IE_Pressed,this,&ASimGameMode::ToggleStats);
         InputComponent->BindKey(EKeys::F6,IE_Pressed,this,&ASimGameMode::CycleWeather);
     }
 }
@@ -211,6 +218,9 @@ void ASimGameMode::Tick(float Seconds)
 {
     Super::Tick(Seconds);
     if (!Haze) return;
+    if (FApp::CanEverRender() && RegionActor)
+        if (auto* Player = UGameplayStatics::GetPlayerPawn(this,0))
+            Lake.Stream(RegionActor,Cube,TreeShape,Surface,Player->GetActorLocation(),Seconds);
     Weather.Advance(Seconds);
     const float Cover = FMath::Min(1.f,Weather.Rain+.7f*Weather.Mist);
     if (Clouds)
@@ -232,6 +242,21 @@ void ASimHUD::DrawHUD()
     if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>())
     {
         DrawWeather(Game->Weather);
+        const double Now = FPlatformTime::Seconds();
+        ++Frames;
+        if (Now-SampleStart>.5)
+        {
+            FPS = Frames/(Now-SampleStart);
+            Frames = 0;
+            SampleStart = Now;
+        }
+        if (Game->ShowStats && FPS>0)
+        {
+            DrawRect(FLinearColor(0,0,0,.8f),Canvas->SizeX-343,Canvas->SizeY-154,323,31);
+            DrawText(FString::Printf(TEXT("%.0f FPS    %.1f ms    Lake detail %d / %d"),
+                FPS,1000/FPS,Game->Lake.Active,Game->Lake.Chunks.Num()),FLinearColor::White,
+                Canvas->SizeX-330,Canvas->SizeY-145);
+        }
         if (Game->Traffic && PlayerOwner->GetPawn() && PlayerOwner->GetPawn()->GetActorLocation().Y>Helsinki::HomeY+29000)
         {
             DrawRect(FLinearColor(0,.06f,.12f,.85f),Canvas->SizeX-363,74,343,28);
@@ -260,6 +285,14 @@ void ASimHUD::DrawHUD()
         const bool AtAirport = P.Y>Helsinki::HomeY+29200 && P.X>-26500;
         FString Route = AtAirport ? TEXT("EFHK    /    HANGAR 01    /    Park in the white bays. Walk to the blue switch.") :
             FString::Printf(TEXT("HOME  >  EFHK    /    Follow the oval and access road to Hangar 01    %.1f km"),ToAirport);
+        if (P.X<-143000 || (P.Y>Helsinki::HomeY+32300 && P.X<Helsinki::HomeX-3100))
+        {
+            const double Km = FVector::Dist2D(P,FVector(FLakeRoad::JunctionX,FLakeRoad::Y,0))/100000.;
+            Route = P.X<FLakeRoad::JunctionX+8500 ? TEXT("LAKE LOOP    /    Parking at the east shore    /    HEL via east junction") :
+                FString::Printf(TEXT("LAKE ROAD    /    %.1f km to shore    /    Follow signs for HEL"),Km);
+        }
+        else if (P.Y>Helsinki::HomeY+27000 && FMath::Abs(P.X-Helsinki::HomeX)<3000)
+            Route = TEXT("JUNCTION    /    Left to lake loop     Right to airport");
         DrawRect(FLinearColor(0,0.06f,0.12f,0.9f),20,66,465,32);
         DrawText(Route,FLinearColor::White,30,74);
         const float X0 = Canvas->SizeX - 332;

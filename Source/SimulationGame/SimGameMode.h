@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "SummerWeather.h"
+#include "LakeRoad.h"
 #include "SimGameMode.generated.h"
 
 UCLASS()
@@ -12,7 +13,9 @@ class ASimGameMode : public AGameModeBase
     GENERATED_BODY()
 public:
     ASimGameMode();
+    FLakeRoad Lake;
     FSummerWeather Weather;
+    bool ShowStats = false;
     bool ColdStart = false;
     UPROPERTY()
     TObjectPtr<class AHelsinkiTraffic> Traffic;
@@ -35,6 +38,11 @@ private:
     TObjectPtr<class UVolumetricCloudComponent> Clouds;
     UPROPERTY()
     TObjectPtr<class UMaterialInstanceDynamic> Pavement;
+    void ToggleStats() { ShowStats = !ShowStats; }
+    UPROPERTY()
+    TObjectPtr<AActor> RegionActor;
+    UPROPERTY()
+    TObjectPtr<UStaticMesh> TreeShape;
     void MarkCourse();
     void BuildHelsinki();
     UPROPERTY()
@@ -51,5 +59,7 @@ class ASimHUD : public AHUD
 public:
     virtual void DrawHUD() override;
 private:
+    double SampleStart = 0, FPS = 0;
+    int Frames = 0;
     void DrawWeather(const FSummerWeather& Sky);
 };
