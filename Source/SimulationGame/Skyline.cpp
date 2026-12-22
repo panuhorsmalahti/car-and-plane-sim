@@ -297,7 +297,7 @@ void ASkyline::ReleaseClutch()
 void ASkyline::ApplyLookInput(float DeltaX, float DeltaY)
 {
     LookYaw = FMath::Clamp(LookYaw + DeltaX * LookSensitivity,-150.f,150.f);
-    LookPitch = FMath::Clamp(LookPitch - DeltaY * LookSensitivity,-55.f,50.f);
+    LookPitch = FMath::Clamp(LookPitch + DeltaY * LookSensitivity,-55.f,50.f);
 }
 
 void ASkyline::RecenterLook()

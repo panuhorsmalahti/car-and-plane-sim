@@ -368,7 +368,7 @@ public:
             Key(EKeys::C,false);
             Test.TestTrue(TEXT("Driver view for mouse look"),Car->Inside());
             Mouse(EKeys::MouseX,120.f);
-            Mouse(EKeys::MouseY,-60.f);
+            Mouse(EKeys::MouseY,60.f);
             NextTime = Now+0.25;
             break;
         case 50:

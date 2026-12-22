@@ -35,6 +35,8 @@ private:
     UPROPERTY()
     TObjectPtr<USceneComponent> Wheels;
     UPROPERTY()
+    TObjectPtr<USceneComponent> Windshield;
+    UPROPERTY()
     TObjectPtr<AWalker> Pilot;
     UPROPERTY()
     TObjectPtr<class UTurbofanSound> EngineSound;

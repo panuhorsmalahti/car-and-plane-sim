@@ -96,6 +96,7 @@ void AAirliner::BuildJet()
     auto* Hull = GetRootComponent();
     TArray<TPair<FName,UMaterialInstanceDynamic*>> Mats;
     BodyMesh = Art.Mount(TEXT("Body"),Hull,FVector::ZeroVector,FRotator::ZeroRotator,&Mats);
+    Windshield = Art.Mount(TEXT("Windshield"),Hull);
     Art.Mount(TEXT("Gear"),Wheels);
     GearHandle = Art.Mount(TEXT("GearHandle"),Hull,{1491,19,77});
     DownLocks = Art.Mount(TEXT("DownLocks"),Hull,{1491,19,106});

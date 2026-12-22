@@ -55,7 +55,7 @@ public:
         }
         if (Stage==4 && FApp::CanEverRender() && PedestalStage<2)
         {
-            if (PedestalStage++==0) Jet->ApplyLookInput(145.f,135.f);
+            if (PedestalStage++==0) Jet->ApplyLookInput(145.f,-135.f);
             else FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckPedestal.png"),false,false);
             return false;
         }
@@ -144,7 +144,7 @@ public:
             Test.TestTrue(TEXT("Captain view for mouse look"),Jet->Inside());
             Key(EKeys::J,true);
             Mouse(EKeys::MouseX,120.f);
-            Mouse(EKeys::MouseY,-60.f);
+            Mouse(EKeys::MouseY,60.f);
             Next = Now+0.25;
             break;
         case 18:

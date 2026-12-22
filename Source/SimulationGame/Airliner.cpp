@@ -89,6 +89,7 @@ void AAirliner::RestartJet()
 void AAirliner::ChangeView()
 {
     View = (View+1)%3;
+    if (Windshield) Windshield->SetVisibility(!Inside());
     LookYaw = LookPitch = 0;
     const FVector Offset[] = {{-5550,-420,1480},{1370,-49,157},{2300,-4750,950}};
     Camera->SetRelativeLocation(Offset[View]);
@@ -99,7 +100,7 @@ void AAirliner::ChangeView()
 void AAirliner::ApplyLookInput(float DeltaX,float DeltaY)
 {
     LookYaw = FMath::Clamp(LookYaw+DeltaX*LookSensitivity,-150.,150.);
-    LookPitch = FMath::Clamp(LookPitch-DeltaY*LookSensitivity,-55.,48.);
+    LookPitch = FMath::Clamp(LookPitch+DeltaY*LookSensitivity,-55.,48.);
 }
 
 void AAirliner::RecenterLook()
@@ -170,6 +171,7 @@ void AAirliner::Board(AWalker& Person)
     Person.SetActorHiddenInGame(true);
     Person.AttachToActor(this,FAttachmentTransformRules::SnapToTargetNotIncludingScale);
     PC->Possess(this);
+    if (Windshield) Windshield->SetVisibility(!Inside());
 }
 
 void AAirliner::Walk()
@@ -186,6 +188,7 @@ void AAirliner::Walk()
     Pilot->SetActorEnableCollision(true);
     Pilot->SetActorHiddenInGame(false);
     Pilot->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    if (Windshield) Windshield->SetVisibility(true);
     PC->Possess(Pilot);
     PC->SetControlRotation(Facing);
 }

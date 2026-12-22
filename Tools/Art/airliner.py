@@ -21,17 +21,47 @@ for start,end in [(0,10),(10,12),(12,15),(15,len(stations)-1)]:
     while first<112:
         def finish(j):
             h=sin((j+.5)*tau/112)
-            # Generous greenhouse cutout; the modelled flight-deck shell and window
-            # frames define the actual glazed openings from inside the cockpit.
-            if (start==10 and .22<h<.84) or (start==12 and h>.22): return 'glass_air'
+            if (start==10 and .22<h<.84) or (start==12 and h>.22): return 'outer_skin'
             return 'alloy' if h<-.43 else 'ocean' if h<-.38 else 'jet'
         m=finish(first)
         last=first+1
         while last<112 and finish(last)==m: last+=1
-        grid(m,[[fus(st,i) for i in range(first,last+1)] for st in stations[start:end+1]])
+        # The outer skin closes the space around the smaller interior shell.
+        # Hide only this layer in the captain view to preserve the interior sightlines.
+        outer = m=='outer_skin'
+        part('Windshield' if outer else 'Body')
+        grid('jet' if outer else m,[[fus(st,i) for i in range(first,last+1)] for st in stations[start:end+1]])
         first=last
-# The interior shell supplies both sides of the windshield posts. A second
-# set following the radome would cross the captain's view of the runway.
+
+part('Windshield')
+paint['flight_glass']=(.012,.03,.046,.42,.14)
+# Project the three panes per side onto the tapered nose. Each corner is
+# (longitudinal station, angle from the crown in radians).
+def skin(x,angle,side,offset):
+    for a,b in zip(stations,stations[1:]):
+        if a[0]<=x<=b[0]:
+            f=(x-a[0])/(b[0]-a[0])
+            r=a[1]+f*(b[1]-a[1])+offset
+            z=a[2]+f*(b[2]-a[2])
+            return V((x,side*r*sin(angle),z+1.045*r*cos(angle)))
+    raise ValueError(x)
+
+for side in (-1,1):
+    for tl,tr,bl,br in [
+        ((1568,.026),(1522,.64),(1624,.034),(1562,.82)),
+        ((1516,.67),(1446,.93),(1554,.86),(1452,1.22)),
+        ((1439,.94),(1386,1.02),(1445,1.22),(1382,1.24))]:
+        def pane(u,v,lift):
+            x,t=[(1-v)*(a*(1-u)+b*u)+v*(c*(1-u)+d*u) for a,b,c,d in zip(tl,tr,bl,br)]
+            return skin(x,t,side,lift)
+        grid('flight_glass',[[pane(i/24,j/16,.65) for i in range(25)] for j in range(17)],
+             out=Z+side*Y+X*.6)
+        for fixed in (0,1):
+            for horizontal in (True,False):
+                edge=[pane(i/24,fixed,.72) if horizontal else pane(fixed,i/24,.72) for i in range(25)]
+                line('rubber',edge,1.65,8)
+                line('alloy',[q+V((.5,side*.8,1.15)) for q in edge],.55,8)
+part('Body')
 for k in (3,5,8,16):
     line('alloy',[fus(stations[k],i,.44) for i in range(113)],.57)
 # Pressure bulkhead and equipment floor.
