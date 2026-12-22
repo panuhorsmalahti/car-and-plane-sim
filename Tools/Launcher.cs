@@ -24,7 +24,8 @@ internal static class Launcher
             bool worldTest = args.Length == 1 && args[0] == "--test-world";
             bool trafficTest = args.Length == 1 && args[0] == "--test-traffic";
             bool airport = trafficTest || worldTest || args.Length == 1 && args[0] == "--airport";
-            bool test = trafficTest || worldTest || flightTest || driveTest || (args.Length == 1 && args[0] == "--test");
+            bool benchmark = args.Length == 1 && args[0] == "--benchmark";
+            bool test = benchmark || trafficTest || worldTest || flightTest || driveTest || (args.Length == 1 && args[0] == "--test");
             bool drive = driveTest || (args.Length == 1 && args[0] == "--drive");
             bool crossing = args.Length == 1 && args[0] == "--traffic";
             string options = crossing ? " /Engine/Maps/Entry?Traffic" : airport ? " /Engine/Maps/Entry?Airport" : fly ? " /Engine/Maps/Entry?Fly" : drive ? " /Engine/Maps/Entry?Drive" : "";
@@ -35,7 +36,7 @@ internal static class Launcher
             if (test)
                 options += " -RenderOffscreen -unattended -nosplash -NoP4" +
                     " -ExecCmds=\"Automation RunTests Simulation." +
-                    (trafficTest ? "Helsinki.Traffic" : worldTest ? "Helsinki.RoundTrip" : flightTest ? "Flight.B738" : driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
+                    (benchmark ? "Helsinki.Benchmark" : trafficTest ? "Helsinki.Traffic" : worldTest ? "Helsinki.RoundTrip" : flightTest ? "Flight.B738" : driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
                     " -TestExit=\"Automation Test Queue Empty\" -log=LauncherTest.log";
             var start = new ProcessStartInfo(editor, "\"" + project + "\"" + options);
             start.WorkingDirectory = folder;

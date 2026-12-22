@@ -1,0 +1,60 @@
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Helsinki.h"
+#include "Walker.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Misc/AutomationTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSceneBenchmark,"Simulation.Helsinki.Benchmark",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+class FSceneSampler final : public IAutomationLatentCommand
+{
+public:
+    explicit FSceneSampler(FAutomationTestBase& InTest) : Test(InTest) {}
+    virtual bool Update() override
+    {
+        using namespace Helsinki;
+        const FVector Eyes[] = {{HomeX-730,HomeY-85,105},{-4100,Parking-670,97},{-32000,Runway-41000,30500}};
+        const FRotator Views[] = {{0,36,0},{-6,29,0},{-19,28,0}};
+        const TCHAR* Names[] = {TEXT("Home"),TEXT("Crossing"),TEXT("Approach")};
+        auto* World = GEngine->GetCurrentPlayWorld();
+        auto* PC = World ? World->GetFirstPlayerController() : nullptr;
+        auto* Walker = PC ? Cast<AWalker>(PC->GetPawn()) : nullptr;
+        if (!Test.TestNotNull(TEXT("Start on foot"),Walker)) return true;
+        const double Now = FPlatformTime::Seconds();
+        if (Start==0)
+        {
+            Walker->GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+            Walker->SetActorLocation(Eyes[Scene]);
+            PC->SetControlRotation(Views[Scene]);
+            Start = Now;
+            Frames.Reset();
+        }
+        if (Now-Start>=3 && Last-Start>=3) Frames.Add((Now-Last)*1000);
+        Last = Now;
+        if (Now-Start<9 || Frames.IsEmpty()) return false;
+        double Total = 0;
+        for (double Ms : Frames) Total += Ms;
+        Frames.Sort();
+        Test.AddInfo(FString::Printf(TEXT("Scene benchmark %s  %d frames  %.1f FPS  %.2f ms p95"),
+            Names[Scene],Frames.Num(),Frames.Num()*1000./Total,Frames[FMath::CeilToInt(.95*Frames.Num())-1]));
+        Start = 0;
+        return ++Scene==UE_ARRAY_COUNT(Eyes);
+    }
+private:
+    FAutomationTestBase& Test;
+    TArray<double> Frames;
+    int32 Scene = 0;
+    double Start = 0, Last = 0;
+};
+
+bool FSceneBenchmark::RunTest(const FString& Parameters)
+{
+    if (!FApp::CanEverRender()) { AddError(TEXT("Run --benchmark with graphics enabled")); return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(FSceneSampler(*this));
+    return true;
+}
+#endif
