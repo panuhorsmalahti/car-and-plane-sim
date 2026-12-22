@@ -379,8 +379,28 @@ void ASimGameMode::BuildHelsinki()
         for (int I=0; I<=6; ++I)
             Rect(White,Bay.X-3870,Bay.Y+S*(950+I*335),610,13,2.7);
     Rect(Water,Bay.X-14500,Bay.Y,16000,9000,1.2);
-    Part(Wall,Bay+FVector(-8200,0,1),{5000,480,22});
-    Part(Wall,Bay+FVector(-10600,0,1),{460,1800,22});
+    auto* Deck = Batch({.25f,.103f,.042f},nullptr,true);
+    Part(Deck,Bay+FVector(-8200,0,1),{5000,480,22});
+    for (int I=0; I<126; ++I)
+        Part(Wood,Bay+FVector(-5710.-I*37.,0,13),{34,478,3});
+    for (int S : {-1,1})
+    {
+        Part(Wood,Bay+FVector(-8420,S*210.,81),{3750,12,10});
+        Part(Wood,Bay+FVector(-8420,S*210.,47),{3750,9,7});
+        for (int I=0; I<10; ++I)
+        {
+            Tree(Bay+FVector(-6050+I*405.,S*(6400.+Random.FRandRange(0,800)),0),true);
+            Tree(Bay+FVector(-6060.,S*(1200+I*342.),0),I%3!=0);
+        }
+        // Slatted benches with a clear path between the parking bays and jetty.
+        for (int I=0; I<4; ++I)
+            Part(Wood,Bay+FVector(-5400+I*15.,S*660.,49),{13,218,8});
+        for (int I=0; I<3; ++I)
+            Part(Wood,Bay+FVector(-5340,S*660.,69+I*15.),{8,218,12});
+        for (int Side : {-1,1})
+            Part(Metal,Bay+FVector(-5376,S*660.+Side*76.,23),{53,10,46});
+    }
+    Part(Deck,Bay+FVector(-10600,0,1),{460,1800,22});
     for (int I=0; I<10; ++I)
         for (int S : {-1,1})
             Part(Birch,Bay+FVector(-6600.-I*410,S*212.,36),{20,20,76});
@@ -404,11 +424,15 @@ void ASimGameMode::BuildHelsinki()
     }
     for (int I=0; I<9; ++I)
     {
-        const FVector Sail = Bay+FVector(Random.FRandRange(-64700,-21900),Random.FRandRange(-20900,20900),0);
-        Part(Wood,Sail+FVector(0,0,62),{670,208,120},I*40);
+        const FVector Sail = Bay+(I==0 ? FVector(-14200,-2160,0) :
+            FVector(Random.FRandRange(-64700,-21900),Random.FRandRange(-20900,20900),0));
+        const double Heading = I==0 ? 80 : I*40;
+        Part(Wood,Sail+FVector(0,0,51),{670,208,102},Heading);
+        Part(Birch,Sail+FVector(0,0,100),{670,213,24},Heading);
+        Part(Windows,Sail+FVector(0,0,143),{195,159,68},Heading);
         Part(Metal,Sail+FVector(0,0,540),{14,14,1040});
         const FVector Bottom=Sail+FVector(0,0,158), Top=Bottom+FVector(0,0,866);
-        const FVector End=Bottom+FRotator(0,I*40,0).Vector()*315;
+        const FVector End=Bottom+FRotator(0,Heading,0).Vector()*315;
         for (int S : {-1,1})
             Ground.Quad(I%3 ? White : Red,Bottom,End,Top,Top,((End-Bottom)^FVector::UpVector)*S);
     }

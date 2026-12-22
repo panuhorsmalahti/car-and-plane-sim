@@ -54,8 +54,7 @@ void FLakeRoad::Stream(AActor* Owner,UStaticMesh* Cube,UStaticMesh* Cone,UMateri
 {
     const FVector Velocity = (Eye-LastEye)/FMath::Max(.001,Seconds);
     LastEye = Eye;
-    // Ignore teleports. Two seconds of lookahead also covers the accelerated flight circuit.
-    const FVector Ahead = Velocity.Size()>120000 ? Eye : Eye+(Velocity*2).GetClampedToMaxSize(100000);
+    const FVector Ahead = Predict(Eye,Velocity);
     TArray<int32> Wanted;
     Active = 0;
     for (int I=0; I<Chunks.Num(); ++I)

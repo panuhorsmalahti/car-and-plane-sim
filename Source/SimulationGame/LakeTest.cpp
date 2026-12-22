@@ -23,6 +23,12 @@ public:
         auto* PC = World ? World->GetFirstPlayerController() : nullptr;
         if (!Test.TestNotNull(TEXT("Local controller"),PC)) return true;
         const double Now = World->GetTimeSeconds();
+        if (Stage==1 && FApp::CanEverRender())
+        {
+            const double Wall = FPlatformTime::Seconds();
+            if (Last>0) Frames.Add((Wall-Last)*1000);
+            Last = Wall;
+        }
         if (Now<Next) return false;
         auto& Lake = World->GetAuthGameMode<ASimGameMode>()->Lake;
         auto* Car = Cast<ASkyline>(PC->GetPawn());
@@ -74,6 +80,14 @@ public:
             Key(EKeys::W,false);
             Key(EKeys::S,true);
             Test.TestTrue(TEXT("Drive toward bay"),Start.X-Original->GetActorLocation().X>1000);
+            if (Frames.Num()>0)
+            {
+                double Total = 0;
+                for (double Ms : Frames) Total += Ms;
+                Frames.Sort();
+                Test.AddInfo(FString::Printf(TEXT("Scene benchmark LakeDrive  %.1f FPS  %.2f ms p95"),
+                    1000*Frames.Num()/Total,Frames[FMath::CeilToInt(Frames.Num()*.95)-1]));
+            }
             Capture(TEXT("LakeDrive.png"));
             Next = Now+4;
             break;
@@ -87,8 +101,8 @@ public:
             Parked = Original->GetActorLocation();
             if (FApp::CanEverRender())
                 Test.TestTrue(TEXT("Local detail budget"),Lake.Active>0 && Lake.Active<Lake.Chunks.Num()/2);
-            Person->SetActorLocation({FLakeRoad::JunctionX-3900,FLakeRoad::Y,100});
-            PC->SetControlRotation(FRotator(-3,180,0));
+            Person->SetActorLocation({FLakeRoad::JunctionX-5610,FLakeRoad::Y,100});
+            PC->SetControlRotation(FRotator(-7,178,0));
             break;
         case 4:
             Capture(TEXT("LakePier.png"));
@@ -116,11 +130,21 @@ private:
     TWeakObjectPtr<ASkyline> Original;
     FVector Start,Parked;
     int Stage = 0;
-    double Next = 0;
+    TArray<double> Frames;
+    double Next = 0, Last = 0;
 };
 
 bool FLakeTest::RunTest(const FString& Parameters)
 {
+    const FVector Eye(FLakeRoad::JunctionX,FLakeRoad::Y,100);
+    for (double Kph : {18.,100.,250.,2000.})
+    {
+        const double Speed = Kph/.036;
+        const FVector Ahead = FLakeRoad::Predict(Eye,FVector(-Speed,0,0));
+        TestTrue(TEXT("Lookahead tracks speed and respects cap"),
+            FMath::Abs(Eye.X-Ahead.X-FMath::Min(2*Speed,100000.))<1);
+    }
+    TestTrue(TEXT("Teleport drops stale prediction"),FLakeRoad::Predict(Eye,FVector(200000,0,0))==Eye);
     ADD_LATENT_AUTOMATION_COMMAND(FLakeSequence(*this));
     return true;
 }

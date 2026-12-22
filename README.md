@@ -98,6 +98,35 @@ The home, garage and handling oval were moved beside the airport, so the drive f
 
 Run `./Build.ps1 -TestWorld` for a headless check or `.\SimulationGame.exe --test-world` for the rendered version. The test samples road clearance and ground support, operates the hangar door, boards the plane, runs a full accelerated circuit and verifies the walker, car and stand on return. It uses test placements between walking checkpoints. Logs are in `Saved/Logs/WorldTest.log` and `Saved/Logs/LauncherTest.log` respectively.
 
+## Lake road and performance
+
+Drive across the handling oval and out the same opening used for the airport. **Turn left for the lake** or right for the hangar. The new road runs west for about 4 km to the east shore. Follow either direction around the loop, or drive straight into the parking area and walk to the jetty between the sauna and cafe. Return via the east junction. The branch and loop total **8.53 km** of two-way pavement. This is a fictional summer destination. Buildings are exterior scenery and the water is a visual surface.
+
+| Control or command | What it does |
+|---|---|
+| `.\SimulationGame.exe --lake` | Start in the Skyline approaching the lake junction. |
+| **F7** | Toggle frame rate, mean frame time and the number of loaded lake scenery sections. |
+| `.\SimulationGame.exe --benchmark` | Run an offscreen 1280 x 720 comparison at home, at the airport crossing, on approach and at the lake. |
+| `.\SimulationGame.exe --test-lake` | Check route clearance and support, drive and stop, unload and reload shore detail, and verify the same parked vehicle. |
+| `./Build.ps1 -TestLake` | Run the lane, movement, prediction and parking checks without rendering. |
+
+Run rendered checks separately. Search **Scene benchmark** in `Saved/Logs/LauncherTest.log` after each run. The benchmark warms each fixed view for three seconds and measures six seconds of frame intervals, reporting mean FPS, 95th-percentile frame time and background car updates per frame. The lake test also measures the initial four-second acceleration and saves LakeDrive.png and LakePier.png under Saved/Screenshots/WindowsEditor.
+
+The road, ground collision, landmarks and vehicles persist. The game loads detailed forest and roadside posts in up to two sections per 10 Hz tick, out of 54. It looks two seconds ahead up to 1 km, loads within 570 m of that predicted path and unloads beyond 780 m to avoid repeated changes at the boundary. Distant cars update at 10 Hz beyond 200 m. Nearby cars update every frame. This runtime system covers the procedural lake corridor. The rest of the map still uses resident geometry with distance culling. World Partition and baked HLOD remain future work.
+
+### Local performance sample
+
+One offscreen Windows run per build on 22 December 2026 compared the same views at 1280 x 720. The baseline was commit `0551e5c`. Each of the 36 background cars updated every frame before the change. The modest FPS differences can vary between runs. These are short samples of the editor runtime on one machine.
+
+| View | Baseline FPS | Expanded FPS | Baseline p95 ms | Expanded p95 ms | Car updates per frame after |
+|---|---:|---:|---:|---:|---:|
+| Home | 85.4 | 88.0 | 12.38 | 11.88 | 4.1 |
+| Crossing | 89.3 | 90.3 | 11.70 | 11.58 | 5.8 |
+| Approach | 87.0 | 89.1 | 12.03 | 11.62 | 4.0 |
+| Lake | n/a | 99.2 | n/a | 10.55 | 3.6 |
+
+The separate lake drive averaged 92.1 FPS with 11.40 ms p95 before the screenshot request. The HUD showed a short 29 FPS interval at capture. Twelve of 54 lake sections were resident by the pier. The test samples both lanes for clearance, physically drives the approach, then uses test placements to verify unloading, reloading and vehicle persistence.
+
 ## Helsinki traffic
 
 Launch `.\SimulationGame.exe --traffic` to start on foot beside the marked crossing west of Hangar 01. The Skyline is parked in the white bays to the east. Look toward the runway beyond the hangar to see passing aircraft. The small HEL panel below the weather readout shows the current arrival phase and height above ground. Traffic runs in the same world when you start at home, drive, walk or fly.
