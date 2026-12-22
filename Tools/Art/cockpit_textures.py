@@ -283,49 +283,20 @@ def make_nd():
         label(d, P(x, y), s, size * S, fill, name, anchor)
 
     # Top data band.
-    txt(16, 22, 'GS 452', 18, white, 'lm')
-    txt(16, 50, 'TAS 442', 18, white, 'lm')
+    txt(16, 22, 'GS ---', 18, white, 'lm')
+    txt(16, 50, 'TAS ---', 18, white, 'lm')
     txt(752, 22, 'WIND', 16, cyan, 'rm')
-    txt(752, 50, '270/28', 18, cyan, 'rm')
+    txt(752, 50, '---/--', 18, cyan, 'rm')
     txt(286, 42, 'TRK', 20, white, 'rm')
     txt(482, 42, 'MAG', 20, white, 'lm')
     d.rounded_rectangle(tuple(int(v * S) for v in (316, 24, 452, 62)), radius=4 * S,
                         fill=(1, 3, 6, 255), outline=white, width=2 * S)
 
-    # Dark chart background with subtle graticule.
-    for x in range(0, 769, 96):
-        ln((x, 76, x, 764), (13, 20, 28, 255), 1)
-    for y in range(84, 769, 96):
-        ln((0, y, 768, y), (13, 20, 28, 255), 1)
-
-    # Stippled terrain: three elevation contours concentrated to the north-west.
-    def terrain_polygon(points, seed, spacing, palette):
-        rng = random.Random(seed)
-        mask = Image.new('L', (W, W), 0)
-        md = ImageDraw.Draw(mask)
-        md.polygon([P(x, y) for x, y in points], fill=255)
-        m = np.array(mask)
-        for y in range(84, 764, spacing):
-            for x in range(4, 764, spacing):
-                px = min(767, max(0, x + rng.randint(-4, 4)))
-                py = min(767, max(0, y + rng.randint(-4, 4)))
-                if m[int(py * S), int(px * S)]:
-                    col = rng.choice(palette)
-                    r = rng.choice((1.0, 1.2, 1.5, 1.8)) * S
-                    d.ellipse((px * S - r, py * S - r, px * S + r, py * S + r), fill=col)
-
-    outer = [(8, 280), (70, 230), (150, 200), (210, 150), (300, 142), (360, 174), (440, 210),
-             (520, 190), (600, 220), (650, 270), (580, 320), (640, 380), (600, 450), (500, 470),
-             (470, 540), (380, 560), (300, 510), (240, 540), (160, 480), (90, 500), (20, 460)]
-    mid = [(40, 315), (110, 250), (190, 210), (265, 172), (335, 192), (405, 232), (485, 230),
-           (555, 270), (548, 330), (570, 388), (500, 430), (430, 445), (370, 496), (300, 468),
-           (220, 490), (150, 438), (76, 455)]
-    inner = [(88, 322), (152, 268), (225, 226), (286, 210), (352, 244), (430, 266), (478, 306),
-             (456, 356), (456, 394), (392, 418), (336, 448), (280, 416), (220, 424), (160, 388)]
-    terrain_polygon(outer, 11, 8, [(107, 58, 24, 255), (142, 76, 28, 255), (171, 94, 32, 255)])
-    terrain_polygon(mid, 17, 7, [(186, 103, 34, 255), (207, 120, 40, 255), (225, 138, 46, 255)])
-    terrain_polygon(inner, 23, 7, [(226, 145, 48, 255), (243, 166, 56, 255), (252, 188, 66, 255)])
-
+    # Map mode with the terrain overlay deselected.
+    for r in (128, 256, 384):
+        points = arc_points(384, 648, r, 209, 331, 100)
+        for i in range(0, 98, 5):
+            line(points[i:i+3], (105, 121, 142, 255), 2)
     # Compass arc across the upper map.
     cx, cy, radius = 384, 648, 510
     pts = arc_points(cx, cy, radius, 214, 326, 120)
@@ -583,7 +554,7 @@ def make_standby():
 # --------------------------------------------------------------------------- MCP
 def make_mcp():
     W, H = 2048, 384
-    img = noisy_background(W, H, (82, 89, 98), amp=2.0, coarse=2.5, seed=21, streaks=1.2)
+    img = noisy_background(W, H, (102, 102, 101), amp=3.0, coarse=2.5, seed=21, streaks=1.2)
     d = ImageDraw.Draw(img)
     white = (236, 240, 240, 255)
     grey = (194, 200, 204, 255)
@@ -653,29 +624,11 @@ def make_mcp():
             d.line([(cx + r0 * cos(a), cy + r0 * sin(a)), (cx + r1 * cos(a), cy + r1 * sin(a))],
                    fill=grey, width=2)
         txt(cx, cy + rp + 22, knob_captions[idx], 13, white)
-    # Push-button pads with legends below.
-    btn_legends = [
-        'CWS A', 'CWS B', 'CMD A', 'CMD B',
-        'N1', 'SPEED', 'LVL CHG', 'VNAV',
-        'HDG SEL', 'HDG HLD', '',
-        'ALT HLD', 'V/S', 'ALT INTV',
-        'V/S', 'LVL CHG',
-        'CMD A', 'CMD B', 'CWS A', 'CWS B',
-        'CWS A', 'CWS B', 'CMD A', 'CMD B',
-    ]
-    for idx, (u, v, bw, bh, col) in enumerate(L.MCP_BUTTONS):
-        cx, cy = U(u), V(v)
-        pw = int(bw * W / L.MCP_WIDTH)
-        ph = int(bh * W / L.MCP_WIDTH)
-        fill = (80, 57, 24, 255) if col == 'amber' else (28, 64, 45, 255) if col == 'green' else (32, 36, 41, 255)
-        outline = (164, 120, 44, 255) if col == 'amber' else (66, 144, 98, 255) if col == 'green' else (86, 94, 102, 255)
-        d.rounded_rectangle((cx - pw - 3, cy - ph - 3, cx + pw + 3, cy + ph + 3), radius=4,
-                            fill=(16, 19, 23, 255), outline=(72, 78, 84, 255), width=1)
-        d.rounded_rectangle((cx - pw + 2, cy - ph + 2, cx + pw - 2, cy + ph - 2), radius=3,
-                            fill=fill, outline=outline, width=1)
-        leg = btn_legends[idx] if idx < len(btn_legends) else ''
-        if leg:
-            txt(cx, cy + ph + 15, leg, 12, white)
+    # Contact shadows behind the separate raised switches.
+    for i in range(17):
+        cx, cy = U(.065+i*.054), V(.851)
+        d.rounded_rectangle((cx-52, cy-28, cx+52, cy+34), radius=7,
+                            fill=(28,31,34,255), outline=(115,119,124,255), width=2)
     # Small annunciator lamps.
     for u, v, col in ((0.180, 0.455, green), (0.186, 0.455, amber), (0.192, 0.455, green),
                       (0.318, 0.455, amber), (0.326, 0.455, green),
@@ -803,7 +756,7 @@ def make_cdu():
 # ------------------------------------------------------------------- panel face
 def make_panel():
     W, H = 2560, 896
-    base = noisy_background(W, H, (86, 93, 102), amp=2.2, coarse=3.2, seed=5, streaks=1.4)
+    base = noisy_background(W, H, (107, 108, 108), amp=3.6, coarse=1.5, seed=5, streaks=1.4)
     d = ImageDraw.Draw(base)
     white = (220, 224, 224, 255)
     grey = (172, 179, 184, 255)
@@ -932,6 +885,21 @@ def make_panel():
     T(19.0, 57.8, 'GEAR', 9, dim)
     # Subtle darkened edge and sheen.
     d.rectangle((0, 0, W - 1, H - 1), outline=(30, 35, 40, 255), width=5)
+    # Occlusion under the projecting instrument rims, knobs and glare shield.
+    shade = Image.new('L', (W, H))
+    shadow = ImageDraw.Draw(shade)
+    for y, z in L.DISPLAYS.values():
+        shadow.rounded_rectangle([P(y-12.8, z+12.6), P(y+12.8, z-13.35)], 14, fill=168)
+    for z in (105.5, 93, 80.5):
+        shadow.ellipse([P(-24, z+4.9), P(-13.5, z-5.8)], fill=180)
+    for side in (-1, 1):
+        for y in (3.5, 10.5, 26.9, 34.4, 41.8, 49.2):
+            x, yy = P(side*y, 113)
+            shadow.ellipse((x-20, yy-16, x+20, yy+23), fill=178)
+    occlusion = np.asarray(shade.filter(ImageFilter.GaussianBlur(10))) / 255.
+    falloff = np.exp(-np.arange(H)[:, None]/72.)
+    color = np.asarray(base)[:, :, :3] * ((1-occlusion)*(1-.68*falloff))[:, :, None]
+    base = Image.fromarray(color.astype(np.uint8))
     finish(base, 'T_PANEL.png', (W, H))
 
 

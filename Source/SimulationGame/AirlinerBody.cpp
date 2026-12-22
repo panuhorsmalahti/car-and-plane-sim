@@ -17,10 +17,10 @@ namespace
 {
     constexpr double ScreenX = 1489.56;
     constexpr double GlassSize = 20.3;
-    const FVector McpCenter(1500.0,0.0,145.5);
-    const FVector McpUp(0.573576,0.0,0.819152);
-    const FVector McpNormal(-0.819152,0.0,0.573576);
-    constexpr double McpWidth = 124.0, McpHeight = 23.25;
+    const FVector McpCenter(1469.0,0.0,130.0);
+    const FVector McpUp(0.173648,0.0,0.984808);
+    const FVector McpNormal(-0.984808,0.0,0.173648);
+    constexpr double McpWidth = 78.0, McpHeight = 13.0;
 
     FVector ScreenPoint(double CenterY,double CenterZ,double U,double V)
     {
@@ -29,7 +29,7 @@ namespace
 
     FVector McpPoint(double U,double V)
     {
-        return McpCenter+FVector(0,1,0)*((U-.5)*McpWidth)+McpUp*((.5-V)*McpHeight)+McpNormal*.85;
+        return McpCenter+FVector(0,1,0)*((U-.5)*McpWidth)+McpUp*((.5-V)*McpHeight)+McpNormal*.18;
     }
 
     // ---- Primary flight display overlay helpers (768 x 768 artwork coordinates).
@@ -127,9 +127,9 @@ void AAirliner::BuildJet()
     for (double S : {-1.,1.})
     {
         Fans.Add(Art.Mount(TEXT("Fan"),Hull,{230,S*575,-151}));
-        Yokes.Add(Art.Mount(TEXT("Yoke"),Hull,{1458,S*53,95}));
+        Yokes.Add(Art.Mount(TEXT("Yoke"),Hull,{1458,S*53,85}));
     }
-    YokeClip = Art.Mount(TEXT("YokeClip"),Hull,{1458,-53,95});
+    YokeClip = Art.Mount(TEXT("YokeClip"),Hull,{1458,-53,85});
     // N1 needles on the upper centre display and N2 needles on the lower DU.
     for (double Z : {102.165,75.965})
         for (double Y : {-5.075,5.075})
@@ -148,12 +148,12 @@ void AAirliner::BuildJet()
         InstrumentsText.Add(Text);
         return Text;
     };
-    const FColor White(235,242,245), DisplayGreen(112,255,153), Amber(255,176,54);
+    const FColor White(235,242,245), DisplayGreen(112,255,153);
 
     // Electronic flight instruments: 768x768 screen artwork, live values on top.
     for (double S : {-1.,1.})
     {
-        const double PY=-37.5*S, NY=-65.5*S, Z=98.2;
+        const double PY=-65.5*S, NY=-37.5*S, Z=98.2;
         PfdSpeed.Add(AddText(ScreenPoint(PY,Z,.129,.458),1.55f,White));
         PfdAlt.Add(AddText(ScreenPoint(PY,Z,.874,.458),1.10f,White));
         PfdVs.Add(AddText(ScreenPoint(PY,Z,.893,.714),1.05f,White));
@@ -171,8 +171,8 @@ void AAirliner::BuildJet()
                             TPair<double,double>(.557,.275),TPair<double,double>(.676,.275)})
     {
         const int Index = McpDisplays.Num();
-        const float Size = Index==4 ? 3.25f : Index==5 ? 3.15f : 3.65f;
-        McpDisplays.Add(AddText(McpPoint(Led.Key,Led.Value),Size,Amber));
+        const float Size = Index==4 ? 1.92f : Index==5 ? 1.65f : 2.15f;
+        McpDisplays.Add(AddText(McpPoint(Led.Key,Led.Value),Size,White));
     }
 }
 
@@ -188,7 +188,7 @@ void AAirliner::UpdateDeck(double Seconds)
         const double N1 = I==0 ? State.n1Left : State.n1Right;
         Fans[I]->AddLocalRotation(FRotator(0,0,N1*Seconds*18));
         const FRotator YokeRotation(0,0,Controls.roll*85);
-        const FVector YokePosition(1458.-Controls.pitch*7.,S*53.,95.);
+        const FVector YokePosition(1458.-Controls.pitch*7.,S*53.,85.);
         Yokes[I]->SetRelativeRotation(YokeRotation);
         Yokes[I]->SetRelativeLocation(YokePosition);
         if (I==0 && YokeClip)
@@ -253,8 +253,7 @@ void AAirliner::RenderPfd(UCanvas* Canvas,int32 Width,int32 Height)
     const FVector2D H0(CX,CY+Pitch*PPD);
     FillPolygon(Canvas,WhiteTexture,{{X0,Y0},{X1,Y0},{X1,Y1},{X0,Y1}},Sky);
     // Ground half-plane clipped to the ADI rectangle.
-    const FVector2D D=Dir*1600.f, N=Down*1600.f;
-    TArray<FVector2D> GroundPoly={H0-D,H0+D,H0+D+N,H0-D+N};
+    TArray<FVector2D> GroundPoly={{X0,Y0},{X1,Y0},{X1,Y1},{X0,Y1}};
     GroundPoly=ClipHalfPlane(GroundPoly,H0,Down);
     FillPolygon(Canvas,WhiteTexture,GroundPoly,Ground);
     // Pitch ladder and its small numerals.

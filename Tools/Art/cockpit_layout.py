@@ -11,19 +11,19 @@ SCREEN_X = 1490.1     # display glass, 1.9 cm behind the printed panel face
 
 # Display centre (Y, Z).  Six 737 NG display units plus the standby column.
 DISPLAYS = {
-    'ND_L': (-65.5, 98.2),
-    'PFD_L': (-37.5, 98.2),
+    'PFD_L': (-65.5, 98.2),
+    'ND_L': (-37.5, 98.2),
     'EICAS': (0.0, 98.2),
     'AUX': (0.0, 72.0),
-    'PFD_R': (37.5, 98.2),
-    'ND_R': (65.5, 98.2),
+    'PFD_R': (65.5, 98.2),
+    'ND_R': (37.5, 98.2),
 }
 
 # Mode control panel plane on the glare shield.  Image right is +Y, image up
 # climbs forward along the sloped face.
-MCP_CENTER = (1500.0, 0.0, 145.5)
-MCP_WIDTH, MCP_HEIGHT = 124.0, 23.25
-MCP_TILT = radians(35.0)
+MCP_CENTER = (1469.0, 0.0, 130.0)
+MCP_WIDTH, MCP_HEIGHT = 78.0, 13.0
+MCP_TILT = radians(10.0)
 MCP_UP = (sin(MCP_TILT), 0.0, cos(MCP_TILT))
 MCP_NORMAL = (-cos(MCP_TILT), 0.0, sin(MCP_TILT))
 
@@ -38,22 +38,6 @@ MCP_KNOBS = [
     (0.676, 0.58, 1.50, 0),     # vertical speed
     (0.766, 0.44, 1.05, 30),    # F/D A
     (0.812, 0.44, 1.05, 30),    # A/T arm
-]
-# Raised push buttons: (u, v, width, height, colour).
-MCP_BUTTONS = [
-    (0.036, 0.84, 1.15, 0.95, 'grey'), (0.063, 0.84, 1.15, 0.95, 'grey'),
-    (0.091, 0.84, 1.15, 0.95, 'grey'), (0.120, 0.84, 1.15, 0.95, 'grey'),
-    (0.195, 0.84, 1.25, 0.95, 'amber'), (0.244, 0.84, 1.25, 0.95, 'grey'),
-    (0.289, 0.84, 1.25, 0.95, 'grey'), (0.333, 0.84, 1.25, 0.95, 'grey'),
-    (0.401, 0.84, 1.25, 0.95, 'grey'), (0.440, 0.84, 1.25, 0.95, 'green'),
-    (0.480, 0.84, 1.25, 0.95, 'grey'),
-    (0.517, 0.84, 1.25, 0.95, 'grey'), (0.558, 0.84, 1.25, 0.95, 'amber'),
-    (0.600, 0.84, 1.25, 0.95, 'grey'),
-    (0.643, 0.84, 1.25, 0.95, 'grey'), (0.683, 0.84, 1.25, 0.95, 'grey'),
-    (0.759, 0.80, 1.9, 1.05, 'grey'), (0.810, 0.80, 1.9, 1.05, 'grey'),
-    (0.759, 0.875, 1.9, 0.80, 'grey'), (0.810, 0.875, 1.9, 0.80, 'grey'),
-    (0.880, 0.84, 1.15, 0.95, 'grey'), (0.908, 0.84, 1.15, 0.95, 'grey'),
-    (0.936, 0.84, 1.15, 0.95, 'grey'), (0.964, 0.84, 1.15, 0.95, 'grey'),
 ]
 # LED windows in the MCP texture: (key, u, v) centred on the unlit window.
 MCP_LEDS = {
@@ -93,8 +77,8 @@ for _section in range(2):
             OVERHEAD_ROWS.append((_u, _v, _kind, _a + '  ' + _b))
 # Mirror the right side to fill the first officer's half.
 OVERHEAD_ROWS += [(1.0 - _u, _v, _kind, _label) for _u, _v, _kind, _label in list(OVERHEAD_ROWS)]
-OVERHEAD_WIDTH, OVERHEAD_LENGTH = 150.0, 37.5
-OVERHEAD_CENTER = (1428.0, 0.0, 178.0)
+OVERHEAD_WIDTH, OVERHEAD_LENGTH = 95.0, 37.5
+OVERHEAD_CENTER = (1428.0, 0.0, 185.0)
 # Image-up points aft and up toward the roof; the panel face looks down and aft.
 OVERHEAD_RIGHT = (0.0, 1.0, 0.0)
 OVERHEAD_UP = (-0.80, 0.0, 0.60)

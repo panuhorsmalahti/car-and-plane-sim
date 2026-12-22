@@ -19,6 +19,7 @@ paint.update({
     'ck_darkmetal': (.042, .048, .057, .70, .37),
     'ck_metal': (.115, .13, .145, .82, .34),
     'ck_steel': (.30, .33, .36, .9, .27),
+    'ck_ridge': (.42, .39, .32, .12, .43),
     'ck_btn': (.060, .068, .078, .18, .44),
     'ck_amber': (.72, .28, .022, .15, .33, 1.15),
     'ck_green': (.022, .58, .16, 0., .34, .70),
@@ -80,6 +81,11 @@ def knob(m, base, right, up, radius=1.35, depth=1.5, angle=0, mat='ck_darkmetal'
     profile = [(.02, radius * .93), (depth * .16, radius), (depth * .78, radius),
                (depth * .96, radius * .86), (depth * 1.08, radius * .58)]
     lathe(mat, C, N, profile, 28)
+    if mat == 'ck_ridge':
+        for i in range(20):
+            a = tau*i/20
+            q = C + (R*cos(a) + U*sin(a))*radius
+            line(mat, [q+N*depth*.22, q+N*depth*.76], .065, 5)
     if cap:
         disc('ck_black' if mat != 'ck_black' else 'ck_darkmetal', C + N * (depth * 1.085), N, radius * .54, .24, 24)
         a = radians(angle)
@@ -118,6 +124,9 @@ def build_display(m, key, center_yz, screen):
     Y0, Z0 = center_yz
     X0 = L.SCREEN_X
     W, H, G = L.BEZEL_W, L.BEZEL_H, L.GLASS
+    for y in (-1, 1):
+        for z in (-1, 1):
+            fastener(V((1489, Y0+y*11.36, Z0+z*11.36)))
     # Active matrix glass behind the bezel.
     texplane(screen, (X0, Y0, Z0), RGT, UPV, G, G, out=PILOT_FWD)
     BX = 1490.6
@@ -173,7 +182,7 @@ def build_main_panel():
     top_knobs = [(-49.2, 32), (-41.8, 68), (-34.4, -20), (-26.9, 40),
                  (26.9, -35), (34.4, 20), (41.8, 55), (49.2, -10)]
     for ky, angle in top_knobs:
-        knob('Body', (L.PANEL_X - .1, ky, 113.6), RGT, UPV, radius=1.05, depth=1.15, angle=angle)
+        knob('Body', (L.PANEL_X - .1, ky, 113.6), RGT, UPV, radius=1.05, depth=1.45, angle=angle, mat='ck_ridge')
     for ky, angle in ((-10.5, 30), (-3.5, -25), (3.5, 10), (10.5, -15)):
         knob('Body', (L.PANEL_X - .1, ky, 113.5), RGT, UPV, radius=.86, depth=1.0, angle=angle)
     for ky, angle in ((-81.5, 10), (-68.5, -40), (68.5, 35), (81.5, 0)):
@@ -198,11 +207,13 @@ def build_mcp():
     texplane('tex:MCP', MCP_C + MCP_N * .05, MCP_R, MCP_U, L.MCP_WIDTH, L.MCP_HEIGHT, out=MCP_N)
     for (u, v, radius, angle) in L.MCP_KNOBS:
         base = mcp_point(u, v, .05)
-        knob('Body', base, MCP_R, MCP_U, radius=radius, depth=radius * 1.28, angle=angle)
-    colors = {'grey': 'ck_btn', 'amber': 'ck_amber', 'green': 'ck_green'}
-    for (u, v, bw, bh, col) in L.MCP_BUTTONS:
-        center = mcp_point(u, v, .055 + .28)
-        obox(colors[col], center, MCP_R, MCP_U, (bw * 1.55, bh * 1.55, .56), .16)
+        knob('Body', base, MCP_R, MCP_U, radius=radius*.79, depth=radius * 1.22, angle=angle, mat='ck_ridge')
+    modes = ('FD', 'A/T', 'N1', 'SPEED', 'LVL CHG', 'VNAV', 'HDG SEL', 'LNAV',
+             'VOR LOC', 'APP', 'ALT HLD', 'V/S', 'CMD A', 'CMD B', 'CWS A', 'CWS B', 'FD')
+    for i, mode in enumerate(modes):
+        keycap(mcp_point(.065 + i*.054, .851, .09), mode, 3.76)
+    for u in (.15, .863):
+        toggle('Body', mcp_point(u, .44, .1), Y, MCP_U, scale=.86, lit=False)
     # Side bolts / brackets tying the mode control panel into the glare shield.
     for u in (.012, .988):
         for v in (.12, .88):
@@ -212,43 +223,48 @@ def build_mcp():
 
 # ----------------------------------------------------------------- glare shield
 def build_glareshield():
-    # Padded hood top, raised around the mode control panel and sweeping down at
-    # the rear lip.  The rear lip stays forward of the crew's knees so the main
-    # panel and gauges stay visible from the eye point.
-    section = [(1447.0, 132.2), (1449.0, 135.8), (1456.0, 138.2), (1470.0, 139.4),
-               (1490.0, 139.7), (1515.0, 139.4), (1540.0, 138.0), (1554.0, 135.4),
-               (1562.0, 132.0)]
-    ys = [-107.0 + i * (214.0 / 20) for i in range(21)]
-    rows = []
-    for yi, y in enumerate(ys):
-        sag = -1.2 * (abs(y) / 107.0) ** 2
-        row = []
-        for x, z in section:
-            row.append((x, y, z + sag + (.7 if abs(y) < 64 and 1458 < x < 1552 else 0)))
-        rows.append(row)
-    grid('trim:glareshield', rows, out=Z)
-    # Rounded padded rear lip.
-    lip = [(1447.6, y, 133.2 - 1.2 * (abs(y) / 107.0) ** 2) for y in ys]
-    line('trim:glareshield', lip, 3.0, 14)
-    # Side edge rolls.
-    for s in (-1, 1):
-        edge = [(x, s * 106.0, z - 1.2) for x, z in section[1:]]
-        line('trim:glareshield', edge, 2.2, 12)
-    # Underside dark lip meets the top of the main panel.
-    wbox('trim:glareshield', (1477.0, 0, 130.8), (22.0, 200.0, 4.2), 1.6)
-    wbox('ck_black', (1463.0, 0, 130.2), (5.0, 194.0, 2.4), .8)
-    # Warning annunciator panels on the left and right wings of the glare shield.
-    for s, tex in ((-1, 'tex:WARN_L'), (1, 'tex:WARN_R')):
-        Nw = unit((-0.24, 0.0, 0.97))
-        Rw = RGT
-        Uw = Nw.cross(Rw).normalized()
-        C = V((1471.0, s * 82.5, 140.6))
-        obox('ck_black', C - Nw * .45, Rw, Uw, (21.0, 7.65, .9), .35)
-        texplane(tex, C + Nw * .06, Rw, Uw, 20.4, 7.44, out=Nw)
-        # Small guard rail in front of the warning keys.
-        obox('trim:glareshield', C + Nw * .5 - Uw * 4.1, Rw, Uw, (21.4, .8, 1.2), .3)
-    # MCP pedestal fairing blending the tilted panel into the shelf.
-    wbox('trim:glareshield', (1500.0, 0, 140.4), (54.0, 127.0, 5.0), 2.0)
+    # Separate the hood, eyebrow and lower bumper to leave a recessed control strip.
+    wbox('trim:glareshield', (1512, 0, 130), (78, 179, 15), 3)
+    wbox('trim:glareshield', (1504, 0, 138), (74, 178, 3.6), 1.65)
+    wbox('trim:rubber', (1477, 0, 137.9), (24, 126, 2.4), 1.1)
+    wbox('ck_black', (1480, 0, 122.6), (27, 175, 1.6), .6)
+    for side, tex in ((-1, 'tex:WARN_L'), (1, 'tex:WARN_R')):
+        wing = V((1469, side * 75, 130))
+        obox('trim:glareshield', wing + X * 4, Y, MCP_U, (28, 15, 8), 2)
+        obox('ck_black', wing, Y, MCP_U, (23, 8, 2), .5)
+        texplane(tex, wing + MCP_N * 1.04, Y, MCP_U, 22, 7.3, out=MCP_N)
+        # EFIS controls for each pilot, with nested range and mode selectors.
+        c = V((1469, side * 50.8, 130))
+        obox('trim:cockpit', c + X, Y, MCP_U, (22, 13, 2), .48)
+        for y in (-10, 10):
+            for z in (-5.6, 5.6):
+                fastener(c + Y*y + MCP_U*z + MCP_N*.13, MCP_N)
+        for y, z, title in ((-7, 3, 'MINS'), (7, 3, 'BARO'), (-3.5, -.8, 'MODE'), (3.5, -.8, 'RANGE')):
+            q = c + Y*y + MCP_U*z + MCP_N*.12
+            label('white', q + MCP_U*2.08, title, 1.04, Y, MCP_U)
+            knob('Body', q, Y, MCP_U, 1.48, 1.45, y*8, 'ck_ridge')
+            disc('ck_black', q + MCP_N*1.65, MCP_N, .91, .55, 20)
+            label('white', q + MCP_N*1.96, {7:'STD', -7:'RST', -3.5:'CTR', 3.5:'TFC'}[y], .68, Y, MCP_U)
+        for y in (-8.4, 8.4):
+            toggle('Body', c + Y*y - MCP_U*.75, Y, MCP_U, scale=.77, lit=False)
+        for i, title in enumerate(('WXR','STA','WPT','ARPT','DATA','POS','TERR')):
+            keycap(c + Y*((i-3)*2.8) - MCP_U*4.5, title, 2.43)
+        for y, title in ((-2,'FPV'), (2,'MTRS')):
+            keycap(c + Y*y + MCP_U*3.4, title, 2.6)
+
+
+def fastener(p, normal=-X):
+    disc('ck_darkmetal', p, normal, .37, .22, 10)
+    d = (Y + normal.cross(Y)*sin(p.y + p.z)) * .24
+    line('ck_black', [p + normal*.112 - d, p + normal*.112 + d], .065, 5)
+
+
+def keycap(p, title, width, active=False):
+    obox('ck_black', p + MCP_N*.29, Y, MCP_U, (width, 1.95, .63), .2)
+    obox('ck_btn', p + MCP_N*.63, Y, MCP_U, (width-.28, 1.68, .18), .075)
+    label('white', p + MCP_N*.75 - MCP_U*.12, title, .8, Y, MCP_U)
+    if active:
+        obox('ck_green', p + MCP_N*.75 + MCP_U*.55, Y, MCP_U, (1.3, .18, .07))
 
 
 # -------------------------------------------------------------------- overhead
@@ -371,19 +387,50 @@ def build_pedestal():
 
 
 # ------------------------------------------------------------------------ yokes
-YOKE_PIVOT = [(1458.0, -53.0, 95.0), (1458.0, 53.0, 95.0)]
-
-
 def build_yoke_columns():
     for s in (-1, 1):
-        # Rubber boot on the panel and telescoping column toward the wheel hub.
-        disc('ck_black', (1491.4, s * 53.0, 87.5), X, 7.2, 2.0, 28)
-        ring('ck_darkmetal', (1489.6, s * 53.0, 87.5), X, 5.6, .65, 28)
-        p0 = V((1490.0, s * 53.0, 87.5))
-        p1 = V((1464.0, s * 53.0, 94.0))
-        line('ck_darkmetal', [p0, p1], 2.6, 14)
-        line('ck_black', [p0.lerp(p1, .08), p0.lerp(p1, .3)], 3.25, 14)
-        ring('ck_metal', p1, X, 2.8, .45, 18)
+        cy = 53*s
+        # Recessed footwell and ribbed brake pedals.
+        wbox('trim:rubber', (1490, cy, 49), (5, 47, 39), 2)
+        wbox('trim:rubber', (1463, cy, 33), (59, 45, 1.4), .5)
+        for side in (-1, 1):
+            y = cy + side*11
+            wbox('ck_darkmetal', (1468, y, 34), (36, 16, 1.2), .58)
+            wbox('trim:cockpit', (1485, cy+side*23, 50), (23, 3.2, 36), 1.4)
+            for x in (1452, 1483):
+                for dy in (-6, 6):
+                    fastener(V((x, y+dy, 34.6)), Z)
+            line('ck_metal', [(1485, y, 64), (1474, y, 49)], 1.7)
+            wbox('ck_metal', (1474, y, 50), (4, 15, 15), 1.3)
+            for z in range(44, 57, 2):
+                wbox('trim:rubber', (1472, y, z), (.9, 14, 1.25), .32)
+        # Column rises from a concertina boot, leaving both displays unobstructed.
+        disc('trim:cockpit', (1465, cy, 59), Z, 4.5, 52)
+        for z in range(35, 44, 2):
+            ring('trim:rubber', (1465, cy, z), Z, 6.8-(z-35)*.24, 1.1, 28)
+        for z in (44, 68, 80):
+            ring('ck_metal', (1465, cy, z), Z, 4.5, .28, 28)
+        disc('ck_black', (1465, cy, 85), X, 5, 11)
+        disc('ck_metal', (1462, cy, 85), X, 2.8, 17)
+        # Main instrument light dimmers and map light.
+        wbox('trim:cockpit', (1485, cy, 75), (14, 50, 14), 1.1)
+        for dy, title in zip((-18,-9,0,9,18), ('MAIN PANEL','BACKGROUND','AFDS','INBD DU','OUTBD DU')):
+            base = V((1478, cy+dy, 75))
+            label('white', base-X*.1+Z*3.35, title, 1.04)
+            knob('Body', base, Y, Z, 1.56, 2, dy*3, 'ck_ridge')
+            for i in range(-4, 5):
+                d = Y*sin(i*.54)+Z*cos(i*.54)
+                line('white', [base-X*.08+d*2, base-X*.08+d*2.37], .065, 5)
+        for dy in (-24, 24):
+            for z in (69,81):
+                fastener(V((1478,cy+dy,z)))
+        # Chronometer on the outboard side of the PFD.
+        c = V((1488, s*83, 101))
+        obox('ck_btn', c + X*2, Y, Z, (9.5, 12, 4), .7)
+        ring('ck_black', c, X, 3.92, .57, 36)
+        disc_uv('tex:CLOCK', c-X*.1, Y, Z, 3.7, out=-X)
+        for dy in (-3,3):
+            disc('ck_ridge', c+Y*dy-Z*4.8, X, .45, .8, 12)
 
 
 def build_yoke():
@@ -393,14 +440,14 @@ def build_yoke():
     path = [(-22.0, 9.2), (-23.8, 6.2), (-24.0, 2.6), (-22.8, -1.6), (-19.8, -5.8),
             (-15.2, -8.8), (-9.2, -10.6), (0.0, -10.0), (9.2, -10.6), (15.2, -8.8),
             (19.8, -5.8), (22.8, -1.6), (24.0, 2.6), (23.8, 6.2), (22.0, 9.2)]
-    line('trim:glareshield', [(0.0, y, z) for y, z in path], 2.08, 14)
+    line('ck_black', [(0.0, y, z) for y, z in path], 2.08, 14)
     # Soft inner grip wraps on the lower curves.
     for s in (-1, 1):
         grip = [(0.0, s * 22.9, 1.0), (0.0, s * 22.2, -1.8), (0.0, s * 19.4, -5.4), (0.0, s * 15.2, -8.0)]
-        line('trim:glareshield', grip, 2.5, 12)
+        line('ck_black', grip, 2.5, 12)
         # Horn pods with front button clusters.
         pod = V((-0.4, s * 22.6, 7.2))
-        obox('trim:glareshield', pod, RGT, UPV, (5.6, 10.0, 5.2), 2.0)
+        obox('ck_black', pod, RGT, UPV, (5.6, 10.0, 5.2), 2.0)
         obox('ck_darkmetal', pod + V((-2.72, 0, -.4)), RGT, UPV, (3.7, 6.2, .48), .55)
         for i, (zz, col) in enumerate(((1.0, 'ck_red'), (-.1, 'ck_btn'), (-1.2, 'ck_btn'))):
             btn = pod + V((-3.05, s * .25, zz - .4))
@@ -412,7 +459,7 @@ def build_yoke():
         obox('ck_metal', V((0.0, s * 18.6, 7.8)), RGT, UPV, (1.6, 2.8, 2.2), .55)
     # Central hub plate and Boeing badge.
     obox('ck_darkmetal', (0.6, 0.0, -1.4), RGT, UPV, (9.6, 15.2, 4.6), 1.6)
-    obox('trim:glareshield', (-1.55, 0.0, -1.2), RGT, UPV, (6.8, 12.2, 1.2), .6)
+    obox('ck_black', (-1.55, 0.0, -1.2), RGT, UPV, (6.8, 12.2, 1.2), .6)
     label('silver', (-2.22, 0.0, 0.3), 'BOEING', 1.55)
     label('white', (-2.22, 0.0, -2.1), '737', 1.9)
     disc('ck_metal', (-2.36, 0.0, -4.6), X, .72, .30, 16)
@@ -422,11 +469,10 @@ def build_yoke():
 
     # Captain's clipped checklist sheet and yellow clip (separate movable layer).
     part('YokeClip')
-    obox('paper', (-3.55, 0.0, -1.7), RGT, UPV, (11.4, 15.4, .20), .10)
-    obox('paper', (-3.66, -1.6, -1.2), RGT, UPV, (7.8, 11.8, .08), .05)
-    for i in range(8):
-        zz = 3.2 - i * 1.45
-        line('ck_btn', [(-3.70, -4.3 + (i % 3) * .4, zz), (-3.70, 3.2 - (i % 4) * .5, zz)], .075, 5)
+    obox('ck_btn', (-3.55, 0, -2.1), Y, Z, (10, 17, .55), .26)
+    for i, title in enumerate(('BEFORE TAKEOFF', 'FLAPS    SET', 'TRIM    SET', 'AFTER TAKEOFF',
+                               'GEAR     UP', 'FLAPS    UP', 'LANDING', 'GEAR    DOWN', 'FLAPS    SET')):
+        label('white', (-3.86, 0, 2.4-i*1.04), title, .84)
     # Spring clip across the top edge and clamping knob at the bottom.
     obox('ck_steel', (-3.82, 0.0, 5.15), RGT, UPV, (5.8, 1.55, .5), .22)
     obox('ck_darkmetal', (-3.92, 0.0, 4.6), RGT, UPV, (3.4, 1.5, .42), .18)

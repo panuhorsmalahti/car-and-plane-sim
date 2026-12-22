@@ -90,10 +90,10 @@ void AAirliner::ChangeView()
 {
     View = (View+1)%3;
     LookYaw = LookPitch = 0;
-    const FVector Offset[] = {{-5550,-420,1480},{1344,-38,152},{2300,-4750,950}};
+    const FVector Offset[] = {{-5550,-420,1480},{1382,-49,159},{2300,-4750,950}};
     Camera->SetRelativeLocation(Offset[View]);
     Camera->SetRelativeRotation(View==1 ? FRotator(CockpitBasePitch,0,0) : (FVector(0,0,105)-Offset[View]).Rotation());
-    Camera->SetFieldOfView(View==1 ? 94 : 59);
+    Camera->SetFieldOfView(View==1 ? 90 : 59);
 }
 
 void AAirliner::ApplyLookInput(float DeltaX,float DeltaY)
