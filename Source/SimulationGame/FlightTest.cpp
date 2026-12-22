@@ -53,6 +53,12 @@ public:
             if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeck.png"),false,false);
             return false;
         }
+        if (Stage==4 && FApp::CanEverRender() && PedestalStage<2)
+        {
+            if (PedestalStage++==0) Jet->ApplyLookInput(145.f,135.f);
+            else FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckPedestal.png"),false,false);
+            return false;
+        }
         switch (Stage++)
         {
         case 0:
@@ -160,6 +166,7 @@ public:
 private:
     FAutomationTestBase& Test;
     TWeakObjectPtr<AAirliner> Original;
+    int PedestalStage = 0;
     bool CapturedDeck = false;
     int Stage = 0;
     double Next = 0;

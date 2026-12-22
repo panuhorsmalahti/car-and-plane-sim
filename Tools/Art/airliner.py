@@ -30,10 +30,8 @@ for start,end in [(0,10),(10,12),(12,15),(15,len(stations)-1)]:
         while last<112 and finish(last)==m: last+=1
         grid(m,[[fus(st,i) for i in range(first,last+1)] for st in stations[start:end+1]])
         first=last
-for i in [8,28,48]:
-    line('grey',[fus(st,i,1) for st in stations[10:16]],3.4)
-for k in (10,15):
-    line('grey',[fus(stations[k],i,1) for i in range(8,49)],3.)
+# The interior shell supplies both sides of the windshield posts. A second
+# set following the radome would cross the captain's view of the runway.
 for k in (3,5,8,16):
     line('alloy',[fus(stations[k],i,.44) for i in range(113)],.57)
 # Pressure bulkhead and equipment floor.

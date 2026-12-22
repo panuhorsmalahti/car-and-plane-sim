@@ -21,7 +21,7 @@ DISPLAYS = {
 
 # Mode control panel plane on the glare shield.  Image right is +Y, image up
 # climbs forward along the sloped face.
-MCP_CENTER = (1469.0, 0.0, 130.0)
+MCP_CENTER = (1482.0, 0.0, 133.7)
 MCP_WIDTH, MCP_HEIGHT = 78.0, 13.0
 MCP_TILT = radians(10.0)
 MCP_UP = (sin(MCP_TILT), 0.0, cos(MCP_TILT))

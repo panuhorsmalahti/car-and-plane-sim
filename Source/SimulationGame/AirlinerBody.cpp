@@ -18,7 +18,7 @@ namespace
 {
     constexpr double ScreenX = 1489.56;
     constexpr double GlassSize = 20.3;
-    const FVector McpCenter(1469.0,0.0,130.0);
+    const FVector McpCenter(1482.0,0.0,133.7);
     const FVector McpUp(0.173648,0.0,0.984808);
     const FVector McpNormal(-0.984808,0.0,0.173648);
     constexpr double McpWidth = 78.0, McpHeight = 13.0;
@@ -107,10 +107,10 @@ void AAirliner::BuildJet()
         {
             auto* Lamp = NewObject<UPointLightComponent>(this);
             Lamp->SetupAttachment(Hull);
-            Lamp->SetRelativeLocation({1459,Y,119});
+            Lamp->SetRelativeLocation({1453,Y,122});
             Lamp->SetMobility(EComponentMobility::Movable);
             Lamp->SetIntensityUnits(ELightUnits::Candelas);
-            Lamp->SetIntensity(.52f);
+            Lamp->SetIntensity(.38f);
             Lamp->SetLightColor(FLinearColor(1.f,.72f,.45f));
             Lamp->SetAttenuationRadius(72.f);
             Lamp->SetSourceRadius(5.f);

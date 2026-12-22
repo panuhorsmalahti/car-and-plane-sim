@@ -171,7 +171,7 @@ JSBSim runs at 120 Hz and handles propulsion, aerodynamics, fuel and wheel conta
 
 The local build adapts the [generic JSBSim 737](https://github.com/JSBSim-Team/jsbsim/blob/v1.3.3/aircraft/737/737.xml) by Dave Culp and Aeromatic. The exterior uses [Boeing's 737-800 dimensions](https://www.boeing.com/Commercial/737ng). Mass, inertia, gear and engine tuning are estimates. Aerodynamic tables remain generic. This is an entertainment prototype, unsuitable for flight training. The upstream beta XML carries a GPL notice and a separate note against sale. Keep the generated data local and resolve permissions or replace it before distribution.
 
-Run `./Build.ps1 -TestFlight` for the native takeoff, touchdown, braking and full circuit checks followed by the Unreal headless flight test. Run `.\SimulationGame.exe --test-flight` for the rendered Unreal test. Check `Saved/Logs/FlightTest.log` or `Saved/Logs/LauncherTest.log` for the result. The rendered run saves FlightDeck.png, FlightDeckClimb.png, United.png and Flight.png under `Saved/Screenshots/WindowsEditor/`.
+Run `./Build.ps1 -TestFlight` for the native takeoff, touchdown, braking and full circuit checks followed by the Unreal headless flight test. Run `.\SimulationGame.exe --test-flight` for the rendered Unreal test. Check `Saved/Logs/FlightTest.log` or `Saved/Logs/LauncherTest.log` for the result. The rendered run saves FlightDeck.png, FlightDeckPedestal.png, FlightDeckClimb.png, United.png and Flight.png under `Saved/Screenshots/WindowsEditor/`.
 
 ## Vehicle art
 
@@ -181,7 +181,7 @@ Press **C** once from the 737 chase camera for the left seat. The flight deck wa
 
 - Six display units: captain and first officer PFD/ND pairs, the upper EICAS and the lower centre engine/system display. Both PFDs and the standby attitude indicator are drawn live to render targets, so their horizon, pitch and bank follow JSBSim; speed, altitude, vertical speed, heading and engine readouts update in place.
 - Recessed mode control panel between two EFIS control panels with live MCP windows, the left/right `A/C 0204` placards, warning annunciators, painted legends and 3D knobs and switches.
-- Overhead panel with switch rows, a detailed centre pedestal with CDUs, thrust levers, speed brake and flap handles and stabiliser trim wheels, floor-mounted yokes with the captain's clipped checklist, ribbed rudder pedals and panel lighting controls, landing-gear lever, standby instruments, chronometer, window frames, pillars, tinted visors, sun visors and side consoles.
+- Overhead panel with switch rows, a detailed centre pedestal with CDUs, thrust levers, speed brake and flap handles and stabiliser trim wheels, floor-mounted yokes with the captain's clipped checklist, ribbed rudder pedals and panel lighting controls, landing-gear lever, standby instruments, chronometer, window frames, pillars, tinted visors, parked wipers, side consoles, map stowage and a radio panel with fixed frequencies.
 - The paired thrust levers follow throttle demand. The gear handle follows the gear command, and the three green lamps follow the shared gear extension state and bus power. Warm panel lighting follows bus power in the captain view.
 - The exterior now carries `N35204`; window and cockpit materials use PBR trim, printed decals, emissive screen textures and glass.
 

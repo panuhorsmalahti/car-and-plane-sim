@@ -229,17 +229,17 @@ def build_mcp():
 # ----------------------------------------------------------------- glare shield
 def build_glareshield():
     # Separate the hood, eyebrow and lower bumper to leave a recessed control strip.
-    wbox('trim:glareshield', (1520, 0, 132), (62, 179, 12), 3)
-    wbox('trim:glareshield', (1504, 0, 138), (74, 178, 3.6), 1.65)
-    wbox('trim:rubber', (1477, 0, 138.9), (24, 126, 2.4), 1.1)
+    wbox('trim:glareshield', (1519, 0, 133), (65, 179, 15), 3)
+    wbox('trim:glareshield', (1513, 0, 141.7), (68, 178, 3.6), 1.65)
+    wbox('trim:rubber', (1488, 0, 142.3), (24, 126, 2.4), 1.1)
     wbox('ck_black', (1489, 0, 122.6), (8, 175, 1.6), .6)
     for side, tex in ((-1, 'tex:WARN_L'), (1, 'tex:WARN_R')):
-        wing = V((1469, side * 75, 130))
+        wing = V((MCP_C.x, side * 75, MCP_C.z))
         obox('trim:glareshield', wing + X * 4, Y, MCP_U, (28, 15, 8), 2)
         obox('ck_black', wing, Y, MCP_U, (23, 8, 2), .5)
         texplane(tex, wing + MCP_N * 1.04, Y, MCP_U, 22, 7.3, out=MCP_N)
         # EFIS controls for each pilot, with nested range and mode selectors.
-        c = V((1469, side * 50.8, 130))
+        c = V((MCP_C.x, side * 50.8, MCP_C.z))
         obox('trim:cockpit', c + X, Y, MCP_U, (22, 13, 2), .48)
         for y in (-10, 10):
             for z in (-5.6, 5.6):
@@ -311,16 +311,16 @@ def build_pedestal():
     # Front lip under the instrument panel.
     wbox('trim:glareshield', (1484.0, 0.0, 56.0), (8.0, 64.0, 10.0), 1.6)
 
-    wbox('trim:cockpit', (1475, 0, 62), (31, 57, 14), 1.2)
+    wbox('trim:cockpit', (1475, 0, 56), (31, 57, 9), 1.2)
     for side in (-1, 1):
-        wbox('trim:cockpit', (1483, side*20.7, 73), (16, 16.8, 16), 1.4)
+        wbox('trim:cockpit', (1483, side*20.7, 69), (16, 16.8, 15), 1.4)
     # Control display units (captain and first officer).
     cdu_angle = radians(57.0)
     for s, screentex in ((-1, 'scr:CDUL'), (1, 'scr:CDUR')):
         cy = s * 20.7
         up_c = unit((sin(cdu_angle), 0.0, cos(cdu_angle)))
         n_c = unit((-cos(cdu_angle), 0.0, sin(cdu_angle)))
-        Cc = V((1467.0, cy, 74.4))
+        Cc = V((1467.0, cy, 72.8))
         # Rear housing and side grab rails.
         obox('trim:cockpit', Cc - n_c * 1.0, RGT, up_c, (14.8, 27.0, 2.2), 1.1)
         for side in (-1, 1):
@@ -377,10 +377,13 @@ def build_pedestal():
         ring(lmat, top + V((-.4, 0, .6)), X, 1.25, .62, 22)
         disc('ck_black', top + V((.05, 0, .6)), X, .82, .5, 18)
         wbox('ck_metal', (lx + .2, ly, 66.0), (3.2, 2.2, .8), .3)
+        # Ivory handles and labelled gates sit proud of the metal quadrant.
+        wbox('ivory', top+Z*.8, (3.4, 5.2, 2.1), .65)
+        label('ck_black', top+Z*1.89, 'FLAP' if s>0 else 'SPD BRK', 1.03, Y, X)
     # Stabiliser trim wheels flanking the throttle quadrant.
     for s in (-1, 1):
         cy = s * 11.4
-        pos = V((1408.0, cy, 59.0))
+        pos = V((1414.0, cy, 65.5))
         disc('trim:rubber', pos, Y, 8.1, 2.6, 44)
         disc('ck_metal', pos + V((0, s * 1.36, 0)), Y, 2.5, .5, 24)
         ring('ck_black', pos + V((0, s * 1.32, 0)), Y, 7.3, .28, 40)
@@ -388,6 +391,20 @@ def build_pedestal():
             a = i * tau / 18
             P = pos + V((8.25 * cos(a), s * 1.36, 8.25 * sin(a)))
             box('white', P, (.43, .12, 1.35), 0, (0, -a + .6, 0))
+    # Fire switches and radio tuning panel behind the thrust levers.
+    for y, name in ((-10,'1'), (0,'APU'), (10,'2')):
+        wbox('ck_black', (1384, y, 65), (8, 6, 4), .7)
+        wbox('red', (1384, y, 67.6), (7.5, 3.4, 2), .58)
+        label('white', (1384, y, 68.64), name, 1.35, Y, X)
+        for d in (-1,1):
+            line('ck_steel', [(1381, y+d*2.7, 67), (1387, y+d*2.7, 67)], .22)
+    for side in (-1, 1):
+        y = side*11
+        wbox('trim:cockpit', (1369, y, 66), (15, 21, 2), .45)
+        for d, freq in ((-5,'118.600'), (5,'121.700')):
+            wbox('ck_black', (1373, y+d, 67), (3.3, 8.6, .6), .25)
+            label('amber', (1373, y+d, 67.35), freq, 1.91, Y, X)
+            knob('Body', (1367, y+d, 67), Y, X, 1.74, 1.9, 28, 'ck_ridge')
     # Pedestal aft section and trim indicator.
     wbox('trim:cockpit', (1371.0, 0.0, 59.0), (28.0, 43.0, 9.0), 2.0)
     wbox('ck_black', (1362.0, 0.0, 64.0), (12.0, 26.0, 3.0), .8)
@@ -555,6 +572,21 @@ def build_shell():
     obox('trim:sidewall', (1370.0, 0.0, 194.0), X, Y, (176.0, 172.0, 5.0), 3.0)
     for s in (-1, 1):
         obox('trim:sidewall', (1388.0, s * 80.0, 190.0), X, UPV, (190.0, 13.0, 10.0), 2.5)
+    # Parked wipers, rubber seals and upper roof return at the windshield.
+    for side in (-1, 1):
+        rail = [(1537, side*y, 143.5+.018*y) for y in range(0, 80, 5)]
+        line('trim:rubber', rail, 1.24, 12)
+        disc('ck_metal', (1539, side*69, 145), Z, 2.2, 1.6, 16)
+        line('ck_black', [(1539, side*69, 145), (1541, side*63, 147),
+                          (1542, side*36, 147)], .57)
+        line('ck_darkmetal', [(1542, side*59, 145), (1542, side*38, 147),
+                              (1542, side*14, 145)], .49)
+        line('trim:rubber', [(1542, side*63, 145), (1542, side*9, 145)], .54)
+        for y in (22, 38, 53):
+            wbox('ck_black', (1542, side*y, 145.8), (1.3, 1.7, 1.75), .31)
+        line('trim:cockpit', [(1428, side*88, 176), (1452, side*82, 178),
+                              (1498, side*69, 181)], 3.8, 12)
+    wbox('trim:sidewall', (1476, 0, 189), (48, 151, 9), 3.2)
     # Center windshield post and standby compass.
     post_bottom = V((1532.0, 0.0, 140.0))
     post_top = V((1506.0, 0.0, 183.2))
