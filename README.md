@@ -143,7 +143,7 @@ Run `./Build.ps1 -TestTraffic` or `.\SimulationGame.exe --test-traffic` to exerc
 
 Run `.\SimulationGame.exe --fly` in PowerShell to start on the prototype runway with both engines running. This shortcut skips the drive and taxi. A guided circuit started here ends on the runway. Boarding and exiting keep the same aircraft, fuel and car in the world.
 
-For a first flight in this game, hold **W** for full power. At 140 kt hold **Down** for about two seconds until the pitch target reads +12, then release. After liftoff press **G**. Use **C** to cycle between chase, captain and exterior views. In the captain view, move the **mouse** to look around the flight deck and press **H** to recenter. The HUD shows airspeed in knots, height above the flat field in feet, heading and vertical speed in feet per minute.
+For a first flight in this game, hold **W** for full power. At 140 kt hold **Down** for about two seconds until the pitch target reads +12, then release. After liftoff press **G**. Use **C** to cycle between chase, captain and exterior views. In the captain view, move the **mouse** to look around the flight deck and press **H** to recenter. Press **J** to toggle the cockpit HUD. The captain view opens with the HUD hidden while the systems panel is closed. The HUD shows airspeed in knots, height above the flat field in feet, heading and vertical speed in feet per minute.
 
 | Key | Action |
 |---|---|
@@ -160,6 +160,7 @@ For a first flight in this game, hold **W** for full power. At 140 kt hold **Dow
 | Tab | Exit when stopped at idle, or board on foot |
 | T / X | Start guided circuit or take over / toggle 8× while guided |
 | Mouse / H | Look around the cockpit / recenter the view |
+| J | Toggle the cockpit HUD |
 | R | Reset the aircraft on the runway |
 
 For a return in the prototype, line up with the long white markings, extend the gear and use power and pitch to manage descent. Ease the nose up before touchdown. Lower the nose, reduce power to idle and hold **Space** to stop. The parking brake engages automatically. Use **R** to recover from a failed flight.
@@ -181,9 +182,10 @@ Press **C** once from the 737 chase camera for the left seat. The flight deck wa
 - Six display units: captain and first officer PFD/ND pairs, the upper EICAS and the lower centre engine/system display. Both PFDs and the standby attitude indicator are drawn live to render targets, so their horizon, pitch and bank follow JSBSim; speed, altitude, vertical speed, heading and engine readouts update in place.
 - Recessed mode control panel between two EFIS control panels with live MCP windows, the left/right `A/C 0204` placards, warning annunciators, painted legends and 3D knobs and switches.
 - Overhead panel with switch rows, a detailed centre pedestal with CDUs, thrust levers, speed brake and flap handles and stabiliser trim wheels, floor-mounted yokes with the captain's clipped checklist, ribbed rudder pedals and panel lighting controls, landing-gear lever, standby instruments, chronometer, window frames, pillars, tinted visors, sun visors and side consoles.
+- The paired thrust levers follow throttle demand. The gear handle follows the gear command, and the three green lamps follow the shared gear extension state and bus power. Warm panel lighting follows bus power in the captain view.
 - The exterior now carries `N35204`; window and cockpit materials use PBR trim, printed decals, emissive screen textures and glass.
 
-The flight deck is still an approximation rather than a photorealistic, certification-accurate replica. PFD roll/pitch and live numbers work, while the ND map and EICAS lower pages use fixed artwork, the thrust/gear/handle geometry is not yet animated, cockpit switches remain decorative and exterior livery/shape detail, reflections and lighting still need further passes. The car's secondary gauges and door mirror surfaces remain decorative too.
+The flight deck is still an approximation rather than a photorealistic, certification-accurate replica. PFD roll/pitch and live numbers work, while the ND map and EICAS lower pages use fixed artwork, the speed brake and flap handles are fixed, cockpit switches remain decorative and exterior livery/shape detail, reflections and lighting still need further passes. The car's secondary gauges and door mirror surfaces remain decorative too.
 
 The game loads the committed meshes, textures and Unreal materials from `Content/Vehicles`. The Blender scripts generate geometry in centimetres, with independent layers for moving parts. Generated source textures live in `Tools/Art/Textures`. To regenerate from PowerShell with Blender 5.2, NumPy and Pillow installed:
 

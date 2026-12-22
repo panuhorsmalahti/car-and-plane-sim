@@ -239,6 +239,8 @@ void ASimHUD::DrawHUD()
 {
     Super::DrawHUD();
     if (!Canvas || !PlayerOwner) return;
+    if (const auto* Aircraft = Cast<AAirliner>(PlayerOwner->GetPawn()); Aircraft && Aircraft->CleanCockpit())
+        return;
     if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>())
     {
         DrawWeather(Game->Weather);

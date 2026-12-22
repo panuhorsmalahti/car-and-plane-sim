@@ -49,6 +49,7 @@ public:
         if (Stage==4 && !CapturedDeck)
         {
             CapturedDeck = true;
+            Test.TestTrue(TEXT("Captain view defaults to instruments only"),Jet->CleanCockpit());
             if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeck.png"),false,false);
             return false;
         }
@@ -135,6 +136,7 @@ public:
         case 17:
             Key(EKeys::C,false);
             Test.TestTrue(TEXT("Captain view for mouse look"),Jet->Inside());
+            Key(EKeys::J,true);
             Mouse(EKeys::MouseX,120.f);
             Mouse(EKeys::MouseY,-60.f);
             Next = Now+0.25;
@@ -142,6 +144,8 @@ public:
         case 18:
             Test.AddInfo(FString::Printf(TEXT("Cockpit mouse look yaw %.2f, pitch %.2f"),Jet->GetLookYaw(),Jet->GetLookPitch()));
             Test.TestTrue(TEXT("Mouse looks around the 737 flight deck"),Jet->GetLookYaw()>1.f && Jet->GetLookPitch()>0.5f);
+            Test.TestFalse(TEXT("Cockpit HUD enabled"),Jet->CleanCockpit());
+            Key(EKeys::J,false);
             Key(EKeys::H,true);
             break;
         case 19:

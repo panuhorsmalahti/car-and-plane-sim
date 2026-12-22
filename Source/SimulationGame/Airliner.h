@@ -14,6 +14,7 @@ public:
     AAirliner();
     static const FVector Start;
     bool Inside() const { return View==1; }
+    bool CleanCockpit() const { return Inside() && !CockpitHud && !PanelOpen; }
     // Mouse delta in PlayerInput units; also used by automated camera checks.
     void ApplyLookInput(float DeltaX, float DeltaY);
     void RecenterLook();
@@ -43,7 +44,7 @@ private:
     double Pending = 0, PitchTarget = 0, BankTarget = 0;
     double LookYaw = 0, LookPitch = 0;
     static constexpr float LookSensitivity = 0.25f;
-    static constexpr float CockpitBasePitch = -17.f;
+    static constexpr float CockpitBasePitch = -18.f;
     int View = 0;
     bool Failed = false;
     bool Parked = true;
@@ -56,6 +57,8 @@ private:
     double Charge = 100;
     bool BusPowered() const;
     bool Ready() const;
+    bool CockpitHud = false;
+    void ToggleCockpitHud() { CockpitHud = !CockpitHud; }
     void TogglePanel() { PanelOpen = !PanelOpen; }
     void ToggleBattery() { Battery = !Battery; PanelOpen = true; }
     void LeftSwitch() { ToggleEngine(0); }
@@ -71,6 +74,14 @@ private:
     void ToggleSpeed();
     UPROPERTY()
     TObjectPtr<class UProceduralMeshComponent> BodyMesh;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> ThrustLevers;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> GearHandle;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> DownLocks;
+    UPROPERTY()
+    TArray<TObjectPtr<class UPointLightComponent>> DeckLights;
     UPROPERTY()
     TObjectPtr<class UCanvasRenderTarget2D> PfdImage;
     UPROPERTY()

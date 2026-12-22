@@ -11,6 +11,7 @@
 #include "GlobalRenderResources.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/TextRenderComponent.h"
+#include "Components/PointLightComponent.h"
 #include "ProceduralMeshComponent.h"
 
 namespace
@@ -96,8 +97,27 @@ void AAirliner::BuildJet()
     TArray<TPair<FName,UMaterialInstanceDynamic*>> Mats;
     BodyMesh = Art.Mount(TEXT("Body"),Hull,FVector::ZeroVector,FRotator::ZeroRotator,&Mats);
     Art.Mount(TEXT("Gear"),Wheels);
+    GearHandle = Art.Mount(TEXT("GearHandle"),Hull,{1491,19,77});
+    DownLocks = Art.Mount(TEXT("DownLocks"),Hull,{1491,19,106});
+    ThrustLevers = Art.Mount(TEXT("ThrustLevers"),Hull,{1421,0,66});
     if (FApp::CanEverRender())
     {
+        // Warm wash below the glare shield, confined to the instrument panel.
+        for (double Y : {-55.,0.,55.})
+        {
+            auto* Lamp = NewObject<UPointLightComponent>(this);
+            Lamp->SetupAttachment(Hull);
+            Lamp->SetRelativeLocation({1459,Y,119});
+            Lamp->SetMobility(EComponentMobility::Movable);
+            Lamp->SetIntensityUnits(ELightUnits::Candelas);
+            Lamp->SetIntensity(.52f);
+            Lamp->SetLightColor(FLinearColor(1.f,.72f,.45f));
+            Lamp->SetAttenuationRadius(72.f);
+            Lamp->SetSourceRadius(5.f);
+            Lamp->SetCastShadows(false);
+            Lamp->RegisterComponent();
+            DeckLights.Add(Lamp);
+        }
         PfdImage = UCanvasRenderTarget2D::CreateCanvasRenderTarget2D(this,UCanvasRenderTarget2D::StaticClass(),768,768);
         PfdBaseTexture = LoadObject<UTexture2D>(nullptr,TEXT("/Game/Vehicles/Textures/T_PFD.T_PFD"));
         WhiteTexture = LoadObject<UTexture2D>(nullptr,TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
@@ -127,9 +147,9 @@ void AAirliner::BuildJet()
     for (double S : {-1.,1.})
     {
         Fans.Add(Art.Mount(TEXT("Fan"),Hull,{230,S*575,-151}));
-        Yokes.Add(Art.Mount(TEXT("Yoke"),Hull,{1458,S*53,85}));
+        Yokes.Add(Art.Mount(TEXT("Yoke"),Hull,{1458,S*53,89}));
     }
-    YokeClip = Art.Mount(TEXT("YokeClip"),Hull,{1458,-53,85});
+    YokeClip = Art.Mount(TEXT("YokeClip"),Hull,{1458,-53,89});
     // N1 needles on the upper centre display and N2 needles on the lower DU.
     for (double Z : {102.165,75.965})
         for (double Y : {-5.075,5.075})
@@ -180,6 +200,10 @@ void AAirliner::UpdateDeck(double Seconds)
 {
     if (Fans.Num()!=2) return;
     const bool Power = BusPowered();
+    for (auto& Lamp : DeckLights) Lamp->SetVisibility(Power && Inside() && IsPlayerControlled());
+    GearHandle->SetRelativeLocation({1491,19,Controls.gear>.5 ? 77. : 99.});
+    DownLocks->SetVisibility(Power && State.gear>.99);
+    ThrustLevers->SetRelativeRotation(FRotator(-Controls.throttle*38.,0,0));
     if (BodyMesh) BodyMesh->SetScalarParameterValueOnMaterials(TEXT("Power"),Power ? 1.f : 0.f);
     for (auto& Display : InstrumentsText) Display->SetVisibility(Power);
     for (int I=0; I<2; ++I)
@@ -188,7 +212,7 @@ void AAirliner::UpdateDeck(double Seconds)
         const double N1 = I==0 ? State.n1Left : State.n1Right;
         Fans[I]->AddLocalRotation(FRotator(0,0,N1*Seconds*18));
         const FRotator YokeRotation(0,0,Controls.roll*85);
-        const FVector YokePosition(1458.-Controls.pitch*7.,S*53.,85.);
+        const FVector YokePosition(1458.-Controls.pitch*7.,S*53.,89.);
         Yokes[I]->SetRelativeRotation(YokeRotation);
         Yokes[I]->SetRelativeLocation(YokePosition);
         if (I==0 && YokeClip)

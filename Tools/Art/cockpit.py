@@ -169,14 +169,19 @@ def build_main_panel():
     ring('ck_black', (1489.55, cy, cz), X, 2.55, .30, 48)
 
     # Landing gear lever and its three green down-lock lamps.
-    gy, gz = 19.0, 92.0
-    line('ck_steel', [(1491.6, gy, 86.5), (1482.3, gy, 93.0)], .52, 8)
-    ring('trim:cockpit', (1481.4, gy, 94.1), X, 1.45, .66, 26)
-    disc('ck_black', (1481.9, gy, 94.1), X, .92, .55, 20)
-    line('white', [(1480.7, gy - .7, 93.4), (1480.7, gy + .7, 93.4)], .12, 6)
-    for wy, wz, col in ((16.6, 106.0, 'ck_green'), (19.0, 106.0, 'ck_green'), (21.4, 106.0, 'ck_green')):
-        # Raised translucent lamp lens over the painted indicator.
-        disc(col, (1491.72, wy, wz), X, .42, .22, 12)
+    part('GearHandle')
+    line('ck_steel', [(1, 0, 0), (-9, 0, 0)], .54, 10)
+    disc('ck_black', (-8, 0, 0), Y, 2.2, 2.1, 24)
+    for side in (-1, 1):
+        disc('ck_ridge', (-8, side*1.1, 0), Y, 1.72, .35, 24)
+        disc('ck_metal', (-8, side*1.3, 0), Y, .58, .2, 12)
+    part('Body')
+    for dy in (-2.4, 0, 2.4):
+        wbox('ck_black', (1491.4, 19+dy, 106), (.98, 2.37, 2.2), .21)
+    part('DownLocks')
+    for dy in (-2.4, 0, 2.4):
+        wbox('ck_green', (-.25, dy, 0), (.42, 1.92, 1.22), .18)
+    part('Body')
 
     # Display selector knobs (main panel DUs, lower DU) on both sides.
     top_knobs = [(-49.2, 32), (-41.8, 68), (-34.4, -20), (-26.9, 40),
@@ -224,10 +229,10 @@ def build_mcp():
 # ----------------------------------------------------------------- glare shield
 def build_glareshield():
     # Separate the hood, eyebrow and lower bumper to leave a recessed control strip.
-    wbox('trim:glareshield', (1512, 0, 130), (78, 179, 15), 3)
+    wbox('trim:glareshield', (1520, 0, 132), (62, 179, 12), 3)
     wbox('trim:glareshield', (1504, 0, 138), (74, 178, 3.6), 1.65)
-    wbox('trim:rubber', (1477, 0, 137.9), (24, 126, 2.4), 1.1)
-    wbox('ck_black', (1480, 0, 122.6), (27, 175, 1.6), .6)
+    wbox('trim:rubber', (1477, 0, 138.9), (24, 126, 2.4), 1.1)
+    wbox('ck_black', (1489, 0, 122.6), (8, 175, 1.6), .6)
     for side, tex in ((-1, 'tex:WARN_L'), (1, 'tex:WARN_R')):
         wing = V((1469, side * 75, 130))
         obox('trim:glareshield', wing + X * 4, Y, MCP_U, (28, 15, 8), 2)
@@ -306,13 +311,16 @@ def build_pedestal():
     # Front lip under the instrument panel.
     wbox('trim:glareshield', (1484.0, 0.0, 56.0), (8.0, 64.0, 10.0), 1.6)
 
+    wbox('trim:cockpit', (1475, 0, 62), (31, 57, 14), 1.2)
+    for side in (-1, 1):
+        wbox('trim:cockpit', (1483, side*20.7, 73), (16, 16.8, 16), 1.4)
     # Control display units (captain and first officer).
-    cdu_angle = radians(45.0)
+    cdu_angle = radians(57.0)
     for s, screentex in ((-1, 'scr:CDUL'), (1, 'scr:CDUR')):
-        cy = s * 17.2
+        cy = s * 20.7
         up_c = unit((sin(cdu_angle), 0.0, cos(cdu_angle)))
         n_c = unit((-cos(cdu_angle), 0.0, sin(cdu_angle)))
-        Cc = V((1451.0, cy, 67.0))
+        Cc = V((1467.0, cy, 74.4))
         # Rear housing and side grab rails.
         obox('trim:cockpit', Cc - n_c * 1.0, RGT, up_c, (14.8, 27.0, 2.2), 1.1)
         for side in (-1, 1):
@@ -327,10 +335,10 @@ def build_pedestal():
         # Keypad face and lower frame.
         keys_c = Cc - up_c * 5.85 + n_c * .18
         texplane('tex:CDU_KEYS', keys_c, RGT, up_c, 13.0, 13.0, out=n_c)
-        # Three selector keys flanking the screen.
+        # Six selector keys flanking the screen.
         for rr in range(6):
             for side in (-1, 1):
-                kp = Cc + RGT * (side * 6.45) + up_c * (3.6 - rr * 1.55) + n_c * .48
+                kp = Cc + RGT * (side * 6.45) + up_c * (12.1 - rr * 1.36) + n_c * .48
                 obox('ck_btn', kp, RGT, up_c, (.92, .86, .5), .16)
         # Bracket feet joining the CDU to the pedestal top.
         obox('trim:cockpit', Cc - up_c * 11.8 - n_c * 1.2, RGT, up_c, (12.0, 5.0, 5.0), 1.2)
@@ -339,7 +347,7 @@ def build_pedestal():
     qx, qz = 1421.0, 66.0
     for s in (-1, 1):
         # Lever gates and quadrant housing.
-        wbox('ck_black', (qx, s * 4.4, qz + .18), (45.0, 1.6, .7), .25)
+        wbox('ck_black', (qx, s * 3.1, qz + .18), (45.0, 1.6, .7), .25)
         # Fuel control switches behind the thrust levers.
         fbase = V((1439.0, s * 4.6, qz + .55))
         disc('ck_metal', fbase, Z, 1.2, .55, 16)
@@ -347,17 +355,16 @@ def build_pedestal():
         line('ck_black', [fbase + V((-1.2, 0, 2.0)), fbase + V((-1.6, 0, 3.8))], .62, 8)
         line('ck_red', [fbase + V((-1.55, 0, 3.5)), fbase + V((-1.7, 0, 4.3))], .22, 6)
         # Main thrust levers, shafts, reverse handles and white knobs.
-        base = V((qx, s * 4.4, qz + .5))
-        top = V((qx - 4.0, s * 4.4, qz + 10.8))
-        line('ck_darkmetal', [base, top], .92, 10)
-        line('ck_metal', [base + V((.6, 0, 2.0)), top + V((.2, 0, 1.0))], .35, 6)
-        # Reverser lever behind each thrust lever.
-        line('ck_darkmetal', [(qx - 8.0, s * 4.4, qz + .5), (qx - 9.5, s * 4.4, qz + 7.0)], .55, 8)
-        line('ck_black', [(qx - 9.5, s * 4.4, qz + 7.0), (qx - 10.4, s * 4.4, qz + 8.8)], .95, 8)
-        # White thrust knob made from a rounded block with an inset grip groove.
-        kc = V((qx - 4.9, s * 4.4, qz + 12.0))
-        wbox('ivory', kc, (6.5, 4.6, 5.3), 1.5)
-        wbox('ck_btn', kc + V((-3.18, 0, .2)), (0.28, 3.5, .9), .12)
+        part('ThrustLevers')
+        y = s*3.1
+        line('ck_metal', [(0, y, 0), (-4, y, 14)], 1.48, 12)
+        line('ivory', [(-1, y, 5), (-4, y, 14)], 1.68, 16)
+        disc('ivory', (-4, y, 14), Y, 2.1, 6, 32)
+        disc('ck_black', (-4, s*6.2, 14), Y, 1.3, .46, 16)
+        label('ck_black', (-6.14, y, 14), '1' if s<0 else '2', 1.58)
+        line('ck_metal', [(-3, y, 10), (1, y, 15)], .82)
+        wbox('ivory', (1, y, 15.4), (2.4, 5.45, 2.2), .72)
+        part('Body')
     # Throttle housing block with A/T disengage plate.
     wbox('ck_darkmetal', (qx - 6.0, 0.0, qz + .4), (38.0, 14.0, 2.0), .75)
 
@@ -405,13 +412,13 @@ def build_yoke_columns():
             for z in range(44, 57, 2):
                 wbox('trim:rubber', (1472, y, z), (.9, 14, 1.25), .32)
         # Column rises from a concertina boot, leaving both displays unobstructed.
-        disc('trim:cockpit', (1465, cy, 59), Z, 4.5, 52)
+        disc('trim:cockpit', (1465, cy, 61), Z, 4.5, 56)
         for z in range(35, 44, 2):
             ring('trim:rubber', (1465, cy, z), Z, 6.8-(z-35)*.24, 1.1, 28)
         for z in (44, 68, 80):
             ring('ck_metal', (1465, cy, z), Z, 4.5, .28, 28)
-        disc('ck_black', (1465, cy, 85), X, 5, 11)
-        disc('ck_metal', (1462, cy, 85), X, 2.8, 17)
+        disc('ck_black', (1465, cy, 89), X, 5, 11)
+        disc('ck_metal', (1462, cy, 89), X, 2.8, 17)
         # Main instrument light dimmers and map light.
         wbox('trim:cockpit', (1485, cy, 75), (14, 50, 14), 1.1)
         for dy, title in zip((-18,-9,0,9,18), ('MAIN PANEL','BACKGROUND','AFDS','INBD DU','OUTBD DU')):
@@ -512,6 +519,18 @@ def build_shell():
         line('ck_black', [(1428.5, s * 87.8, 141.0), (1511.0, s * 82.2, 140.6),
                           (1503.0, s * 67.8, 179.8), (1428.5, s * 86.6, 176.2), (1428.5, s * 87.8, 141.0)], 1.15, 8)
         wbox('ck_metal', (1458.0, s * 86.0, 142.6), (8.0, 2.2, 1.6), .45)
+        # Recessed map stowage, window crank and coiled handset lead.
+        wbox('trim:cockpit', (1446, s*87, 105), (48, 3.2, 27), 1.3)
+        wbox('trim:rubber', (1446, s*85.2, 105), (43, 1.2, 22), .5)
+        for k in range(3):
+            wbox('paper', (1445+k, s*(84.3-k*.31), 103-k), (36, .3, 19), .12)
+        wbox('trim:cockpit', (1446, s*82, 99), (46, 5, 15), 1.4)
+        line('ck_black', [(1429, s*79, 106), (1463, s*79, 106)], .68)
+        disc('ck_black', (1440, s*86, 126), Y, 3.3, 7, 24)
+        line('ck_metal', [(1440, s*82, 126), (1451, s*82, 126)], 1.2)
+        disc('ck_black', (1451, s*80, 126), Y, 1.5, 5, 20)
+        line('trim:rubber', [(1426+1.1*cos(t*.7), s*(81+sin(t*.7)), 126-t*.10)
+                             for t in range(189)], .28, 6)
         # Raised sidewall equipment panel with circuit breakers and selector knobs.
         face_r = -s * X
         obox('trim:cockpit', (1382.0, s * 88.35, 114.0), face_r, UPV, (54.0, 29.0, 1.3), 2.0)

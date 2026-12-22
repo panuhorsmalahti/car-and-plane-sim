@@ -90,10 +90,10 @@ void AAirliner::ChangeView()
 {
     View = (View+1)%3;
     LookYaw = LookPitch = 0;
-    const FVector Offset[] = {{-5550,-420,1480},{1382,-49,159},{2300,-4750,950}};
+    const FVector Offset[] = {{-5550,-420,1480},{1370,-49,157},{2300,-4750,950}};
     Camera->SetRelativeLocation(Offset[View]);
     Camera->SetRelativeRotation(View==1 ? FRotator(CockpitBasePitch,0,0) : (FVector(0,0,105)-Offset[View]).Rotation());
-    Camera->SetFieldOfView(View==1 ? 90 : 59);
+    Camera->SetFieldOfView(View==1 ? 94 : 59);
 }
 
 void AAirliner::ApplyLookInput(float DeltaX,float DeltaY)
@@ -111,6 +111,7 @@ void AAirliner::RecenterLook()
 void AAirliner::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
+    Input->BindKey(EKeys::J,IE_Pressed,this,&AAirliner::ToggleCockpitHud);
     Input->BindKey(EKeys::M,IE_Pressed,this,&AAirliner::TogglePanel);
     Input->BindKey(EKeys::I,IE_Pressed,this,&AAirliner::ToggleBattery);
     Input->BindKey(EKeys::P,IE_Pressed,this,&AAirliner::Service);
@@ -284,7 +285,7 @@ void AAirliner::Instruments(AHUD& Hud,float ScreenHeight) const
         FLinearColor::White,32,20);
     Hud.DrawText(TEXT("Space  Brakes    V  Reverse    B  Speed brake    F  Flaps    G  Gear    Tab  Exit at idle"),
         FLinearColor::White,32,38);
-    Hud.DrawText(TEXT("Mouse Look (cockpit)    H  Recenter    R  Reset    M  Systems"),
+    Hud.DrawText(TEXT("Mouse Look    H Center    J Cockpit HUD    R Reset    M Systems"),
         FLinearColor::White,32,56);
     FString Tip = Failed ? TEXT("Flight stopped   /   R to restart") :
         Parked ? TEXT("EFHK    /    Hold W for full power. At 140 kt hold Down until pitch target reaches +12.") :
