@@ -367,6 +367,15 @@ public:
         case 49:
             Key(EKeys::C,false);
             Test.TestTrue(TEXT("Driver view for mouse look"),Car->Inside());
+            Test.TestNotNull(TEXT("Fuel needle"),Car->FuelNeedle.Get());
+            Test.TestNotNull(TEXT("Coolant needle"),Car->CoolantNeedle.Get());
+            Test.TestNotNull(TEXT("Oil-pressure needle"),Car->OilNeedle.Get());
+            Test.TestTrue(TEXT("Fuel gauge follows tank level"), FMath::IsNearlyEqual(
+                Car->FuelNeedle->GetRelativeRotation().Roll, -135+100*FMath::Clamp(Car->Systems.Fuel/65.f,0.f,1.f),.1));
+            Test.TestTrue(TEXT("Coolant gauge follows engine temperature"), FMath::IsNearlyEqual(
+                Car->CoolantNeedle->GetRelativeRotation().Roll, 145-110*FMath::Clamp((Car->Systems.Coolant-40)/90.f,0.f,1.f),.1));
+            Test.TestTrue(TEXT("Odometer accumulated distance"),Car->DistanceKm>0);
+
             Mouse(EKeys::MouseX,120.f);
             Mouse(EKeys::MouseY,60.f);
             NextTime = Now+0.25;
@@ -379,6 +388,31 @@ public:
         case 51:
             Key(EKeys::H,false);
             Test.TestTrue(TEXT("H recenters car view"),FMath::Abs(Car->GetLookYaw())<.01f && FMath::Abs(Car->GetLookPitch())<.01f);
+            if (FApp::CanEverRender())
+            {
+                Car->PanelOpen = false;
+                Car->ToggleCabinHud();
+                auto& Weather = World->GetAuthGameMode<ASimGameMode>()->Weather;
+                Weather.Mode = FSummerWeather::Clear;
+                NextTime=Now+4;
+                break;
+            }
+            return true;
+        case 52:
+            FScreenshotRequest::RequestScreenshot(TEXT("R34Cabin.png"),false,false);
+            NextTime=Now+.5;
+            break;
+        case 53:
+            Car->ApplyLookInput(-105.f,-112.f);
+            NextTime=Now+1;
+            break;
+        case 54:
+            FScreenshotRequest::RequestScreenshot(TEXT("R34CabinConsole.png"),false,false);
+            NextTime=Now+.5;
+            break;
+        case 55:
+            Car->ToggleCabinHud();
+            Car->RecenterLook();
             return true;
         }
         return false;

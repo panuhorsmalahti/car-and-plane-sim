@@ -236,6 +236,7 @@ void ASkyline::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::Q,IE_Pressed,this,&ASkyline::Down);
     Input->BindKey(EKeys::C,IE_Pressed,this,&ASkyline::View);
     Input->BindKey(EKeys::R,IE_Pressed,this,&ASkyline::ResetCar);
+    Input->BindKey(EKeys::J,IE_Pressed,this,&ASkyline::ToggleCabinHud);
     Input->BindKey(EKeys::Tab,IE_Pressed,this,&ASkyline::Walk);
     Input->BindKey(EKeys::H,IE_Pressed,this,&ASkyline::RecenterLook);
     Input->BindKey(EKeys::LeftShift,IE_Pressed,this,&ASkyline::PressClutch);
@@ -310,12 +311,14 @@ void ASkyline::View()
 {
     ViewIndex = (ViewIndex+1)%4;
     LookYaw = LookPitch = 0.f;
-    const FVector Position[] = {{0,0,85},{85,30,72},{-26,34,62},{0,0,42}};
+    const FVector Position[] = {{0,0,85},{85,30,72},{-32,34,63},{0,0,42}};
     const FRotator Rotation[] = {{-13,0,0},{-5,0,0},{-12,0,0},{-10,149,0}};
     Boom->TargetArmLength = ViewIndex==0 ? 690 : ViewIndex==3 ? 610 : 0;
     Boom->SetRelativeLocation(Position[ViewIndex]);
     Boom->SetRelativeRotation(Rotation[ViewIndex]);
     Camera->SetFieldOfView(ViewIndex==2 ? 92 : ViewIndex==3 ? 59 : 78);
+    Camera->PostProcessSettings.bOverride_MotionBlurAmount = Inside();
+    Camera->PostProcessSettings.MotionBlurAmount = 0.f;
 }
 
 bool ASkyline::Stopped() const
@@ -467,6 +470,7 @@ void ASkyline::Tick(float DeltaSeconds)
     }
     UpdateScreech(DeltaSeconds);
     UpdateSkidMarks();
+    DistanceKm += FMath::Abs(Drive->GetForwardSpeed())*DeltaSeconds/100000.f;
     UpdateInstruments();
     for (int32 I=0; I<Wheels.Num() && I<Drive->Wheels.Num(); ++I)
     {

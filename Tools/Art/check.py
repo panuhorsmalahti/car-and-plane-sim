@@ -6,7 +6,7 @@ import zlib
 
 folder = Path(__file__).resolve().parents[2] / 'Content' / 'Vehicles'
 for model, layers, minimum, maximum in [
-    ('Skyline', {'Body','Wheel','Steering','Speed','Tach'}, 450, 480),
+    ('Skyline', {'Body','Wheel','Steering','Speed','Tach','Fuel','Coolant','Oil','GearLever','Handbrake'}, 450, 480),
     ('Airliner', {'Body','Gear','Fan','Yoke','YokeClip','Needle','GearHandle','DownLocks','ThrustLevers','Windshield','DeckSwitch'}, 3930, 3970)
 ]:
     packed = (folder/(model+'.vmesh')).read_bytes()

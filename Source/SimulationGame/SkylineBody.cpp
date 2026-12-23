@@ -5,6 +5,11 @@
 #include "Camera/CameraComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Engine/CanvasRenderTarget2D.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "CanvasItem.h"
+#include "Components/TextRenderComponent.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -14,12 +19,37 @@ void ASkyline::BuildBody()
     if (!ensureMsgf(Art.Read(TEXT("Skyline")),TEXT("Failed to load Skyline.vmesh"))) return;
     auto* Chassis = GetRootComponent();
     const FVector Road(0,0,-54.66);
-    Art.Mount(TEXT("Body"),Chassis,Road);
-    Steering = Art.Mount(TEXT("Steering"),Chassis,Road+FVector(17,34,88.5));
-    Tach = Art.Mount(TEXT("Tach"),Chassis,Road+FVector(38.33,27,87));
-    Speedometer = Art.Mount(TEXT("Speed"),Chassis,Road+FVector(38.33,41,87));
+    TArray<TPair<FName,UMaterialInstanceDynamic*>> Materials;
+    Art.Mount(TEXT("Body"),Chassis,Road,FRotator::ZeroRotator,&Materials);
+    Steering = Art.Mount(TEXT("Steering"),Chassis,Road+FVector(17,34,78));
+    Tach = Art.Mount(TEXT("Tach"),Chassis,Road+FVector(36.8,27,88.3));
+    Speedometer = Art.Mount(TEXT("Speed"),Chassis,Road+FVector(36.8,42,88.3));
+    FuelNeedle = Art.Mount(TEXT("Fuel"),Chassis,Road+FVector(36.8,53.5,85));
+    CoolantNeedle = Art.Mount(TEXT("Coolant"),Chassis,Road+FVector(36.8,15,85));
+    OilNeedle = Art.Mount(TEXT("Oil"),Chassis,Road+FVector(36.3,27,83.8));
+    GearLever = Art.Mount(TEXT("GearLever"),Chassis,Road+FVector(15,0,62));
+    HandbrakeLever = Art.Mount(TEXT("Handbrake"),Chassis,Road+FVector(-11,9,55));
+    Odometer = NewObject<UTextRenderComponent>(this);
+    Odometer->SetupAttachment(Chassis);
+    Odometer->SetRelativeLocationAndRotation(Road+FVector(36.49,42,83.5),FRotator(0,180,0));
+    Odometer->SetHorizontalAlignment(EHTA_Center);
+    Odometer->SetVerticalAlignment(EVRTA_TextCenter);
+    Odometer->SetTextRenderColor(FColor(26,30,22));
+    Odometer->SetWorldSize(1.35f);
+    Odometer->SetText(FText::FromString(TEXT("000000")));
+    Odometer->RegisterComponent();
     if (FApp::CanEverRender())
     {
+        MfdImage = UCanvasRenderTarget2D::CreateCanvasRenderTarget2D(this,UCanvasRenderTarget2D::StaticClass(),720,400);
+        for (const auto& Pair : Materials)
+            if (Pair.Key==FName(TEXT("scr:R34_MFD"))) MfdMaterial = Pair.Value;
+        if (MfdImage && MfdMaterial)
+        {
+            MfdImage->ClearColor = FLinearColor::Black;
+            MfdImage->OnCanvasRenderTargetUpdate.AddDynamic(this,&ASkyline::RenderMfd);
+            MfdMaterial->SetTextureParameterValue(TEXT("Surface"),MfdImage);
+            MfdImage->UpdateResource();
+        }
         auto* Image = NewObject<UTextureRenderTarget2D>(this);
         Image->InitCustomFormat(512,128,PF_B8G8R8A8,false);
         RearView = NewObject<USceneCaptureComponent2D>(this);
@@ -63,6 +93,67 @@ void ASkyline::UpdateInstruments()
         NextMirror = GetWorld()->GetTimeSeconds()+1./25.;
     }
     Steering->SetRelativeRotation(FRotator(0,0,Drive->GetSteeringInput()*350));
-    Tach->SetRelativeRotation(FRotator(0,0,-126+252*(Systems.Running ? Drive->GetEngineRotationSpeed() : 0.f)/8000));
-    Speedometer->SetRelativeRotation(FRotator(0,0,-126+252*FMath::Abs(Drive->GetForwardSpeed())*0.036/320));
+    const float Rpm = Systems.Running ? Drive->GetEngineRotationSpeed() : 0.f;
+    const float Speed = FMath::Abs(Drive->GetForwardSpeed())*.036f;
+    Tach->SetRelativeRotation(FRotator(0,0,-138+276*FMath::Clamp(Rpm/10000.f,0.f,1.f)));
+    Speedometer->SetRelativeRotation(FRotator(0,0,-138+276*FMath::Clamp(Speed/180.f,0.f,1.f)));
+    FuelNeedle->SetRelativeRotation(FRotator(0,0,-135+100*FMath::Clamp(Systems.Fuel/65.f,0.f,1.f)));
+    CoolantNeedle->SetRelativeRotation(FRotator(0,0,145-110*FMath::Clamp((Systems.Coolant-40)/90.f,0.f,1.f)));
+    OilNeedle->SetRelativeRotation(FRotator(0,0,-128-104*FMath::Clamp(Systems.OilPressure(Rpm)/8.f,0.f,1.f)));
+    const int32 Gear = Drive->GetCurrentGear();
+    const float Gate = Gear>0 ? (Gear-1)/2-1 : Gear<0 ? 2.f : 0.f;
+    const float Fore = Gear>0 ? (Gear%2 ? 10.f : -10.f) : Gear<0 ? -10.f : 0.f;
+    GearLever->SetRelativeRotation(FRotator(Fore,0,Gate*10));
+    HandbrakeLever->SetRelativeRotation(FRotator(Drive->GetHandbrakeInput() ? 24.f : 0.f,0,0));
+    if (GetWorld()->GetTimeSeconds()>=NextMfd)
+    {
+        NextMfd = GetWorld()->GetTimeSeconds()+.1;
+        Odometer->SetText(FText::FromString(FString::Printf(TEXT("%06d"),FMath::FloorToInt(DistanceKm))));
+        if (MfdMaterial) MfdMaterial->SetScalarParameterValue(TEXT("Power"),Systems.Running || Systems.Starter>0 ? 1.f : 0.f);
+        if (MfdImage && GetController() && Inside()) MfdImage->UpdateResource();
+    }
+}
+
+void ASkyline::RenderMfd(UCanvas* Canvas,int32 Width,int32 Height)
+{
+    if (!Canvas || !GEngine || !Drive) return;
+    auto* Font = GEngine->GetSmallFont();
+    if (!Font) return;
+    const FLinearColor Ink(.83f,.86f,.91f), Dim(.18f,.24f,.32f), Green(.09f,.64f,.25f);
+    auto Rect = [&](float X,float Y,float W,float H,FLinearColor Color)
+    {
+        FCanvasTileItem Item(FVector2D(X,Y),FVector2D(W,H),Color);
+        Item.BlendMode=SE_BLEND_Opaque;
+        Canvas->DrawItem(Item);
+    };
+    auto Text = [&](float X,float Y,const FString& Value,float Scale)
+    {
+        FCanvasTextItem Item(FVector2D(X,Y),FText::FromString(Value),Font,Ink);
+        Item.Scale=FVector2D(Scale,Scale);
+        Canvas->DrawItem(Item);
+    };
+    Rect(0,0,Width,Height,FLinearColor(.008f,.012f,.026f));
+    Text(15,7,TEXT("MULTI FUNCTION DISPLAY"),1.8f);
+    const float Speed=FMath::Abs(Drive->GetForwardSpeed())*.036f;
+    const float RPM=Systems.Running ? Drive->GetEngineRotationSpeed() : 0.f;
+    struct FRow { const TCHAR* Name; FString Value; float Fraction; };
+    const FRow Rows[] = {
+        {TEXT("THROTTLE"),FString::Printf(TEXT("%.0f %%"),Drive->GetThrottleInput()*100),Drive->GetThrottleInput()},
+        {TEXT("OIL PRESS"),FString::Printf(TEXT("%.1f bar"),Systems.OilPressure(RPM)),Systems.OilPressure(RPM)/8.f},
+        {TEXT("W-TEMP"),FString::Printf(TEXT("%.0f C"),Systems.Coolant),Systems.Coolant/130},
+        {TEXT("FUEL"),FString::Printf(TEXT("%.1f L"),Systems.Fuel),Systems.Fuel/65},
+        {TEXT("BRAKE TEMP"),FString::Printf(TEXT("%.0f C"),Systems.Brakes),Systems.Brakes/650},
+        {TEXT("TYRE PRESS"),FString::Printf(TEXT("%.2f bar"),Systems.Pressure),Systems.Pressure/3},
+        {TEXT("SPEED"),FString::Printf(TEXT("%.0f km/h"),Speed),Speed/180}
+    };
+    for (int32 I=0;I<UE_ARRAY_COUNT(Rows);++I)
+    {
+        const float Y=46+I*47;
+        Rect(10,Y,700,44,Dim);
+        Rect(12,Y+2,696,40,FLinearColor(.012f,.017f,.036f));
+        Text(19,Y+11,Rows[I].Name,1.65f);
+        Rect(254,Y+8,236,27,FLinearColor(.028f,.037f,.055f));
+        Rect(254,Y+8,236*FMath::Clamp(Rows[I].Fraction,0.f,1.f),27,Green);
+        Text(506,Y+11,Rows[I].Value,1.65f);
+    }
 }

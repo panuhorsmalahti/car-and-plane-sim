@@ -43,6 +43,7 @@ public:
     FRoadSystems Systems;
     void DrawSystems(class AHUD& Hud,float Width) const;
     bool Inside() const { return ViewIndex==2; }
+    bool CleanCabin() const { return Inside() && !CabinHud && !PanelOpen; }
     bool IsClutchHeld() const { return bClutchHeld; }
     float ScreechLevel() const { return TireScreechLevel; }
     float PeakScreechLevel() const { return ScreechPeakLevel; }
@@ -63,6 +64,8 @@ private:
     bool Stopped() const;
     float LastGrip = 1.f, LastRightGrip = 1.f, LastPower = 1.f;
     bool PanelOpen = false;
+    bool CabinHud = true;
+    void ToggleCabinHud() { CabinHud = !CabinHud; }
     void TogglePanel() { PanelOpen = !PanelOpen; }
     void Ignition() { Systems.Ignition(); }
     void Puncture() { if (PanelOpen) Systems.Puncture = true; }
@@ -115,6 +118,27 @@ private:
     TObjectPtr<USceneComponent> Tach;
     UPROPERTY()
     TObjectPtr<USceneComponent> Speedometer;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> FuelNeedle;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> CoolantNeedle;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> OilNeedle;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> GearLever;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> HandbrakeLever;
+    UPROPERTY()
+    TObjectPtr<class UCanvasRenderTarget2D> MfdImage;
+    UPROPERTY()
+    TObjectPtr<class UTextRenderComponent> Odometer;
+    UPROPERTY()
+    TObjectPtr<class UMaterialInstanceDynamic> MfdMaterial;
+    UFUNCTION()
+    void RenderMfd(class UCanvas* Canvas,int32 Width,int32 Height);
+    float DistanceKm = 0;
+    double NextMfd = 0;
+    friend class FDriveSequence;
     UPROPERTY()
     TObjectPtr<class USceneCaptureComponent2D> RearView;
     double NextMirror = 0;

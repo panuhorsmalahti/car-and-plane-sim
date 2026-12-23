@@ -239,6 +239,7 @@ void ASimHUD::DrawHUD()
 {
     Super::DrawHUD();
     if (!Canvas || !PlayerOwner) return;
+    if (const auto* Car = Cast<ASkyline>(PlayerOwner->GetPawn()); Car && Car->CleanCabin()) return;
     if (const auto* Aircraft = Cast<AAirliner>(PlayerOwner->GetPawn()))
     {
         if (Aircraft->UsingCursor())
@@ -286,7 +287,7 @@ void ASimHUD::DrawHUD()
         const int Speed = FMath::RoundToInt(FMath::Abs(Car->Drive->GetForwardSpeed()) * 0.036f);
         const FString Label = Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
         DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,860,40);
-        DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Handbrake  Mouse Look  H Center  C View  R Reset  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
+        DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Handbrake  Mouse Look  H Center  J HUD  C View  R Reset  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
         const FVector P = Car->GetActorLocation();
         // The garage is about 1 km south-west of Hangar 01; join the airport
         // parking approach from the relocated handling course via the access road.

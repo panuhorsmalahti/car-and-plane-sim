@@ -42,18 +42,6 @@ for s in (-1,1):
     box('blue',(63,s*94,95),(12,20,10),4.8)
     box('silver',(56.9,s*94,95),(1,16,7.5),.44)
     box('amber',(88,s*88.9,61),(7,1.7,3),.8)
-    # Inner door panel and bolstered seats.
-    box('leather',(1,s*75,65),(155,6,40),2.6)
-    box('suede',(1,s*71,66),(114,3,20),1.2)
-    box('carbon',(8,s*69,61),(59,9,6),2.1)
-    box('silver',(33,s*68,73),(15,2,2),.8)
-    box('suede',(-18,s*34,42),(57,49,13),5)
-    box('leather',(-45,s*34,70),(14,50,62),6,(0,-.17,0))
-    box('suede',(-37,s*34,70),(7,36,53),3,(0,-.17,0))
-    box('leather',(-51,s*34,108),(14,32,19),6)
-    for f in (-1,1):
-        box('leather',(-35,s*34+f*22,72),(17,9,52),4,(0,-.17,0))
-        line('red',[(-26,s*34+f*20,50),(-32,s*34+f*20,80),(-38,s*34+f*20,96)],.23)
     # Twin tail lamps with concentric reflectors.
     for y,r in [(s*39,8.5),(s*64,10.6)]:
         disc('navy',(-229.6,y,67),X,r+1.5,4)
@@ -98,9 +86,6 @@ for a,b in [(92,24),(-146,-76)]:
             j/12*(76-15*t),86+45*t+2.6*(1-(j/12)**2)) for j in range(-12,13)])
     grid('glass' if a>0 else 'tint',rows,out=Z)
     for edge in (rows[0],rows[-1]): line('black',edge,1.5)
-box('leather',(56,0,49),(11,151,57),3)
-box('rubber',(0,0,32),(173,153,6),2)
-box('leather',(-85,0,64),(15,148,62),5)
 box('rubber',(0,0,24),(418,114,19),5)
 box('blue',(-222,0,50),(14,162,72),6.2)
 box('blue',(218,0,46),(17,163,52),2.6)
@@ -128,60 +113,13 @@ label('red',(233,0,60),'R',10,-Y)
 for y in [-32,32]:
     line('rubber',[(92,y-24,88),(92,y,89),(92,y+24,88)],.63)
 
-# Right-hand drive instruments. The needles rotate around local X in Unreal.
-box('leather',(64,0,71),(36,151,24),2.5)
-box('leather',(71,0,74),(49,150,29),9)
-box('black',(54,34,87),(26,48,20),6)
-box('carbon',(42,34,86),(4,46,19),1.9)
-for i,(y,r,end) in enumerate([(17,4.3,1),(27,6.1,9),(41,6.1,320),(52,4.3,1)]):
-    z=87
-    disc('chrome',(39.8,y,z),X,r+.34,1.1)
-    disc('screen',(39.1,y,z),X,r,.4)
-    for k in range(41):
-        a=(-126+252*k/40)*pi/180
-        u=Y*sin(a)+Z*cos(a)
-        length=.85 if k%5==0 else .44
-        box('red' if i==1 and k>34 else 'led',V((38.78,y,z))+u*(r-.22-length/2),
-            (.12,.13,length),0,(-a,0,0))
-        if k%5==0 and i in (1,2):
-            label('white',V((38.69,y,z))+u*(r-1.95),str(k//5 if i==1 else k*8),1.02)
-    label('white',(38.65,y,z-2.45),['FUEL','x1000','km/h','TEMP'][i],.86)
-    disc('rim',(38.4,y,z),X,.69,.8,20)
-    if i in (0,3): line('red',[(38.4,y,z),(38.4,y+.8,z+3.3)],.11)
-    else:
-        part('Tach' if i==1 else 'Speed')
-        box('red',(0,0,2.4),(.19,.21,5.9),.09)
-        part('Body')
-box('black',(48,0,80),(11,24,28),2.6)
-box('rim',(41,0,83),(4,21,14),1.1)
-box('screen',(38.9,0,83),(.4,18,11),.18)
-label('cyan',(38.6,0,86),'MULTI FUNCTION',1.45)
-for i in range(4):
-    box('cyan',(38.6,-2,83.8-i*1.54),(.16,12-i*1.5,.51))
-    label('white',(38.5,6,83.8-i*1.54),['OIL','VLT','AIR','BST'][i],1.)
-for y in (-60,-30,62):
-    box('black',(46,y,79),(4,14,9),1.8)
-    for j in range(5): box('alloy',(43.6,y,76+j*1.5),(1,12,.44))
-box('leather',(18,0,50),(87,23,24),5)
-line('silver',[(14,0,59),(12,0,72)],1.2)
-disc('leather',(12,0,73),Z,3,5)
-box('black',(37,34,78),(17,11,8),3)
-for y in (17,51): line('black',[(33,34,80),(31,y,85)],.8)
-box('black',(36,0,119),(4,21,6),1.6)
+# Detailed cabin and independent steering, instrument and control pivots.
+from skyline_cabin import build_cabin, build_steering
+build_cabin()
+box('r34plastic',(36,0,119),(4,21,6),1.6)
 box('black',(33.9,0,119),(.25,19.7,5.3))
 line('black',[(36,0,119),(38,0,130)],.8)
-part('Steering')
-ring('leather',(0,0,0),X,16.9,1.85,84)
-for a in [0,pi,-pi/2]:
-    u=Y*cos(a)+Z*sin(a)
-    box('rim',u*10,(3.4,12,4),1.3,(a,0,0))
-    box('carbon',-X*1.8+u*10,(.6,8,2.7),.26,(a,0,0))
-box('leather',(-1,0,0),(6,15,12),2.9)
-label('chrome',(-4.1,0,1.3),'GT',3.3)
-label('red',(-4.15,0,-1.3),'R',4.4)
-for a in range(110):
-    t=a*tau/110
-    box('red',(-1.3,15.65*cos(t),15.65*sin(t)),(.15,.43,.14),0,(t+.63,0,0))
+build_steering()
 part('Wheel')
 # Axial section with rounded shoulders, tread grooves and alloy lip.
 profile=[(-12,22),(-12.4,27),(-12.2,30),(-11.5,31.8),(-10,32.6)]

@@ -38,6 +38,13 @@ struct FRoadSystems
         if (Puncture) Pressure = FMath::Max(.25f,Pressure-Dt*.18f);
         Wear = FMath::Min(1.f,Wear+Speed*Dt*(Puncture ? .0003f : .000002f));
     }
+    // Approximate pressure regulator and hot-oil viscosity response, in bar.
+    float OilPressure(float RPM) const
+    {
+        if (!Running) return 0.f;
+        const float Viscosity = FMath::Clamp(1.f+(85.f-Coolant)*.012f,.45f,1.8f);
+        return FMath::Clamp((.9f+RPM*.0008f)*Viscosity,0.f,7.8f);
+    }
     float Power() const { return Running ? FMath::Clamp((129-Coolant)/23,.18f,1.f) : 0; }
     float BrakeFactor() const { return FMath::Clamp(1-(Brakes-360)/490,.31f,1.f); }
     float FrontRightGrip() const { return (.32f+.68f*Pressure/2.3f)*(1-.32f*Wear); }
