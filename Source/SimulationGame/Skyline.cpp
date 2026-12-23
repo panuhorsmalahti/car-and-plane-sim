@@ -475,8 +475,9 @@ void ASkyline::Tick(float DeltaSeconds)
     for (int32 I=0; I<Wheels.Num() && I<Drive->Wheels.Num(); ++I)
     {
         auto* Wheel = Drive->Wheels[I].Get();
-        Wheels[I]->SetRelativeLocationAndRotation(Drive->WheelSetups[I].AdditionalOffset
-            + FVector(0,0,Wheel->GetSuspensionOffset()), FRotator(Wheel->GetRotationAngle(),Wheel->GetSteerAngle(),0));
+        WheelUprights[I]->SetRelativeLocationAndRotation(Drive->WheelSetups[I].AdditionalOffset
+            + FVector(0,0,Wheel->GetSuspensionOffset()), FRotator(0,Wheel->GetSteerAngle(),0));
+        Wheels[I]->SetRelativeRotation(FRotator(Wheel->GetRotationAngle(),0,0));
     }
 }
 

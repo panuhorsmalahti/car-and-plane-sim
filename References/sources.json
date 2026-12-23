@@ -960,6 +960,38 @@
     "changes": "JPEG copy, size limited to 2000 px on longest edge, orientation normalized"
   },
   {
+    "file": "Nissan-Skyline-R34/mechanical/factory-wheel-brake-56.jpg",
+    "description": "Factory six-spoke alloy, tire sidewall, covered GT-R hub, gold caliper and swept rotor",
+    "author": "Toprank Global (dealer gallery, photographer uncredited)",
+    "license": "Copyrighted reference, reuse rights unverified",
+    "license_url": "",
+    "title": "1999 Nissan Skyline GT-R R34 V-Spec wheel detail",
+    "source": "https://toprankglobal.jp/stockdetail/15313/1999%20Nissan%20SKYLINE%20GT-R",
+    "image_url": "https://toprankglobal.jp/picture/vehicle/15313_56.jpg",
+    "date": "",
+    "dimensions": [
+      1280,
+      853
+    ],
+    "changes": "Original downloaded JPEG"
+  },
+  {
+    "file": "Nissan-Skyline-R34/mechanical/factory-wheel-brake-57.jpg",
+    "description": "Factory six-spoke alloy, tire sidewall, covered GT-R hub, gold caliper and swept rotor",
+    "author": "Toprank Global (dealer gallery, photographer uncredited)",
+    "license": "Copyrighted reference, reuse rights unverified",
+    "license_url": "",
+    "title": "1999 Nissan Skyline GT-R R34 V-Spec wheel detail",
+    "source": "https://toprankglobal.jp/stockdetail/15313/1999%20Nissan%20SKYLINE%20GT-R",
+    "image_url": "https://toprankglobal.jp/picture/vehicle/15313_57.jpg",
+    "date": "",
+    "dimensions": [
+      1280,
+      853
+    ],
+    "changes": "Original downloaded JPEG"
+  },
+  {
     "file": "Nissan-Skyline-R34/mechanical/factory-wheels.jpg",
     "description": "BNR34 wheels",
     "title": "The wheels of GF-BNR34 Skyline GT-R (22091110104).jpg",

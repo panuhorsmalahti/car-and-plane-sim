@@ -5,6 +5,8 @@
 #include "TireScreechSound.h"
 #include "Components/BoxComponent.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/HUD.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -54,6 +56,54 @@ public:
             ++Step;
             return false;
         }
+        // Preserve the usual driving camera, but capture the reference angle
+        // close to the right front wheel and a second tread view before driving.
+        if (Step==0 && FApp::CanEverRender() && WheelPhotoStage<7)
+        {
+            auto PlaceCamera = [&](FVector Position)
+            {
+                Car->Boom->TargetArmLength = 0;
+                Car->Boom->SetRelativeLocation(Position);
+                Car->Boom->SetRelativeRotation((FVector(133.25,74,-22)-Position).Rotation());
+                Car->Camera->SetFieldOfView(52);
+            };
+            switch (WheelPhotoStage++)
+            {
+            case 0:
+                SavedArmLength=Car->Boom->TargetArmLength;
+                SavedArmLocation=Car->Boom->GetRelativeLocation();
+                SavedArmRotation=Car->Boom->GetRelativeRotation();
+                SavedFov=Car->Camera->FieldOfView;
+                if (auto* Hud=PC->GetHUD()) { SavedHud=Hud->bShowHUD; Hud->bShowHUD=false; }
+                PlaceCamera({145,210,4});
+                break;
+            case 1:
+                FScreenshotRequest::RequestScreenshot(TEXT("R34Wheel.png"),false,false);
+                break;
+            case 2:
+                PlaceCamera({223,178,4});
+                break;
+            case 3:
+                FScreenshotRequest::RequestScreenshot(TEXT("R34Tread.png"),false,false);
+                break;
+            case 4:
+                Car->Boom->SetRelativeLocation({-143,-210,4});
+                Car->Boom->SetRelativeRotation((FVector(-133.25,-74,-22)-FVector(-143,-210,4)).Rotation());
+                break;
+            case 5:
+                FScreenshotRequest::RequestScreenshot(TEXT("R34RearWheel.png"),false,false);
+                break;
+            case 6:
+                Car->Boom->TargetArmLength=SavedArmLength;
+                Car->Boom->SetRelativeLocation(SavedArmLocation);
+                Car->Boom->SetRelativeRotation(SavedArmRotation);
+                Car->Camera->SetFieldOfView(SavedFov);
+                if (auto* Hud=PC->GetHUD()) Hud->bShowHUD=SavedHud;
+                break;
+            }
+            NextTime=Now+.8;
+            return false;
+        }
         PeakScreech = FMath::Max(PeakScreech,Car->PeakScreechLevel());
         PeakMarks = FMath::Max(PeakMarks,Car->SkidMarkCount());
         auto* Drive = Car->Drive.Get();
@@ -80,12 +130,21 @@ public:
         {
         case 0:
             Test.TestEqual(TEXT("All wheels supported"),Contact,4);
+            Test.TestEqual(TEXT("Four separate brake uprights"),Car->WheelUprights.Num(),4);
+            Test.TestEqual(TEXT("Four separate spinning hubs"),Car->Wheels.Num(),4);
             Test.TestEqual(TEXT("Starts in first"),Gear,1);
             if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("R34.png"),false,false);
             Key(EKeys::W,true);
             NextTime = Now + 3.2;
             break;
         case 1:
+            for (int32 I=0;I<4;++I)
+            {
+                Test.TestTrue(TEXT("Caliper follows steering without wheel spin"),
+                    FMath::IsNearlyZero(Car->WheelUprights[I]->GetRelativeRotation().Pitch,.1));
+                Test.TestTrue(TEXT("Rotor spins only around the local axle"),
+                    Car->Wheels[I]->GetRelativeRotation().RotateVector(FVector(0,1,0)).Equals(FVector(0,1,0),.01));
+            }
             Test.TestTrue(TEXT("Accelerates in first"), Speed > 22 && Speed < 88);
             Key(EKeys::E,true);
             NextTime = Now + 2.8;
@@ -425,6 +484,11 @@ public:
 private:
     FAutomationTestBase& Test;
     int Step = 0;
+    int WheelPhotoStage = 0;
+    float SavedArmLength=0,SavedFov=0;
+    FVector SavedArmLocation;
+    FRotator SavedArmRotation;
+    bool SavedHud=true;
     double NextTime = 0;
     TWeakObjectPtr<ASkyline> Parked;
     TWeakObjectPtr<AActor> Left, Right;

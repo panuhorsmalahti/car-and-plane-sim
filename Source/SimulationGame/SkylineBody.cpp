@@ -87,14 +87,25 @@ void ASkyline::BuildBody()
                 55,Road+FVector(55.88,Side*94,95),7.4f,3.3f,320,144));
         }
     }
-    for (const FChaosWheelSetup& Hub : Drive->WheelSetups)
+    for (int32 I=0;I<Drive->WheelSetups.Num();++I)
     {
-        auto* Pivot = NewObject<USceneComponent>(this);
-        Pivot->SetupAttachment(Chassis);
-        Pivot->SetRelativeLocation(Hub.AdditionalOffset);
-        Pivot->RegisterComponent();
-        Wheels.Add(Pivot);
-        Art.Mount(TEXT("Wheel"),Pivot,FVector::ZeroVector,FRotator(0,Hub.AdditionalOffset.Y<0 ? 180 : 0,0));
+        const FChaosWheelSetup& Hub = Drive->WheelSetups[I];
+        auto* Upright = NewObject<USceneComponent>(this);
+        Upright->SetupAttachment(Chassis);
+        Upright->SetRelativeLocation(Hub.AdditionalOffset);
+        Upright->RegisterComponent();
+        WheelUprights.Add(Upright);
+        auto* Spin = NewObject<USceneComponent>(this);
+        Spin->SetupAttachment(Upright);
+        Spin->RegisterComponent();
+        Wheels.Add(Spin);
+        const FRotator Mirrored(0,Hub.AdditionalOffset.Y<0 ? 180 : 0,0);
+        Art.Mount(TEXT("Wheel"),Spin,FVector::ZeroVector,Mirrored);
+        Art.Mount(I<2 ? TEXT("FrontRotor") : TEXT("RearRotor"),Spin,FVector::ZeroVector,Mirrored);
+        const FName BrakeLayer(Hub.AdditionalOffset.Y<0
+            ? (I<2 ? TEXT("FrontCaliperLeft") : TEXT("RearCaliperLeft"))
+            : (I<2 ? TEXT("FrontCaliper") : TEXT("RearCaliper")));
+        Art.Mount(BrakeLayer,Upright);
     }
 }
 

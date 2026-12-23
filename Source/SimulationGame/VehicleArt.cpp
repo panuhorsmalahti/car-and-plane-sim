@@ -73,7 +73,9 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
         // tex: printed or emissive decals, trim: grain-shaded polymer/leather.
         const bool bScreen = S.FinishKey.StartsWith(TEXT("scr:"));
         const bool bDecal = S.FinishKey.StartsWith(TEXT("tex:"));
+        const bool bWheelPbr = S.FinishKey.StartsWith(TEXT("pbr:"));
         auto* Base = LoadObject<UMaterialInterface>(nullptr,
+            bWheelPbr ? TEXT("/Game/Vehicles/M_WheelPBR.M_WheelPBR") :
             bScreen ? TEXT("/Game/Vehicles/M_Screen.M_Screen") :
             bDecal ? TEXT("/Game/Vehicles/M_Decal.M_Decal") :
             S.Density>0 ? TEXT("/Game/Vehicles/M_Window.M_Window") :
@@ -81,12 +83,47 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
             TEXT("/Game/Vehicles/M_Coachwork.M_Coachwork"));
         if (!Base) UE_LOG(LogTemp,Error,TEXT("Vehicle material missing for finish %s"),*S.FinishKey);
         static const TArray<FVector2D> NoUVs;
+        // The cylindrical tread and planar sidewall/rotor UV charts have
+        // analytic tangents. Use the exported smooth normals and these
+        // tangents so the PBR normal maps rotate with the wheel.
+        TArray<FProcMeshTangent> Tangents;
+        if (bWheelPbr)
+        {
+            Tangents.Reserve(S.Positions.Num());
+            for (int32 I=0;I<S.Positions.Num();++I)
+            {
+                const FVector P = S.Positions[I], N = S.Normals[I].GetSafeNormal();
+                const bool Tread = S.FinishKey==TEXT("pbr:WHEEL_TREAD");
+                const bool Sidewall = S.FinishKey==TEXT("pbr:WHEEL_SIDE");
+                const FVector U = Tread ? FVector(-P.Z,0,P.X) : FVector(Sidewall && P.Y<0 ? -1 : 1,0,0);
+                const FVector V = Tread ? FVector(0,1,0) : FVector(0,0,-1);
+                const FVector T = (U-N*FVector::DotProduct(N,U)).GetSafeNormal();
+                Tangents.Emplace(T,FVector::DotProduct(FVector::CrossProduct(N,T),V)<0);
+            }
+        }
         Mesh->CreateMeshSection(Section,S.Positions,S.Indices,S.Normals,
-            S.UVs.Num()==S.Positions.Num() ? S.UVs : NoUVs,{},{},false);
+            S.UVs.Num()==S.Positions.Num() ? S.UVs : NoUVs,{},Tangents,false);
         if (auto* Material = Mesh->CreateDynamicMaterialInstance(Section,Base))
         {
             if (OutMaterials) OutMaterials->Emplace(FName(*S.FinishKey),Material);
-            if (bScreen || bDecal)
+            if (bWheelPbr)
+            {
+                const FString TextureName = S.FinishKey.RightChop(4);
+                for (const TPair<FString,FString>& Map : {
+                    TPair<FString,FString>(TEXT("Surface"),TEXT("")),
+                    TPair<FString,FString>(TEXT("NormalMap"),TEXT("_N")),
+                    TPair<FString,FString>(TEXT("RoughMap"),TEXT("_R"))})
+                {
+                    const FString Name = TEXT("T_")+TextureName+Map.Value;
+                    const FString Path = FString::Printf(TEXT("/Game/Vehicles/Textures/%s.%s"),*Name,*Name);
+                    if (auto* Texture = LoadObject<UTexture2D>(nullptr,*Path))
+                        Material->SetTextureParameterValue(FName(*Map.Key),Texture);
+                    else
+                        UE_LOG(LogTemp,Error,TEXT("Wheel texture missing: %s"),*Path);
+                }
+                Material->SetScalarParameterValue(TEXT("Metal"),S.Metal);
+            }
+            else if (bScreen || bDecal)
             {
                 const FString TextureName = S.FinishKey.RightChop(4);
                 const FString TexturePath = FString::Printf(TEXT("/Game/Vehicles/Textures/T_%s.T_%s"),*TextureName,*TextureName);

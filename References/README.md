@@ -16,7 +16,7 @@ The exact [N35204 flight deck photograph dated 28 November 2024](https://www.jet
 | --- | --- |
 | R34 exterior | Front and rear straight-on, quarters, both side profiles, elevated hood and roof, paint, badges, wing and lights |
 | R34 interior | Driver and passenger views, steering, gauges, MFD, center console, seats, door cards and trunk |
-| R34 mechanical | Engine bay and wheels |
+| R34 mechanical | Engine bay, factory wheels, mounted tires and brake calipers |
 | 737 exterior | Exact tail both sides, front, rear, rear quarters, underside, elevated view, takeoff and landing |
 | 737 mechanical | Intake, gear bay, winglet and spoilers |
 | 737 cockpit | Main panel, wide flight deck, overhead, pedestal, navigation display, pressurization and night lighting |
@@ -66,6 +66,8 @@ Open the linked JPEGs directly. The source page provides attribution, context an
 | [interior/trunk.jpg](Nissan-Skyline-R34/interior/trunk.jpg) | Trunk lining and cargo opening | Toprank Global (dealer gallery, photographer uncredited) | Copyrighted reference, reuse rights unverified | [Original page](https://toprankglobal.jp/stockdetail/55185/1999%20Nissan%20SKYLINE%20GT-R) |
 | [mechanical/aftermarket-wheel-arch.jpg](Nissan-Skyline-R34/mechanical/aftermarket-wheel-arch.jpg) | Modified wheel and fender fitment | FotoSleuth | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [Original page](https://commons.wikimedia.org/wiki/File:Nissan_Skyline_GT-R_V-Spec_II_Nismo_(45219826851).jpg) |
 | [mechanical/engine-bay-overhead.jpg](Nissan-Skyline-R34/mechanical/engine-bay-overhead.jpg) | Overhead view of RB26 engine installation | Toprank Global (dealer gallery, photographer uncredited) | Copyrighted reference, reuse rights unverified | [Original page](https://toprankglobal.jp/stockdetail/55185/1999%20Nissan%20SKYLINE%20GT-R) |
+| [mechanical/factory-wheel-brake-56.jpg](Nissan-Skyline-R34/mechanical/factory-wheel-brake-56.jpg) | Close-up of factory six-spoke wheel, gold caliper, rotor and tire markings | Toprank Global | Copyrighted reference, reuse rights unverified | [Original page](https://toprankglobal.jp/stockdetail/15313/1999%20Nissan%20SKYLINE%20GT-R) |
+| [mechanical/factory-wheel-brake-57.jpg](Nissan-Skyline-R34/mechanical/factory-wheel-brake-57.jpg) | Close-up of factory six-spoke wheel, gold caliper, rotor and tire markings | Toprank Global | Copyrighted reference, reuse rights unverified | [Original page](https://toprankglobal.jp/stockdetail/15313/1999%20Nissan%20SKYLINE%20GT-R) |
 | [mechanical/factory-wheels.jpg](Nissan-Skyline-R34/mechanical/factory-wheels.jpg) | BNR34 wheels | 先従隗始 | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [Original page](https://commons.wikimedia.org/wiki/File:The_wheels_of_GF-BNR34_Skyline_GT-R_(22091110104).jpg) |
 | [mechanical/rb26-engine-bay.jpg](Nissan-Skyline-R34/mechanical/rb26-engine-bay.jpg) | RB26 engine bay | X-Ray91270 | Public domain | [Original page](https://commons.wikimedia.org/wiki/File:RB26DETT_R34.jpg) |
 

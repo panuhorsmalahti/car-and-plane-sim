@@ -122,28 +122,6 @@ box('r34plastic',(36,0,119),(4,21,6),1.6)
 box('black',(33.9,0,119),(.25,19.7,5.3))
 line('black',[(36,0,119),(38,0,130)],.8)
 build_steering()
-part('Wheel')
-# Axial section with rounded shoulders, tread grooves and alloy lip.
-profile=[(-12,22),(-12.4,27),(-12.2,30),(-11.5,31.8),(-10,32.6)]
-for y in (-7,-2.5,2.5,7):
-    profile.extend([(y-.64,32.66),(y-.5,31.9),(y+.5,31.9),(y+.64,32.66)])
-lathe('rubber',(0,0,0),Y,profile+[(10,32.6),(11.5,31.8),(12.2,30),(12.4,27),(12,22)],88)
-lathe('rim',(0,0,0),Y,[(-11,21),(-11,23),(12,23),(12.65,22.2),(12,20.8),(-11,21)],72)
-ring('silver',(0,12.5,0),Y,22.45,.38)
-disc('alloy',(0,7,0),Y,17.4,1.4)
-disc('black',(0,8,0),Y,8,.5)
-for i in range(60):
-    a=tau*i/60
-    for r in (13,15.3):
-        disc('black',(r*cos(a),7.8,r*sin(a)),Y,.38,.16,7)
-    for s in (-1,1):
-        p=V((32.6*cos(a),s*9,32.6*sin(a)))
-        box('black',p,(.18,5.6,.37),0,(.39*s,-a,0))
-for i in range(6):
-    a=tau*i/6
-    box('rim',(13*cos(a),12,13*sin(a)),(18,3.8,4.5),1.45,(0,-a,0))
-disc('rim',(0,12.5,0),Y,6.5,3.6)
-disc('chrome',(0,14.4,0),Y,3,.6)
-for i in range(5):
-    disc('black',(4.7*cos(tau*i/5),14.6,4.7*sin(tau*i/5)),Y,.96,1.1,10)
+from skyline_wheels import build_wheels
+build_wheels()
 export('Skyline')

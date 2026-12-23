@@ -104,6 +104,8 @@ private:
     TObjectPtr<UCameraComponent> Camera;
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> Wheels;
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> WheelUprights;
     void BuildBody();
     void Shift(int Direction);
     void Up() { Shift(1); }
