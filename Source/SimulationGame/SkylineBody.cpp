@@ -50,28 +50,42 @@ void ASkyline::BuildBody()
             MfdMaterial->SetTextureParameterValue(TEXT("Surface"),MfdImage);
             MfdImage->UpdateResource();
         }
-        auto* Image = NewObject<UTextureRenderTarget2D>(this);
-        Image->InitCustomFormat(512,128,PF_B8G8R8A8,false);
-        RearView = NewObject<USceneCaptureComponent2D>(this);
-        RearView->SetupAttachment(Chassis);
-        RearView->SetRelativeLocationAndRotation({-234,0,57},FRotator(-5,180,0));
-        RearView->FOVAngle = 78;
-        RearView->CaptureSource = SCS_FinalColorLDR;
-        RearView->PostProcessSettings = Camera->PostProcessSettings;
-        RearView->TextureTarget = Image;
-        RearView->bCaptureEveryFrame = false;
-        RearView->bCaptureOnMovement = false;
-        RearView->RegisterComponent();
-        auto* Mirror = NewObject<UProceduralMeshComponent>(this);
-        Mirror->SetupAttachment(Chassis);
-        Mirror->SetRelativeLocation(Road+FVector(33.58,0,119));
-        Mirror->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Mirror->RegisterComponent();
-        Mirror->CreateMeshSection(0,{{0,-9.6,2.4},{0,9.6,2.4},{0,9.6,-2.4},{0,-9.6,-2.4}},
-            {0,2,1,0,3,2},{},{{1,0},{0,0},{0,1},{1,1}},{},{},false);
-        auto* Base = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Vehicles/M_RearView.M_RearView"));
-        if (auto* Material = Mirror->CreateDynamicMaterialInstance(0,Base))
-            Material->SetTextureParameterValue(TEXT("Road"),Image);
+        auto MakeMirror = [&](FVector CapturePosition,FRotator Direction,float Fov,FVector Surface,
+                              float HalfWidth,float HalfHeight,int32 Width,int32 Height)
+        {
+            auto* Image = NewObject<UTextureRenderTarget2D>(this);
+            Image->InitCustomFormat(Width,Height,PF_B8G8R8A8,false);
+            auto* Capture = NewObject<USceneCaptureComponent2D>(this);
+            Capture->SetupAttachment(Chassis);
+            Capture->SetRelativeLocationAndRotation(CapturePosition,Direction);
+            Capture->FOVAngle = Fov;
+            Capture->CaptureSource = SCS_FinalColorLDR;
+            Capture->PostProcessSettings = Camera->PostProcessSettings;
+            Capture->TextureTarget = Image;
+            Capture->bCaptureEveryFrame = false;
+            Capture->bCaptureOnMovement = false;
+            Capture->RegisterComponent();
+            auto* Mirror = NewObject<UProceduralMeshComponent>(this);
+            Mirror->SetupAttachment(Chassis);
+            Mirror->SetRelativeLocation(Surface);
+            Mirror->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Mirror->RegisterComponent();
+            Mirror->CreateMeshSection(0,{{0,-HalfWidth,HalfHeight},{0,HalfWidth,HalfHeight},
+                {0,HalfWidth,-HalfHeight},{0,-HalfWidth,-HalfHeight}},
+                {0,2,1,0,3,2},{},{{1,0},{0,0},{0,1},{1,1}},{},{},false);
+            auto* Base = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Vehicles/M_RearView.M_RearView"));
+            if (auto* Material = Mirror->CreateDynamicMaterialInstance(0,Base))
+                Material->SetTextureParameterValue(TEXT("Road"),Image);
+            // Exclude the display itself to prevent recursive capture.
+            Capture->HideComponent(Mirror);
+            return Capture;
+        };
+        RearView = MakeMirror({-234,0,57},FRotator(-5,180,0),78,Road+FVector(33.58,0,119),9.6f,2.4f,512,128);
+        for (double Side : {-1.,1.})
+        {
+            SideMirrors.Add(MakeMirror(Road+FVector(55.8,Side*94,95),FRotator(-4,180-Side*9,0),
+                55,Road+FVector(55.88,Side*94,95),7.4f,3.3f,320,144));
+        }
     }
     for (const FChaosWheelSetup& Hub : Drive->WheelSetups)
     {
@@ -91,6 +105,12 @@ void ASkyline::UpdateInstruments()
     {
         RearView->CaptureScene();
         NextMirror = GetWorld()->GetTimeSeconds()+1./25.;
+    }
+    if (SideMirrors.Num()==2 && GetController() && Inside() && GetWorld()->GetTimeSeconds()>=NextSideMirror)
+    {
+        SideMirrors[NextSide]->CaptureScene();
+        NextSide = 1-NextSide;
+        NextSideMirror = GetWorld()->GetTimeSeconds()+1./18.;
     }
     Steering->SetRelativeRotation(FRotator(0,0,Drive->GetSteeringInput()*350));
     const float Rpm = Systems.Running ? Drive->GetEngineRotationSpeed() : 0.f;

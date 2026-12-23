@@ -82,7 +82,7 @@ private:
     int32 ClutchGear = 0;
     float LookYaw = 0.f, LookPitch = 0.f;
     static constexpr float LookSensitivity = 0.25f;
-    static constexpr float DriverBasePitch = -12.f;
+    static constexpr float DriverBasePitch = -16.f;
     void PressClutch();
     void ReleaseClutch();
     void UpdateScreech(float DeltaSeconds);
@@ -141,6 +141,10 @@ private:
     friend class FDriveSequence;
     UPROPERTY()
     TObjectPtr<class USceneCaptureComponent2D> RearView;
+    UPROPERTY()
+    TArray<TObjectPtr<class USceneCaptureComponent2D>> SideMirrors;
+    int32 NextSide = 0;
+    double NextSideMirror = 0;
     double NextMirror = 0;
     int32 ViewIndex = 0;
 };

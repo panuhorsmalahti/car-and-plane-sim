@@ -189,7 +189,7 @@ Press **C** twice from the Skyline chase camera to sit on the right. Use **J** t
 
 - The brushed instrument cluster has a 180 km/h speedometer, 10,000 RPM tachometer, fuel and coolant gauges, simulated oil-pressure inset and a session odometer. Speed and RPM follow Chaos Vehicles, fuel and coolant follow RoadSystems, and oil pressure is estimated from RPM and coolant temperature. The speedometer saturates at the top of its factory scale.
 - The multifunction display updates throttle, oil pressure, coolant temperature, fuel, brake temperature, tire pressure and speed. These are live simulator values. The radio, climate panel and MFD buttons are decorative.
-- The wheel, gear selector and parking brake animate with vehicle inputs and selected gear. The cabin includes patterned cloth seat surfaces, bolsters, molded door cards, switches, speaker grilles, carpet, pedals and headliner. The central rear-view mirror updates while driving in the cabin.
+- The wheel, gear selector and parking brake animate with vehicle inputs and selected gear. The cabin includes patterned cloth seat surfaces, bolsters, molded door cards, switches, speaker grilles, carpet, pedals and headliner. The center rear-view mirror and both door mirrors update during the cabin view.
 
 Run `SimulationGame.exe --test-drive` for the rendered driving and cabin checks, including fuel and coolant gauge tracking and odometer distance. The test saves R34Cabin.png and R34CabinConsole.png in `Saved/Screenshots/WindowsEditor`.
 
@@ -201,7 +201,7 @@ Press **C** once from the 737 chase camera for the left seat. The flight deck wa
 - The paired thrust levers follow throttle demand. The gear handle follows the gear command, and the three green lamps follow the shared gear extension state and bus power. Warm panel lighting follows bus power in the captain view.
 - The exterior now carries `N35204`; window and cockpit materials use PBR trim, printed decals, emissive screen textures and glass.
 
-The flight deck is still an approximation rather than a photorealistic, certification-accurate replica. PFD roll/pitch and live numbers work, while the ND map and EICAS lower pages use fixed artwork, the speed brake and flap handles are fixed, unmarked switches remain decorative and exterior livery/shape detail, reflections and lighting still need further passes. The car's door mirror surfaces remain decorative. Cabin geometry, lighting, texture depth and trim still need further refinement for photorealism.
+The flight deck is still an approximation rather than a photorealistic, certification-accurate replica. PFD roll/pitch and live numbers work, while the ND map and EICAS lower pages use fixed artwork, the speed brake and flap handles are fixed, unmarked switches remain decorative and exterior livery/shape detail, reflections and lighting still need further passes. Cabin geometry, lighting, texture depth and trim still need further refinement for photorealism.
 
 The game loads the committed meshes, textures and Unreal materials from `Content/Vehicles`. The Blender scripts generate geometry in centimetres, with independent layers for moving parts. Generated source textures live in `Tools/Art/Textures`. To regenerate from PowerShell with Blender 5.2, NumPy and Pillow installed:
 

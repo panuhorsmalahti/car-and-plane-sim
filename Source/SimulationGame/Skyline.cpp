@@ -311,8 +311,8 @@ void ASkyline::View()
 {
     ViewIndex = (ViewIndex+1)%4;
     LookYaw = LookPitch = 0.f;
-    const FVector Position[] = {{0,0,85},{85,30,72},{-32,34,63},{0,0,42}};
-    const FRotator Rotation[] = {{-13,0,0},{-5,0,0},{-12,0,0},{-10,149,0}};
+    const FVector Position[] = {{0,0,85},{85,30,72},{-35,34,63},{0,0,42}};
+    const FRotator Rotation[] = {{-13,0,0},{-5,0,0},{DriverBasePitch,0,0},{-10,149,0}};
     Boom->TargetArmLength = ViewIndex==0 ? 690 : ViewIndex==3 ? 610 : 0;
     Boom->SetRelativeLocation(Position[ViewIndex]);
     Boom->SetRelativeRotation(Rotation[ViewIndex]);

@@ -375,6 +375,11 @@ public:
             Test.TestTrue(TEXT("Coolant gauge follows engine temperature"), FMath::IsNearlyEqual(
                 Car->CoolantNeedle->GetRelativeRotation().Roll, 145-110*FMath::Clamp((Car->Systems.Coolant-40)/90.f,0.f,1.f),.1));
             Test.TestTrue(TEXT("Odometer accumulated distance"),Car->DistanceKm>0);
+            Test.TestTrue(TEXT("Oil pressure follows engine state"),FMath::IsNearlyEqual(
+                Car->OilNeedle->GetRelativeRotation().Roll, FRotator::NormalizeAxis(-128-104*FMath::Clamp(
+                    Car->Systems.OilPressure(Car->Drive->GetEngineRotationSpeed())/8.f,0.f,1.f)),.1));
+            if (FApp::CanEverRender()) Test.TestEqual(TEXT("Two side mirror captures"),Car->SideMirrors.Num(),2);
+
 
             Mouse(EKeys::MouseX,120.f);
             Mouse(EKeys::MouseY,60.f);

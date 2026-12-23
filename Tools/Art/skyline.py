@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))
 from model import *
+paint['r34mirrorbase']=(.013,.014,.017,0,.46)
 
 def profile(x,s):
     d=abs(abs(x)-133.25)
@@ -38,9 +39,10 @@ for s in (-1,1):
     line('black',[a,b,c,d,a],1.85)
     line('blue',[b,c,d,a],2.65)
     line('leather',[b-s*Y*2,c-s*Y*2,d-s*Y*2],2.15)
-    line('black',[(61,s*77,86),(63,s*90,94)],2.3)
-    box('blue',(63,s*94,95),(12,20,10),4.8)
-    box('silver',(56.9,s*94,95),(1,16,7.5),.44)
+    line('r34mirrorbase',[(61,s*77,86),(63,s*89,92)],1.9,12)
+    box('blue',(63,s*94,95),(13,20,11),4.8)
+    box('r34mirrorbase',(56.8,s*94,95),(1.2,17.1,8.8),.54)
+    box('silver',(56.08,s*94,95),(.2,15.2,7.0),.09)
     box('amber',(88,s*88.9,61),(7,1.7,3),.8)
     # Twin tail lamps with concentric reflectors.
     for y,r in [(s*39,8.5),(s*64,10.6)]:

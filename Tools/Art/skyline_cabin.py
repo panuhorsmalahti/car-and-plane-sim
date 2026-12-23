@@ -69,11 +69,14 @@ def build_side(s):
     box('r34plastic',(-20,cy,34),(59,48,8),3)
     for y in (cy-18,cy+18):
         box('r34alloy',(-20,y,29),(61,3,2),.4)
+    box('trim:r34vinyl',(-19,cy,34.8),(59,45,6.8),3)
     rows=[]
     for j in range(23):
         x=-47+59*j/22
-        rows.append([(x,cy+22*i/12,39+4*sin(pi*j/22)+5*(abs(i/12)**4)) for i in range(-12,13)])
+        rows.append([(x,cy+22*i/12,38.2+5.0*sin(pi*j/22)+5*(abs(i/12)**4)) for i in range(-12,13)])
     cloth_grid(rows,(2,2),Z)
+    for edge in (rows[0],rows[-1]):
+        grid('trim:r34vinyl',[[V(p),V((p[0],p[1],36.8))] for p in edge],out=X if edge is rows[-1] else -X)
     for side in (-1,1):
         line('trim:r34vinyl',[(-44,cy+side*22,40),(-29,cy+side*23,44),(-2,cy+side*22,43),(9,cy+side*19,40)],4,14)
         line('red',[(-43,cy+side*20,42),(-21,cy+side*19,44),(8,cy+side*17,41)],.105,5)
@@ -117,6 +120,8 @@ def build_dashboard():
         grid('trim:r34dash',rows,out=Z)
     for y in (-46,46):
         box('trim:r34vinyl',(57,y,61),(24,57,20),4)
+    # Continuous top of the dash behind the MFD, visible through the windshield.
+    grid('trim:r34dash',[[(50,y,88),(61,y,91),(76,y,91),(89,y,88)] for y in range(-19,20,2)],out=Z)
     for y in (-17.0,17.0):
         line('trim:r34dash',[(49,y,48),(43,y,66),(43,y,80),(44,y,91)],2.5,12)
     box('trim:r34dash',(48,-40,72),(8,60,20),3.7)
@@ -124,13 +129,19 @@ def build_dashboard():
     box('r34plastic',(42.6,-40,68),(1,10,2.5),.6)
     label('r34button',(46,-40,84),'SRS AIRBAG',1.25)
     # Brushed instrument face and binnacle hood. The silver plate sits behind red needles.
-    box('r34plastic',(49,34,87),(20,51,23),6)
-    # Hood arches over the two primary dials with a deep, matte inner lip.
-    hood=[(37.1,34+25*cos(i*pi/40),82+16*sin(i*pi/40)) for i in range(41)]
-    line('trim:r34vinyl',hood,2.4,16)
-    grid('trim:r34dash',[[V(p),V((52,p[1],p[2]+1.8))] for p in hood],out=Z)
-    box('r34plastic',(40.8,34,87),(4,49,21),2.5)
-    texplane('tex:R34_CLUSTER',(37.65,34,87),Y,Z,48,20,out=-X)
+    box('r34plastic',(49,34,86),(20,47,19),6)
+    # A shaped face and a shallow hood with a thin edge blend into the dash pad.
+    contour=[(10,80),(10,87),(15,91),(22,96),(46,96),(53,91),(58,87),(58,80)]
+    points=[(37.65,y,z) for y,z in contour]
+    add('tex:R34_CLUSTER',points,[tuple(range(len(points)))],out=-X,
+        uvs=[((y-10)/48,(97-z)/20) for y,z in contour])
+    hood=[(37.8,34+25*cos(i*pi/40),82+16*sin(i*pi/40)) for i in range(41)]
+    line('r34plastic',hood,.72,12)
+    rows=[]
+    for p in hood:
+        rows.append([V(p),V((40.5,p[1],p[2]+.65)),V((47,p[1],p[2]+1.1)),
+                     V((55,p[1],p[2]-max(0,p[2]-91)*.75))])
+    grid('trim:r34dash',rows,out=Z)
     for y,z,r in [(15,85,4.25),(27,88.3,7.15),(42,88.3,7.15),(53.5,85,4.25)]:
         ring('r34plastic',(37.4,y,z),X,r,.42,64)
         disc('r34plastic',(36.95,y,z),X,.7,.65,24)
@@ -144,7 +155,8 @@ def build_dashboard():
         disc('r34plastic',(0,0,0),X,.64,.65,24)
         part('Body')
     # MFD sits in a hood above air outlets, with factory-style screen surround.
-    box('trim:r34dash',(50,-2,91),(19,29,17),4)
+    box('trim:r34dash',(50,-2,90),(19,29,15),5.4)
+    line('trim:r34vinyl',[(37.1,-15,85),(37.1,-15,95),(37.1,-12,98),(37.1,10,98),(37.1,13,95),(37.1,13,85)],.85,12)
     box('r34plastic',(39,-2,91),(4,26,14),1.7)
     texplane('scr:R34_MFD',(36.85,-3.3,91),Y,Z,19.5,10.8,out=-X)
     ring('r34alloy',(36.7,9,91),X,1.67,.37,32)
@@ -217,11 +229,20 @@ def build_steering():
     for a in (0,pi,-pi/2):
         direction=Y*cos(a)+Z*sin(a)
         box('trim:r34vinyl',direction*10,(4.5,13,6),2.2,(a,0,0))
-    box('trim:r34vinyl',(-1,0,0),(6,17,14),4)
-    disc('r34alloy',(-4.3,0,1.3),X,3.2,.6,48)
-    disc('r34plastic',(-4.7,0,1.3),X,2.7,.45,40)
-    label('white',(-4.95,0,2.0),'GT',1.7)
-    label('r34needle',(-4.96,0,.15),'R',2.45)
+    rings=[]
+    for x,scale in ((-.4,1.0),(-2.2,.96),(-4.1,.81),(-4.55,.65),(-4.65,.18)):
+        row=[]
+        for i in range(49):
+            a=tau*i/48
+            radius=1-.17*max(0,-sin(a))
+            row.append((x,8.7*scale*radius*cos(a),7.3*scale*sin(a)))
+        rings.append(row)
+    grid('trim:r34vinyl',rings,out=-X)
+    disc('trim:r34vinyl',(-4.66,0,0),X,1.6,.15,24)
+    disc('r34alloy',(-4.7,0,1.3),X,3.2,.6,48)
+    disc('r34plastic',(-5.1,0,1.3),X,2.7,.45,40)
+    label('white',(-5.35,0,2.0),'GT',1.7)
+    label('r34needle',(-5.36,0,.15),'R',2.45)
     label('r34button',(-4.3,0,-4.25),'SRS',1.2)
     for i in range(128):
         a=i*tau/128
