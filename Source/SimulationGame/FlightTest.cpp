@@ -59,6 +59,42 @@ public:
             else FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckPedestal.png"),false,false);
             return false;
         }
+        if (Stage==4 && FApp::CanEverRender() && CursorStage<5)
+        {
+            switch (CursorStage++)
+            {
+            case 0:
+                Key(EKeys::RightMouseButton,true);
+                break;
+            case 1:
+                Key(EKeys::RightMouseButton,false);
+                Test.TestTrue(TEXT("Cockpit cursor active"),Jet->UsingCursor());
+                InitialCursor = Jet->Cursor;
+                Mouse(EKeys::MouseX,30.f);
+                Mouse(EKeys::MouseY,20.f);
+                break;
+            case 2:
+                Test.TestTrue(TEXT("Mouse up moves cursor up"),Jet->Cursor.X>InitialCursor.X && Jet->Cursor.Y<InitialCursor.Y);
+                Test.TestTrue(TEXT("Cursor freezes head"),FMath::IsNearlyEqual(Jet->GetLookYaw(),36.25f) &&
+                    FMath::IsNearlyEqual(Jet->GetLookPitch(),-33.75f));
+                Test.TestTrue(TEXT("Project speed brake"),PC->ProjectWorldLocationToScreen(
+                    Jet->GetActorTransform().TransformPosition({1436,-16.85,77}),Jet->Cursor,true));
+                Key(EKeys::LeftMouseButton,true);
+                break;
+            case 3:
+                Test.TestTrue(TEXT("Click extends speed brake"),Jet->SpoilerLatched && Jet->Controls.spoilers>0);
+                Key(EKeys::LeftMouseButton,false);
+                FScreenshotRequest::RequestScreenshot(TEXT("DeckCursor.png"),false,false);
+                break;
+            case 4:
+                Key(EKeys::LeftMouseButton,true);
+                Key(EKeys::LeftMouseButton,false);
+                Key(EKeys::RightMouseButton,true);
+                Key(EKeys::RightMouseButton,false);
+                break;
+            }
+            return false;
+        }
         switch (Stage++)
         {
         case 0:
@@ -71,6 +107,7 @@ public:
             Key(EKeys::Tab,true);
             break;
         case 4:
+            Test.TestTrue(TEXT("Cursor and speed brake released"),!Jet->UsingCursor() && !Jet->SpoilerLatched);
             Test.TestTrue(TEXT("Aircraft persisted"),Jet==Original.Get());
             Key(EKeys::Tab,false);
             Key(EKeys::C,true);
@@ -166,6 +203,8 @@ public:
 private:
     FAutomationTestBase& Test;
     TWeakObjectPtr<AAirliner> Original;
+    FVector2D InitialCursor = FVector2D::ZeroVector;
+    int CursorStage = 0;
     int PedestalStage = 0;
     bool CapturedDeck = false;
     int Stage = 0;

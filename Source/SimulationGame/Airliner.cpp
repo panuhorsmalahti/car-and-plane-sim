@@ -11,6 +11,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 
 const FVector AAirliner::Start(0,Helsinki::Runway,330);
 
@@ -66,6 +67,8 @@ void AAirliner::RestartJet()
     const bool Cold = GetWorld()->GetAuthGameMode<ASimGameMode>()->ColdStart;
     Model = FlightStart(TCHAR_TO_UTF8(*Root),Cold);
     PanelOpen = Cold;
+    PanelLights = true;
+    SpoilerLatched = false;
     Battery = Requested[0] = Requested[1] = !Cold;
     Fault[0] = Fault[1] = false;
     Charge = 100;
@@ -88,6 +91,7 @@ void AAirliner::RestartJet()
 
 void AAirliner::ChangeView()
 {
+    CursorMode = false;
     View = (View+1)%3;
     if (Windshield) Windshield->SetVisibility(!Inside());
     LookYaw = LookPitch = 0;
@@ -112,6 +116,10 @@ void AAirliner::RecenterLook()
 void AAirliner::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
+    Input->BindKey(EKeys::RightMouseButton,IE_Pressed,this,&AAirliner::ToggleCursor);
+    Input->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&AAirliner::ClickControl);
+    Input->BindKey(EKeys::MouseScrollUp,IE_Pressed,this,&AAirliner::WheelUp);
+    Input->BindKey(EKeys::MouseScrollDown,IE_Pressed,this,&AAirliner::WheelDown);
     Input->BindKey(EKeys::J,IE_Pressed,this,&AAirliner::ToggleCockpitHud);
     Input->BindKey(EKeys::M,IE_Pressed,this,&AAirliner::TogglePanel);
     Input->BindKey(EKeys::I,IE_Pressed,this,&AAirliner::ToggleBattery);
@@ -140,6 +148,7 @@ void AAirliner::ToggleCircuit()
     }
     if (!Ready() || !Parked || Failed || FMath::Abs(State.north)>6 || FMath::Abs(FRotator::NormalizeAxis(State.heading))>2 ||
         FMath::Abs(State.east-EastOffset)>3) return;
+    SpoilerLatched = false;
     Guide.Begin(EastOffset!=0);
     Guided = true;
     Parked = false;
@@ -189,6 +198,7 @@ void AAirliner::Walk()
     Pilot->SetActorHiddenInGame(false);
     Pilot->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     if (Windshield) Windshield->SetVisibility(true);
+    CursorMode = false;
     PC->Possess(Pilot);
     PC->SetControlRotation(Facing);
 }
@@ -209,7 +219,20 @@ void AAirliner::Tick(float Seconds)
         // Captain-view free look: mouse turns the head inside the flight deck.
         float DeltaX = 0.f, DeltaY = 0.f;
         PC->GetInputMouseDelta(DeltaX,DeltaY);
-        ApplyLookInput(DeltaX,DeltaY);
+        if (CursorMode)
+        {
+            int32 W,H;
+            PC->GetViewportSize(W,H);
+            // Raw mouse counts keep cursor speed independent of look sensitivity.
+            if (PC->PlayerInput)
+            {
+                DeltaX = PC->PlayerInput->GetRawKeyValue(EKeys::MouseX);
+                DeltaY = PC->PlayerInput->GetRawKeyValue(EKeys::MouseY);
+            }
+            Cursor.X = FMath::Clamp(Cursor.X+DeltaX,0.,double(FMath::Max(0,W-1)));
+            Cursor.Y = FMath::Clamp(Cursor.Y-DeltaY,0.,double(FMath::Max(0,H-1)));
+        }
+        else ApplyLookInput(DeltaX,DeltaY);
         Camera->SetRelativeRotation(FRotator((float)(CockpitBasePitch+LookPitch),(float)LookYaw,0));
     }
     auto Down = [PC](FKey Key) { return PC->IsInputKeyDown(Key); };
@@ -237,7 +260,7 @@ void AAirliner::Tick(float Seconds)
             if (Controls.reverse) Controls.throttle = 0;
             Parked = State.onGround && State.groundKnots<0.5 && Controls.throttle==0;
             Controls.brake = Parked || Down(EKeys::SpaceBar);
-            Controls.spoilers = Down(EKeys::B);
+            Controls.spoilers = SpoilerLatched || Down(EKeys::B);
             Controls.yaw = Down(EKeys::E)-Down(EKeys::Q);
             // Keyboard attitude demand, with JSBSim still integrating all forces and moments.
             PitchTarget = FMath::Clamp(PitchTarget+(Down(EKeys::Down)-Down(EKeys::Up))*FlightDelta*6,-15.,20.);
@@ -288,7 +311,7 @@ void AAirliner::Instruments(AHUD& Hud,float ScreenHeight) const
         FLinearColor::White,32,20);
     Hud.DrawText(TEXT("Space  Brakes    V  Reverse    B  Speed brake    F  Flaps    G  Gear    Tab  Exit at idle"),
         FLinearColor::White,32,38);
-    Hud.DrawText(TEXT("Mouse Look    H Center    J Cockpit HUD    R Reset    M Systems"),
+    Hud.DrawText(TEXT("RMB Cursor    H Center    J HUD    R Reset    M Systems"),
         FLinearColor::White,32,56);
     FString Tip = Failed ? TEXT("Flight stopped   /   R to restart") :
         Parked ? TEXT("EFHK    /    Hold W for full power. At 140 kt hold Down until pitch target reaches +12.") :

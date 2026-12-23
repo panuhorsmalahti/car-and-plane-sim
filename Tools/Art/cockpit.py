@@ -292,6 +292,18 @@ def build_overhead():
             toggle('Body', P + RGT * .35, RGT, U, on=(idx % 3 != 0), scale=1.0, lit=False)
         else:
             knob('Body', P + RGT * .35, RGT, U, radius=1.35, depth=1.55, angle=(idx * 37) % 300 - 150)
+    # Simulator controls on the captain side of the overhead.
+    c = V((1428,-60.5,185))
+    obox('trim:cockpit', c-N, Y, U, (21,16,2), .58)
+    for y, title in ((-56,'BAT'),(-65,'PANEL LT')):
+        p = V((1428,y,185))
+        disc('ck_metal',p,N,1.22,.7,12)
+        label('white',p+U*5+N*.1,title,1.52,Y,U)
+        label('white',p-U*4+N*.1,'ON',1.22,Y,U)
+    part('DeckSwitch')
+    line('ck_steel', [(0,0,0),(0,0,-2.8)], .32)
+    disc('ivory', (0,0,-2.85), Z, .66, 1.53, 14)
+    part('Body')
     # Forward retaining rail that trims the overhead panel to the windshield header.
     front = overhead_point(.5, 1.0, .2)
     line('ck_darkmetal', [front - RGT * (L.OVERHEAD_WIDTH * .5), front + RGT * (L.OVERHEAD_WIDTH * .5)], 1.2, 8)

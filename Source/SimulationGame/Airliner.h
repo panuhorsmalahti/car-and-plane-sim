@@ -15,6 +15,8 @@ public:
     static const FVector Start;
     bool Inside() const { return View==1; }
     bool CleanCockpit() const { return Inside() && !CockpitHud && !PanelOpen; }
+    bool UsingCursor() const { return Inside() && CursorMode; }
+    void DrawCursor(class AHUD& Hud, float Width, float Height) const;
     // Mouse delta in PlayerInput units; also used by automated camera checks.
     void ApplyLookInput(float DeltaX, float DeltaY);
     void RecenterLook();
@@ -59,6 +61,23 @@ private:
     double Charge = 100;
     bool BusPowered() const;
     bool Ready() const;
+    friend class FB738Sequence;
+    enum class EDeckControl { None, Battery, Lights, LeftEngine, RightEngine, Gear, Flaps,
+                              Spoiler, Thrust, Circuit, Level };
+    bool CursorMode = false, PanelLights = true, SpoilerLatched = false;
+    FVector2D Cursor = FVector2D::ZeroVector;
+    FString ClickFeedback;
+    double FeedbackUntil = 0;
+    void ToggleCursor();
+    void ClickControl() { OperateControl(0); }
+    void WheelUp() { OperateControl(1); }
+    void WheelDown() { OperateControl(-1); }
+    void OperateControl(int Direction);
+    EDeckControl PickControl(class AHUD* Hud, FString& Hint) const;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> BatterySwitch;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> LightSwitch;
     bool CockpitHud = false;
     void ToggleCockpitHud() { CockpitHud = !CockpitHud; }
     void TogglePanel() { PanelOpen = !PanelOpen; }

@@ -53,7 +53,7 @@ Press **M** to expand the systems panel. **7** and **8** inject failures only wh
 
 **737.** In the cold start, switch on the battery with **I**. Leave throttle at idle and press **1** and **2** once each. Watch N2 rise and wait for both engines to show RUN before using **T** for the guided circuit. Each starter spools its own JSBSim engine before fuel is admitted. Either running engine powers the bus. Switching off the battery with both engines off blanks the electronic readouts and prevents starting. An engine cut or failure returns guidance to manual control at normal speed. A normal cut allows a restart at idle with power available. A failure stays latched until service. Aircraft service keeps the current fuel load. **R** resets the aircraft on the runway.
 
-These are simplified simulator controls with accelerated wear and thermal behavior. The single electrical bus, automatic starter sequence and failure modes are gameplay approximations. The parked aircraft simulation pauses when unoccupied. The cockpit switches remain decorative.
+These are simplified simulator controls with accelerated wear and thermal behavior. The single electrical bus, automatic starter sequence and failure modes are gameplay approximations. The parked aircraft simulation pauses when unoccupied. The marked cockpit switches use these same simulator systems.
 
 Run `./Build.ps1 -TestDrive` for cooling, brake fade, tire pressure, fuel exhaustion, service, restored torque, the optional clutch, tire-squeal synthesis, skid marks and cabin mouse look. `./Build.ps1 -TestFlight` checks native engine starts, thrust loss, restart, an airborne failure and cockpit mouse look in Unreal. `./Build.ps1 -TestCold` checks the cold aircraft startup and service controls.
 
@@ -160,6 +160,9 @@ For a first flight in this game, hold **W** for full power. At 140 kt hold **Dow
 | Tab | Exit when stopped at idle, or board on foot |
 | T / X | Start guided circuit or take over / toggle 8× while guided |
 | Mouse / H | Look around the cockpit / recenter the view |
+| Right mouse | Freeze the view and show the cockpit cursor, or resume looking around |
+| Left mouse | Operate the highlighted control |
+| Mouse wheel over thrust levers | Increase or decrease thrust by 5 percentage points |
 | J | Toggle the cockpit HUD |
 | R | Reset the aircraft on the runway |
 
@@ -167,11 +170,18 @@ For a return in the prototype, line up with the long white markings, extend the 
 
 ### Flight model and checks
 
+In the 737 captain view, look toward a panel before right-clicking. Move the crosshair over a cyan square for the control name and status. Right-click again to look elsewhere. Moving the mouse up looks up in both vehicle interiors.
+
+- Look up for the battery and panel lighting switches beside the overhead. The main panel lighting knobs also toggle the panel lights.
+- On the glare shield, CMD starts or stops the guided circuit and CWS commands level flight. These are simulator shortcuts. Gear selection retains the ground lock.
+- Look down and right for engine start/cutoff switches, flaps, speed brake and thrust. Clicking the thrust levers selects idle. Clicking the speed brake latches it until the next click. The B key still extends it while held.
+- The cursor temporarily hides the HUD. Changing views, resetting or leaving the plane returns to mouse look.
+
 JSBSim runs at 120 Hz and handles propulsion, aerodynamics, fuel and wheel contact. Unreal displays the local north/east motion over a flat test field. Synthesized turbofan and wind audio follow the simulated fan speeds and airspeed. The 3.4 km runway, circuit headings and guidance are local to the game world. The aircraft has simplified collision for boarding. Terrain following, obstacle impacts, programmable FMC/navigation logic, physically simulated cockpit switches and a geographically accurate airport remain open.
 
 The local build adapts the [generic JSBSim 737](https://github.com/JSBSim-Team/jsbsim/blob/v1.3.3/aircraft/737/737.xml) by Dave Culp and Aeromatic. The exterior uses [Boeing's 737-800 dimensions](https://www.boeing.com/Commercial/737ng). Mass, inertia, gear and engine tuning are estimates. Aerodynamic tables remain generic. This is an entertainment prototype, unsuitable for flight training. The upstream beta XML carries a GPL notice and a separate note against sale. Keep the generated data local and resolve permissions or replace it before distribution.
 
-Run `./Build.ps1 -TestFlight` for the native takeoff, touchdown, braking and full circuit checks followed by the Unreal headless flight test. Run `.\SimulationGame.exe --test-flight` for the rendered Unreal test. Check `Saved/Logs/FlightTest.log` or `Saved/Logs/LauncherTest.log` for the result. The rendered run saves FlightDeck.png, FlightDeckPedestal.png, FlightDeckClimb.png, United.png and Flight.png under `Saved/Screenshots/WindowsEditor/`.
+Run `./Build.ps1 -TestFlight` for the native takeoff, touchdown, braking and full circuit checks followed by the Unreal headless flight test. Run `.\SimulationGame.exe --test-flight` for the rendered Unreal test. Check `Saved/Logs/FlightTest.log` or `Saved/Logs/LauncherTest.log` for the result. The rendered run saves FlightDeck.png, FlightDeckPedestal.png, DeckCursor.png, FlightDeckClimb.png, United.png and Flight.png under `Saved/Screenshots/WindowsEditor/`.
 
 ## Vehicle art
 
@@ -185,7 +195,7 @@ Press **C** once from the 737 chase camera for the left seat. The flight deck wa
 - The paired thrust levers follow throttle demand. The gear handle follows the gear command, and the three green lamps follow the shared gear extension state and bus power. Warm panel lighting follows bus power in the captain view.
 - The exterior now carries `N35204`; window and cockpit materials use PBR trim, printed decals, emissive screen textures and glass.
 
-The flight deck is still an approximation rather than a photorealistic, certification-accurate replica. PFD roll/pitch and live numbers work, while the ND map and EICAS lower pages use fixed artwork, the speed brake and flap handles are fixed, cockpit switches remain decorative and exterior livery/shape detail, reflections and lighting still need further passes. The car's secondary gauges and door mirror surfaces remain decorative too.
+The flight deck is still an approximation rather than a photorealistic, certification-accurate replica. PFD roll/pitch and live numbers work, while the ND map and EICAS lower pages use fixed artwork, the speed brake and flap handles are fixed, unmarked switches remain decorative and exterior livery/shape detail, reflections and lighting still need further passes. The car's secondary gauges and door mirror surfaces remain decorative too.
 
 The game loads the committed meshes, textures and Unreal materials from `Content/Vehicles`. The Blender scripts generate geometry in centimetres, with independent layers for moving parts. Generated source textures live in `Tools/Art/Textures`. To regenerate from PowerShell with Blender 5.2, NumPy and Pillow installed:
 

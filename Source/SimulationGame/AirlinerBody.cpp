@@ -99,6 +99,8 @@ void AAirliner::BuildJet()
     Windshield = Art.Mount(TEXT("Windshield"),Hull);
     Art.Mount(TEXT("Gear"),Wheels);
     GearHandle = Art.Mount(TEXT("GearHandle"),Hull,{1491,19,77});
+    BatterySwitch = Art.Mount(TEXT("DeckSwitch"),Hull,{1428,-56,185});
+    LightSwitch = Art.Mount(TEXT("DeckSwitch"),Hull,{1428,-65,185});
     DownLocks = Art.Mount(TEXT("DownLocks"),Hull,{1491,19,106});
     ThrustLevers = Art.Mount(TEXT("ThrustLevers"),Hull,{1421,0,66});
     if (FApp::CanEverRender())
@@ -201,7 +203,9 @@ void AAirliner::UpdateDeck(double Seconds)
 {
     if (Fans.Num()!=2) return;
     const bool Power = BusPowered();
-    for (auto& Lamp : DeckLights) Lamp->SetVisibility(Power && Inside() && IsPlayerControlled());
+    for (auto& Lamp : DeckLights) Lamp->SetVisibility(Power && PanelLights && Inside() && IsPlayerControlled());
+    BatterySwitch->SetRelativeRotation(FRotator(Battery ? -9 : -65,0,0));
+    LightSwitch->SetRelativeRotation(FRotator(PanelLights ? -9 : -65,0,0));
     GearHandle->SetRelativeLocation({1491,19,Controls.gear>.5 ? 77. : 99.});
     DownLocks->SetVisibility(Power && State.gear>.99);
     ThrustLevers->SetRelativeRotation(FRotator(-Controls.throttle*38.,0,0));
