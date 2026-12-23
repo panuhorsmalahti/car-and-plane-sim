@@ -1,0 +1,124 @@
+#include "Skyline.h"
+#include "R34MirrorLayout.h"
+#include "VehicleArt.h"
+#include "ProceduralMeshComponent.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+void ASkyline::BuildMirrors(const FVehicleArt& Art,FVector Road)
+{
+    for (const FR34MirrorDefinition& Definition : R34Mirrors)
+    {
+        TArray<TPair<FName,UMaterialInstanceDynamic*>> Materials;
+        auto* Surface = Art.Mount(Definition.Layer,GetRootComponent(),Road+Definition.Origin,
+            Definition.Rotation,&Materials);
+        Surface->SetCastShadow(false);
+        MirrorSurfaces.Add(Surface);
+        if (!FApp::CanEverRender()) continue;
+
+        auto* Image = NewObject<UTextureRenderTarget2D>(this);
+        Image->ClearColor = FLinearColor(.025f,.028f,.03f);
+        Image->InitCustomFormat(Definition.Convex ? 640 : 768,Definition.Convex ? 384 : 224,
+            PF_FloatRGBA,true);
+        Image->UpdateResourceImmediate(true);
+        auto* Capture = NewObject<USceneCaptureComponent2D>(this);
+        Capture->SetupAttachment(GetRootComponent());
+        Capture->CaptureSource = SCS_FinalColorHDR;
+        Capture->PostProcessSettings = Camera->PostProcessSettings;
+        Capture->PostProcessSettings.bOverride_MotionBlurAmount = true;
+        Capture->PostProcessSettings.MotionBlurAmount = 0;
+        Capture->TextureTarget = Image;
+        Capture->bCaptureEveryFrame = false;
+        Capture->bCaptureOnMovement = false;
+        Capture->bAlwaysPersistRenderingState = true;
+        Capture->bUseCustomProjectionMatrix = true;
+        Capture->bOverride_CustomNearClippingPlane = true;
+        Capture->RegisterComponent();
+        for (const auto& Pair : Materials)
+        {
+            if (Pair.Key!=FName(TEXT("mirror:glass"))) continue;
+            Pair.Value->SetTextureParameterValue(TEXT("Road"),Image);
+            Pair.Value->SetScalarParameterValue(TEXT("Reflectance"),Definition.Convex ? .87f : .91f);
+        }
+        if (Definition.Convex) SideMirrors.Add(Capture);
+        else RearView = Capture;
+    }
+    // Suppress recursive reflections in all three views.
+    if (RearView)
+    {
+        for (const auto& Surface : MirrorSurfaces)
+        {
+            RearView->HideComponent(Surface);
+            for (const auto& Capture : SideMirrors) Capture->HideComponent(Surface);
+        }
+    }
+}
+
+bool ASkyline::CaptureMirror(int32 Index,const FVector& Eye)
+{
+    auto* Surface = MirrorSurfaces[Index].Get();
+    auto* Capture = Index==0 ? RearView.Get() : SideMirrors[Index-1].Get();
+    const auto& Definition = R34Mirrors[Index];
+    const FVector Origin = Surface->GetComponentLocation();
+    const FVector Normal = -Surface->GetForwardVector();
+    const FVector Right = -Surface->GetRightVector();
+    const FVector Up = Surface->GetUpVector();
+    const FVector ToEye = Eye-Origin;
+    const double Distance = FVector::DotProduct(ToEye,Normal);
+    if (Distance<5. || Distance<ToEye.Size()*.12) return false;
+
+    // Reflect the eye across the mirror. Its off-axis frustum passes through
+    // the physical aperture, with additional field of view for convex glass.
+    const FVector VirtualEye = Eye-2*Distance*Normal;
+    const FVector ToCenter = Origin-VirtualEye;
+    const double CenterX = FVector::DotProduct(ToCenter,Right);
+    const double CenterY = FVector::DotProduct(ToCenter,Up);
+    const double HalfWidth = Definition.Width*.5*Definition.FieldScale;
+    const double HalfHeight = Definition.Height*.5*Definition.FieldScale;
+    const double Near = Distance+.8;
+    Capture->SetWorldLocationAndRotation(VirtualEye,FRotationMatrix::MakeFromXZ(Normal,Up).Rotator());
+    // Reversed Z infinite projection. Clip at the glass plane so the shell
+    // and geometry between the virtual camera and aperture cannot obscure it.
+    Capture->CustomProjectionMatrix = FMatrix(
+        FPlane(Distance/HalfWidth,0,0,0),
+        FPlane(0,Distance/HalfHeight,0,0),
+        FPlane(-CenterX/HalfWidth,-CenterY/HalfHeight,0,1),
+        FPlane(0,0,Near,0));
+    Capture->CustomNearClippingPlane = Near;
+    Capture->CaptureScene();
+    return true;
+}
+
+void ASkyline::UpdateMirrors()
+{
+    if (!RearView || SideMirrors.Num()!=2 || MirrorSurfaces.Num()!=3) return;
+    auto* PC = GetWorld()->GetFirstPlayerController();
+    if (!PC || !PC->PlayerCameraManager) return;
+    const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (GetController() && Inside())
+    {
+        if (Now>=NextMirror)
+        {
+            CaptureMirror(0,Eye);
+            NextMirror = Now+1./25.;
+        }
+        if (Now>=NextSideMirror)
+        {
+            CaptureMirror(NextSide+1,Eye);
+            NextSide = 1-NextSide;
+            NextSideMirror = Now+1./24.;
+        }
+    }
+    else if (FVector::DistSquared(Eye,GetActorLocation())<FMath::Square(900.) && Now>=NextExteriorCapture)
+    {
+        CaptureMirror(NextExteriorMirror,Eye);
+        NextExteriorMirror = (NextExteriorMirror+1)%3;
+        NextExteriorCapture = Now+1./24.;
+    }
+}

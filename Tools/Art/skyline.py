@@ -3,7 +3,6 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))
 from model import *
-paint['r34mirrorbase']=(.013,.014,.017,0,.46)
 
 def profile(x,s):
     d=abs(abs(x)-133.25)
@@ -39,10 +38,6 @@ for s in (-1,1):
     line('black',[a,b,c,d,a],1.85)
     line('blue',[b,c,d,a],2.65)
     line('leather',[b-s*Y*2,c-s*Y*2,d-s*Y*2],2.15)
-    line('r34mirrorbase',[(61,s*77,86),(63,s*89,92)],1.9,12)
-    box('blue',(63,s*94,95),(13,20,11),4.8)
-    box('r34mirrorbase',(56.8,s*94,95),(1.2,17.1,8.8),.54)
-    box('silver',(56.08,s*94,95),(.2,15.2,7.0),.09)
     box('amber',(88,s*88.9,61),(7,1.7,3),.8)
     # Twin tail lamps with concentric reflectors.
     for y,r in [(s*39,8.5),(s*64,10.6)]:
@@ -118,9 +113,8 @@ for y in [-32,32]:
 # Detailed cabin and independent steering, instrument and control pivots.
 from skyline_cabin import build_cabin, build_steering
 build_cabin()
-box('r34plastic',(36,0,119),(4,21,6),1.6)
-box('black',(33.9,0,119),(.25,19.7,5.3))
-line('black',[(36,0,119),(38,0,130)],.8)
+from skyline_mirrors import build_mirrors
+build_mirrors()
 build_steering()
 from skyline_wheels import build_wheels
 build_wheels()

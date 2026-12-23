@@ -107,6 +107,9 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> WheelUprights;
     void BuildBody();
+    void BuildMirrors(const class FVehicleArt& Art, FVector Road);
+    bool CaptureMirror(int32 Index,const FVector& Eye);
+    void UpdateMirrors();
     void Shift(int Direction);
     void Up() { Shift(1); }
     void Down() { Shift(-1); }
@@ -145,7 +148,11 @@ private:
     TObjectPtr<class USceneCaptureComponent2D> RearView;
     UPROPERTY()
     TArray<TObjectPtr<class USceneCaptureComponent2D>> SideMirrors;
+    UPROPERTY()
+    TArray<TObjectPtr<class UProceduralMeshComponent>> MirrorSurfaces;
     int32 NextSide = 0;
+    int32 NextExteriorMirror = 0;
+    double NextExteriorCapture = 0;
     double NextSideMirror = 0;
     double NextMirror = 0;
     int32 ViewIndex = 0;

@@ -71,10 +71,12 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
         if (S.Layer!=Layer) continue;
         // Finish names carry their material family: scr: animated screens,
         // tex: printed or emissive decals, trim: grain-shaded polymer/leather.
+        const bool bMirror = S.FinishKey==TEXT("mirror:glass");
         const bool bScreen = S.FinishKey.StartsWith(TEXT("scr:"));
         const bool bDecal = S.FinishKey.StartsWith(TEXT("tex:"));
         const bool bWheelPbr = S.FinishKey.StartsWith(TEXT("pbr:"));
         auto* Base = LoadObject<UMaterialInterface>(nullptr,
+            bMirror ? TEXT("/Game/Vehicles/M_RearView.M_RearView") :
             bWheelPbr ? TEXT("/Game/Vehicles/M_WheelPBR.M_WheelPBR") :
             bScreen ? TEXT("/Game/Vehicles/M_Screen.M_Screen") :
             bDecal ? TEXT("/Game/Vehicles/M_Decal.M_Decal") :
@@ -141,7 +143,7 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
                     Material->SetScalarParameterValue(TEXT("Power"),1.f);
                 }
             }
-            else
+            else if (!bMirror)
             {
                 Material->SetVectorParameterValue(TEXT("Tint"),S.Tint);
                 if (!S.Grain) Material->SetScalarParameterValue(TEXT("Metal"),S.Metal);

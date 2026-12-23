@@ -6,6 +6,8 @@
 #include "Components/BoxComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Camera/CameraComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "ProceduralMeshComponent.h"
 #include "GameFramework/HUD.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "Engine/Engine.h"
@@ -58,13 +60,13 @@ public:
         }
         // Preserve the usual driving camera, but capture the reference angle
         // close to the right front wheel and a second tread view before driving.
-        if (Step==0 && FApp::CanEverRender() && WheelPhotoStage<7)
+        if (Step==0 && FApp::CanEverRender() && WheelPhotoStage<11)
         {
-            auto PlaceCamera = [&](FVector Position)
+            auto PlaceCamera = [&](FVector Position,FVector Target=FVector(133.25,74,-22))
             {
                 Car->Boom->TargetArmLength = 0;
                 Car->Boom->SetRelativeLocation(Position);
-                Car->Boom->SetRelativeRotation((FVector(133.25,74,-22)-Position).Rotation());
+                Car->Boom->SetRelativeRotation((Target-Position).Rotation());
                 Car->Camera->SetFieldOfView(52);
             };
             switch (WheelPhotoStage++)
@@ -94,6 +96,20 @@ public:
                 FScreenshotRequest::RequestScreenshot(TEXT("R34RearWheel.png"),false,false);
                 break;
             case 6:
+                PlaceCamera({8,155,57},{57.5,91.5,40.34});
+                Car->Camera->SetFieldOfView(35);
+                break;
+            case 7:
+                FScreenshotRequest::RequestScreenshot(TEXT("R34MirrorExterior.png"),false,false);
+                break;
+            case 8:
+                PlaceCamera({128,150,62},{62,90,40});
+                Car->Camera->SetFieldOfView(35);
+                break;
+            case 9:
+                FScreenshotRequest::RequestScreenshot(TEXT("R34MirrorHousing.png"),false,false);
+                break;
+            case 10:
                 Car->Boom->TargetArmLength=SavedArmLength;
                 Car->Boom->SetRelativeLocation(SavedArmLocation);
                 Car->Boom->SetRelativeRotation(SavedArmRotation);
@@ -437,7 +453,26 @@ public:
             Test.TestTrue(TEXT("Oil pressure follows engine state"),FMath::IsNearlyEqual(
                 Car->OilNeedle->GetRelativeRotation().Roll, FRotator::NormalizeAxis(-128-104*FMath::Clamp(
                     Car->Systems.OilPressure(Car->Drive->GetEngineRotationSpeed())/8.f,0.f,1.f)),.1));
-            if (FApp::CanEverRender()) Test.TestEqual(TEXT("Two side mirror captures"),Car->SideMirrors.Num(),2);
+            if (FApp::CanEverRender())
+            {
+                Test.TestEqual(TEXT("Two side mirror captures"),Car->SideMirrors.Num(),2);
+                if (Test.TestEqual(TEXT("Three physical mirror surfaces"),Car->MirrorSurfaces.Num(),3)
+                    && Car->RearView && Car->SideMirrors.Num()==2)
+                {
+                    const FVector Eye = Car->Camera->GetComponentLocation();
+                    for (int32 Index=0;Index<3;++Index)
+                    {
+                        const auto* Surface = Car->MirrorSurfaces[Index].Get();
+                        const auto* Capture = Index==0 ? Car->RearView.Get() : Car->SideMirrors[Index-1].Get();
+                        if (!Test.TestTrue(TEXT("Driver eye sees mirror face"),Car->CaptureMirror(Index,Eye))) continue;
+                        const FVector Origin = Surface->GetComponentLocation();
+                        const FVector Normal = -Surface->GetForwardVector();
+                        Test.TestTrue(TEXT("Mirror camera reflects eye across glass"),
+                            (Capture->GetComponentLocation()-(Eye-2*FVector::DotProduct(Eye-Origin,Normal)*Normal)).Size()<.1);
+                        Test.TestTrue(TEXT("Mirror camera uses off-axis projection"),Capture->bUseCustomProjectionMatrix);
+                    }
+                }
+            }
 
 
             Mouse(EKeys::MouseX,120.f);
@@ -475,6 +510,24 @@ public:
             NextTime=Now+.5;
             break;
         case 55:
+            Car->RecenterLook();
+            Car->ApplyLookInput(150.f,0.f);
+            NextTime=Now+1;
+            break;
+        case 56:
+            FScreenshotRequest::RequestScreenshot(TEXT("R34MirrorInterior.png"),false,false);
+            NextTime=Now+.5;
+            break;
+        case 57:
+            Car->RecenterLook();
+            Car->ApplyLookInput(-95.f,95.f);
+            NextTime=Now+1;
+            break;
+        case 58:
+            FScreenshotRequest::RequestScreenshot(TEXT("R34MirrorCenter.png"),false,false);
+            NextTime=Now+.5;
+            break;
+        case 59:
             Car->ToggleCabinHud();
             Car->RecenterLook();
             return true;
