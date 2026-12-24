@@ -1,5 +1,6 @@
 """Reference-based R34 GT-R cabin (dimensions in game centimetres)."""
 from model import *
+from skyline_body import rounded
 
 paint.update({
     'trim:r34dash': (.030,.029,.028,0,.60),
@@ -185,25 +186,48 @@ def vent(y,z,w,h):
         box('r34button',(42,y,z+(i-2)*(h-2)/5),(1,w-2,.43),.12)
     box('r34alloy',(41.5,y,z),(1,3.1,.95),.25)
 
+def build_passenger_dash():
+    """Rounded passenger moulding with its airbag lid and glovebox."""
+    section=[(60,49),(52,51),(49.5,58),(48.5,63.5),(46.5,65),(43.5,68.5),(42.8,74),(43.6,80),(46.5,84.5),(51,88),(58,90.3),(72,91),(89,88)]
+    ys=[-75+58*i/40 for i in range(41)]
+    def swell(y):
+        return 1.4*sin(pi*(y+75)/58)
+    grid('trim:r34dash',[[V((x-swell(y)*(1 if 60<z<90 else 0),y,z)) for y in ys] for x,z in section],out=-X+Z)
+    def on(y,z,lift=.12):
+        for (x0,z0),(x1,z1) in zip(section,section[1:]):
+            if z0<=z<=z1 and z1>z0:
+                return V((x0+(x1-x0)*(z-z0)/(z1-z0)-swell(y)-lift,y,z+lift*.4))
+        return V((72,y,z))
+    lid=rounded(-40,85.6,34,8.4,2.4)
+    line('r34plastic',[on(y,z) for y,z in lid+lid[:1]],.16,6)
+    label('r34button',on(-32,82.8,.3),'SRS AIRBAG',1.05)
+    door=rounded(-41,57,40,11,3)
+    line('r34plastic',[on(y,z,.2) for y,z in door+door[:1]],.2,6)
+    box('r34plastic',on(-38,60.5,.7),(1.4,9,2.4),.6)
+    vent(-67,86,8,4)
+
 def build_dashboard():
     # Curved full-width dash pad, shaped over instrument binnacle.
-    for left,right in ((-75,-17),(17,75)):
+    for left,right in ((17,75),):
         rows=[]
         for i in range(21):
             y=left+(right-left)*i/20
             crest=1.5*(1-(abs(y)/75)**2)
             rows.append([(49,y,64),(48,y,75+crest),(48,y,82+crest),(54,y,88+crest),(65,y,91+crest),(89,y,88)])
         grid('trim:r34dash',rows,out=Z)
-    for y in (-46,46):
-        box('trim:r34vinyl',(57,y,61),(24,57,20),4)
+    box('trim:r34vinyl',(57,46,61),(24,57,20),4)
+    build_passenger_dash()
     # Continuous top of the dash behind the MFD, visible through the windshield.
     grid('trim:r34dash',[[(50,y,88),(61,y,91),(76,y,91),(89,y,88)] for y in range(-19,20,2)],out=Z)
-    for y in (-17.0,17.0):
-        line('trim:r34dash',[(49,y,48),(43,y,66),(43,y,80),(44,y,91)],2.5,12)
-    box('trim:r34dash',(48,-40,72),(8,60,20),3.7)
-    line('r34plastic',[(43,-66,66),(43,-14,66)],.28)
-    box('r34plastic',(42.6,-40,68),(1,10,2.5),.6)
-    label('r34button',(46,-40,84),'SRS AIRBAG',1.25)
+    # Flat centre surround whose cheeks turn back into the dash on each side.
+    box('r34plastic',(45.5,0,71),(5,32,44),1.6)
+    for side in (-1,1):
+        rows=[]
+        for j in range(21):
+            z=49+45*j/20
+            lean=2.2*max(0,(z-78)/16)
+            rows.append([V((x+lean,side*y,z)) for x,y in ((42.5,13.4),(40.6,14.4),(41.2,16),(45,17.2),(52,18))])
+        grid('trim:r34dash',rows,out=side*Y)
     # Brushed instrument face and binnacle hood. The silver plate sits behind red needles.
     box('r34plastic',(49,34,86),(20,47,19),6)
     # A shaped face and a shallow hood with a thin edge blend into the dash pad.
@@ -241,7 +265,7 @@ def build_dashboard():
         y=-11.1+i*5.2
         box('r34button',(36.9,y,84.6),(1,4.6,1.5),.35)
         label('white',(36.32,y,84.6),title,.7)
-    for y in (-63,63): vent(y,76,9,15)
+    vent(63,76,9,15);vent(-65,75,12,17)
     vent(-8,77.5,12,8);vent(5,77.5,12,8)
     box('r34button',(42,13.3,77.5),(1.2,4,6.8),.7)
     label('red',(41.32,13.3,77.6),'!',1.7)
