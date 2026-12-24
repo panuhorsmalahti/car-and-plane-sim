@@ -28,6 +28,21 @@ def interp(x,points):
             return y+(z-y)*max(0,(x-a)/(b-a))
     return points[-1][1]
 
+def curve(x,points):
+    """Monotone cubic through the body stations, so reflections have no kinks."""
+    if x<=points[0][0]: return points[0][1]
+    if x>=points[-1][0]: return points[-1][1]
+    slopes=[(b[1]-a[1])/(b[0]-a[0]) for a,b in zip(points,points[1:])]
+    def tangent(i):
+        if i==0 or i==len(points)-1: return 0
+        a,b=slopes[i-1],slopes[i]
+        return 0 if a*b<=0 else 2*a*b/(a+b)
+    i=next(i for i in range(len(points)-1) if x<=points[i+1][0])
+    (a,y),(b,z)=points[i],points[i+1]
+    h=b-a;t=(x-a)/h
+    return ((2*t**3-3*t*t+1)*y+(t**3-2*t*t+t)*h*tangent(i)
+            +(-2*t**3+3*t*t)*z+(t**3-t*t)*h*tangent(i+1))
+
 def steps(a,b,n):
     return [a+(b-a)*i/n for i in range(n+1)]
 
@@ -119,13 +134,13 @@ def glasshouse(s):
                 line('r34:mesh',rows[i],.065,5)
 
 def belt(x):
-    return interp(x,[(-227,96),(-176,97),(-150,97),(-102,94),(-54,92),(75,89),(88,88),(133,82),(187,75),(212,73)])
+    return curve(x,[(-227,96),(-176,97),(-150,97),(-102,94),(-54,92),(75,89),(88,88),(133,82),(187,75),(212,73)])
 
 def flank(x,z):
     # Subtle shoulder and pressed horizontal character line. The flares
     # taper into the doors, with a folded return at the wheel opening.
     h=belt(x)
-    w=interp(x,[(-228,79),(-206,85),(-168,87),(-95,85.6),(-52,84.8),(72,85.1),(92,86),(132,87),(180,86),(208,82)])
+    w=curve(x,[(-228,83.5),(-206,86.5),(-168,87),(-95,85.6),(-52,84.8),(72,85.1),(92,86),(132,87),(180,86),(208,82)])
     t=(h-z)/max(1,h-25)
     y=w-8*max(0,1-3.7*t)**2-1.6*max(0,1.85*t-1)**2
     y+=.32*exp(-((z-52)/2.3)**2)-.18*exp(-((z-49.5)/1.9)**2)
@@ -402,6 +417,8 @@ def tail():
     outline.extend([(88,23),(89,39),(88,55),(85,74),(80,90),(74,96)])
     outline.extend([(y,97) for y in steps(70,-70,40)])
     outline.extend([(-74,96),(-80,90),(-85,74),(-88,55),(-89,39),(-88,23)])
+    # The fascia meets the quarter panels flush instead of standing proud of them.
+    outline=[(max(-flank(-224,z)-.6,min(flank(-224,z)+.6,y)),z) for y,z in outline]
     holes=[rounded(0,37,42,18,2),rounded(-29,42,17.5,7.5,1.3),rounded(29,42,17.5,7.5,1.3)]
     for s in (-1,1):
         for y,z,r in ((70,78,10.8),(48.5,75.2,8.1)):
@@ -424,7 +441,7 @@ def tail():
         line(K,[V((rear_depth(y,z)-.12,y,z)) for y,z in edge],.22,10)
         rows=[]
         for z in steps(18,96,44):
-            y=interp(z,[(18,81),(23,88),(39,89),(55,88),(74,85),(90,80),(96,74)])
+            y=min(flank(-224,z)+.6,interp(z,[(18,81),(23,88),(39,89),(55,88),(74,85),(90,80),(96,74)]))
             p=V((rear_depth(y,z),s*y,z))
             q=V((-224,s*flank(-224,max(22,z)),z))
             rows.append([p,p.lerp(q,.35)+Y*s*.85,p.lerp(q,.65)+Y*s*.62,q])

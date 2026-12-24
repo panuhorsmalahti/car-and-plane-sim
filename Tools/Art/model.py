@@ -174,6 +174,27 @@ def blended_normals(data,finish,crease=50):
             for n,angle in around[key(i)]:
                 if n.dot(poly.normal)>limit: total+=n*angle
             normals[(poly.index,i)]=total.normalized() if total.length else poly.normal
+    neighbours={}
+    for poly in data.polygons:
+        ring=[key(i) for i in poly.vertices]
+        for corner,k in enumerate(ring):
+            neighbours.setdefault(k,set()).update((ring[corner-1],ring[(corner+1)%len(ring)]))
+    shared={}
+    for (face,i),n in normals.items():
+        shared.setdefault(key(i),[]).append(((face,i),n))
+    close=cos(16*pi/180)
+    for _ in range(8):
+        updated={}
+        for k,corners in shared.items():
+            for corner,n in corners:
+                total=n*2
+                for other in neighbours[k]:
+                    for _,m in shared.get(other,()):
+                        if m.dot(n)>close: total+=m*.5
+                updated[corner]=total.normalized()
+        normals=updated
+        for k,corners in shared.items():
+            shared[k]=[(corner,normals[corner]) for corner,_ in corners]
     return normals
 
 def export(name):
