@@ -53,7 +53,7 @@ public:
             Test.TestTrue(TEXT("Captain view defaults to instruments only"),Jet->CleanCockpit());
             if (FApp::CanEverRender())
             {
-                Test.TestEqual(TEXT("Live display targets including both navigation displays"),Jet->Displays.Num(),11);
+                Test.TestEqual(TEXT("Live display targets including both navigation displays"),Jet->Displays.Num(),12);
                 FScreenshotRequest::RequestScreenshot(TEXT("FlightDeck.png"),false,false);
             }
             return false;
@@ -263,6 +263,24 @@ bool FB738Test::RunTest(const FString& Parameters)
     Position.north = 3150;
     Fmc.Update(Position);
     TestEqual(TEXT("Flight plan sequences at the active fix"),Fmc.Leg,1);
+    FDeckGuidance Mcp;
+    Position.height = 180;
+    Position.running[0] = Position.running[1] = 1;
+    Position.heading = Position.track = 350;
+    Position.knots = 180;
+    FlightInput Input;
+    Mcp.Select(TEXT("HDG"),-1,Position,Fmc);
+    TestEqual(TEXT("Heading wraps through north"),Mcp.Heading,359);
+    Mcp.Select(TEXT("HDG SEL"),0,Position,Fmc);
+    Mcp.Select(TEXT("CMD A"),0,Position,Fmc);
+    Mcp.Select(TEXT("ALT HLD"),0,Position,Fmc);
+    Mcp.Select(TEXT("A/T"),0,Position,Fmc);
+    Mcp.Select(TEXT("SPEED"),0,Position,Fmc);
+    Mcp.Update(Position,Fmc,Input);
+    TestTrue(TEXT("Heading and speed guidance"),Mcp.Engaged() && Mcp.TargetBank>0 && Input.throttle>.4);
+    Position.running[0] = 0;
+    Mcp.Update(Position,Fmc,Input);
+    TestFalse(TEXT("Engine failure releases CMD"),Mcp.Engaged());
     ADD_LATENT_AUTOMATION_COMMAND(FB738Sequence(*this));
     return true;
 }

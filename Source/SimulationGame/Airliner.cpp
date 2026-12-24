@@ -84,6 +84,14 @@ void AAirliner::RestartJet()
     Pending = PitchTarget = BankTarget = FlightSeconds = 0;
     MapRange[0] = MapRange[1] = 10;
     Computer = {};
+    Guidance = {};
+    for (int32 I=0;I<2;++I)
+    {
+        Barometer[I] = 1013;
+        Minimum[I] = 200;
+        Airports[I] = Waypoints[I] = true;
+        MapData[I] = FlightPath[I] = Meters[I] = Centered[I] = false;
+    }
     SetActorLocationAndRotation(Start,FRotator::ZeroRotator);
     Wheels->SetVisibility(true,true);
     Wheels->SetRelativeLocation(FVector::ZeroVector);
@@ -153,6 +161,7 @@ void AAirliner::ToggleCircuit()
     if (!Ready() || !Parked || Failed || FMath::Abs(State.north)>6 || FMath::Abs(FRotator::NormalizeAxis(State.heading))>2 ||
         FMath::Abs(State.east-EastOffset)>3) return;
     SpoilerLatched = false;
+    Guidance.Disengage();
     Guide.Begin(EastOffset!=0);
     Guided = true;
     Parked = false;
@@ -274,6 +283,18 @@ void AAirliner::Tick(float Seconds)
             BankTarget = FMath::Clamp(BankTarget+(Down(EKeys::D)-Down(EKeys::A))*FlightDelta*16,-45.,45.);
             if (State.onGround) BankTarget = 0;
             if (Parked || Down(EKeys::Home)) PitchTarget = BankTarget = 0;
+            if (Down(EKeys::Home)) Guidance.Disengage();
+            if (Guidance.Cws)
+            {
+                Guidance.TargetPitch = PitchTarget;
+                Guidance.TargetBank = BankTarget;
+            }
+            Guidance.Update(State,Computer,Controls);
+            if (Guidance.Engaged())
+            {
+                PitchTarget = Guidance.TargetPitch;
+                BankTarget = Guidance.TargetBank;
+            }
             Controls.pitch = FMath::Clamp((PitchTarget-State.pitch)*0.12,-0.65,0.8);
             Controls.roll = FMath::Clamp((BankTarget-State.bank)*0.045,-0.75,0.75);
         }

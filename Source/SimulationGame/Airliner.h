@@ -3,6 +3,7 @@
 #include "GameFramework/Pawn.h"
 #include "Circuit.h"
 #include "DeckComputer.h"
+#include "DeckGuidance.h"
 #include "Airliner.generated.h"
 
 class AWalker;
@@ -64,7 +65,7 @@ private:
     bool Ready() const;
     friend class FB738Sequence;
     enum class EDeckControl { None, Battery, Lights, LeftEngine, RightEngine, Gear, Flaps,
-                              Spoiler, Thrust, Circuit, Level, Cdu, CduFocus };
+                              Spoiler, Thrust, Circuit, Level, Cdu, CduFocus, Mcp, Efis };
     bool CursorMode = false, PanelLights = true, SpoilerLatched = false;
     FVector2D Cursor = FVector2D::ZeroVector;
     FString ClickFeedback;
@@ -82,6 +83,22 @@ private:
     };
     FDeckHit PickControl(class AHUD* Hud) const;
     FDeckComputer Computer;
+    FDeckGuidance Guidance;
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> McpPointers;
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> McpLamps;
+    void UpdateMcp();
+    void OperateMcp(const FDeckHit& Hit,int32 Direction);
+    void OperateEfis(const FDeckHit& Hit,int32 Direction);
+    int32 Barometer[2] = {1013,1013};
+    int32 Minimum[2] = {200,200};
+    bool Centered[2] = {};
+    bool Airports[2] = {true,true};
+    bool Waypoints[2] = {true,true};
+    bool MapData[2] = {};
+    bool FlightPath[2] = {};
+    bool Meters[2] = {};
     int32 FocusedCdu = INDEX_NONE;
     FVector2D SavedLook = FVector2D::ZeroVector;
     FVector SavedEye = FVector::ZeroVector;
@@ -128,12 +145,15 @@ private:
     TArray<TObjectPtr<class UCanvasRenderTarget2D>> Displays;
     void BindDisplay(const TArray<TPair<FName,class UMaterialInstanceDynamic*>>& Materials,
                      FName Finish,FName Callback,int32 Size);
-    void DrawFlightScales(class UCanvas* Canvas);
+    void DrawFlightScales(class UCanvas* Canvas,int32 Side);
     void DrawNavigation(class UCanvas* Canvas,int32 Side);
     void DrawEnginePage(class UCanvas* Canvas,bool Lower);
     void DrawStandbyDial(class UCanvas* Canvas,int32 Dial);
     UFUNCTION()
-    void RenderPfd(class UCanvas* Canvas,int32 Width,int32 Height);
+    void RenderPfdLeft(class UCanvas* Canvas,int32 Width,int32 Height);
+    UFUNCTION()
+    void RenderPfdRight(class UCanvas* Canvas,int32 Width,int32 Height);
+    void RenderPfd(class UCanvas* Canvas,int32 Width,int32 Height,int32 Side);
     UFUNCTION()
     void RenderStbyAdi(class UCanvas* Canvas,int32 Width,int32 Height);
     UFUNCTION()

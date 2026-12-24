@@ -110,3 +110,7 @@ for r, names in enumerate(('ABCDE','FGHIJ','KLMNO','PQRST','UVWXY',('Z','SP','DE
     for c, name in enumerate(names):
         CDU_KEYS.append((name,1.15+c*1.15,-3.95-r*1.36,1.02,1.17))
 CDU_KEYS.extend([('BRT-',-.78,.65,1.2,.88),('BRT+',.78,.65,1.2,.88)])
+
+MCP_MODES = ('FD L','A/T','N1','SPEED','LVL CHG','VNAV','HDG SEL','LNAV',
+             'VOR LOC','APP','ALT HLD','V/S','CMD A','CMD B','CWS A','CWS B','FD R')
+MCP_SELECTORS = ('CRS L','CRS R','N1 SET','IAS','HDG','ALT','VS')

@@ -37,6 +37,7 @@ for _name, _gain in {'PFD': 2.8, 'ND': 2.8, 'EICAS': 2.8, 'AUX': 2.8, 'CDUL': 2.
     paint['scr:' + _name] = (1., 1., 1., 0., .12, _gain, 0.)
 for _side in ('L', 'R'):
     paint['scr:ND_' + _side] = paint['scr:ND']
+    paint['scr:PFD_' + _side] = paint['scr:PFD']
 for _name, _rough, _glow in [('PANEL', .60, 0.), ('STBY_ADI', .22, .16), ('STBY_ASI', .30, .10),
                              ('STBY_ALT', .30, .10), ('CLOCK', .28, .12), ('MCP', .52, 0.),
                              ('WARN_L', .35, .32), ('WARN_R', .35, .32), ('OVERHEAD', .50, 0.),
@@ -153,8 +154,8 @@ def build_main_panel():
     # Top lip and head roll under the glare shield.
     wbox('ck_darkmetal', (1500.0, 0, L.PANEL_TOP + .2), (3.0, 204.0, 1.4), .35)
     for key, center in L.DISPLAYS.items():
-        screen = {'ND_L': 'scr:ND_L', 'PFD_L': 'scr:PFD', 'EICAS': 'scr:EICAS',
-                  'AUX': 'scr:AUX', 'PFD_R': 'scr:PFD', 'ND_R': 'scr:ND_R'}[key]
+        screen = {'ND_L': 'scr:ND_L', 'PFD_L': 'scr:PFD_L', 'EICAS': 'scr:EICAS',
+                  'AUX': 'scr:AUX', 'PFD_R': 'scr:PFD_R', 'ND_R': 'scr:ND_R'}[key]
         build_display('Body', key, center, screen)
 
     # Integrated standby instrument column, left of the EICAS.
@@ -212,15 +213,31 @@ def build_mcp():
     # Recessed mounting slab under the MCP faceplate.
     obox('ck_black', MCP_C - MCP_N * .9, MCP_R, MCP_U, (L.MCP_WIDTH + 3.0, L.MCP_HEIGHT + 2.6, 1.8), .55)
     texplane('tex:MCP', MCP_C + MCP_N * .05, MCP_R, MCP_U, L.MCP_WIDTH, L.MCP_HEIGHT, out=MCP_N)
-    for (u, v, radius, angle) in L.MCP_KNOBS:
+    controls=[]
+    for i, (u, v, radius, angle) in enumerate(L.MCP_KNOBS[:7]):
         base = mcp_point(u, v, .05)
-        knob('Body', base, MCP_R, MCP_U, radius=radius*.79, depth=radius * 1.22, angle=angle, mat='ck_ridge')
-    modes = ('FD', 'A/T', 'N1', 'SPEED', 'LVL CHG', 'VNAV', 'HDG SEL', 'LNAV',
-             'VOR LOC', 'APP', 'ALT HLD', 'V/S', 'CMD A', 'CMD B', 'CWS A', 'CWS B', 'FD')
-    for i, mode in enumerate(modes):
-        keycap(mcp_point(.065 + i*.054, .851, .09), mode, 3.76)
-    for u in (.15, .863):
-        toggle('Body', mcp_point(u, .44, .1), Y, MCP_U, scale=.86, lit=False)
+        knob('Body',base,MCP_R,MCP_U,radius=radius*.79,depth=radius*1.22,angle=0,mat='ck_ridge',pointer='ck_black')
+        part('McpPointer')
+        line('white',[MCP_N*.04+MCP_U*.14,MCP_N*.04+MCP_U*radius*.68],.12,8)
+        part('Body')
+        controls.append((L.MCP_SELECTORS[i],base+MCP_N*radius*1.44,True))
+    for i, mode in enumerate(L.MCP_MODES):
+        point=mcp_point(.065+i*.054,.851,.09)
+        keycap(point,mode,3.76)
+        controls.append((mode,point+MCP_N*.82,False))
+    part('McpLamp')
+    obox('ck_green',V((0,0,0)),Y,MCP_U,(1.75,.22,.11),.045)
+    part('Body')
+    lines=['// Generated from the physical MCP by Tools/Art/cockpit.py.', '#pragma once',
+           '#include "CoreMinimal.h"', '', 'struct FMcpControl { const TCHAR* Name; FVector Position; bool Rotary; };',
+           'inline const FMcpControl McpControls[] =', '{']
+    for name,p,rotary in controls:
+        lines.append(f'    {{TEXT("{name}"),{{{p.x:.4f},{p.y:.4f},{p.z:.4f}}},{str(rotary).lower()}}},')
+    lines.extend(['};',''])
+    header=root/'Source/SimulationGame/McpLayout.h'
+    content='\n'.join(lines)
+    if not header.exists() or header.read_text()!=content:
+        header.write_text(content,newline='\n')
     # Side bolts / brackets tying the mode control panel into the glare shield.
     for u in (.012, .988):
         for v in (.12, .88):

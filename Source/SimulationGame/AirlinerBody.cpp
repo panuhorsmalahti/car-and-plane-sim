@@ -1,4 +1,5 @@
 #include "Airliner.h"
+#include "McpLayout.h"
 #include "VehicleArt.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
@@ -115,7 +116,8 @@ void AAirliner::BuildJet()
             DeckLights.Add(Lamp);
         }
         WhiteTexture = LoadObject<UTexture2D>(nullptr,TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
-        BindDisplay(Mats,TEXT("scr:PFD"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderPfd),768);
+        BindDisplay(Mats,TEXT("scr:PFD_L"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderPfdLeft),768);
+        BindDisplay(Mats,TEXT("scr:PFD_R"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderPfdRight),768);
         BindDisplay(Mats,TEXT("scr:ND_L"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderNdLeft),768);
         BindDisplay(Mats,TEXT("scr:ND_R"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderNdRight),768);
         BindDisplay(Mats,TEXT("scr:EICAS"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderUpper),768);
@@ -149,6 +151,13 @@ void AAirliner::BuildJet()
     const FColor White(235,242,245);
     Compass = AddText({1504.15,0,169.5},1.8f,FColor(247,175,63));
 
+    for (const auto& Control : McpControls)
+    {
+        if (Control.Rotary)
+            McpPointers.Add(Art.Mount(TEXT("McpPointer"),Hull,Control.Position));
+        else
+            McpLamps.Add(Art.Mount(TEXT("McpLamp"),Hull,Control.Position+McpUp*.63));
+    }
     // Mode control panel LED windows, top row of the sloped MCP.
     for (const auto& Led : {TPair<double,double>(.080,.275),TPair<double,double>(.920,.275),
                             TPair<double,double>(.293,.275),TPair<double,double>(.432,.275),
@@ -191,26 +200,43 @@ void AAirliner::UpdateDeck(double Seconds)
     NextDisplay = GetWorld()->GetTimeSeconds()+.08;
     if (Power && Inside() && IsPlayerControlled())
         for (auto& Display : Displays) Display->FastUpdateResource();
-    const int32 Speed = FMath::Max(0,FMath::RoundToInt(State.knots));
-    const int32 Feet = FMath::Max(0,FMath::RoundToInt((State.height-3.3)/.3048));
     const int32 Heading = ((FMath::RoundToInt(State.heading)%360)+360)%360;
-    const int32 Vs = FMath::RoundToInt(State.climbFpm/10.)*10;
     Compass->SetText(FText::FromString(FString::Printf(TEXT("%03d"),Heading)));
-    // MCP windows: captain and F/O course, IAS, heading, altitude and vertical speed.
-    McpDisplays[0]->SetText(FText::FromString(FString::Printf(TEXT("%03d"),Heading)));
-    McpDisplays[1]->SetText(FText::FromString(FString::Printf(TEXT("%03d"),Heading)));
-    McpDisplays[2]->SetText(FText::FromString(FString::Printf(TEXT("%03d"),Speed)));
-    McpDisplays[3]->SetText(FText::FromString(FString::Printf(TEXT("%03d"),Heading)));
-    McpDisplays[4]->SetText(FText::FromString(FString::Printf(TEXT("%05d"),Feet)));
-    McpDisplays[5]->SetText(FText::FromString(FString::Printf(TEXT("%+04d"),Vs)));
+    UpdateMcp();
 }
 
-void AAirliner::RenderPfd(UCanvas* Canvas,int32 Width,int32 Height)
+void AAirliner::UpdateMcp()
+{
+    const int32 Values[] = {Guidance.Course[0],Guidance.Course[1],Guidance.Speed,Guidance.Heading,
+        Guidance.Altitude,Guidance.VerticalSpeed};
+    const int32 Angles[] = {Values[0],Values[1],Guidance.N1*4,Values[2]*3,Values[3],Values[4]/10,Values[5]/10};
+    for (int32 I=0;I<McpDisplays.Num();++I)
+    {
+        const FString Text = I==4 ? FString::Printf(TEXT("%05d"),Values[I]) :
+            I==5 ? FString::Printf(TEXT("%+05d"),Values[I]) : FString::Printf(TEXT("%03d"),Values[I]);
+        McpDisplays[I]->SetText(FText::FromString(Text));
+    }
+    int32 Rotary=0,Button=0;
+    for (const auto& Control : McpControls)
+    {
+        if (Control.Rotary)
+        {
+            McpPointers[Rotary]->SetRelativeRotation(FQuat(McpNormal,FMath::DegreesToRadians(double(Angles[Rotary]))));
+            ++Rotary;
+        }
+        else McpLamps[Button++]->SetVisibility(BusPowered() && Guidance.Lit(Control.Name));
+    }
+}
+
+void AAirliner::RenderPfdLeft(UCanvas* Canvas,int32 Width,int32 Height) { RenderPfd(Canvas,Width,Height,0); }
+void AAirliner::RenderPfdRight(UCanvas* Canvas,int32 Width,int32 Height) { RenderPfd(Canvas,Width,Height,1); }
+
+void AAirliner::RenderPfd(UCanvas* Canvas,int32 Width,int32 Height,int32 Side)
 {
     if (!Canvas || !WhiteTexture) return;
     const float S=Width/768.f;
     auto P=[S](float X,float Y) { return FVector2D(X*S,Y*S); };
-    DrawFlightScales(Canvas);
+    DrawFlightScales(Canvas,Side);
     // Repaint the attitude director indicator with live pitch and roll.
     const float X0=178*S, Y0=96*S, X1=590*S, Y1=594*S;
     const float CX=384*S, CY=338*S, PPD=11.5f*S;
@@ -284,6 +310,21 @@ void AAirliner::RenderPfd(UCanvas* Canvas,int32 Width,int32 Height)
     Line(384,358,416,358,Amber,7.5f); Line(416,358,436,338,Amber,7.5f);
     Line(332,338,332,350,Amber,7.5f); Line(436,338,436,350,Amber,7.5f);
     Line(377,348,391,348,Amber,9.f); Line(377,352,391,352,Amber,9.f);
+    if (Guidance.Director[Side])
+    {
+        const float BarX = 384+FMath::Clamp((Guidance.TargetBank-State.bank)*4.,-140.,140.);
+        const float BarY = 338-FMath::Clamp((Guidance.TargetPitch-State.pitch)*11.,-165.,165.);
+        const FLinearColor Magenta(.45f,.01f,.32f);
+        Line(270,BarY,498,BarY,Magenta,4.5f);
+        Line(BarX,235,BarX,441,Magenta,4.5f);
+    }
+    if (FlightPath[Side])
+    {
+        const float Y = 338-FMath::Clamp(State.climbFpm*.05,-150.,150.);
+        Line(337,Y,373,Y,White,3);
+        Line(395,Y,431,Y,White,3);
+        Canvas->K2_DrawBox(P(374,Y-10),P(20,20),3,White);
+    }
     // ADI bezel.
     Canvas->K2_DrawBox(FVector2D(X0,Y0),FVector2D(X1-X0,Y1-Y0),3.f*S,FLinearColor(0.22f,0.25f,0.29f,1));
 }

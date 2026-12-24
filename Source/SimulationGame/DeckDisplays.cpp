@@ -83,18 +83,21 @@ void AAirliner::BindDisplay(const TArray<TPair<FName,UMaterialInstanceDynamic*>>
     Displays.Add(Image);
 }
 
-void AAirliner::DrawFlightScales(UCanvas* Canvas)
+void AAirliner::DrawFlightScales(UCanvas* Canvas,int32 Side)
 {
     FDisplay D{Canvas};
     D.Fill(0,0,768,768);
     D.Box(5,5,758,70);
     D.Text(100,39,Controls.throttle>.95 ? TEXT("N1") : TEXT("THR"),28,Green);
-    D.Text(284,39,Guided ? TEXT("CIRCUIT") : TEXT("MANUAL"),28,Green);
-    D.Text(466,39,Guided ? TEXT("CMD") : TEXT("FD"),28,White);
-    D.Text(653,39,State.onGround ? TEXT("GROUND") : TEXT("AIR"),26,Cyan);
+    D.Text(284,39,Guided ? TEXT("CIRCUIT") : Guidance.Engaged() || Guidance.Director[Side] ?
+        Guidance.LateralLabel() : TEXT("MANUAL"),28,Green);
+    D.Text(466,39,Guided ? TEXT("CMD") : Guidance.Engaged() || Guidance.Director[Side] ?
+        Guidance.VerticalLabel() : TEXT(""),28,White);
+    D.Text(653,39,Guidance.Engaged() ? (Guidance.Cws ? TEXT("CWS") : TEXT("CMD")) :
+        Guidance.Director[Side] ? TEXT("FD") : State.onGround ? TEXT("GROUND") : TEXT("AIR"),26,Cyan);
     for (int X : {190,376,558}) D.Line({double(X),6},{double(X),74},Grey);
     const double Speed = FMath::Max(0.,State.knots);
-    const double Alt = FMath::Max(0.,(State.height-3.3)/.3048);
+    const double Alt = (State.height-3.3)/.3048+(Barometer[Side]-Controls.seaLevelHpa)*27.;
     D.Fill(15,96,152,498,Tape);
     D.Fill(600,96,125,498,Tape);
     for (int Tick=FMath::FloorToInt(Speed/10)-7;Tick<=Speed/10+7;++Tick)
@@ -118,7 +121,16 @@ void AAirliner::DrawFlightScales(UCanvas* Canvas)
     D.Box(603,313,123,50,White);
     D.Text(664,339,FString::Printf(TEXT("%05d"),FMath::RoundToInt32(Alt)),37);
     D.Text(88,625,FString::Printf(TEXT("GS %.0f"),State.groundKnots),27,Cyan);
-    D.Text(665,625,FString::Printf(TEXT("%.0f HPA"),Controls.seaLevelHpa),26,Green);
+    D.Text(665,625,FString::Printf(TEXT("%d HPA"),Barometer[Side]),26,Green);
+    D.Text(92,88,FString::Printf(TEXT("%d"),Guidance.Speed),28,Magenta);
+    D.Text(662,88,FString::Printf(TEXT("%d"),Guidance.Altitude),28,Magenta);
+    D.Text(94,669,FString::Printf(TEXT("MIN %d"),Minimum[Side]),25,Alt<Minimum[Side] && !State.onGround ? Amber : Green);
+    if (Meters[Side]) D.Text(667,719,FString::Printf(TEXT("%.0f M"),Alt*.3048),25,Cyan);
+    const double SpeedBug = FMath::Clamp(338-(Guidance.Speed-Speed)*3.25,101.,589.);
+    D.Line({155,SpeedBug-9},{166,SpeedBug},Magenta,4);
+    D.Line({155,SpeedBug+9},{166,SpeedBug},Magenta,4);
+    const double AltBug = FMath::Clamp(338-(Guidance.Altitude-Alt)*.19,101.,589.);
+    D.Line({600,AltBug},{621,AltBug},Magenta,4);
     D.Line({755,124},{755,552},Grey);
     for (int Tick=-3;Tick<=3;++Tick)
         D.Line({Tick%2 ? 743. : 732.,338.-Tick*70},{755,338.-Tick*70});
@@ -152,9 +164,10 @@ void AAirliner::DrawNavigation(UCanvas* Canvas,int32 Side)
     if (!Canvas) return;
     FDisplay D{Canvas};
     D.Fill(0,0,768,768);
-    const FVector2D Center(384,632);
+    const FVector2D Center(384,Centered[Side] ? 389 : 632);
     const double Range = MapRange[Side], Track = State.track;
-    const double Scale = 505/(Range*1852.);
+    const double Radius = Centered[Side] ? 262 : 505;
+    const double Scale = Radius/(Range*1852.);
     const double Rad = FMath::DegreesToRadians(Track);
     const auto Map = [&](double North,double East)
     {
@@ -176,16 +189,17 @@ void AAirliner::DrawNavigation(UCanvas* Canvas,int32 Side)
         for (double Angle : {-25.,25.})
             D.Line(FVector2D(63,115)+Arrow,FVector2D(63,115)+Arrow+D.Polar(WindFrom-Track+Angle,14));
     }
-    D.Arc(Center,505,-47,47,White,4);
-    D.Arc(Center,252.5,-90,90,Grey,2);
-    D.Text(353,377,FString::Printf(TEXT("%g"),Range/2),26);
-    for (int Tick=FMath::FloorToInt(Track/5)-9;Tick<=Track/5+9;++Tick)
+    D.Arc(Center,Radius,Centered[Side] ? -180 : -47,Centered[Side] ? 180 : 47,White,4);
+    D.Arc(Center,Radius*.5,Centered[Side] ? -180 : -90,Centered[Side] ? 180 : 90,Grey,2);
+    D.Text(353,Center.Y-Radius*.5,FString::Printf(TEXT("%g"),Range/2),26);
+    const int32 Ticks = Centered[Side] ? 35 : 9;
+    for (int Tick=FMath::FloorToInt(Track/5)-Ticks;Tick<=Track/5+Ticks;++Tick)
     {
         const double Offset = Tick*5-Track;
-        D.Line(Center+D.Polar(Offset,505),Center+D.Polar(Offset,Tick%2 ? 491 : 477));
+        D.Line(Center+D.Polar(Offset,Radius),Center+D.Polar(Offset,Radius-(Tick%2 ? 14 : 28)));
         if (!(Tick%6))
         {
-            const auto P = Center+D.Polar(Offset,450);
+            const auto P = Center+D.Polar(Offset,Radius-55);
             D.Text(P.X,P.Y,FString::Printf(TEXT("%02d"),HeadingDegrees(Tick*5)/10),31);
         }
     }
@@ -195,13 +209,13 @@ void AAirliner::DrawNavigation(UCanvas* Canvas,int32 Side)
     };
     // Runway endpoints use the same local datum as the modeled airfield.
     const auto Near = Map(-200,0), Far = Map(3200,0);
-    if (Visible(Near) && Visible(Far)) D.Line(Near,Far,Cyan,6);
-    if (Visible(Far)) D.Text(Far.X+36,Far.Y,TEXT("EFHK"),23,Cyan);
+    if (Airports[Side] && Visible(Near) && Visible(Far)) D.Line(Near,Far,Cyan,6);
+    if (Airports[Side] && Visible(Far)) D.Text(Far.X+36,Far.Y,TEXT("EFHK"),23,Cyan);
     const auto Stand = Map(0,-160);
-    if (Visible(Stand)) D.Box(Stand.X-4,Stand.Y-4,8,8,Cyan);
-    const auto Ahead = Center+D.Polar(0,505);
+    if (Airports[Side] && Visible(Stand)) D.Box(Stand.X-4,Stand.Y-4,8,8,Cyan);
+    const auto Ahead = Center+D.Polar(0,Radius);
     D.Line(Center,Ahead,White,2);
-    const auto Bug = Center+D.Polar(FRotator::NormalizeAxis(State.heading-Track),505);
+    const auto Bug = Center+D.Polar(FRotator::NormalizeAxis(Guidance.Heading-Track),Radius);
     if (Visible(Bug)) D.Box(Bug.X-11,Bug.Y-8,22,16,Magenta);
     if (!Computer.Active.Legs.IsEmpty())
     {
@@ -214,21 +228,23 @@ void AAirliner::DrawNavigation(UCanvas* Canvas,int32 Side)
             {
                 if (Visible(Last)) D.Line(Last,P,Magenta,4);
                 D.Box(P.X-6,P.Y-6,12,12,Magenta);
-                D.Text(P.X+40,P.Y-16,Fix.Name,23,Magenta);
+                if (Waypoints[Side]) D.Text(P.X+40,P.Y-16,Fix.Name,23,Magenta);
+                if (MapData[Side]) D.Text(P.X+40,P.Y+10,FString::Printf(TEXT("%.1f NM"),
+                    Computer.Distance(State,Computer.Active.Legs[I])),20,Cyan);
             }
             Last = P;
         }
     }
     if (Guided)
     {
-        const auto Target = Center+D.Polar(Guide.desired-Track,410);
+        const auto Target = Center+D.Polar(Guide.desired-Track,Radius*.81);
         if (Visible(Target)) D.Line(Center,Target,Magenta,4);
         D.Text(668,34,TEXT("CIRCUIT"),26,Magenta);
     }
     D.Line(Center+FVector2D(-18,20),Center+FVector2D(0,-21),White,4);
     D.Line(Center+FVector2D(18,20),Center+FVector2D(0,-21),White,4);
     D.Line(Center+FVector2D(-18,20),Center+FVector2D(18,20),White,4);
-    D.Text(100,733,TEXT("ARPT"),26,Cyan);
+    if (Airports[Side]) D.Text(100,733,TEXT("ARPT"),26,Cyan);
     D.Text(660,732,FString::Printf(TEXT("%.0f NM"),Range),30);
 }
 
@@ -343,12 +359,12 @@ void AAirliner::DrawCdu(UCanvas* Canvas,int32 Side)
     Computer.Page(Side,State,Rows);
     const auto& Unit = Computer.Cdu[Side];
     const float Gain = Unit.Brightness;
-    D.Text(384,30,Rows[0],46,(Computer.Editing ? Amber : Green)*Gain);
+    D.Text(384,48,Rows[0],43,(Computer.Editing ? Amber : Green)*Gain);
     for (int32 I=1; I<=6; ++I)
     {
-        const double Y = 83+(I-1)*123;
+        const double Y = 110+(I-1)*108;
         D.Text(384,Y,Rows[I],46,(I==6 ? Cyan : White)*Gain);
     }
-    D.Line({22,716},{746,716},Grey,2);
-    D.Text(384,740,Rows[7],42,(Unit.Message.IsEmpty() ? White : Amber)*Gain);
+    D.Line({22,688},{746,688},Grey,2);
+    D.Text(384,713,Rows[7],40,(Unit.Message.IsEmpty() ? White : Amber)*Gain);
 }

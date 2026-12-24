@@ -129,7 +129,8 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
             }
             else if (bScreen || bDecal)
             {
-                const FString TextureName = S.FinishKey.StartsWith(TEXT("scr:ND_")) ? TEXT("ND") : S.FinishKey.RightChop(4);
+                const FString TextureName = S.FinishKey.StartsWith(TEXT("scr:ND_")) ? TEXT("ND") :
+                    S.FinishKey.StartsWith(TEXT("scr:PFD_")) ? TEXT("PFD") : S.FinishKey.RightChop(4);
                 const FString TexturePath = FString::Printf(TEXT("/Game/Vehicles/Textures/T_%s.T_%s"),*TextureName,*TextureName);
                 if (auto* Texture = LoadObject<UTexture2D>(nullptr,*TexturePath))
                     Material->SetTextureParameterValue(TEXT("Surface"),Texture);

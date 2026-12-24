@@ -1,5 +1,6 @@
 #include "Airliner.h"
 #include "CduLayout.h"
+#include "McpLayout.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/HUD.h"
@@ -60,9 +61,30 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
     for (double Side : {-1.,1.})
     {
         Mark(EDeckControl::Lights,{1476,Side*53-18,75},PanelLights ? TEXT("Panel lights   ON") : TEXT("Panel lights   OFF"));
-        const double Offset = Side<0 ? 0 : 4.212;
-        Mark(EDeckControl::Circuit,{1480,16.61+Offset,129.2},Guided ? TEXT("CMD   Stop circuit") : TEXT("CMD   Start guided circuit"));
-        Mark(EDeckControl::Level,{1480,25.04+Offset,129.2},TEXT("CWS   Level aircraft"));
+    }
+    for (const auto& Control : McpControls)
+    {
+        const FString Name = Control.Name;
+        const FString Hint = Control.Rotary ? Name+TEXT("   Wheel to adjust") : Name;
+        Mark(EDeckControl::Mcp,Control.Position,Hint,0,Name);
+    }
+    for (int32 I=0;I<2;++I)
+    {
+        const FVector C(1482,I ? 50.8 : -50.8,133.7);
+        const FVector Up(.173648,0,.984808);
+        const auto Efis = [&](const TCHAR* Name,double Y,double Z)
+        {
+            Mark(EDeckControl::Efis,C+FVector(-1.5,Y,0)+Up*Z,Name,I,Name);
+        };
+        Efis(TEXT("MINS"),-7,3);
+        Efis(TEXT("BARO"),7,3);
+        Efis(TEXT("MODE"),-3.5,-.8);
+        Efis(TEXT("RANGE"),3.5,-.8);
+        Efis(TEXT("FPV"),-2,3.4);
+        Efis(TEXT("MTRS"),2,3.4);
+        Efis(TEXT("WPT"),-2.8,-4.5);
+        Efis(TEXT("ARPT"),0,-4.5);
+        Efis(TEXT("DATA"),2.8,-4.5);
     }
     Mark(EDeckControl::Gear,{1483,19,Controls.gear>.5 ? 77. : 99.},Controls.gear>.5 ? TEXT("Gear   DOWN") : TEXT("Gear   UP"));
     Mark(EDeckControl::Flaps,{1417,16.85,76},FString::Printf(TEXT("Flaps   %.0f%%   Click to cycle"),Controls.flaps*100));
@@ -84,9 +106,17 @@ void AAirliner::OperateControl(int Direction)
     if (!UsingCursor() || Failed) return;
     const auto Hit = PickControl(nullptr);
     const auto Id = Hit.Id;
-    if (Id==EDeckControl::None || (Direction && Id!=EDeckControl::Thrust)) return;
+    if (Id==EDeckControl::None) return;
+    if (Direction && Id!=EDeckControl::Thrust && Id!=EDeckControl::Mcp && Id!=EDeckControl::Efis) return;
     ClickFeedback = TEXT("Updated");
     FeedbackUntil = GetWorld()->GetTimeSeconds()+1.3;
+    if (Id==EDeckControl::Mcp || Id==EDeckControl::Efis)
+    {
+        if (!BusPowered()) ClickFeedback = TEXT("Bus off");
+        else if (Id==EDeckControl::Mcp) OperateMcp(Hit,Direction);
+        else OperateEfis(Hit,Direction);
+        return;
+    }
     if (Id==EDeckControl::CduFocus)
     {
         FocusCdu(Hit.Side);
@@ -216,4 +246,56 @@ void AAirliner::LeaveFocus()
     FocusedCdu = INDEX_NONE;
     Camera->SetRelativeLocation(SavedEye);
     Camera->SetFieldOfView(94);
+}
+
+void AAirliner::OperateMcp(const FDeckHit& Hit,int32 Direction)
+{
+    const FString& Key = Hit.Key;
+    if (Direction && !Hit.Hint.Contains(TEXT("Wheel"))) return;
+    if (Guided && Key.StartsWith(TEXT("CMD")))
+    {
+        ToggleCircuit();
+        ClickFeedback = TEXT("Manual flight");
+        return;
+    }
+    if (Key==TEXT("LNAV") && !Computer.Active.Legs.IsValidIndex(Computer.Leg))
+    {
+        ClickFeedback = TEXT("Execute a route first");
+        return;
+    }
+    if (Key.StartsWith(TEXT("CMD")) && State.onGround)
+    {
+        ClickFeedback = TEXT("CMD available in flight   T for guided circuit");
+        return;
+    }
+    if ((Key==TEXT("SPEED") || Key==TEXT("N1")) && !Guidance.AutoThrottle)
+    {
+        ClickFeedback = TEXT("Arm A/T first");
+        return;
+    }
+    Guidance.Select(Key,Direction,State,Computer);
+    ClickFeedback = Key;
+}
+
+void AAirliner::OperateEfis(const FDeckHit& Hit,int32 Direction)
+{
+    const int32 I = Hit.Side;
+    const int32 Step = Direction ? Direction : 1;
+    const FString& Key = Hit.Key;
+    if (Key==TEXT("MINS")) Minimum[I] = FMath::Clamp(Minimum[I]+Step*10,0,2500);
+    else if (Key==TEXT("BARO")) Barometer[I] = Direction ? FMath::Clamp(Barometer[I]+Step,950,1050) : 1013;
+    else if (Key==TEXT("RANGE"))
+    {
+        MapRange[I] = FMath::Clamp(Step>0 ? MapRange[I]*2 : MapRange[I]/2,5,320);
+        ClickFeedback = FString::Printf(TEXT("%d NM"),MapRange[I]);
+        return;
+    }
+    else if (Direction) return;
+    else if (Key==TEXT("MODE")) Centered[I] = !Centered[I];
+    else if (Key==TEXT("FPV")) FlightPath[I] = !FlightPath[I];
+    else if (Key==TEXT("MTRS")) Meters[I] = !Meters[I];
+    else if (Key==TEXT("ARPT")) Airports[I] = !Airports[I];
+    else if (Key==TEXT("WPT")) Waypoints[I] = !Waypoints[I];
+    else if (Key==TEXT("DATA")) MapData[I] = !MapData[I];
+    ClickFeedback = Key;
 }
