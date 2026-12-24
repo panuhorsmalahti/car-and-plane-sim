@@ -4,17 +4,6 @@ import unreal as u
 
 assets = u.EditorAssetLibrary
 graph = u.MaterialEditingLibrary
-task = u.AssetImportTask()
-task.filename = str(Path(__file__).parent / 'Textures/T_R34_Flake.png')
-task.destination_path = '/Game/Vehicles/Textures'
-task.replace_existing = True
-task.automated = True
-u.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
-flake = assets.load_asset('/Game/Vehicles/Textures/T_R34_Flake')
-flake.set_editor_property('srgb', False)
-flake.set_editor_property('compression_settings', u.TextureCompressionSettings.TC_DEFAULT)
-assert assets.save_loaded_asset(flake, False)
-
 name = 'M_R34Paint'
 path = '/Game/Vehicles/' + name
 mat = assets.load_asset(path) if assets.does_asset_exist(path) else u.AssetToolsHelpers.get_asset_tools().create_asset(
@@ -39,9 +28,7 @@ output(tint, u.MaterialProperty.MP_BASE_COLOR)
 scalar('Metal', .42, 0, u.MaterialProperty.MP_METALLIC)
 scalar('Rough', .29, 130, u.MaterialProperty.MP_ROUGHNESS)
 scalar('Coat', 1., 260, u.MaterialProperty.MP_CUSTOM_DATA0)
-sample = graph.create_material_expression(mat, u.MaterialExpressionTextureSample, -500, 400)
-sample.set_editor_property('texture', flake)
-sample.set_editor_property('sampler_type', u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-output(sample, u.MaterialProperty.MP_CUSTOM_DATA1, 'R')
+# A polished factory clear coat: an even gloss, free of texture grain.
+scalar('CoatRough', .045, 390, u.MaterialProperty.MP_CUSTOM_DATA1)
 assert assets.save_loaded_asset(mat, False)
 u.log('R34 clear coat saved')

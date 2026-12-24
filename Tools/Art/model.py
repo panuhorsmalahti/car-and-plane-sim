@@ -154,6 +154,28 @@ def label(m,p,text,h,right=Y,up=Z):
     pts,faces=letters(text)
     add(m,[V(p)+h*(v.x*right+v.y*up) for v in pts],faces,out=up.cross(right))
 
+def blended_normals(data,finish,crease=50):
+    """Shade separately built body patches as one pressed surface."""
+    limit=cos(crease*pi/180)
+    def key(i):
+        return tuple(round(c*4) for c in data.vertices[i].co)
+    around={}
+    for poly in data.polygons:
+        for corner,i in enumerate(poly.vertices):
+            co=data.vertices[i].co
+            a=data.vertices[poly.vertices[corner-1]].co-co
+            b=data.vertices[poly.vertices[(corner+1)%len(poly.vertices)]].co-co
+            angle=a.angle(b,0)
+            around.setdefault(key(i),[]).append((poly.normal.copy(),angle))
+    normals={}
+    for poly in data.polygons:
+        for i in poly.vertices:
+            total=V((0,0,0))
+            for n,angle in around[key(i)]:
+                if n.dot(poly.normal)>limit: total+=n*angle
+            normals[(poly.index,i)]=total.normalized() if total.length else poly.normal
+    return normals
+
 def export(name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.unit_settings.scale_length=.01
@@ -177,14 +199,19 @@ def export(name):
         verts=bytearray()
         indices=bytearray()
         lookup={}
+        blend=blended_normals(data,finish) if finish=='r34:paint' else None
         for tri in data.loop_triangles:
             face=data.polygons[tri.polygon_index]
             for i in tri.vertices:
-                key=(i,-1 if face.use_smooth else face.index)
+                if blend:
+                    n=blend[(face.index,i)]
+                    key=(i,tuple(round(c*64) for c in n))
+                else:
+                    n=data.vertices[i].normal if face.use_smooth else face.normal
+                    key=(i,-1 if face.use_smooth else face.index)
                 if key not in lookup:
                     lookup[key]=len(lookup)
                     a=data.vertices[i]
-                    n=a.normal if face.use_smooth else face.normal
                     uv=uvs[i] if i<len(uvs) else (0.,0.)
                     verts.extend(struct.pack('<8f',a.co.x,-a.co.y,a.co.z,n.x,-n.y,n.z,uv[0],uv[1]))
                 indices.extend(struct.pack('<I',lookup[key]))
