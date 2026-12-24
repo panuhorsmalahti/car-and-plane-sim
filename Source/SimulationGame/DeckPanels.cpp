@@ -19,7 +19,7 @@ namespace
             {TEXT("APU"),{}},
             {TEXT("FUEL"),{"CTR PUMP L LOW","CTR PUMP R LOW","FUEL L AFT LOW","FUEL L FWD LOW","FUEL R FWD LOW","FUEL R AFT LOW"}},
             {TEXT("OVHT DET"),{"ENG1 FIRE","ENG2 FIRE"}},
-            {TEXT("IRS"),{}},
+            {TEXT("IRS"),{"IRS FAULT L","IRS FAULT R","IRS ON DC"}},
             {TEXT("DOORS"),{}},
             {TEXT("AIR COND"),{"PACK L OFF","PACK R OFF","DUAL BLEED","BLEED 1 OFF","BLEED 2 OFF","AUTO FAIL","OFF SCHED"}},
             {TEXT("ANTI ICE"),{"PROBE A OFF","PROBE B OFF"}},
@@ -42,9 +42,13 @@ void AAirliner::ResetPanels()
         Frequencies[I*2+1] = 121700;
         Frequencies[4+I*2] = 110300;
         Frequencies[5+I*2] = 114200;
-        Burning[I] = false;
+        Burning[I] = IrsFault[I] = false;
+        IrsAlign[I] = 1;
     }
     Acknowledged.Reset();
+    Settings.Add(TEXT("CAPT MIC VHF1"),1);
+    LastMessage.Reset();
+    MessageUntil = MessageRepeat = 0;
     Silenced = HornSilenced = false;
     SquawkHigh = 020;
     SquawkLow = 0;
@@ -118,12 +122,8 @@ bool AAirliner::OperatePanel(FName Key,int32 Direction,bool Value)
         AileronTrim = RudderTrim = 0;
         ClickFeedback = TEXT("Aileron and rudder trim centred");
     }
-    for (const TCHAR* Seat : {TEXT("CAPT MIC"),TEXT("FO MIC")})
-    {
-        const TCHAR* Sources[] = {TEXT("VHF1"),TEXT("VHF2"),TEXT("VHF3"),TEXT("HF1"),TEXT("FLT"),TEXT("CAB"),TEXT("PA"),TEXT("SVC")};
-        for (int32 I=0;I<UE_ARRAY_COUNT(Sources);++I)
-            if (Name==FString(Seat)+TEXT(" ")+Sources[I]) Settings.Add(Seat,I);
-    }
+    // Audio selectors latch: each adds or removes a source from the headset.
+    if (Name.Contains(TEXT(" MIC "))) Settings.Add(Key,Setting(Key) ? 0 : 1);
     return true;
 }
 
@@ -151,12 +151,15 @@ bool AAirliner::PanelLamp(FName Key,bool& Lit) const
     else if (Key==TEXT("PARK BRAKE")) Lit = SwitchOn(TEXT("PARK BRAKE"));
     else if (Key==TEXT("GEAR HORN")) Lit = GearHorn() && !HornSilenced;
     else if (Key==TEXT("IDENT")) Lit = FlightSeconds<IdentUntil;
-    else if (Name.Contains(TEXT(" MIC ")))
+    else if (Name.Contains(TEXT(" MIC "))) Lit = SwitchOn(*Name.LeftChop(3));
+    else if (Key==TEXT("IRS ALIGN L") || Key==TEXT("IRS ALIGN R"))
     {
-        const TCHAR* Sources[] = {TEXT("VHF1"),TEXT("VHF2"),TEXT("VHF3"),TEXT("HF1"),TEXT("FLT"),TEXT("CAB"),TEXT("PA"),TEXT("SVC")};
-        const FString Seat = Name.StartsWith(TEXT("CAPT")) ? TEXT("CAPT MIC") : TEXT("FO MIC");
-        Lit = Name==Seat+TEXT(" ")+Sources[FMath::Clamp(Setting(*Seat),0,7)]+TEXT(" ON");
+        const int32 I = Name.EndsWith(TEXT("R"));
+        Lit = Setting(I ? TEXT("IRS R") : TEXT("IRS L"))>0 && IrsAlign[I]<1 && !IrsFault[I];
     }
+    else if (Key==TEXT("IRS FAULT L") || Key==TEXT("IRS FAULT R")) Lit = IrsFault[Name.EndsWith(TEXT("R"))];
+    else if (Key==TEXT("IRS ON DC")) Lit = !TransferBus(0) && !TransferBus(1) &&
+        (SwitchOn(TEXT("IRS L")) || SwitchOn(TEXT("IRS R")));
     else return false;
     return true;
 }
@@ -235,7 +238,7 @@ void AAirliner::UpdatePanels()
                 Material->SetScalarParameterValue(TEXT("Gain"),2.8*Level(Setting(TEXT("FO UPPER BRT"))));
             else
                 Material->SetScalarParameterValue(TEXT("Glow"),
-                    (Text==TEXT("tex:OVERHEAD") ? .55 : .35)*Level(Setting(TEXT("BACKGROUND BRT")))*(Power && PanelLights));
+                    (Text==TEXT("tex:OVERHEAD") || Text==TEXT("tex:IRS") ? .55 : .35)*Level(Setting(TEXT("BACKGROUND BRT")))*(Power && PanelLights));
         }
     }
     // Annunciators dim with the lights switch.

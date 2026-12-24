@@ -19,6 +19,8 @@ public:
     bool CleanCockpit() const { return Inside() && !CockpitHud && !PanelOpen; }
     bool UsingCursor() const { return Inside() && CursorMode; }
     void DrawCursor(class AHUD& Hud, float Width, float Height) const;
+    // Words heard on the selected radio.
+    void DrawRadio(class AHUD& Hud, float Width) const;
     // Mouse delta in PlayerInput units; also used by automated camera checks.
     void ApplyLookInput(float DeltaX, float DeltaY);
     void ApplyFieldOfView();
@@ -184,6 +186,19 @@ private:
     FString PanelWindow(FName Key) const;
     void ApplyPanelControls(struct FlightInput& Sent) const;
     bool FireAlarm() const;
+    UPROPERTY()
+    TObjectPtr<class UCockpitSound> DeckAudio;
+    double IrsAlign[2] = {1,1}, MessageUntil = 0, MessageRepeat = 0;
+    bool IrsFault[2] = {}, Raining = false, CautionSounding = false;
+    int32 CabinSigns = 0;
+    FString LastMessage;
+    bool Listening(const TCHAR* Source) const;
+    bool AttitudeValid(int32 Side) const;
+    bool NavigationValid(int32 Side) const;
+    bool AirspeedUnreliable(int32 Side) const;
+    FString RadioMessage(int32 Radio) const;
+    void UpdateAvionics(float Seconds);
+    void DrawRadioAids(class UCanvas* Canvas,int32 Side,bool Primary);
     bool GearHorn() const;
     void UpdatePedestal();
     bool CockpitHud = false;

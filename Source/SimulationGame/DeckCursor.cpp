@@ -1,4 +1,5 @@
 #include "Airliner.h"
+#include "CockpitSound.h"
 #include "CduLayout.h"
 #include "McpLayout.h"
 #include "OverheadLayout.h"
@@ -134,6 +135,7 @@ void AAirliner::OperateControl(int Direction)
     const auto Id = Hit.Id;
     if (Id==EDeckControl::None) return;
     ClickFeedback = TEXT("Updated");
+    if (DeckAudio) ++DeckAudio->Clicks;
     FeedbackUntil = GetWorld()->GetTimeSeconds()+1.3;
     if (Id==EDeckControl::Overhead)
     {

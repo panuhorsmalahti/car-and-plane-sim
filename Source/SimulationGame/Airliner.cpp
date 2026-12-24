@@ -1,4 +1,5 @@
 #include "Airliner.h"
+#include "CockpitSound.h"
 #include "SimSettings.h"
 #include "SimGameMode.h"
 #include "Walker.h"
@@ -45,6 +46,9 @@ void AAirliner::BeginPlay()
     EngineSound = NewObject<UTurbofanSound>(this);
     UGameplayStatics::SpawnSoundAttached(EngineSound,GetRootComponent(),NAME_None,
         FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
+    DeckAudio = NewObject<UCockpitSound>(this);
+    UGameplayStatics::SpawnSoundAttached(DeckAudio,GetRootComponent(),NAME_None,
+        FVector(1400,0,150),EAttachLocation::KeepRelativeOffset,true);
     RestartJet();
     if (InHangar)
     {

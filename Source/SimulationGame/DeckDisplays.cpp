@@ -160,9 +160,9 @@ void AAirliner::DrawFlightScales(UCanvas* Canvas,int32 Side)
 void AAirliner::RenderInboard(UCanvas* Canvas,int32 Width,int32 Height,int32 Side)
 {
     const int32 Selected = Setting(Side ? TEXT("FO INBD DU") : TEXT("CAPT INBD DU"));
-    if (Selected==1) RenderPfd(Canvas,Width,Height,Side);
+    if (Selected==1) { RenderPfd(Canvas,Width,Height,Side); DrawRadioAids(Canvas,Side,true); }
     else if (Selected==2) DrawEnginePage(Canvas,false);
-    else DrawNavigation(Canvas,Side);
+    else { DrawNavigation(Canvas,Side); DrawRadioAids(Canvas,Side,false); }
 }
 void AAirliner::RenderNdLeft(UCanvas* Canvas,int32 Width,int32 Height) { RenderInboard(Canvas,Width,Height,0); }
 void AAirliner::RenderNdRight(UCanvas* Canvas,int32 Width,int32 Height) { RenderInboard(Canvas,Width,Height,1); }

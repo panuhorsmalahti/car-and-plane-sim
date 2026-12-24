@@ -19,6 +19,8 @@ def panel(key, centre, up, width, length, printed=True, right=(0., 1., 0.), base
 
 
 panel('OVERHEAD', L.OVERHEAD_CENTER, L.OVERHEAD_UP, 107., 64.)
+# Inertial reference selectors sit on the overhead just aft of the main panel.
+panel('IRS', tuple(c + u*43. for c, u in zip(L.OVERHEAD_CENTER, L.OVERHEAD_UP)), L.OVERHEAD_UP, 34., 17.)
 for side, key in ((-1, 'GLAREL'), (1, 'GLARER')):
     centre = tuple(c + n*1.15 for c, n in zip((L.MCP_CENTER[0], side*75., L.MCP_CENTER[2]), L.MCP_NORMAL))
     panel(key, centre, L.MCP_UP, 22., 7.3, base=(47, 52, 59))
@@ -266,10 +268,10 @@ lamp('IDENT', 29.2, 31.4, 'IDENT', 'green', w=3.4, h=1.5)
 
 for name, x in (('CAPT MIC', 0), ('FO MIC', 32)):
     module('AUDIO  ' + name.split()[0], x + .2, 34.2, 15.6, 16.6)
-    for i, radio in enumerate(('VHF1', 'VHF2', 'VHF3', 'HF1', 'FLT', 'CAB', 'PA', 'SVC')):
+    for i, radio in enumerate(('VHF1', 'VHF2', 'NAV1', 'NAV2', 'FLT', 'CAB', 'PA', 'SVC')):
         bx, by = x + 2.7 + (i % 4)*3.55, 39.6 + (i//4)*5.6
         control(name + ' ' + radio, bx, by, 'push', title=radio)
-        lamp(name + ' ' + radio + ' ON', bx, by + 2.2, 'MIC', 'green', w=2.4, h=1.1)
+        lamp(name + ' ' + radio + ' ON', bx, by + 2.2, 'ON', 'green', w=2.4, h=1.1)
 
 module('LIGHTING', 16.2, 34.2, 15.6, 16.6)
 control('FLOOD', 20.6, 42.0, 'knob', 1, ('OFF', 'DIM', 'BRT'), 'PED FLOOD')
@@ -282,6 +284,15 @@ module('RUDDER TRIM', 16.2, 51.2, 31.6, 16.6)
 window('RUD UNITS', 24.0, 56.4, 6.6)
 control('RUDDER TRIM', 24.0, 63.0, 'value', title='NOSE L  /  R')
 control('TRIM RESET', 37.0, 60.0, 'push', title='ZERO TRIM')
+
+
+on('IRS')
+module('IRS MODE SELECT', .2, .2, 33.6, 16.6)
+for side, x in (('L', 8.0), ('R', 26.0)):
+    control('IRS ' + side, x, 7.4, 'knob', 2, ('OFF', 'ALIGN', 'NAV', 'ATT'), 'IRS ' + side)
+    lamp('IRS ALIGN ' + side, x - 3.2, 13.8, 'ALIGN', 'green', w=4.6)
+    lamp('IRS FAULT ' + side, x + 3.2, 13.8, 'FAULT', 'amber', w=4.6)
+lamp('IRS ON DC', 17.0, 13.8, 'ON|DC', 'amber', w=4.0)
 
 
 def knob_angle(index, count):

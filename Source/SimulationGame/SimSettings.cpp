@@ -1,6 +1,7 @@
 #include "SimSettings.h"
 #include "Engine/Engine.h"
 #include "Misc/ConfigCacheIni.h"
+#include "CockpitSound.h"
 #include "SkylineSound.h"
 #include "TireScreechSound.h"
 #include "TurbofanSound.h"
@@ -55,5 +56,6 @@ void FSimSettings::Apply() const
     USkylineSound::Volume.Store(Master*Engine);
     UTireScreechSound::Volume.Store(Master*Tires);
     UTurbofanSound::Volume.Store(Master*Jet);
+    UCockpitSound::Volume.Store(Master);
     if (GEngine) GEngine->DisplayGamma = Gamma;
 }

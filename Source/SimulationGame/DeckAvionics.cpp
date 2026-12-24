@@ -1,0 +1,235 @@
+// Radio navigation, radio messages, inertial reference and flight deck audio.
+#include "Airliner.h"
+#include "CockpitSound.h"
+#include "SimGameMode.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "Engine/World.h"
+#include "GameFramework/HUD.h"
+
+namespace
+{
+    // Runway-relative positions in metres: north along the runway, east of its centreline.
+    struct FStation { int32 Frequency; const TCHAR* Ident; const TCHAR* Morse; double North, East; bool Ils; };
+    const FStation Stations[] =
+    {
+        {110300,TEXT("IHK"),TEXT(".. .... -.-"),1900,0,true},
+        {114200,TEXT("HEL"),TEXT(".... . .-.."),500,600,false},
+    };
+    constexpr double GlidePathNorth = 150, GlideSlope = 3;
+
+    const FStation* Tuned(int32 Frequency)
+    {
+        for (const auto& Station : Stations)
+            if (Station.Frequency==Frequency) return &Station;
+        return nullptr;
+    }
+
+    // Dots are one unit, dashes three; one unit between marks and three between letters.
+    uint64 Keyed(const TCHAR* Morse,int32& Units)
+    {
+        uint64 Code = 0;
+        Units = 0;
+        for (const TCHAR* C=Morse;*C;++C)
+        {
+            if (*C==TEXT(' ')) { Units += 2; continue; }
+            const int32 Length = *C==TEXT('-') ? 3 : 1;
+            for (int32 I=0;I<Length && Units<64;++I) Code |= 1ull<<Units++;
+            ++Units;
+        }
+        return Code;
+    }
+}
+
+bool AAirliner::Listening(const TCHAR* Source) const
+{
+    return BusPowered() && (SwitchOn(*FString::Printf(TEXT("CAPT MIC %s"),Source)) ||
+        SwitchOn(*FString::Printf(TEXT("FO MIC %s"),Source)));
+}
+
+bool AAirliner::AttitudeValid(int32 Side) const
+{
+    const int32 Mode = Setting(Side ? TEXT("IRS R") : TEXT("IRS L"));
+    return Mode==3 ? IrsAlign[Side]>.25 : Mode>0 && IrsAlign[Side]>=1;
+}
+
+bool AAirliner::NavigationValid(int32 Side) const
+{
+    return Setting(Side ? TEXT("IRS R") : TEXT("IRS L"))==2 && IrsAlign[Side]>=1;
+}
+
+// Rain freezes nothing here, but water in an unheated probe spoils the airspeed.
+bool AAirliner::AirspeedUnreliable(int32 Side) const
+{
+    return Raining && State.knots>40 && !SwitchOn(Side ? TEXT("PROBE B") : TEXT("PROBE A"));
+}
+
+FString AAirliner::RadioMessage(int32 Radio) const
+{
+    const int32 Frequency = Frequencies[Radio*2];
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    if (Frequency==135075 && Game)
+    {
+        const FVector Wind = Game->Weather.Wind(10);
+        const int32 From = (FMath::RoundToInt32(FMath::RadiansToDegrees(FMath::Atan2(-Wind.Y,-Wind.X))/10)*10+360)%360;
+        return FString::Printf(TEXT("Helsinki ATIS: runway 36 in use. Wind %03d at %.0f knots. %s. Temperature %.0f. QNH %.0f."),
+            From ? From : 360,Wind.Size2D()*1.944,Game->Weather.Mist>.3 ? TEXT("Visibility 800 metres in fog") :
+            Game->Weather.Rain>.3 ? TEXT("Visibility 4000 metres in rain") : TEXT("CAVOK"),
+            Game->Weather.TemperatureC(),Game->Weather.PressureHpa());
+    }
+    const int32 Code = (SquawkHigh/8)*1000+(SquawkHigh%8)*100+(SquawkLow/8)*10+SquawkLow%8;
+    if (Frequency==118600)
+    {
+        if (Setting(TEXT("XPDR MODE"))==0) return TEXT("Helsinki Tower: we have no transponder, squawk mode charlie.");
+        if (Code==7700) return TEXT("Helsinki Tower: roger your mayday, runway 36 is yours.");
+        if (Code==7600) return TEXT("Helsinki Tower: radio failure observed, watch for light signals.");
+        if (Code==7500) return TEXT("Helsinki Tower: squawk 7500 received.");
+        const FString Ident = FlightSeconds<IdentUntil ? TEXT(" Ident observed.") : TEXT("");
+        return FString::Printf(TEXT("Helsinki Tower: squawk %04d observed, %s.%s"),Code,
+            State.onGround ? TEXT("runway 36 cleared for take-off") : TEXT("radar contact"),*Ident);
+    }
+    if (Frequency==121700) return State.onGround ? TEXT("Helsinki Ground: taxi to holding point runway 36.") :
+        TEXT("Helsinki Ground: you are airborne, contact tower on 118.6.");
+    return FString();
+}
+
+void AAirliner::UpdateAvionics(float Seconds)
+{
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    Raining = Game && Game->Weather.Rain>.5;
+    for (int32 I=0;I<2;++I)
+    {
+        const int32 Mode = Setting(I ? TEXT("IRS R") : TEXT("IRS L"));
+        if (Mode==0) { IrsAlign[I] = 0; IrsFault[I] = false; }
+        else if (IrsAlign[I]<1 && !IrsFault[I])
+        {
+            // Alignment needs a stationary aircraft; time is shortened from the real ten minutes.
+            if (Mode!=3 && !Parked) { IrsFault[I] = true; IrsAlign[I] = 0; }
+            else IrsAlign[I] = FMath::Min(1.,IrsAlign[I]+Seconds/20.);
+        }
+    }
+
+    // Messages appear when what is being heard changes, and repeat now and then.
+    FString Heard;
+    for (int32 Radio=0;Radio<2 && Heard.IsEmpty();++Radio)
+        if (Listening(Radio ? TEXT("VHF2") : TEXT("VHF1"))) Heard = RadioMessage(Radio);
+    if (Heard!=LastMessage || FlightSeconds>MessageRepeat)
+    {
+        LastMessage = Heard;
+        MessageUntil = FlightSeconds+9;
+        MessageRepeat = FlightSeconds+45;
+    }
+
+    const bool Caution = LampOn(TEXT("CAUTION L"));
+    const int32 Signs = SwitchOn(TEXT("SEAT BELTS"))+2*SwitchOn(TEXT("NO SMOKING"));
+    if (!DeckAudio) return;
+    if ((Caution && !CautionSounding) || Signs!=CabinSigns) ++DeckAudio->Chimes;
+    CautionSounding = Caution;
+    CabinSigns = Signs;
+    const bool Occupied = Inside() && IsPlayerControlled();
+    DeckAudio->Bell.Store(Occupied && FireAlarm() && !Silenced && BusPowered());
+    DeckAudio->Horn.Store(Occupied && GearHorn() && !HornSilenced);
+    float Static = 0;
+    for (const TCHAR* Source : {TEXT("VHF1"),TEXT("VHF2"),TEXT("FLT"),TEXT("CAB"),TEXT("PA"),TEXT("SVC")})
+        if (Listening(Source)) Static = .25f;
+    if (!Heard.IsEmpty() && FlightSeconds<MessageUntil) Static = .8f;
+    DeckAudio->Hiss.Store(Occupied ? Static : 0.f);
+    const FStation* Ident = nullptr;
+    for (int32 I=0;I<2;++I)
+        if (Listening(I ? TEXT("NAV2") : TEXT("NAV1")))
+            if (const auto* Station = Tuned(Frequencies[4+I*2])) Ident = Station;
+    int32 Units = 0;
+    const uint64 Code = Ident && Occupied ? Keyed(Ident->Morse,Units) : 0;
+    DeckAudio->Morse.Store(Code);
+    DeckAudio->MorseUnits.Store(Units);
+}
+
+void AAirliner::DrawRadio(AHUD& Hud,float Width) const
+{
+    if (!Inside() || LastMessage.IsEmpty() || FlightSeconds>=MessageUntil) return;
+    float W,H;
+    Hud.GetTextSize(LastMessage,W,H);
+    Hud.DrawRect(FLinearColor(0,0,0,.6f),(Width-W)/2-10,18,W+20,H+8);
+    Hud.DrawText(LastMessage,FLinearColor(.75f,.9f,1.f),(Width-W)/2,22);
+}
+
+// Drawn over the finished primary flight or navigation display.
+void AAirliner::DrawRadioAids(UCanvas* Canvas,int32 Side,bool Primary)
+{
+    if (!Canvas) return;
+    UFont* Font = GEngine->GetSmallFont();
+    auto Text = [&](double X,double Y,const FString& Value,float Height,FLinearColor Color)
+    {
+        const float Scale = Height/FMath::Max(1.f,Font->GetMaxCharHeight());
+        Canvas->K2_DrawText(Font,Value,{X,Y},{Scale,Scale},Color,0,FLinearColor::Transparent,
+            FVector2D::ZeroVector,true,true);
+    };
+    auto Cover = [&](double X,double Y,double W,double H)
+    {
+        Canvas->K2_DrawTexture(nullptr,{X,Y},{W,H},FVector2D::ZeroVector,FVector2D::UnitVector,
+            FLinearColor(.001f,.002f,.004f),BLEND_Opaque);
+    };
+    auto Diamond = [&](double X,double Y)
+    {
+        const FVector2D C(X,Y), Across(11,0), Down(0,11);
+        const FLinearColor Magenta(.41f,.028f,.32f);
+        Canvas->K2_DrawLine(C-Down,C+Across,4,Magenta);
+        Canvas->K2_DrawLine(C+Across,C+Down,4,Magenta);
+        Canvas->K2_DrawLine(C+Down,C-Across,4,Magenta);
+        Canvas->K2_DrawLine(C-Across,C-Down,4,Magenta);
+    };
+    const FLinearColor White(.38f,.4f,.42f), Amber(.42f,.18f,.008f), Green(.025f,.38f,.105f);
+    const auto* Station = BusPowered() ? Tuned(Frequencies[4+Side*2]) : nullptr;
+    const double North = State.north, East = State.east-EastOffset;
+    const double Distance = Station ? FVector2D(Station->North-North,Station->East-East).Size()/1852. : 0;
+    if (Primary)
+    {
+        if (!AttitudeValid(Side))
+        {
+            Cover(178,96,412,498);
+            Text(384,338,TEXT("ATT"),56,Amber);
+        }
+        if (AirspeedUnreliable(Side))
+        {
+            Cover(20,120,140,440);
+            Text(90,340,TEXT("IAS DISAGREE"),26,Amber);
+        }
+        if (!Station || !Station->Ils) return;
+        Text(268,116,FString::Printf(TEXT("%s/360   DME %.1f"),Station->Ident,Distance),24,White);
+        // Positive deviation: the beam lies to the right of the aircraft.
+        const double Ahead = Station->North-North;
+        const double Across = FMath::RadiansToDegrees(FMath::Atan2(-East,FMath::Max(1.,Ahead)));
+        for (int32 Dot=-2;Dot<=2;++Dot)
+        {
+            Text(384+Dot*62,570,Dot ? TEXT("o") : TEXT("|"),24,White);
+            Text(566,338+Dot*62,Dot ? TEXT("o") : TEXT("-"),24,White);
+        }
+        if (Ahead>0) Diamond(384+FMath::Clamp(Across/1.25,-2.,2.)*62,570);
+        const double Range = GlidePathNorth-North;
+        if (Range>10)
+        {
+            const double Angle = FMath::RadiansToDegrees(FMath::Atan2(FMath::Max(0.,State.height-3.3),Range));
+            Diamond(566,338+FMath::Clamp((Angle-GlideSlope)/.35,-2.,2.)*62);
+        }
+        return;
+    }
+    if (!NavigationValid(Side))
+    {
+        Cover(60,160,648,540);
+        Text(384,420,IrsFault[Side] ? TEXT("IRS FAULT") : TEXT("MAP"),48,Amber);
+        return;
+    }
+    if (Setting(TEXT("XPDR MODE"))!=2) Text(92,690,TEXT("TCAS OFF"),26,Amber);
+    if (!Station) return;
+    const double Bearing = FMath::RadiansToDegrees(FMath::Atan2(Station->East-East,Station->North-North));
+    Text(676,632,FString::Printf(TEXT("%s %s"),Side ? TEXT("VOR2") : TEXT("VOR1"),Station->Ident),24,Green);
+    Text(676,662,FString::Printf(TEXT("%03d  %.1f NM"),(FMath::RoundToInt32(Bearing)+360)%360,Distance),24,Green);
+    // Bearing pointer around the aircraft symbol.
+    const double Relative = FMath::DegreesToRadians(Bearing-State.track);
+    const FVector2D Centre(384,Centered[Side] ? 389 : 632), Along(FMath::Sin(Relative),-FMath::Cos(Relative));
+    const FVector2D Tip = Centre+Along*190, Wing(-Along.Y,Along.X);
+    Canvas->K2_DrawLine(Centre+Along*70,Tip,4,Green);
+    Canvas->K2_DrawLine(Tip,Tip-Along*22+Wing*12,4,Green);
+    Canvas->K2_DrawLine(Tip,Tip-Along*22-Wing*12,4,Green);
+}

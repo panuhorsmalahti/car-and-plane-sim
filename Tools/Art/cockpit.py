@@ -45,7 +45,7 @@ for _side in ('L', 'R'):
 for _name, _rough, _glow in [('PANEL', .60, 0.), ('STBY_ADI', .22, .16), ('STBY_ASI', .30, .10),
                              ('STBY_ALT', .30, .10), ('CLOCK', .28, .12), ('MCP', .52, 0.),
                              ('OVERHEAD', .55, .55),
-                             ('PEDESTAL', .56, 0.), ('OVERHEAD_LIT', .4, 1.6), ('GLAREL', .55, .35), ('GLAREL_LIT', .4, 1.6), ('GLARER', .55, .35), ('GLARER_LIT', .4, 1.6), ('QUAD', .55, .35), ('QUAD_LIT', .4, 1.6), ('AFT', .55, .35), ('AFT_LIT', .4, 1.6), ('CDU_KEYS', .48, 0.)]:
+                             ('PEDESTAL', .56, 0.), ('OVERHEAD_LIT', .4, 1.6), ('IRS', .55, .5), ('IRS_LIT', .4, 1.6), ('GLAREL', .55, .35), ('GLAREL_LIT', .4, 1.6), ('GLARER', .55, .35), ('GLARER_LIT', .4, 1.6), ('QUAD', .55, .35), ('QUAD_LIT', .4, 1.6), ('AFT', .55, .35), ('AFT_LIT', .4, 1.6), ('CDU_KEYS', .48, 0.)]:
     paint['tex:' + _name] = (1., 1., 1., 0., _rough, _glow, 0.)
 
 FWD = X

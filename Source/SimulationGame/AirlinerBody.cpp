@@ -97,7 +97,7 @@ void AAirliner::BuildJet()
     DeckMaterials = Mats.FilterByPredicate([](const auto& Pair)
     {
         const FString Finish = Pair.Key.ToString();
-        return Finish.StartsWith(TEXT("scr:")) || Finish==TEXT("tex:OVERHEAD") || Finish==TEXT("tex:GLAREL") ||
+        return Finish.StartsWith(TEXT("scr:")) || Finish==TEXT("tex:OVERHEAD") || Finish==TEXT("tex:IRS") || Finish==TEXT("tex:GLAREL") ||
             Finish==TEXT("tex:GLARER") || Finish==TEXT("tex:QUAD") || Finish==TEXT("tex:AFT");
     });
     FlapHandle = Art.Mount(TEXT("FlapHandle"),Hull,{1418.99,16.86,63.88});
@@ -203,6 +203,7 @@ void AAirliner::UpdateDeck(double Seconds)
     const bool Power = BusPowered();
     for (auto& Lamp : DeckLights) Lamp->SetVisibility(Power && PanelLights && Inside() && IsPlayerControlled());
     for (auto& Fill : DaylightFill) Fill->SetVisibility(Inside() && IsPlayerControlled());
+    UpdateAvionics(Seconds);
     UpdateOverhead();
     UpdatePedestal();
     GearHandle->SetRelativeLocation({1491,19,Controls.gear>.5 ? 77. : 99.});
@@ -260,8 +261,8 @@ void AAirliner::UpdateMcp()
 void AAirliner::RenderOutboard(UCanvas* Canvas,int32 Width,int32 Height,int32 Side)
 {
     const int32 Selected = Setting(Side ? TEXT("FO OUTBD DU") : TEXT("CAPT OUTBD DU"));
-    if (Selected==0) RenderPfd(Canvas,Width,Height,Side);
-    else if (Selected==1) DrawNavigation(Canvas,Side);
+    if (Selected==0) { RenderPfd(Canvas,Width,Height,Side); DrawRadioAids(Canvas,Side,true); }
+    else if (Selected==1) { DrawNavigation(Canvas,Side); DrawRadioAids(Canvas,Side,false); }
 }
 void AAirliner::RenderPfdLeft(UCanvas* Canvas,int32 Width,int32 Height) { RenderOutboard(Canvas,Width,Height,0); }
 void AAirliner::RenderPfdRight(UCanvas* Canvas,int32 Width,int32 Height) { RenderOutboard(Canvas,Width,Height,1); }

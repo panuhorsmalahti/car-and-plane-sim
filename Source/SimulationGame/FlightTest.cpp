@@ -62,7 +62,7 @@ public:
             }
             return false;
         }
-        if (Stage==4 && FApp::CanEverRender() && PedestalStage<9)
+        if (Stage==4 && FApp::CanEverRender() && PedestalStage<11)
         {
             if (PedestalStage++==0) Jet->ApplyLookInput(145.f,-135.f);
             else if (PedestalStage==2) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckPedestal.png"),false,false);
@@ -80,6 +80,15 @@ public:
             }
             else if (PedestalStage==8) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckCentre.png"),false,false);
             else if (PedestalStage==9)
+            {
+                // Close on the captain's primary flight and navigation displays.
+                Jet->Camera->SetRelativeLocation({1430,-51,122});
+                Jet->RecenterLook();
+                Jet->ApplyLookInput(0.f,-36.f);
+                Jet->Camera->SetFieldOfView(56);
+            }
+            else if (PedestalStage==10) FScreenshotRequest::RequestScreenshot(TEXT("FlightDisplays.png"),false,false);
+            else if (PedestalStage==11)
             {
                 Jet->Camera->SetRelativeLocation(SeatEye);
                 Jet->RecenterLook();
@@ -282,6 +291,25 @@ public:
                 Sent.brake = 0;
                 Jet->ApplyPanelControls(Sent);
                 Test.TestEqual(TEXT("Parking brake holds the wheels"),Sent.brake,1.);
+                // Navigation, radio and alignment respond to their selectors.
+                Jet->Frequencies[0] = 118600;
+                Jet->SquawkHigh = 020;
+                Jet->SquawkLow = 0;
+                Jet->SetSetting(TEXT("XPDR MODE"),0);
+                Test.TestTrue(TEXT("Tower asks for the transponder"),Jet->RadioMessage(0).Contains(TEXT("squawk mode charlie")));
+                Jet->SetSetting(TEXT("XPDR MODE"),2);
+                Test.TestTrue(TEXT("Tower reads back the code"),Jet->RadioMessage(0).Contains(TEXT("2000")));
+                Test.TestTrue(TEXT("Audio selector listens"),Jet->Listening(TEXT("VHF1")));
+                Jet->OperateOverhead(TEXT("CAPT MIC VHF1"));
+                Test.TestFalse(TEXT("Audio selector mutes"),Jet->Listening(TEXT("VHF1")));
+                Jet->SetSetting(TEXT("IRS L"),0);
+                Jet->UpdateAvionics(.1f);
+                Test.TestFalse(TEXT("IRS off flags the attitude"),Jet->AttitudeValid(0));
+                Jet->SetSetting(TEXT("IRS L"),2);
+                Jet->UpdateAvionics(.1f);
+                Test.TestTrue(TEXT("IRS realigning lights ALIGN"),Jet->LampOn(TEXT("IRS ALIGN L")) && !Jet->NavigationValid(0));
+                Jet->UpdateAvionics(30.f);
+                Test.TestTrue(TEXT("IRS aligned restores the map"),Jet->NavigationValid(0));
                 Jet->ResetOverhead();
                 Jet->Battery = SavedBattery;
                 Jet->PanelLights = SavedLights;
