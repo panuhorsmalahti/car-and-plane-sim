@@ -65,7 +65,7 @@ private:
     bool Ready() const;
     friend class FB738Sequence;
     enum class EDeckControl { None, Battery, Lights, LeftEngine, RightEngine, Gear, Flaps,
-                              Spoiler, Thrust, Circuit, Level, Cdu, CduFocus, Mcp, Efis };
+                              Spoiler, Thrust, Circuit, Level, Cdu, CduFocus, Mcp, Efis, Overhead, Trim, Radio, Fire };
     bool CursorMode = false, PanelLights = true, SpoilerLatched = false;
     FVector2D Cursor = FVector2D::ZeroVector;
     FString ClickFeedback;
@@ -110,10 +110,35 @@ private:
     void RenderCduLeft(class UCanvas* Canvas,int32 Width,int32 Height);
     UFUNCTION()
     void RenderCduRight(class UCanvas* Canvas,int32 Width,int32 Height);
+    TSet<FName> Switches;
+    bool SwitchOn(FName Key) const;
+    bool HydraulicPower(int32 Side) const;
+    bool GeneratorOnline(int32 Side) const;
+    void ResetOverhead();
+    void OperateOverhead(FName Key);
+    void UpdateOverhead();
+    void BuildOverhead(const class FVehicleArt& Art);
+    double ApuSpool = 0, CabinAltitude = 0, CabinTemperature = 21;
     UPROPERTY()
-    TObjectPtr<USceneComponent> BatterySwitch;
+    TArray<TObjectPtr<USceneComponent>> OverheadHandles;
     UPROPERTY()
-    TObjectPtr<USceneComponent> LightSwitch;
+    TArray<TObjectPtr<USceneComponent>> OverheadLamps;
+    UPROPERTY()
+    TArray<TObjectPtr<class UPointLightComponent>> AircraftLights;
+    TArray<FName> AircraftLightKeys;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> FlapHandle;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> SpoilerHandle;
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> FuelHandles;
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> TrimWheels;
+    UPROPERTY()
+    TArray<TObjectPtr<class UTextRenderComponent>> Radios;
+    int32 Frequencies[4] = {118600,121700,118600,121700};
+    void UpdatePedestal();
+    void OperateRadio(int32 Index,int32 Direction);
     bool CockpitHud = false;
     void ToggleCockpitHud() { CockpitHud = !CockpitHud; }
     void TogglePanel() { PanelOpen = !PanelOpen; }

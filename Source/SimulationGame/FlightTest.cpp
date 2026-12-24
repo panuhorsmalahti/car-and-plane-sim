@@ -1,7 +1,10 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Airliner.h"
 #include "CduLayout.h"
+#include "OverheadLayout.h"
+#include "McpLayout.h"
 #include "Walker.h"
+#include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -83,7 +86,7 @@ public:
                 Test.TestTrue(TEXT("Cursor freezes head"),FMath::IsNearlyEqual(Jet->GetLookYaw(),36.25f) &&
                     FMath::IsNearlyEqual(Jet->GetLookPitch(),-33.75f));
                 Test.TestTrue(TEXT("Project speed brake"),PC->ProjectWorldLocationToScreen(
-                    Jet->GetActorTransform().TransformPosition({1436,-16.85,77}),Jet->Cursor,true));
+                    Jet->GetActorTransform().TransformPosition(Jet->SpoilerHandle->GetRelativeTransform().TransformPosition({-2,0,12})),Jet->Cursor,true));
                 Key(EKeys::LeftMouseButton,true);
                 break;
             case 3:
@@ -92,6 +95,8 @@ public:
                 FScreenshotRequest::RequestScreenshot(TEXT("DeckCursor.png"),false,false);
                 break;
             case 4:
+                PC->ProjectWorldLocationToScreen(Jet->GetActorTransform().TransformPosition(
+                    Jet->SpoilerHandle->GetRelativeTransform().TransformPosition({-2,0,12})),Jet->Cursor,true);
                 Key(EKeys::LeftMouseButton,true);
                 Key(EKeys::LeftMouseButton,false);
                 break;
@@ -124,6 +129,52 @@ public:
             }
             return false;
         }
+        if (Stage==4 && FApp::CanEverRender() && OverheadStage<7)
+        {
+            switch (OverheadStage++)
+            {
+            case 0:
+                Jet->RecenterLook();
+                Jet->ApplyLookInput(115.f,230.f);
+                break;
+            case 1:
+                FScreenshotRequest::RequestScreenshot(TEXT("FlightOverhead.png"),false,false);
+                Key(EKeys::RightMouseButton,true);
+                Key(EKeys::RightMouseButton,false);
+                break;
+            case 2:
+            case 3:
+                if (OverheadStage==4) Test.TestTrue(TEXT("Dome light switches on"),Jet->SwitchOn(TEXT("DOME LT")));
+                for (const auto& Control : OverheadControls)
+                {
+                    if (FString(Control.Name)!=TEXT("DOME LT")) continue;
+                    PC->ProjectWorldLocationToScreen(Jet->GetActorTransform().TransformPosition(Control.Position),Jet->Cursor,true);
+                    Key(EKeys::LeftMouseButton,true);
+                    Key(EKeys::LeftMouseButton,false);
+                }
+                break;
+            case 4:
+                Test.TestFalse(TEXT("Dome light switches off"),Jet->SwitchOn(TEXT("DOME LT")));
+                Key(EKeys::RightMouseButton,true);
+                Key(EKeys::RightMouseButton,false);
+                Jet->RecenterLook();
+                break;
+            case 5:
+                Key(EKeys::RightMouseButton,true);
+                Key(EKeys::RightMouseButton,false);
+                break;
+            case 6:
+                for (const auto& Control : McpControls)
+                {
+                    if (FString(Control.Name)!=TEXT("HDG")) continue;
+                    PC->ProjectWorldLocationToScreen(Jet->GetActorTransform().TransformPosition(Control.Position),Jet->Cursor,true);
+                    Key(EKeys::MouseScrollUp,true);
+                    Key(EKeys::MouseScrollUp,false);
+                }
+                break;
+            }
+            return false;
+        }
         switch (Stage++)
         {
         case 0:
@@ -136,6 +187,14 @@ public:
             Key(EKeys::Tab,true);
             break;
         case 4:
+            if (FApp::CanEverRender())
+            {
+                Test.TestEqual(TEXT("Mouse wheel changes selected heading"),Jet->Guidance.Heading,1);
+                Test.TestEqual(TEXT("All overhead switches mounted"),Jet->OverheadHandles.Num(),int32(UE_ARRAY_COUNT(OverheadControls)));
+                Key(EKeys::RightMouseButton,true);
+                Key(EKeys::RightMouseButton,false);
+                Jet->Guidance.Heading = 0;
+            }
             Test.TestTrue(TEXT("Cursor and speed brake released"),!Jet->UsingCursor() && !Jet->SpoilerLatched);
             Test.TestTrue(TEXT("Aircraft persisted"),Jet==Original.Get());
             Key(EKeys::Tab,false);
@@ -236,6 +295,7 @@ private:
     TWeakObjectPtr<AAirliner> Original;
     FVector2D InitialCursor = FVector2D::ZeroVector;
     int CursorStage = 0;
+    int OverheadStage = 0;
     int PedestalStage = 0;
     bool CapturedDeck = false;
     int Stage = 0;

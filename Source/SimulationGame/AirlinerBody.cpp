@@ -93,8 +93,14 @@ void AAirliner::BuildJet()
     Windshield = Art.Mount(TEXT("Windshield"),Hull);
     Art.Mount(TEXT("Gear"),Wheels);
     GearHandle = Art.Mount(TEXT("GearHandle"),Hull,{1491,19,77});
-    BatterySwitch = Art.Mount(TEXT("DeckSwitch"),Hull,{1428,-56,185});
-    LightSwitch = Art.Mount(TEXT("DeckSwitch"),Hull,{1428,-65,185});
+    BuildOverhead(Art);
+    FlapHandle = Art.Mount(TEXT("FlapHandle"),Hull,{1418.99,16.86,63.88});
+    SpoilerHandle = Art.Mount(TEXT("SpoilerHandle"),Hull,{1438.46,-16.86,65.04});
+    for (double Side : {-1.,1.})
+    {
+        FuelHandles.Add(Art.Mount(TEXT("FuelHandle"),Hull,{1439,Side*4.6,66.55}));
+        TrimWheels.Add(Art.Mount(Side<0 ? TEXT("TrimWheelL") : TEXT("TrimWheelR"),Hull,{1421,Side*11.4,66.5}));
+    }
     DownLocks = Art.Mount(TEXT("DownLocks"),Hull,{1491,19,106});
     ThrustLevers = Art.Mount(TEXT("ThrustLevers"),Hull,{1421,0,66});
     if (FApp::CanEverRender())
@@ -150,6 +156,12 @@ void AAirliner::BuildJet()
     };
     const FColor White(235,242,245);
     Compass = AddText({1504.15,0,169.5},1.8f,FColor(247,175,63));
+    for (double Y : {-16.,-6.,6.,16.})
+    {
+        auto* Radio = AddText({1373,Y,67.43},1.75f,FColor(247,175,63));
+        Radio->SetRelativeRotation(FRotator(90,180,0));
+        Radios.Add(Radio);
+    }
 
     for (const auto& Control : McpControls)
     {
@@ -174,8 +186,8 @@ void AAirliner::UpdateDeck(double Seconds)
     if (Fans.Num()!=2) return;
     const bool Power = BusPowered();
     for (auto& Lamp : DeckLights) Lamp->SetVisibility(Power && PanelLights && Inside() && IsPlayerControlled());
-    BatterySwitch->SetRelativeRotation(FRotator(Battery ? -9 : -65,0,0));
-    LightSwitch->SetRelativeRotation(FRotator(PanelLights ? -9 : -65,0,0));
+    UpdateOverhead();
+    UpdatePedestal();
     GearHandle->SetRelativeLocation({1491,19,Controls.gear>.5 ? 77. : 99.});
     DownLocks->SetVisibility(Power && State.gear>.99);
     ThrustLevers->SetRelativeRotation(FRotator(-Controls.throttle*38.,0,0));

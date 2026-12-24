@@ -1,7 +1,9 @@
 #include "Airliner.h"
 #include "CduLayout.h"
 #include "McpLayout.h"
+#include "OverheadLayout.h"
 #include "Camera/CameraComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
@@ -56,8 +58,12 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
             Mark(EDeckControl::Cdu,CduPoint(Side,Key.Y,Key.Z),FString::Printf(TEXT("CDU %d   %s"),Side+1,Key.Name),Side,Key.Name);
     }
     if (FocusedCdu!=INDEX_NONE) return Selected;
-    Mark(EDeckControl::Battery,{1428,-56,185},Battery ? TEXT("Battery   ON") : TEXT("Battery   OFF"));
-    Mark(EDeckControl::Lights,{1428,-65,185},PanelLights ? TEXT("Panel lights   ON") : TEXT("Panel lights   OFF"));
+    for (const auto& Control : OverheadControls)
+    {
+        const FName Key(Control.Name);
+        Mark(EDeckControl::Overhead,Control.Position,
+            FString::Printf(TEXT("%s   %s"),Control.Name,SwitchOn(Key) ? TEXT("ON") : TEXT("OFF")),0,Control.Name);
+    }
     for (double Side : {-1.,1.})
     {
         Mark(EDeckControl::Lights,{1476,Side*53-18,75},PanelLights ? TEXT("Panel lights   ON") : TEXT("Panel lights   OFF"));
@@ -87,17 +93,23 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
         Efis(TEXT("DATA"),2.8,-4.5);
     }
     Mark(EDeckControl::Gear,{1483,19,Controls.gear>.5 ? 77. : 99.},Controls.gear>.5 ? TEXT("Gear   DOWN") : TEXT("Gear   UP"));
-    Mark(EDeckControl::Flaps,{1417,16.85,76},FString::Printf(TEXT("Flaps   %.0f%%   Click to cycle"),Controls.flaps*100));
-    Mark(EDeckControl::Spoiler,{1436,-16.85,77},SpoilerLatched ? TEXT("Speed brake   Extended") : TEXT("Speed brake   Retracted"));
+    Mark(EDeckControl::Flaps,FlapHandle->GetRelativeTransform().TransformPosition({-2,0,12}),FString::Printf(TEXT("Flaps   %.0f%%   Click to cycle"),Controls.flaps*100));
+    Mark(EDeckControl::Spoiler,SpoilerHandle->GetRelativeTransform().TransformPosition({-2,0,12}),SpoilerLatched ? TEXT("Speed brake   Extended") : TEXT("Speed brake   Retracted"));
     Mark(EDeckControl::Thrust,ThrustLevers->GetRelativeTransform().TransformPosition(FVector(-4,0,14)),
         FString::Printf(TEXT("Thrust   %.0f%%   Wheel +/-   Click for idle"),Controls.throttle*100));
     for (int I=0; I<2; ++I)
     {
+        Mark(EDeckControl::Trim,TrimWheels[I]->GetRelativeLocation(),FString::Printf(TEXT("Trim %.1f   Wheel +/-"),Controls.trim*10));
+        Mark(EDeckControl::Fire,{1384,I ? 10. : -10.,68},I ? TEXT("Engine 2 fire cutoff") : TEXT("Engine 1 fire cutoff"),I);
         const TCHAR* Mode = Fault[I] ? TEXT("FAILED") : !Requested[I] ? TEXT("OFF") :
             State.running[I] ? TEXT("RUN") : TEXT("START");
         Mark(I ? EDeckControl::RightEngine : EDeckControl::LeftEngine,{1437.4,I ? 4.6 : -4.6,70.5},
             FString::Printf(TEXT("Engine %d   %s   Click to start or cut"),I+1,Mode));
     }
+    Mark(EDeckControl::Fire,{1384,0,68},TEXT("APU fire cutoff"),2);
+    for (int I=0;I<4;++I)
+        Mark(EDeckControl::Radio,{1367,Radios[I]->GetRelativeLocation().Y,69},
+            FString::Printf(TEXT("COM %d   %.3f MHz   Wheel +/-   Click to swap"),I/2+1,Frequencies[I]/1000.),I);
     return Selected;
 }
 
@@ -107,9 +119,21 @@ void AAirliner::OperateControl(int Direction)
     const auto Hit = PickControl(nullptr);
     const auto Id = Hit.Id;
     if (Id==EDeckControl::None) return;
-    if (Direction && Id!=EDeckControl::Thrust && Id!=EDeckControl::Mcp && Id!=EDeckControl::Efis) return;
+    if (Direction && Id!=EDeckControl::Thrust && Id!=EDeckControl::Mcp && Id!=EDeckControl::Efis &&
+        Id!=EDeckControl::Flaps && Id!=EDeckControl::Trim && Id!=EDeckControl::Radio) return;
     ClickFeedback = TEXT("Updated");
     FeedbackUntil = GetWorld()->GetTimeSeconds()+1.3;
+    if (Id==EDeckControl::Overhead)
+    {
+        OperateOverhead(FName(*Hit.Key));
+        return;
+    }
+    if (Id==EDeckControl::Radio)
+    {
+        if (BusPowered()) OperateRadio(Hit.Side,Direction);
+        else ClickFeedback = TEXT("Bus off");
+        return;
+    }
     if (Id==EDeckControl::Mcp || Id==EDeckControl::Efis)
     {
         if (!BusPowered()) ClickFeedback = TEXT("Bus off");
@@ -178,8 +202,24 @@ void AAirliner::OperateControl(int Direction)
         ClickFeedback = Before==Controls.gear ? TEXT("Gear locked or unpowered") : TEXT("Gear selected");
         break;
     }
+    case EDeckControl::Trim:
+        Controls.trim = Direction ? FMath::Clamp(Controls.trim+Direction*.025,-1.,1.) : 0.;
+        ClickFeedback = FString::Printf(TEXT("Trim %.1f"),Controls.trim*10);
+        break;
+    case EDeckControl::Fire:
+        if (Hit.Side==2) Switches.Remove(TEXT("APU START"));
+        else
+        {
+            Fault[Hit.Side] = true;
+            Requested[Hit.Side] = false;
+            Guidance.Disengage();
+        }
+        ClickFeedback = TEXT("Fuel cutoff");
+        break;
     case EDeckControl::Flaps:
-        CycleFlaps();
+        if (Direction<0 && BusPowered() && (HydraulicPower(1) || SwitchOn(TEXT("ALT FLAPS"))))
+            Controls.flaps = FMath::Max(0.,Controls.flaps-.25);
+        else if (Direction>=0) CycleFlaps();
         ClickFeedback = BusPowered() ? FString::Printf(TEXT("Flaps %.0f%%"),Controls.flaps*100) : TEXT("Bus off");
         break;
     case EDeckControl::Spoiler:

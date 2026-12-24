@@ -49,40 +49,38 @@ MCP_LEDS = {
     'VS': (0.676, 0.275),
 }
 
-# Overhead panel: 12 columns by 4 rows of lights and switches.
-OVERHEAD_LEFT = [
-    ('FLT CTRL', 'A', 'toggle'), ('FLT CTRL', 'B', 'toggle'),
-    ('SPOILER', 'A', 'toggle'), ('SPOILER', 'B', 'toggle'),
-    ('YAW DAMPER', 'A', 'toggle'), ('YAW DAMPER', 'B', 'toggle'),
-    ('FUEL PUMP', 'L FWD', 'toggle'), ('FUEL PUMP', 'R FWD', 'toggle'),
-    ('CENTER', 'L', 'toggle'), ('CENTER', 'R', 'toggle'),
-    ('WINDOW HEAT', 'L FWD', 'knob'), ('WINDOW HEAT', 'R FWD', 'knob'),
-    ('ELEC HYD', 'PUMP A', 'toggle'), ('ELEC HYD', 'PUMP B', 'toggle'),
-    ('ENG HYD', 'PUMP A', 'toggle'), ('ENG HYD', 'PUMP B', 'toggle'),
-    ('PITOT', 'HEAT A', 'toggle'), ('PITOT', 'HEAT B', 'toggle'),
-    ('LIGHT', 'LOGO', 'toggle'), ('LIGHT', 'WHEEL', 'toggle'),
-    ('POSITION', 'STEADY', 'toggle'), ('ANTI COLL', 'ON', 'toggle'),
-    ('SEAT BELTS', 'ON', 'toggle'), ('NO SMOKING', 'ON', 'toggle'),
-]
+# Forward overhead, viewed from the seats. Rows are grouped by system.
+OVERHEAD_CENTER = (1421., 0., 177.)
+OVERHEAD_WIDTH, OVERHEAD_LENGTH = 107., 64.
+OVERHEAD_RIGHT = (0., 1., 0.)
+OVERHEAD_UP = (-.916515, 0., .4)
+OVERHEAD_NORMAL = (-.4, 0., -.916515)
+OVERHEAD_GROUPS = (
+    ('FLIGHT CONTROLS', -42., 21., (
+        ('FLT CTRL A', 'FLT CTRL B'), ('SPOILER A', 'SPOILER B'),
+        ('YAW DAMPER', 'ALT FLAPS'), ('FUEL L FWD', 'FUEL R FWD'),
+        ('FUEL L AFT', 'FUEL R AFT'), ('CTR PUMP L', 'CTR PUMP R'))),
+    ('ELECTRICAL', -21., 21., (
+        ('BATTERY', 'STBY PWR'), ('GEN 1', 'GEN 2'), ('APU GEN', 'APU START'),
+        ('BUS TIE', 'GRD PWR'), ('PANEL LT', 'DOME LT'), ('SEAT BELTS', 'NO SMOKING'))),
+    ('HYDRAULICS', 0., 21., (
+        ('ENG HYD 1', 'ENG HYD 2'), ('ELEC HYD A', 'ELEC HYD B'),
+        ('WINDOW L', 'WINDOW R'), ('PROBE A', 'PROBE B'),
+        ('WING ICE', 'ENG ICE 1'), ('ENG ICE 2', 'WIPERS'))),
+    ('AIR SYSTEMS', 21., 21., (
+        ('PACK L', 'PACK R'), ('BLEED 1', 'BLEED 2'), ('APU BLEED', 'ISOLATION'),
+        ('RECIRC L', 'RECIRC R'), ('PRESS AUTO', 'OUTFLOW'), ('START 1', 'START 2'))),
+    ('EXTERIOR LIGHTS', 42., 21., (
+        ('LAND L', 'LAND R'), ('TAXI', 'TURN OFF'), ('POSITION', 'STROBE'),
+        ('BEACON', 'LOGO'), ('WING LT', 'WHEEL LT'), ('EMER LT', 'CABIN LT'))),
+)
 OVERHEAD_ROWS = []
-for _section in range(2):
-    for _row in range(4):
-        for _col in range(3):
-            _index = _section * 4 * 3 + _row * 3 + _col
-            if _index >= len(OVERHEAD_LEFT):
-                break
-            _a, _b, _kind = OVERHEAD_LEFT[_index]
-            _u = (0.060 + _section * 0.50) + _col * 0.145
-            _v = 0.145 + _row * 0.235
-            OVERHEAD_ROWS.append((_u, _v, _kind, _a + '  ' + _b))
-# Mirror the right side to fill the first officer's half.
-OVERHEAD_ROWS += [(1.0 - _u, _v, _kind, _label) for _u, _v, _kind, _label in list(OVERHEAD_ROWS)]
-OVERHEAD_WIDTH, OVERHEAD_LENGTH = 95.0, 37.5
-OVERHEAD_CENTER = (1428.0, 0.0, 185.0)
-# Image-up points aft and up toward the roof; the panel face looks down and aft.
-OVERHEAD_RIGHT = (0.0, 1.0, 0.0)
-OVERHEAD_UP = (-0.80, 0.0, 0.60)
-OVERHEAD_NORMAL = (-0.60, 0.0, -0.80)
+for title, center, width, rows in OVERHEAD_GROUPS:
+    for row, labels in enumerate(rows):
+        for col, name in enumerate(labels):
+            u = .5+(center+(col-.5)*width*.48)/OVERHEAD_WIDTH
+            v = .13+.151*row
+            OVERHEAD_ROWS.append((u,v,'toggle',name))
 
 # Keyed overlay positions on square 768x768 display textures, as (u, v).
 PFD_OVERLAYS = {

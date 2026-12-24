@@ -302,30 +302,48 @@ def build_overhead():
     N = V(L.OVERHEAD_NORMAL)
     U = V(L.OVERHEAD_UP)
     C = V(L.OVERHEAD_CENTER)
-    obox('ck_black', C - N * 1.25, RGT, U, (L.OVERHEAD_WIDTH + 5.0, L.OVERHEAD_LENGTH + 4.0, 2.6), .8)
-    texplane('tex:OVERHEAD', C + N * .06, RGT, U, L.OVERHEAD_WIDTH, L.OVERHEAD_LENGTH, out=N)
-    for idx, (u, v, kind, text) in enumerate(L.OVERHEAD_ROWS):
-        P = overhead_point(u, v, .08)
-        # The left half carries the drawn controls, the right half mirrors them.
-        if kind == 'toggle':
-            toggle('Body', P + RGT * .35, RGT, U, on=(idx % 3 != 0), scale=1.0, lit=False)
-        else:
-            knob('Body', P + RGT * .35, RGT, U, radius=1.35, depth=1.55, angle=(idx * 37) % 300 - 150)
-    # Simulator controls on the captain side of the overhead.
-    c = V((1428,-60.5,185))
-    obox('trim:cockpit', c-N, Y, U, (21,16,2), .58)
-    for y, title in ((-56,'BAT'),(-65,'PANEL LT')):
-        p = V((1428,y,185))
-        disc('ck_metal',p,N,1.22,.7,12)
-        label('white',p+U*5+N*.1,title,1.52,Y,U)
-        label('white',p-U*4+N*.1,'ON',1.22,Y,U)
+    obox('ck_black',C-N*1.6,Y,U,(110,65,3.4),1.1)
+    for title, center, width, rows in L.OVERHEAD_GROUPS:
+        q=C+Y*center
+        obox('trim:cockpit',q+N*.32,Y,U,(width-.4,62.5,.9),.33)
+        obox('ck_darkmetal',q+U*28.5+N*.84,Y,U,(width-1,3.5,.18),.08)
+        label('white',q+U*28.5+N*.97,title,1.05,Y,U)
+        for side in (-1,1):
+            for dz in (-29.,-10.,10.,29.):
+                fastener(q+Y*(side*9.3)+U*dz+N*.84,N)
+    entries=[]
+    for u,v,kind,text in L.OVERHEAD_ROWS:
+        p=overhead_point(u,v,.83)
+        label('white',p+U*2.7+N*.08,text,1.04,Y,U)
+        label('white',p-U*2.8+N*.08,'OFF',.7,Y,U)
+        obox('ck_black',p-Y*2.95+N*.25,Y,U,(2.75,1.35,.45),.12)
+        lathe('ck_metal',p,N,[(0,.82),(.18,.82),(.42,.64),(.65,.52)],12)
+        for sign in (-1,1):
+            line('ck_darkmetal',[p+Y*sign*4.05-U*3.4,p+Y*sign*4.05+U*3.4],.08,6)
+        entries.append((text,p+N*.65))
     part('DeckSwitch')
-    line('ck_steel', [(0,0,0),(0,0,-2.8)], .32)
-    disc('ivory', (0,0,-2.85), Z, .66, 1.53, 14)
+    line('ck_steel',[(0,0,0),(0,0,-2.4)],.31,12)
+    lathe('ivory',V((0,0,-2.15)),Z,[(-1.26,.15),(-1.08,.54),(-.67,.63),(.28,.61),(.48,.44)],18)
+    part('SwitchLamp')
+    obox('ck_amber',V((0,0,0)),Y,U,(2.3,.96,.16),.08)
     part('Body')
-    # Forward retaining rail that trims the overhead panel to the windshield header.
-    front = overhead_point(.5, 1.0, .2)
-    line('ck_darkmetal', [front - RGT * (L.OVERHEAD_WIDTH * .5), front + RGT * (L.OVERHEAD_WIDTH * .5)], 1.2, 8)
+    # Retaining rim, cooling vents and overhead handholds.
+    for sign in (-1,1):
+        rail = C + Y*sign*54
+        line('ck_metal',[rail-U*31,rail+U*31],.54,10)
+        line('ck_black',[rail+U*8,rail+U*8+N*4,rail-U*7+N*4,rail-U*7],.78,14)
+    for z in (-31.5,31.5):
+        line('ck_metal',[C+U*z-Y*54,C+U*z+Y*54],.62,14)
+    lines=['// Generated from Tools/Art/cockpit_layout.py.', '#pragma once', '#include "CoreMinimal.h"', '',
+           'struct FOverheadControl { const TCHAR* Name; FVector Position; };',
+           'inline const FOverheadControl OverheadControls[] =', '{']
+    for name,p in entries:
+        lines.append(f'    {{TEXT("{name}"),{{{p.x:.4f},{p.y:.4f},{p.z:.4f}}}}},')
+    lines.extend(['};',''])
+    target=root/'Source/SimulationGame/OverheadLayout.h'
+    content='\n'.join(lines)
+    if not target.exists() or target.read_text()!=content:
+        target.write_text(content,newline='\n')
 
 
 # --------------------------------------------------------------------- pedestal
@@ -398,6 +416,8 @@ def build_pedestal():
         # Fuel control switches behind the thrust levers.
         fbase = V((1439.0, s * 4.6, qz + .55))
         disc('ck_metal', fbase, Z, 1.2, .55, 16)
+        part('FuelHandle')
+        fbase = V((0,0,0))
         line('ck_steel', [fbase, fbase + V((-1.2, 0, 2.0))], .32, 6)
         line('ck_black', [fbase + V((-1.2, 0, 2.0)), fbase + V((-1.6, 0, 3.8))], .62, 8)
         line('ck_red', [fbase + V((-1.55, 0, 3.5)), fbase + V((-1.7, 0, 4.3))], .22, 6)
@@ -440,15 +460,19 @@ def build_pedestal():
         base = C + fwd*((.5-v)*78) + Y*(side*249/768*52)
         top = base + Z*12 - X*2
         wbox('ck_black', base, (4, 3.7, 1.4), .54)
+        part('FlapHandle' if side>0 else 'SpoilerHandle')
+        top = top-base
+        base = V((0,0,0))
         line('ck_metal', [base, top], .77, 12)
         line('ck_ridge', [base+Z*2, top], .61, 10)
         wbox('ivory', top, (3.8, 6, 2.4), .66)
         label('ck_black', top+Z*1.24, title, 1.17, Y, X)
         disc('ck_metal', top+Y*side*3, Y, .61, .38, 12)
+    part('Body')
     # Stabiliser trim wheels flanking the throttle quadrant.
     for s in (-1, 1):
-        cy = s * 11.4
-        pos = V((1421.0, cy, 66.5))
+        part('TrimWheelL' if s<0 else 'TrimWheelR')
+        pos = V((0,0,0))
         disc('trim:rubber', pos, Y, 8.1, 2.6, 44)
         disc('ck_metal', pos + V((0, s * 1.36, 0)), Y, 2.5, .5, 24)
         ring('ck_black', pos + V((0, s * 1.32, 0)), Y, 7.3, .28, 40)
@@ -456,6 +480,7 @@ def build_pedestal():
             a = i * tau / 18
             P = pos + V((8.25 * cos(a), s * 1.36, 8.25 * sin(a)))
             box('white', P, (.43, .12, 1.35), 0, (0, -a + .6, 0))
+    part('Body')
     # Fire switches and radio tuning panel behind the thrust levers.
     for y, name in ((-10,'1'), (0,'APU'), (10,'2')):
         wbox('ck_black', (1384, y, 65), (8, 6, 4), .7)
@@ -466,9 +491,9 @@ def build_pedestal():
     for side in (-1, 1):
         y = side*11
         wbox('trim:cockpit', (1369, y, 66), (15, 21, 2), .45)
-        for d, freq in ((-5,'118.600'), (5,'121.700')):
+        for d in (-5,5):
             wbox('ck_black', (1373, y+d, 67), (3.3, 8.6, .6), .25)
-            label('amber', (1373, y+d, 67.35), freq, 1.91, Y, X)
+
             knob('Body', (1367, y+d, 67), Y, X, 1.74, 1.9, 28, 'ck_ridge')
     # Pedestal aft section and trim indicator.
     wbox('trim:cockpit', (1371.0, 0.0, 59.0), (28.0, 43.0, 9.0), 2.0)

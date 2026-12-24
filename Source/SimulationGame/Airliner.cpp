@@ -71,6 +71,7 @@ void AAirliner::RestartJet()
     SpoilerLatched = false;
     Battery = Requested[0] = Requested[1] = !Cold;
     Fault[0] = Fault[1] = false;
+    ResetOverhead();
     Charge = 100;
     Guided = Accelerated = false;
     Guide = {};
@@ -115,7 +116,7 @@ void AAirliner::ChangeView()
 void AAirliner::ApplyLookInput(float DeltaX,float DeltaY)
 {
     LookYaw = FMath::Clamp(LookYaw+DeltaX*LookSensitivity,-150.,150.);
-    LookPitch = FMath::Clamp(LookPitch+DeltaY*LookSensitivity,-55.,48.);
+    LookPitch = FMath::Clamp(LookPitch+DeltaY*LookSensitivity,-65.,102.);
 }
 
 void AAirliner::RecenterLook()
@@ -169,8 +170,12 @@ void AAirliner::ToggleCircuit()
 
 void AAirliner::ToggleSpeed() { if (Guided) Accelerated = !Accelerated; }
 
-void AAirliner::CycleFlaps() { if (BusPowered()) Controls.flaps = Controls.flaps>=1 ? 0 : Controls.flaps+0.25; }
-void AAirliner::ToggleGear() { if (BusPowered() && !State.onGround && State.height>8) Controls.gear = 1-Controls.gear; }
+void AAirliner::CycleFlaps()
+{
+    if (BusPowered() && (HydraulicPower(1) || SwitchOn(TEXT("ALT FLAPS"))))
+        Controls.flaps = Controls.flaps>=1 ? 0 : Controls.flaps+.25;
+}
+void AAirliner::ToggleGear() { if (BusPowered() && HydraulicPower(0) && !State.onGround && State.height>8) Controls.gear = 1-Controls.gear; }
 
 FVector AAirliner::Door() const
 {
@@ -276,7 +281,8 @@ void AAirliner::Tick(float Seconds)
             if (Controls.reverse) Controls.throttle = 0;
             Parked = State.onGround && State.groundKnots<0.5 && Controls.throttle==0;
             Controls.brake = Parked || Down(EKeys::SpaceBar);
-            Controls.spoilers = SpoilerLatched || Down(EKeys::B);
+            Controls.spoilers = (SpoilerLatched || Down(EKeys::B)) &&
+                (SwitchOn(TEXT("SPOILER A")) || SwitchOn(TEXT("SPOILER B")));
             Controls.yaw = Down(EKeys::E)-Down(EKeys::Q);
             // Keyboard attitude demand, with JSBSim still integrating all forces and moments.
             PitchTarget = FMath::Clamp(PitchTarget+(Down(EKeys::Down)-Down(EKeys::Up))*FlightDelta*6,-15.,20.);
@@ -310,6 +316,13 @@ void AAirliner::Tick(float Seconds)
             Controls.humidityPct = Game->Weather.HumidityPct();
         }
         UpdatePower();
+        if (!SwitchOn(TEXT("FLT CTRL A")) && !SwitchOn(TEXT("FLT CTRL B")))
+            Controls.pitch = Controls.roll = Controls.yaw = 0;
+        if (!HydraulicPower(0) && !HydraulicPower(1))
+            Controls.pitch = Controls.roll = Controls.yaw = 0;
+        if (SwitchOn(TEXT("YAW DAMPER")) && !State.onGround && Controls.yaw==0)
+            Controls.yaw = FMath::Clamp(FRotator::NormalizeAxis(State.track-State.heading)*.015,-.15,.15);
+        if (!SwitchOn(TEXT("SPOILER A")) && !SwitchOn(TEXT("SPOILER B"))) Controls.spoilers = 0;
         if (!FlightStep(Model,&Controls,&State) || State.height<2 || (State.height<4 && FMath::Abs(State.bank)>12))
         {
             Failed = true;

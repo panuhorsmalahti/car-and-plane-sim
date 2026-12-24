@@ -904,58 +904,6 @@ def make_panel():
 
 
 # ---------------------------------------------------------------------- overhead
-def make_overhead():
-    W, H = 2048, 512
-    img = noisy_background(W, H, (67, 74, 83), amp=2.0, coarse=2.6, seed=41, streaks=1.0)
-    d = ImageDraw.Draw(img)
-    white = (214, 220, 222, 255)
-    grey = (166, 173, 179, 255)
-    dim = (134, 141, 147, 255)
-    amber = (250, 172, 52, 255)
-    green = (72, 222, 132, 255)
-    # Panel seams form a grid of overhead faceplates.
-    for u in (0.012, 0.25, 0.50, 0.75, 0.988):
-        x = int(u * W)
-        d.line([(x, 10), (x, H - 10)], fill=(31, 36, 42, 255), width=4)
-        d.line([(x + 3, 10), (x + 3, H - 10)], fill=(98, 105, 113, 255), width=1)
-    for v in (0.30, 0.54, 0.78):
-        y = int(v * H)
-        d.line([(10, y), (W - 10, y)], fill=(31, 36, 42, 255), width=3)
-        d.line([(10, y + 3), (W - 10, y + 3)], fill=(98, 105, 113, 255), width=1)
-    d.rounded_rectangle((4, 4, W - 4, H - 4), radius=8, outline=(26, 31, 37, 255), width=5)
-    for idx, (u, v, kind, text) in enumerate(L.OVERHEAD_ROWS):
-        x, y = u * W, v * H
-        label(d, (x, y - 37), text.split('  ')[0], 14, white, 'arialbd.ttf')
-        label(d, (x, y - 21), text.split('  ')[1], 12, grey, 'arialbd.ttf')
-        # Annunciator bar and control pad.
-        d.rounded_rectangle((x - 34, y - 7, x - 7, y + 7), radius=3, fill=(18, 21, 25, 255), outline=(92, 99, 106, 255), width=1)
-        col = green if idx % 4 else amber
-        if idx % 5 == 3:
-            col = (222, 226, 226, 255)
-        d.rounded_rectangle((x - 30, y - 4, x - 11, y + 4), radius=2, fill=col)
-        if kind == 'toggle':
-            d.ellipse((x - 11, y - 12, x + 23, y + 22), fill=(28, 32, 37, 255), outline=(110, 117, 124, 255), width=2)
-            d.line([(x + 6, y - 20), (x + 6, y + 2)], fill=dim, width=2)
-            label(d, (x + 6, y + 38), 'ON', 10, dim, 'arialbd.ttf')
-            label(d, (x - 18, y + 38), 'OFF', 10, dim, 'arialbd.ttf')
-        else:
-            rp = 22
-            d.ellipse((x + 6 - rp - 4, y + 5 - rp - 4, x + 6 + rp + 4, y + 5 + rp + 4), fill=(28, 32, 37, 255),
-                      outline=(108, 116, 124, 255), width=2)
-            for t in range(16):
-                a = radians(t * 22.5)
-                d.line([(x + 6 + (rp + 5) * cos(a), y + 5 + (rp + 5) * sin(a)),
-                        (x + 6 + (rp + 10) * cos(a), y + 5 + (rp + 10) * sin(a))], fill=grey, width=2)
-        if idx % 3 == 0:
-            d.ellipse((x + 28, y - 6, x + 34, y), fill=(46, 52, 58, 255), outline=(128, 134, 140, 255))
-    # Row headings for the anti-ice and lighting subpanels.
-    label(d, (W * 0.125, 22), 'FLIGHT CONTROLS  /  FUEL', 18, white, 'arialbd.ttf')
-    label(d, (W * 0.375, 22), 'HYDRAULICS  /  ANTI-ICE', 18, white, 'arialbd.ttf')
-    label(d, (W * 0.625, 22), 'ELECTRICAL  /  LIGHTING', 18, white, 'arialbd.ttf')
-    label(d, (W * 0.875, 22), 'AIR CONDITIONING  /  SIGNS', 18, white, 'arialbd.ttf')
-    finish(img, 'T_OVERHEAD.png', (W, H))
-
-
 # ------------------------------------------------------------------ warning panels
 def make_warnings():
     for side, name in ((-1, 'T_WARN_L.png'), (1, 'T_WARN_R.png')):
@@ -1058,6 +1006,5 @@ if __name__ == '__main__':
     make_mcp()
     make_cdu()
     make_panel()
-    make_overhead()
     make_warnings()
     make_pedestal()
