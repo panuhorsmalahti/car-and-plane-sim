@@ -76,8 +76,146 @@ public:
         }
     }
 
+    // Replaces the engine's friction circle with the tyre model, and integrates wheel
+    // spin with the differentials in the same small steps.
+    virtual void ApplyWheelFrictionForces(float Dt) override
+    {
+        if (PVehicle->Wheels.Num()!=4 || Dt<=0 || !RigidHandle) return;
+        Tire::FEnvironment Env;
+        float BrakeTemp, Leak;
+        {
+            FScopeLock Lock(&Telemetry->Lock);
+            Env = Telemetry->Environment;
+            BrakeTemp = Telemetry->BrakeTemp;
+            Leak = Telemetry->FrontRightLeak;
+            if (Telemetry->ResetTires)
+            {
+                for (auto& T : Tires) Tire::Reset(T,Env.Air);
+                Telemetry->ResetTires = false;
+            }
+        }
+        Tires[1].Leak = Leak;
+        const float CornerMass = RigidHandle->M()*.25f;
+
+        float Vx[4], Vy[4], Load[4], Omega[4], Drive = 0, Brake[4], Radius[4];
+        bool Down[4];
+        for (int32 I=0; I<4; ++I)
+        {
+            auto& Wheel = PVehicle->Wheels[I];
+            const FHitResult& Hit = WheelState.TraceResult[I];
+            Down[I] = Wheel.InContact();
+            const FRotator Steer(0.f,Wheel.SteeringAngle,0.f);
+            const FVector Local = Steer.UnrotateVector(WheelState.LocalWheelVelocity[I]);
+            Wheel.SetVehicleGroundSpeed(Down[I] ? Local : FVector::ZeroVector);
+            Vx[I] = Down[I] ? Local.X*.01f : Wheel.Omega*Wheel.Re*.01f;
+            Vy[I] = Down[I] ? Local.Y*.01f : 0.f;
+            Load[I] = Down[I] ? State[I].TireLoad : 0.f;
+            Radius[I] = Wheel.Re*.01f;
+            Omega[I] = Wheel.Omega;
+            Drive += Wheel.GetDriveTorque()/10000.f;
+            Brake[I] = FMath::Abs(Wheel.GetBrakeTorque())/10000.f;
+        }
+
+        // Engine inertia is felt at the driven wheels through the square of the gearing.
+        float Gearing = 0;
+        if (PVehicle->HasTransmission() && PVehicle->HasEngine())
+            Gearing = PVehicle->GetTransmission().GetGearRatio(PVehicle->GetTransmission().GetCurrentGear());
+        const float Inertia = 1.3f+.20f*Gearing*Gearing*.25f;
+
+        const int32 Steps = FMath::Clamp(FMath::CeilToInt(Dt/.001f),1,100);
+        const float Step = Dt/Steps;
+        const float Damping = FMath::Min(5000.f,.5f*CornerMass/Dt);
+        float SumX[4]{}, SumY[4]{}, Trail[4]{}, Power[4]{};
+        for (int32 N=0; N<Steps; ++N)
+        {
+            // ATTESA E-TS: rear drive until the rear axle slips, then up to half forward.
+            const float RearOver = (FMath::Abs(Omega[2])*Radius[2]+FMath::Abs(Omega[3])*Radius[3]
+                -FMath::Abs(Vx[2])-FMath::Abs(Vx[3]))*.5f;
+            const float Wanted = FMath::Clamp((RearOver-.4f)*.22f,0.f,.5f);
+            DriveFront += (Wanted-DriveFront)*FMath::Min(1.f,Step*25.f);
+            float Torque[4] = {Drive*DriveFront*.5f,Drive*DriveFront*.5f,
+                Drive*(1.f-DriveFront)*.5f,Drive*(1.f-DriveFront)*.5f};
+            // The rear limited slip differential drags the faster wheel towards the slower.
+            const float Lock = 150.f+.45f*FMath::Abs(Torque[2]+Torque[3]);
+            const float Coupling = FMath::Clamp(140.f*(Omega[2]-Omega[3]),-Lock,Lock);
+            Torque[2] -= Coupling;
+            Torque[3] += Coupling;
+
+            for (int32 I=0; I<4; ++I)
+            {
+                auto& T = Tires[I];
+                // A flat spot thumps once a revolution.
+                const float Thump = 1.f+.35f*T.FlatSpot*FMath::Cos(PVehicle->Wheels[I].AngularPosition+Omega[I]*Step*N-T.FlatAngle);
+                const auto Force = Tire::Contact(T,Load[I]*Thump,Vx[I],Vy[I],Omega[I]*Radius[I],Env.Water,Step,Damping);
+                float Stop = Brake[I];
+                const bool Pedal = !(bHandbrake && I>1);
+                if (Pedal && Stop>0 && Down[I] && FMath::Abs(Vx[I])>2.f)
+                {
+                    const float Ratio = (Omega[I]*Radius[I]-Vx[I])/Vx[I];
+                    AbsPressure[I] = FMath::Clamp(AbsPressure[I]+Step*(Ratio<-.13f ? -18.f : 7.f),.05f,1.f);
+                    Stop *= AbsPressure[I];
+                }
+                else AbsPressure[I] = 1.f;
+                const float Wheel = Inertia*(I<2 ? FMath::Lerp(.35f,1.f,DriveFront*2.f) : 1.f);
+                const float Rolling = Down[I] ? Tire::RollingResistance(T)*Load[I]*Radius[I] : 0.f;
+                Omega[I] += (Torque[I]-Force.X*Radius[I])*Step/Wheel;
+                // Brakes and rolling drag oppose rotation and can stop it, never reverse it.
+                const float Drag = (Stop+Rolling)*Step/Wheel;
+                Omega[I] = FMath::Abs(Omega[I])<=Drag ? 0.f : Omega[I]-FMath::Sign(Omega[I])*Drag;
+                if (Down[I])
+                {
+                    Vx[I] += Force.X*Step/CornerMass;
+                    Vy[I] += Force.Y*Step/CornerMass;
+                }
+                SumX[I] += Force.X;
+                SumY[I] += Force.Y;
+                Trail[I] += Force.Trail;
+                Power[I] += Force.SlipPower;
+            }
+        }
+
+        for (int32 I=0; I<4; ++I)
+        {
+            auto& Wheel = PVehicle->Wheels[I];
+            const FHitResult& Hit = WheelState.TraceResult[I];
+            const float X = SumX[I]/Steps, Y = SumY[I]/Steps;
+            const float Side = I%2 ? 1.f : -1.f;
+            Wheel.Omega = Omega[I];
+            Wheel.AngularPosition = FMath::Fmod(Wheel.AngularPosition+Omega[I]*Dt,UE_TWO_PI);
+            Wheel.ForceFromFriction = Down[I] ? FVector(X*100.f,Y*100.f,0) : FVector::ZeroVector;
+            const float HubSpeed = FMath::Abs(Wheel.GroundVelocityVector.X)*.01f;
+            Tire::Heat(Tires[I],Env,Load[I],Down[I] ? Wheel.GroundVelocityVector.Size2D()*.01f : 0.f,Power[I]/Steps,Y,Side,
+                State[I].Camber,Omega[I]*Radius[I],BrakeTemp,Dt);
+            SlipRatios[I] = Down[I] && HubSpeed>1.f ? (Omega[I]*Radius[I]-Wheel.GroundVelocityVector.X*.01f)/HubSpeed : 0.f;
+            SlipAngles[I] = Down[I] && HubSpeed>1.f ? FMath::RadiansToDegrees(FMath::Atan2(Wheel.GroundVelocityVector.Y,FMath::Abs(Wheel.GroundVelocityVector.X))) : 0.f;
+            if (!Down[I]) continue;
+            const FVector Up = Hit.Normal;
+            const FVector Forward = FVector::CrossProduct(VehicleState.VehicleRightAxis,Up);
+            const FVector Right = FVector::CrossProduct(Up,Forward);
+            const FRotator Steer(0.f,Wheel.SteeringAngle,0.f);
+            const FVector Planar = Steer.RotateVector(FVector(X,Y,0));
+            const FVector Heading = Steer.RotateVector(FVector::ForwardVector);
+            // Applying the side force behind the hub gives the self-aligning moment.
+            const FVector Point = Hit.ImpactPoint-(Forward*Heading.X+Right*Heading.Y)*(Trail[I]/Steps*100.f);
+            AddForceAtPosition((Forward*Planar.X+Right*Planar.Y)*100.f,Point);
+        }
+
+        FScopeLock Lock(&Telemetry->Lock);
+        for (int32 I=0; I<4; ++I)
+        {
+            auto& Out = Telemetry->Tires[I];
+            Out.State = Tires[I];
+            Out.Load = Load[I];
+            Out.Friction = Tire::Friction(Tires[I],FMath::Max(Load[I],500.f),FMath::Abs(Vx[I]),Env.Water);
+            Out.SlipRatio = SlipRatios[I];
+            Out.SlipAngle = SlipAngles[I];
+            Out.Abs = AbsPressure[I]<.95f;
+        }
+    }
+
     virtual void ProcessSteering(const FControlInputs& Inputs) override
     {
+        bHandbrake = Inputs.HandbrakeInput>0;
         UChaosWheeledVehicleSimulation::ProcessSteering(Inputs);
         for (int32 I=0; I<PVehicle->Wheels.Num() && I<4; ++I)
         {
@@ -110,10 +248,10 @@ public:
             Static[I] = Corner-HubMass*9.81f;
             // Roll centre, anti-dive and anti-squat: the share of the tire force
             // that the links carry straight into the body, bypassing the springs.
-            const FVector Tire = Wheel.GetForceFromFriction()*.01f;
+            const FVector Grip = Wheel.GetForceFromFriction()*.01f;
             const float Steer = FMath::DegreesToRadians(Wheel.GetSteeringAngle());
-            const float Fx = Tire.X*FMath::Cos(Steer)-Tire.Y*FMath::Sin(Steer);
-            const float Fy = Tire.X*FMath::Sin(Steer)+Tire.Y*FMath::Cos(Steer);
+            const float Fx = Grip.X*FMath::Cos(Steer)-Grip.Y*FMath::Sin(Steer);
+            const float Fy = Grip.X*FMath::Sin(Steer)+Grip.Y*FMath::Cos(Steer);
             const float RollCentre = Front ? .06f : .09f;
             const float HalfTrack = Front ? .74f : .745f;
             // Fade in with road speed: static friction at a standstill is solver noise.
@@ -151,20 +289,22 @@ public:
                 const float Ground = Airborne ? -10.f : Was ? FMath::Lerp(LastRoad[I],Road[I],float(N)/Steps) : Road[I];
                 const float Rate = !Airborne && Was ? (Road[I]-LastRoad[I])/Dt : 0.f;
                 const float Deflection = Ground-Hub[I];
-                const float Tire = Deflection>0 ? FMath::Max(0.f,TireRate*Deflection+TireDamping*(Rate-Speed[I])) : 0.f;
-                Speed[I] += Step*(Tire-Force[I]-HubMass*9.81f-Link[I])/HubMass;
+                // The carcass softens as the tyre loses pressure.
+                const float Stiffness = .3f+.7f*Tire::PressureBar(Tires[I])/Tire::ColdPressure;
+                const float Tyre = Deflection>0 ? FMath::Max(0.f,TireRate*Stiffness*Deflection+TireDamping*(Rate-Speed[I])) : 0.f;
+                Speed[I] += Step*(Tyre-Force[I]-HubMass*9.81f-Link[I])/HubMass;
                 Hub[I] += Step*Speed[I];
                 float Stop = 0;
                 if (Hub[I]>Jounce*.01f || Hub[I]<-Droop*.01f)
                 {
                     const float Limit = Hub[I]>0 ? Jounce*.01f : -Droop*.01f;
                     // Metal to metal: whatever the hub still carries reaches the body.
-                    if (Hub[I]>0) Stop = FMath::Max(0.f,Tire-Force[I]-HubMass*9.81f);
+                    if (Hub[I]>0) Stop = FMath::Max(0.f,Tyre-Force[I]-HubMass*9.81f);
                     Hub[I] = Limit;
                     Speed[I] = 0;
                 }
                 Body[I] += Force[I]+HubMass*9.81f+Link[I]+Stop;
-                Load[I] += Tire;
+                Load[I] += Tyre;
                 Strut[I] += Force[I];
             }
         }
@@ -192,11 +332,8 @@ public:
             Suspension.SetSuspensionLength(FMath::Max(0.f,TraceRaise-C.Travel)+Wheel.GetEffectiveRadius(),Wheel.GetEffectiveRadius());
             Wheel.SetOnGround(C.Contact);
             Wheel.SetMassPerWheel(Mass/4.f);
-            const float Nominal = Static[I]+HubMass*9.81f;
-            // Tire load sensitivity: grip rises less than proportionally with load,
-            // which is what lets the anti-roll bars set the handling balance.
-            const float Effective = C.Contact ? C.TireLoad*FMath::Pow(FMath::Clamp(C.TireLoad/Nominal,.25f,3.f),-.09f) : 0.f;
-            Wheel.SetWheelLoadForce(Effective*100.f);
+            // Load sensitivity lives in the tyre model.
+            Wheel.SetWheelLoadForce(C.Contact ? C.TireLoad*100.f : 0.f);
 
             const FVector Point = WheelState.WheelWorldLocation[I];
             const float Chassis = Body[I]/Steps;
@@ -218,6 +355,9 @@ public:
 private:
     TSharedRef<FR34Telemetry,ESPMode::ThreadSafe> Telemetry;
     FR34Corner State[4];
+    Tire::FState Tires[4];
+    float AbsPressure[4] = {1,1,1,1}, SlipRatios[4]{}, SlipAngles[4]{}, DriveFront = 0;
+    bool bHandbrake = false;
     float Hub[4]{}, Speed[4]{}, LastRoad[4]{}, LinkForce[4]{};
     bool Started = false;
 };
@@ -235,4 +375,24 @@ FR34Corner UR34Movement::Corner(int32 Wheel) const
 {
     FScopeLock Lock(&Telemetry->Lock);
     return Telemetry->Corners[FMath::Clamp(Wheel,0,3)];
+}
+
+FR34Tire UR34Movement::TireState(int32 Wheel) const
+{
+    FScopeLock Lock(&Telemetry->Lock);
+    return Telemetry->Tires[FMath::Clamp(Wheel,0,3)];
+}
+
+void UR34Movement::SetTireEnvironment(const Tire::FEnvironment& Environment,float BrakeTemp,float FrontRightLeak)
+{
+    FScopeLock Lock(&Telemetry->Lock);
+    Telemetry->Environment = Environment;
+    Telemetry->BrakeTemp = BrakeTemp;
+    Telemetry->FrontRightLeak = FrontRightLeak;
+}
+
+void UR34Movement::FitNewTires()
+{
+    FScopeLock Lock(&Telemetry->Lock);
+    Telemetry->ResetTires = true;
 }

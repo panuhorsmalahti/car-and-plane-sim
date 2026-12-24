@@ -536,6 +536,7 @@ void ASkyline::Service()
 {
     if (!PanelOpen || !Stopped() || Systems.Running || Systems.Starter>0) return;
     Systems = {};
+    CastChecked<UR34Movement>(Drive)->FitNewTires();
     Systems.Running = false;
     Systems.Coolant = Systems.Oil = 21;
 }
@@ -551,15 +552,15 @@ void ASkyline::ApplySystems(float Dt,float Throttle,float Brake)
         Drive->SetMaxEngineTorque(Drive->EngineSetup.MaxTorque*Power);
         LastPower = Power;
     }
-    const float Grip = Weather.Grip();
-    const float RightGrip = Grip*Systems.FrontRightGrip();
-    if (Drive->GetNumWheels()==4 && (LastGrip!=Grip || !FMath::IsNearlyEqual(LastRightGrip,RightGrip,.0001f)))
-    {
-        for (int I=0; I<4; ++I)
-            Drive->SetWheelFrictionMultiplier(I,(I==1 ? RightGrip : Grip)*Drive->Wheels[I]->FrictionForceMultiplier);
-        LastGrip = Grip;
-        LastRightGrip = RightGrip;
-    }
+    // Summer asphalt runs well above the air; rain brings it back down.
+    Tire::FEnvironment Env;
+    Env.Air = Weather.TemperatureC();
+    Env.Water = Weather.Wetness;
+    Env.Road = Env.Air+15.f*(1.f-FMath::Max3(Weather.Rain,Weather.Mist,Weather.Wetness))-2.f*Weather.Wetness;
+    RoadTemperature = Env.Road;
+    // A puncture loses gas; the tyre model turns that into less pressure and grip.
+    CastChecked<UR34Movement>(Drive)->SetTireEnvironment(Env,Systems.Brakes,
+        FMath::Clamp((Systems.Pressure+1.013f)/3.313f-(Systems.Puncture ? (2.3f-Systems.Pressure)*.12f : 0.f),0.f,1.f));
 }
 
 void ASkyline::DrawSystems(AHUD& Hud,float Width) const
@@ -575,7 +576,8 @@ void ASkyline::DrawSystems(AHUD& Hud,float Width) const
     auto Row = [&](float Y,const FString& Line) { Hud.DrawText(Line,FLinearColor::White,X+10,Y); };
     Row(137,FString::Printf(TEXT("Water %.0f C   Oil %.0f C   Power %.0f%%  %s"),S.Coolant,S.Oil,S.Power()*100,S.Leak ? TEXT("COOLANT LEAK") : TEXT("")));
     Row(157,FString::Printf(TEXT("Brakes %.0f C     Effectiveness %.0f%%"),S.Brakes,100*S.BrakeFactor()));
-    Row(177,FString::Printf(TEXT("Front right %.2f bar    Wear %.0f%%    %s"),S.Pressure,S.Wear*100,S.Puncture ? TEXT("PUNCTURE") : TEXT("")));
+    Row(177,FString::Printf(TEXT("Road %.0f C     %s"),RoadTemperature,
+        S.Puncture ? TEXT("FRONT RIGHT PUNCTURE") : TEXT("")));
     Row(199,TEXT("I  Ignition     7  Puncture     8  Coolant leak"));
     Row(219,TEXT("P  Repair and refuel when stopped, engine off"));
     const auto* Movement = CastChecked<UR34Movement>(Drive);
@@ -585,5 +587,44 @@ void ASkyline::DrawSystems(AHUD& Hud,float Width) const
     {
         const FR34Corner C = Movement->Corner(I);
         Row(259+I*14,FString::Printf(TEXT("%s    %+4.0f    %5.0f    %+.1f"),Names[I],C.Travel*10,C.TireLoad,C.Camber));
+    }
+}
+
+void ASkyline::DrawTires(AHUD& Hud,float Width,float Height) const
+{
+    const auto* Movement = CastChecked<UR34Movement>(Drive);
+    const float X = Width-248, Y = Height-310;
+    Hud.DrawRect(FLinearColor(.005f,.017f,.034f,.82f),X,Y,228,150);
+    // Blue is cold, green is in the working range, red is overheating.
+    const auto Heat = [](float T)
+    {
+        const FLinearColor Cold(.05f,.22f,.75f), Good(.04f,.5f,.1f), Warm(.8f,.5f,.02f), Hot(.8f,.04f,.02f);
+        return T<60 ? FMath::Lerp(Cold,Good,FMath::Clamp((T-20)/40,0.f,1.f)) : T<95 ? Good :
+            T<120 ? FMath::Lerp(Good,Warm,(T-95)/25) : FMath::Lerp(Warm,Hot,FMath::Clamp((T-120)/40,0.f,1.f));
+    };
+    for (int32 I=0; I<4; ++I)
+    {
+        const FR34Tire T = Movement->TireState(I);
+        const float BoxX = X+8+(I%2)*114, BoxY = Y+6+(I/2)*71;
+        for (int32 Zone=0; Zone<3; ++Zone)
+        {
+            // Inner edges face each other across the car.
+            const int32 Shown = I%2 ? Zone : 2-Zone;
+            Hud.DrawRect(Heat(T.State.Tread[Shown]),BoxX+Zone*12,BoxY,11,42);
+            Hud.DrawText(FString::Printf(TEXT("%.0f"),T.State.Tread[Shown]),FLinearColor::White,BoxX+Zone*13-1,BoxY+43,nullptr,.75f);
+        }
+        // Remaining tread as a bar.
+        const float Left = Tire::Depth(T.State)/Tire::NewDepth;
+        Hud.DrawRect(FLinearColor(.1f,.1f,.1f),BoxX+38,BoxY,4,42);
+        Hud.DrawRect(Left>.2f ? FLinearColor::White : FLinearColor::Red,BoxX+38,BoxY+42*(1-Left),4,42*Left);
+        Hud.DrawText(FString::Printf(TEXT("%.2f bar"),Tire::PressureBar(T.State)),
+            Tire::PressureBar(T.State)<1.7f ? FLinearColor::Red : FLinearColor::White,BoxX+46,BoxY,nullptr,.85f);
+        Hud.DrawText(FString::Printf(TEXT("core %.0f"),T.State.Carcass),Heat(T.State.Carcass+10),BoxX+46,BoxY+14,nullptr,.85f);
+        const bool Sliding = FMath::Abs(T.SlipRatio)>.16f || FMath::Abs(T.SlipAngle)>9;
+        Hud.DrawText(FString::Printf(TEXT("mu %.2f"),T.Friction),Sliding ? FLinearColor::Yellow : FLinearColor::White,
+            BoxX+46,BoxY+28,nullptr,.85f);
+        const TCHAR* Damage = T.State.FlatSpot>.1f ? TEXT("FLAT SPOT") : T.State.Blister>.05f ? TEXT("BLISTER") :
+            T.State.Graining>.15f ? TEXT("GRAINING") : T.Abs ? TEXT("ABS") : nullptr;
+        if (Damage) Hud.DrawText(Damage,FLinearColor::Yellow,BoxX+46,BoxY+43,nullptr,.75f);
     }
 }

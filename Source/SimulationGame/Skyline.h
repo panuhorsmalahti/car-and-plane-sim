@@ -43,6 +43,8 @@ public:
     TObjectPtr<UChaosWheeledVehicleMovementComponent> Drive;
     FRoadSystems Systems;
     void DrawSystems(class AHUD& Hud,float Width) const;
+    // Live tyre temperatures, pressures, wear and grip.
+    void DrawTires(class AHUD& Hud,float Width,float Height) const;
     bool Inside() const { return ViewIndex==2; }
     bool CleanCabin() const { return Inside() && !CabinHud && !PanelOpen; }
     bool IsClutchHeld() const { return bClutchHeld; }
@@ -82,6 +84,7 @@ private:
     UPROPERTY()
     TObjectPtr<class UTireScreechSound> ScreechSound;
     float TireScreechLevel = 0.f, ScreechPeakLevel = 0.f;
+    float RoadTemperature = 25.f;
     bool bClutchHeld = false;
     int32 ClutchGear = 0;
     float LookYaw = 0.f, LookPitch = 0.f;

@@ -19,7 +19,7 @@ Press **F6** on foot, in the Skyline or in the 737 to cycle **Auto ? Shower ? Fo
 
 Manual changes blend over roughly three seconds. Auto blends over twenty seconds and follows world time even during accelerated flight. Water builds up over about 14 seconds of full rain. After the rain stops, a saturated road takes about 85 clear seconds to dry. Fog slows drying. Allow extra braking room even after visibility improves.
 
-- **Driving** uses all four Chaos wheel friction multipliers. Full wetness reduces grip by 40%. Glossy patches show where water collects. The tire model uses the regional wetness value across the entire driving surface.
+- **Driving** feeds road water into the [tyre model](#tyres). Glossy patches show where water collects. The tire model uses the regional wetness value across the entire driving surface.
 - **Flying** uses JSBSim wind, vertical gusts, pressure, temperature and relative humidity. Full wetness reduces available wheel braking by 35% above 5 knots. Guided circuits steer against crosswinds on takeoff and rollout.
 - **Visuals** use a volumetric cloud layer, height fog, sun and sky lighting, screen-space rain and windshield beads. Roof checks suppress rain under shelter. The pavement material source is in `Tools/Art/pavement.py`.
 
@@ -96,6 +96,16 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 | Tab | Enter beside a door or exit while stopped |
 
 For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. Use **W** to back up. The clutch is assisted and remains automatic unless you hold **Shift**. With the clutch held, the gearbox opens into neutral so the engine can rev freely and a gear can be preselected; releasing **Shift** drops the clutch into that gear. The gearbox rejects shifts that would over-rev the engine or engage the opposite direction at speed. Hard braking, wheelspin, handbrake slides and sideways skids trigger procedural tire squeal and leave persistent black skid marks on the road (the newest 1,600 trail segments are kept).
+
+### Tyres
+`Source/SimulationGame/TireModel.h` replaces the Chaos friction circle with a model of the kind racing simulations use. The readout at the bottom right shows each tyre: inner, middle and outer tread temperature, remaining tread, pressure, core temperature and the peak friction available (yellow while sliding).
+
+- **Grip:** Pacejka-shaped curves with combined braking and cornering, load sensitivity, a relaxation length and self-aligning moment. ABS releases a locking wheel on the pedal, not on the handbrake. A limited slip rear differential and ATTESA-style torque transfer drive the wheels.
+- **Temperature and pressure:** three tread zones, carcass and inflation gas, heated by sliding, flexing and the brakes, cooled by air, road and water. Grip is best with the tread around 75 to 95 C and about 2.5 bar hot. Tyres start at air temperature at 2.3 bar.
+- **Wear and damage:** tread wears with sliding energy, faster when overheated; sliding cold tyres grain, very hot ones blister, and a locked wheel leaves a flat spot that thumps. **P** with the engine off fits new tyres.
+- **Wet:** grip falls with road water, more on worn tread, and standing water lifts the tyre at speed.
+
+The coefficients are estimates for a 245/40 R18 road-sport tyre, not measured or manufacturer data. There is no separate grass or gravel surface, no rubbered racing line and no force feedback.
 
 ### Suspension
 

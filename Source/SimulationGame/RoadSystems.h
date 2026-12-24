@@ -5,7 +5,7 @@
 struct FRoadSystems
 {
     float Fuel = 65, Coolant = 85, Brakes = 21, Pressure = 2.3f;
-    float PreviousSpeed = 0, Wear = 0, Starter = 0;
+    float PreviousSpeed = 0, Starter = 0;
     float Oil = 82;                                    // sump oil, Celsius
     float Boost = -480;                                // manifold gauge pressure, mmHg
     float Injector = 0, Exhaust = 21, Intake = 21;     // duty %, Celsius, Celsius
@@ -54,7 +54,6 @@ struct FRoadSystems
         Brakes += (Ambient-Brakes)*FMath::Min(1.f,Dt*(.009f+.00055f*Speed+.02f*Rain));
         PreviousSpeed = Speed;
         if (Puncture) Pressure = FMath::Max(.25f,Pressure-Dt*.18f);
-        Wear = FMath::Min(1.f,Wear+Speed*Dt*(Puncture ? .0003f : .000002f));
     }
     // Approximate pressure regulator and hot-oil viscosity response, in bar.
     float OilPressure(float RPM) const
@@ -67,7 +66,6 @@ struct FRoadSystems
     float Power() const { return Running ? FMath::Min(FMath::Clamp((129-Coolant)/23,.18f,1.f),
         FMath::Clamp((160-Oil)/25,.3f,1.f)) : 0; }
     float BrakeFactor() const { return FMath::Clamp(1-(Brakes-360)/490,.31f,1.f); }
-    float FrontRightGrip() const { return (.32f+.68f*Pressure/2.3f)*(1-.32f*Wear); }
     const TCHAR* Status() const
     {
         return Seized ? TEXT("ENGINE SEIZED") : Fuel<=0 ? TEXT("EMPTY") :
