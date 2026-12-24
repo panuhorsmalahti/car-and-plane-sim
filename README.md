@@ -209,7 +209,13 @@ Press **C** once from the 737 chase camera for the left seat. The flight deck wa
 - The paired thrust levers follow throttle demand. The gear handle follows the gear command, and the three green lamps follow the shared gear extension state and bus power. Warm panel lighting follows bus power in the captain view.
 - The exterior now carries `N35204`; window and cockpit materials use PBR trim, printed decals, emissive screen textures and glass.
 
-The flight deck is still an approximation rather than a photorealistic, certification-accurate replica. The local navigation display uses true headings and a flat test field. Altitude is relative to the field. The speed brake and flap handles are fixed, the CDUs use fixed artwork, unmarked switches remain decorative and exterior livery, reflections and lighting still need further passes. Cabin geometry, lighting, texture depth and trim still need further refinement for photorealism.
+**Flight computers.** In captain view, look down toward the centre pedestal, right-click, then click either CDU screen to zoom in. Click its raised keys. Right-click returns to free look. The two units share the active route and performance settings, with separate pages and scratchpads.
+
+- Press **DEP ARR**, then the first left line-select key for the local circuit or the first right key for final approach. Press **EXEC** to commit. The navigation displays plot the active fixes. **PROG** shows distance, groundspeed, fuel and flow.
+- For a custom route, use **FIX** to find local fix names, then **LEGS** to insert a name with a left line-select key or replace it with a right key. **DEL** followed by a line-select key removes a leg. **CLR** clears a message or the last character. **EXEC** confirms edits and the bottom-left **ERASE** line cancels them.
+- Use **INIT REF** to enter cruise altitude in feet on the left and speed in knots on the right. The local FMC uses a small simulator database. It does not import real flight plans or provide real-world navigation. The guided circuit remains a separate mode.
+
+The flight deck is still an approximation rather than a photorealistic, certification-accurate replica. The local navigation display uses true headings and a flat test field. Altitude is relative to the field. The speed brake and flap handles are fixed, unmarked switches remain decorative and exterior livery, reflections and lighting still need further passes. Cabin geometry, lighting, texture depth and trim still need further refinement for photorealism.
 
 The game loads the committed meshes, textures and Unreal materials from `Content/Vehicles`. The Blender scripts generate geometry in centimetres, with independent layers for moving parts. Generated source textures live in `Tools/Art/Textures`. To regenerate from PowerShell with Blender 5.2, NumPy and Pillow installed:
 

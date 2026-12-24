@@ -92,3 +92,21 @@ PFD_OVERLAYS = {
 ND_OVERLAYS = {'trk': (0.500, 0.058)}
 EICAS_OVERLAYS = {'n1_l': (0.250, 0.305), 'n1_r': (0.750, 0.305)}
 AUX_OVERLAYS = {'n2_l': (0.250, 0.305), 'n2_r': (0.750, 0.305)}
+
+# CDU keypad centres are shared with the runtime mouse hit targets.
+CDU_KEYS = []
+for r in range(6):
+    for side, prefix in ((-1, 'L'), (1, 'R')):
+        CDU_KEYS.append((prefix+str(r+1), side*6.45, 12.1-r*1.36, .92, .86))
+for r, names in enumerate((('INIT REF','RTE','CLB','CRZ','DES'),
+                            ('LEGS','DEP ARR','HOLD','FIX','PROG'),
+                            ('PREV PAGE','NEXT PAGE','MENU','EXEC','CLR'))):
+    for c, name in enumerate(names):
+        CDU_KEYS.append((name,-5.22+c*1.28,-.85-r*1.55,1.14,1.31))
+for r, names in enumerate(('123','456','789','.0/')):
+    for c, name in enumerate(names):
+        CDU_KEYS.append((name,-5.15+c*1.79,-5.6-r*1.64,1.48,1.38))
+for r, names in enumerate(('ABCDE','FGHIJ','KLMNO','PQRST','UVWXY',('Z','SP','DEL','/','+/-'))):
+    for c, name in enumerate(names):
+        CDU_KEYS.append((name,1.15+c*1.15,-3.95-r*1.36,1.02,1.17))
+CDU_KEYS.extend([('BRT-',-.78,.65,1.2,.88),('BRT+',.78,.65,1.2,.88)])

@@ -83,6 +83,7 @@ void AAirliner::RestartJet()
     Parked = true;
     Pending = PitchTarget = BankTarget = FlightSeconds = 0;
     MapRange[0] = MapRange[1] = 10;
+    Computer = {};
     SetActorLocationAndRotation(Start,FRotator::ZeroRotator);
     Wheels->SetVisibility(true,true);
     Wheels->SetRelativeLocation(FVector::ZeroVector);
@@ -92,6 +93,7 @@ void AAirliner::RestartJet()
 
 void AAirliner::ChangeView()
 {
+    LeaveFocus();
     CursorMode = false;
     View = (View+1)%3;
     if (Windshield) Windshield->SetVisibility(!Inside());
@@ -110,6 +112,7 @@ void AAirliner::ApplyLookInput(float DeltaX,float DeltaY)
 
 void AAirliner::RecenterLook()
 {
+    LeaveFocus();
     LookYaw = LookPitch = 0;
     if (View==1) Camera->SetRelativeRotation(FRotator(CockpitBasePitch,0,0));
 }
@@ -199,6 +202,7 @@ void AAirliner::Walk()
     Pilot->SetActorHiddenInGame(false);
     Pilot->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     if (Windshield) Windshield->SetVisibility(true);
+    LeaveFocus();
     CursorMode = false;
     PC->Possess(Pilot);
     PC->SetControlRotation(Facing);
@@ -243,6 +247,7 @@ void AAirliner::Tick(float Seconds)
     {
         Pending -= FlightDelta;
         FlightSeconds += FlightDelta;
+        Computer.Update(State);
         if (Guided)
         {
             Guide.Update(State,Controls);

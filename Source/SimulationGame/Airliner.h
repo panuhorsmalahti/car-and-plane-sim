@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "Circuit.h"
+#include "DeckComputer.h"
 #include "Airliner.generated.h"
 
 class AWalker;
@@ -63,7 +64,7 @@ private:
     bool Ready() const;
     friend class FB738Sequence;
     enum class EDeckControl { None, Battery, Lights, LeftEngine, RightEngine, Gear, Flaps,
-                              Spoiler, Thrust, Circuit, Level };
+                              Spoiler, Thrust, Circuit, Level, Cdu, CduFocus };
     bool CursorMode = false, PanelLights = true, SpoilerLatched = false;
     FVector2D Cursor = FVector2D::ZeroVector;
     FString ClickFeedback;
@@ -73,7 +74,25 @@ private:
     void WheelUp() { OperateControl(1); }
     void WheelDown() { OperateControl(-1); }
     void OperateControl(int Direction);
-    EDeckControl PickControl(class AHUD* Hud, FString& Hint) const;
+    struct FDeckHit
+    {
+        EDeckControl Id = EDeckControl::None;
+        FString Hint, Key;
+        int32 Side = 0;
+    };
+    FDeckHit PickControl(class AHUD* Hud) const;
+    FDeckComputer Computer;
+    int32 FocusedCdu = INDEX_NONE;
+    FVector2D SavedLook = FVector2D::ZeroVector;
+    FVector SavedEye = FVector::ZeroVector;
+    void FocusCdu(int32 Side);
+    void LeaveFocus();
+    static FVector CduPoint(int32 Side,double Y,double Z);
+    void DrawCdu(class UCanvas* Canvas,int32 Side);
+    UFUNCTION()
+    void RenderCduLeft(class UCanvas* Canvas,int32 Width,int32 Height);
+    UFUNCTION()
+    void RenderCduRight(class UCanvas* Canvas,int32 Width,int32 Height);
     UPROPERTY()
     TObjectPtr<USceneComponent> BatterySwitch;
     UPROPERTY()

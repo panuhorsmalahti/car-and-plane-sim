@@ -123,6 +123,8 @@ void AAirliner::BuildJet()
         BindDisplay(Mats,TEXT("scr:STBY_ADI"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderStbyAdi),256);
         BindDisplay(Mats,TEXT("scr:STBY_ASI"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderAirspeed),256);
         BindDisplay(Mats,TEXT("scr:STBY_ALT"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderAltimeter),256);
+        BindDisplay(Mats,TEXT("scr:CDUL"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderCduLeft),768);
+        BindDisplay(Mats,TEXT("scr:CDUR"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderCduRight),768);
         BindDisplay(Mats,TEXT("scr:CLOCK"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderClock),256);
     }
     for (double S : {-1.,1.})

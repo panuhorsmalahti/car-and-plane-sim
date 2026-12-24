@@ -346,16 +346,32 @@ def build_pedestal():
             obox('ck_black', scr_c - n_c * .25 + RGT * 0 + up_c * (dz * 4.45), RGT, up_c, (12.6, 1.0, 1.2), .25)
         for dy in (-1, 1):
             obox('ck_black', scr_c - n_c * .25 + RGT * (dy * 5.95), RGT, up_c, (1.0, 8.4, 1.2), .25)
-        # Keypad face and lower frame.
-        keys_c = Cc - up_c * 5.85 + n_c * .18
-        texplane('tex:CDU_KEYS', keys_c, RGT, up_c, 13.0, 13.0, out=n_c)
-        # Six selector keys flanking the screen.
-        for rr in range(6):
-            for side in (-1, 1):
-                kp = Cc + RGT * (side * 6.45) + up_c * (12.1 - rr * 1.36) + n_c * .48
-                obox('ck_btn', kp, RGT, up_c, (.92, .86, .5), .16)
+        # Individually raised and engraved keys with recessed borders.
+        for key, y, z, width, height in L.CDU_KEYS:
+            kp = Cc + RGT*y + up_c*z + n_c*.2
+            obox('ck_black',kp,RGT,up_c,(width+.09,height+.09,.29),.1)
+            obox('ck_btn',kp+n_c*.24,RGT,up_c,(width,height,.38),.13)
+            if len(key)==2 and key[0] in 'LR' and key[1].isdigit():
+                line('white',[kp+n_c*.45-RGT*.28,kp+n_c*.45+RGT*.28],.036,5)
+            else:
+                words=key.split()
+                for i,word in enumerate(words):
+                    size=min(.66,(width-.12)/(len(word)*.73))
+                    label('white',kp+n_c*.46+up_c*(.21*(len(words)-1-2*i)),word,size,RGT,up_c)
+        obox('ck_black',Cc+up_c*1.0+n_c*.2,RGT,up_c,(12.8,.12,.17))
         # Bracket feet joining the CDU to the pedestal top.
-        obox('trim:cockpit', Cc - up_c * 11.8 - n_c * 1.2, RGT, up_c, (12.0, 5.0, 5.0), 1.2)
+        obox('trim:cockpit', Cc - up_c * 11.8 - n_c * 3.2, RGT, up_c, (12.0, 5.0, 5.0), 1.2)
+
+    # Keep the interaction positions synchronized with the engraved keycaps.
+    lines=['// Generated from Tools/Art/cockpit_layout.py.', '#pragma once', '#include "CoreMinimal.h"', '',
+           'struct FCduKey { const TCHAR* Name; double Y, Z; };', 'inline constexpr FCduKey CduKeys[] =', '{']
+    for key,y,z,w,h in L.CDU_KEYS:
+        lines.append(f'    {{TEXT("{key}"),{y:.3f},{z:.3f}}},')
+    lines.extend(['};',''])
+    header=root/'Source/SimulationGame/CduLayout.h'
+    content='\n'.join(lines)
+    if not header.exists() or header.read_text()!=content:
+        header.write_text(content,newline='\n')
 
     # Throttle quadrant on the forward centre pedestal.
     qx, qz = 1421.0, 66.0

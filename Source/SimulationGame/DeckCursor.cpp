@@ -1,4 +1,6 @@
 #include "Airliner.h"
+#include "CduLayout.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
@@ -8,6 +10,7 @@ void AAirliner::ToggleCursor()
     auto* PC = Cast<APlayerController>(GetController());
     if (!Inside() || !PC) return;
     CursorMode = !CursorMode;
+    if (!CursorMode) LeaveFocus();
     int32 W,H;
     PC->GetViewportSize(W,H);
     Cursor = FVector2D(W*.5,H*.5);
@@ -16,16 +19,16 @@ void AAirliner::ToggleCursor()
 
 // Project the same airframe-local points for drawing and picking. The cockpit
 // mesh has no collision, and the aircraft can move between input and rendering.
-AAirliner::EDeckControl AAirliner::PickControl(AHUD* Hud,FString& Hint) const
+AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
 {
     auto* PC = Cast<APlayerController>(GetController());
-    if (!PC || !UsingCursor()) return EDeckControl::None;
+    if (!PC || !UsingCursor()) return {};
     int32 W,H;
     PC->GetViewportSize(W,H);
     const double Radius = FMath::Max(12.,H*.022);
     double Best = Radius*Radius;
-    EDeckControl Selected = EDeckControl::None;
-    auto Mark = [&](EDeckControl Id,FVector Local,const FString& Name)
+    FDeckHit Selected;
+    auto Mark = [&](EDeckControl Id,FVector Local,const FString& Name,int32 Side=0,const FString& Key=FString())
     {
         FVector2D P;
         if (!PC->ProjectWorldLocationToScreen(GetActorTransform().TransformPosition(Local),P,true) ||
@@ -34,16 +37,24 @@ AAirliner::EDeckControl AAirliner::PickControl(AHUD* Hud,FString& Hint) const
         if (D<Best)
         {
             Best = D;
-            Selected = Id;
-            Hint = Name;
+            Selected = {Id,Name,Key,Side};
         }
-        if (Hud)
+        if (Hud && Id!=EDeckControl::Cdu)
         {
             const FLinearColor Ink(.03f,.85f,1.f,.9f);
             Hud->DrawRect(FLinearColor(0,0,0,.8f),P.X-5,P.Y-5,10,10);
             Hud->DrawRect(Ink,P.X-3,P.Y-3,6,6);
         }
     };
+    for (int32 Side=0;Side<2;++Side)
+    {
+        if (FocusedCdu!=INDEX_NONE && FocusedCdu!=Side) continue;
+        if (FocusedCdu==INDEX_NONE)
+            Mark(EDeckControl::CduFocus,CduPoint(Side,0,8.75),Side ? TEXT("First officer CDU   Click to zoom") : TEXT("Captain CDU   Click to zoom"),Side);
+        for (const auto& Key : CduKeys)
+            Mark(EDeckControl::Cdu,CduPoint(Side,Key.Y,Key.Z),FString::Printf(TEXT("CDU %d   %s"),Side+1,Key.Name),Side,Key.Name);
+    }
+    if (FocusedCdu!=INDEX_NONE) return Selected;
     Mark(EDeckControl::Battery,{1428,-56,185},Battery ? TEXT("Battery   ON") : TEXT("Battery   OFF"));
     Mark(EDeckControl::Lights,{1428,-65,185},PanelLights ? TEXT("Panel lights   ON") : TEXT("Panel lights   OFF"));
     for (double Side : {-1.,1.})
@@ -71,11 +82,27 @@ AAirliner::EDeckControl AAirliner::PickControl(AHUD* Hud,FString& Hint) const
 void AAirliner::OperateControl(int Direction)
 {
     if (!UsingCursor() || Failed) return;
-    FString Hint;
-    const auto Id = PickControl(nullptr,Hint);
+    const auto Hit = PickControl(nullptr);
+    const auto Id = Hit.Id;
     if (Id==EDeckControl::None || (Direction && Id!=EDeckControl::Thrust)) return;
     ClickFeedback = TEXT("Updated");
     FeedbackUntil = GetWorld()->GetTimeSeconds()+1.3;
+    if (Id==EDeckControl::CduFocus)
+    {
+        FocusCdu(Hit.Side);
+        return;
+    }
+    if (Id==EDeckControl::Cdu)
+    {
+        if (BusPowered())
+        {
+            Computer.Press(Hit.Side,Hit.Key);
+            ClickFeedback = Computer.Cdu[Hit.Side].Message;
+            if (ClickFeedback.IsEmpty()) ClickFeedback = Hit.Key;
+        }
+        else ClickFeedback = TEXT("Bus off");
+        return;
+    }
     if (Guided && Id!=EDeckControl::Circuit && Id!=EDeckControl::Lights && Id!=EDeckControl::Battery)
     {
         ClickFeedback = TEXT("Disengage CMD first");
@@ -139,9 +166,9 @@ void AAirliner::OperateControl(int Direction)
 
 void AAirliner::DrawCursor(AHUD& Hud,float Width,float Height) const
 {
-    FString Hint;
-    const bool Hot = PickControl(&Hud,Hint)!=EDeckControl::None;
-    if (!Hot) Hint = TEXT("Select a blue square");
+    const auto Hit = PickControl(&Hud);
+    const bool Hot = Hit.Id!=EDeckControl::None;
+    const FString Hint = Hot ? Hit.Hint : FocusedCdu==INDEX_NONE ? TEXT("Select a control or click a CDU screen") : TEXT("CDU   Select a key");
     const FLinearColor Ink = Hot ? FLinearColor::Yellow : FLinearColor::White;
     const float X = Cursor.X, Y = Cursor.Y;
     for (float D : {-1.f,1.f})
@@ -155,4 +182,38 @@ void AAirliner::DrawCursor(AHUD& Hud,float Width,float Height) const
     Hud.DrawText(GetWorld()->GetTimeSeconds()<FeedbackUntil ? ClickFeedback :
         FString(TEXT("Left click   Operate       Right click   Return to mouse look")),
         FLinearColor(.42f,.88f,1.f),Left+12,Height-34);
+}
+
+FVector AAirliner::CduPoint(int32 Side,double Y,double Z)
+{
+    constexpr double Angle = 57*UE_DOUBLE_PI/180;
+    return FVector(1467,Side ? 20.7 : -20.7,72.8)+FVector(0,Y,0)+
+        FVector(FMath::Sin(Angle),0,FMath::Cos(Angle))*Z+FVector(-FMath::Cos(Angle),0,FMath::Sin(Angle))*.65;
+}
+
+void AAirliner::FocusCdu(int32 Side)
+{
+    SavedLook = {LookYaw,LookPitch};
+    FocusedCdu = Side;
+    SavedEye = Camera->GetRelativeLocation();
+    // Move the eye above the yoke and look squarely at the selected unit.
+    Camera->SetRelativeLocation(CduPoint(Side,0,0)+FVector(-43.6,0,67.1));
+    const auto Rotation = (CduPoint(Side,0,0)-Camera->GetRelativeLocation()).Rotation();
+    LookYaw = Rotation.Yaw;
+    LookPitch = Rotation.Pitch-CockpitBasePitch;
+    Camera->SetFieldOfView(40);
+    int32 W,H;
+    CastChecked<APlayerController>(GetController())->GetViewportSize(W,H);
+    Cursor = {W*.5,H*.5};
+    ClickFeedback = TEXT("Right click to return");
+}
+
+void AAirliner::LeaveFocus()
+{
+    if (FocusedCdu==INDEX_NONE) return;
+    LookYaw = SavedLook.X;
+    LookPitch = SavedLook.Y;
+    FocusedCdu = INDEX_NONE;
+    Camera->SetRelativeLocation(SavedEye);
+    Camera->SetFieldOfView(94);
 }

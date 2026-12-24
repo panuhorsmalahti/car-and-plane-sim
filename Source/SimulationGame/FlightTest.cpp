@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Airliner.h"
+#include "CduLayout.h"
 #include "Walker.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -52,7 +53,7 @@ public:
             Test.TestTrue(TEXT("Captain view defaults to instruments only"),Jet->CleanCockpit());
             if (FApp::CanEverRender())
             {
-                Test.TestEqual(TEXT("Live display targets including both navigation displays"),Jet->Displays.Num(),9);
+                Test.TestEqual(TEXT("Live display targets including both navigation displays"),Jet->Displays.Num(),11);
                 FScreenshotRequest::RequestScreenshot(TEXT("FlightDeck.png"),false,false);
             }
             return false;
@@ -63,7 +64,7 @@ public:
             else FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckPedestal.png"),false,false);
             return false;
         }
-        if (Stage==4 && FApp::CanEverRender() && CursorStage<5)
+        if (Stage==4 && FApp::CanEverRender() && CursorStage<9)
         {
             switch (CursorStage++)
             {
@@ -93,6 +94,30 @@ public:
             case 4:
                 Key(EKeys::LeftMouseButton,true);
                 Key(EKeys::LeftMouseButton,false);
+                break;
+            case 5:
+                Test.TestTrue(TEXT("Project CDU"),PC->ProjectWorldLocationToScreen(
+                    Jet->GetActorTransform().TransformPosition(Jet->CduPoint(0,0,8.75)),Jet->Cursor,true));
+                Key(EKeys::LeftMouseButton,true);
+                Key(EKeys::LeftMouseButton,false);
+                break;
+            case 6:
+                Test.TestEqual(TEXT("Captain CDU focus"),Jet->FocusedCdu,0);
+                for (const auto& Btn : CduKeys)
+                {
+                    if (FString(Btn.Name)!=TEXT("LEGS")) continue;
+                    PC->ProjectWorldLocationToScreen(Jet->GetActorTransform().TransformPosition(
+                        Jet->CduPoint(0,Btn.Y,Btn.Z)),Jet->Cursor,true);
+                    Key(EKeys::LeftMouseButton,true);
+                    Key(EKeys::LeftMouseButton,false);
+                }
+                break;
+            case 7:
+                Test.TestEqual(TEXT("Click opens captain LEGS page"),Jet->Computer.Cdu[0].Page,FString(TEXT("LEGS")));
+                Test.TestEqual(TEXT("Independent first officer page"),Jet->Computer.Cdu[1].Page,FString(TEXT("INIT REF")));
+                FScreenshotRequest::RequestScreenshot(TEXT("FlightCdu.png"),false,false);
+                break;
+            case 8:
                 Key(EKeys::RightMouseButton,true);
                 Key(EKeys::RightMouseButton,false);
                 break;
@@ -219,6 +244,25 @@ private:
 
 bool FB738Test::RunTest(const FString& Parameters)
 {
+    FDeckComputer Fmc;
+    for (const TCHAR* Key : {TEXT("LEGS"),TEXT("R"),TEXT("W"),TEXT("E"),TEXT("N"),TEXT("D"),TEXT("L1")})
+        Fmc.Press(0,Key);
+    TestTrue(TEXT("Route change waits for EXEC"),Fmc.Editing && Fmc.Active.Legs.IsEmpty());
+    Fmc.Press(1,TEXT("EXEC"));
+    TestTrue(TEXT("Both CDUs share the executed route"),!Fmc.Editing && Fmc.Active.Legs.Num()==1);
+    Fmc.Press(1,TEXT("LEGS"));
+    Fmc.Press(1,TEXT("DEL"));
+    Fmc.Press(1,TEXT("L1"));
+    Fmc.Press(1,TEXT("L6"));
+    TestTrue(TEXT("Erase cancels changes"),!Fmc.Editing && Fmc.Active.Legs.Num()==1);
+    Fmc.Press(0,TEXT("X"));
+    Fmc.Press(0,TEXT("L2"));
+    TestEqual(TEXT("Invalid fix rejected"),Fmc.Cdu[0].Message,FString(TEXT("NOT IN DATABASE")));
+    FlightState Position;
+    Position.onGround = false;
+    Position.north = 3150;
+    Fmc.Update(Position);
+    TestEqual(TEXT("Flight plan sequences at the active fix"),Fmc.Leg,1);
     ADD_LATENT_AUTOMATION_COMMAND(FB738Sequence(*this));
     return true;
 }

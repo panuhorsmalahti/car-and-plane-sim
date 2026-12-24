@@ -203,6 +203,22 @@ void AAirliner::DrawNavigation(UCanvas* Canvas,int32 Side)
     D.Line(Center,Ahead,White,2);
     const auto Bug = Center+D.Polar(FRotator::NormalizeAxis(State.heading-Track),505);
     if (Visible(Bug)) D.Box(Bug.X-11,Bug.Y-8,22,16,Magenta);
+    if (!Computer.Active.Legs.IsEmpty())
+    {
+        FVector2D Last = Center;
+        for (int32 I=Computer.Leg;I<Computer.Active.Legs.Num();++I)
+        {
+            const auto& Fix = FDeckComputer::Fixes[Computer.Active.Legs[I]];
+            const auto P = Map(Fix.North,Fix.East);
+            if (Visible(P))
+            {
+                if (Visible(Last)) D.Line(Last,P,Magenta,4);
+                D.Box(P.X-6,P.Y-6,12,12,Magenta);
+                D.Text(P.X+40,P.Y-16,Fix.Name,23,Magenta);
+            }
+            Last = P;
+        }
+    }
     if (Guided)
     {
         const auto Target = Center+D.Polar(Guide.desired-Track,410);
@@ -313,4 +329,26 @@ void AAirliner::DrawStandbyDial(UCanvas* Canvas,int32 Dial)
         D.Line(C,C+D.Polar(FlightSeconds*6,97),Amber,3);
     }
     D.Arc(C,5,0,360,White,5);
+}
+
+void AAirliner::RenderCduLeft(UCanvas* Canvas,int32,int32) { DrawCdu(Canvas,0); }
+void AAirliner::RenderCduRight(UCanvas* Canvas,int32,int32) { DrawCdu(Canvas,1); }
+
+void AAirliner::DrawCdu(UCanvas* Canvas,int32 Side)
+{
+    if (!Canvas) return;
+    FDisplay D{Canvas};
+    D.Fill(0,0,768,768,Black);
+    TArray<FString> Rows;
+    Computer.Page(Side,State,Rows);
+    const auto& Unit = Computer.Cdu[Side];
+    const float Gain = Unit.Brightness;
+    D.Text(384,30,Rows[0],46,(Computer.Editing ? Amber : Green)*Gain);
+    for (int32 I=1; I<=6; ++I)
+    {
+        const double Y = 83+(I-1)*123;
+        D.Text(384,Y,Rows[I],46,(I==6 ? Cyan : White)*Gain);
+    }
+    D.Line({22,716},{746,716},Grey,2);
+    D.Text(384,740,Rows[7],42,(Unit.Message.IsEmpty() ? White : Amber)*Gain);
 }
