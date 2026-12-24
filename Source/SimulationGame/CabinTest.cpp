@@ -141,7 +141,8 @@ public:
         case 15: Shot(TEXT("CabinSeats.png"),{22,-16,116},{-36,34,72},84); break;
         case 16: Shot(TEXT("CabinDoor.png"),{-8,22,108},{6,-78,56},92); break;
         case 17: Shot(TEXT("CabinRear.png"),{-38,-20,116},{-122,6,58},94); break;
-        case 18:
+        case 18: Shot(TEXT("CabinConsole.png"),{-48,-4,104},{-4,6,54},62); break;
+        case 20:
             PC->SetViewTarget(Car);
             // Sustained load: oil climbs well after the water has settled.
             {
@@ -160,6 +161,19 @@ public:
                 Engine.Oil = 155;
                 Test.TestTrue(TEXT("Overheated oil limits power"),Engine.Power()<1);
             }
+            break;
+        case 19:
+            PC->SetViewTarget(Car);
+            Key(EKeys::Escape,true);
+            break;
+        case 21:
+            Test.TestTrue(TEXT("Esc frees the mouse"),PC->bShowMouseCursor);
+            Key(EKeys::Escape,false);
+            break;
+        case 22: Key(EKeys::Escape,true); break;
+        case 23:
+            Test.TestFalse(TEXT("Esc again takes the mouse back"),PC->bShowMouseCursor);
+            Key(EKeys::Escape,false);
             break;
         default:
             return T>14;

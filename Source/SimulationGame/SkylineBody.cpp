@@ -29,7 +29,7 @@ void ASkyline::BuildBody()
     CoolantNeedle = Art.Mount(TEXT("Coolant"),Chassis,Road+FVector(36.8,15,85));
     OilNeedle = Art.Mount(TEXT("Oil"),Chassis,Road+FVector(36.3,27,83.8));
     GearLever = Art.Mount(TEXT("GearLever"),Chassis,Road+FVector(15,0,62));
-    HandbrakeLever = Art.Mount(TEXT("Handbrake"),Chassis,Road+FVector(-11,9,55));
+    HandbrakeLever = Art.Mount(TEXT("Handbrake"),Chassis,Road+FVector(-7.5,12,55.2));
     // Right-hand drive: clutch nearest the centre, throttle by the door.
     for (const TPair<FName,float>& Pedal : {TPair<FName,float>(TEXT("PedalClutch"),24.f),
         TPair<FName,float>(TEXT("PedalBrake"),35.f),TPair<FName,float>(TEXT("PedalThrottle"),46.f)})

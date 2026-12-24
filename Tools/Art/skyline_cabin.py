@@ -14,6 +14,7 @@ paint.update({
     'r34needle': (.8,.014,.008,.05,.35,.2),
     'r34stitch': (.55,.012,.008,0,.6),
     'r34piping': (.17,.012,.012,0,.75),
+    'r34satin': (.20,.185,.16,.6,.46),
     'r34lcd': (.10,.13,.075,0,.55,.05),
     'tex:R34_CLUSTER': (1,1,1,0,.42,.14),
     'tex:R34_CLOTH': (1,1,1,0,.88,0),
@@ -206,6 +207,43 @@ def build_passenger_dash():
     box('r34plastic',on(-38,60.5,.7),(1.4,9,2.4),.6)
     vent(-67,86,8,4)
 
+def build_console():
+    """Tapered tunnel console with the flat satin shift surround."""
+    stations=[(-42,12.5,54),(-10,12.8,54.6),(0,13,55.8),(32,13,55.8),(46,13,55)]
+    rows=[]
+    for x,w,top in stations:
+        rows.append([V((x,y,z)) for y,z in ((-w-4,32),(-w-2,45),(-w,top-2),(-w+1.6,top),(w-1.6,top),(w,top-2),(w+2,45),(w+4,32))])
+    grid('r34plastic',rows,out=Z,smooth=False)
+    for row,out in ((rows[0],-X),(rows[-1],X)):
+        add('r34plastic',row,[tuple(range(len(row)))],out=out)
+    # Satin plate: a continuous frame around the gaiter opening.
+    outer=[(-.5,-9),(2,-11),(27,-11),(31,-9.4),(31,9.4),(27,11),(2,11),(-.5,9)]
+    inner=[(6,-5.5),(8,-7),(22,-7),(24,-5.5),(24,5.5),(22,7),(8,7),(6,5.5)]
+    top=[V((x,y,56.9)) for x,y in outer];hole=[V((x,y,56.9)) for x,y in inner]
+    for i in range(8):
+        j=(i+1)%8
+        add('r34satin',[top[i],top[j],hole[j],hole[i]],[(0,1,2,3)],out=Z)
+        add('r34satin',[top[i],top[j],top[j]-Z*1.2,top[i]-Z*1.2],[(0,1,2,3)],out=(top[i]+top[j])*.5-V((15,0,56.9)))
+    box('black',(15,0,56),(18,14,.6),.2)
+    line('r34plastic',hole+hole[:1],.35,8)
+    # Rubber-lined tray ahead of the armrest.
+    box('r34button',(-5,0,54.9),(8,17,.6),.25)
+    box('black',(-5,0,55.25),(6,14.5,.2),.08)
+
+def build_armrest():
+    xs=[-40,-38.5,-35,-20,-13,-10.5,-9.5]
+    heights=[57,59.4,60.4,60.2,59.4,58,56]
+    widths=[8.5,10,10.8,10.8,10.2,9.2,8]
+    rows=[]
+    for x,z,w in zip(xs,heights,widths):
+        rows.append([V((x,y*w,zz)) for y,zz in ((-1,53),(-1.02,z-2.2),(-.9,z-.6),(-.65,z),(0,z+.25),
+                                               (.65,z),(.9,z-.6),(1.02,z-2.2),(1,53))])
+    grid('trim:r34vinyl',rows,out=Z)
+    for row,out in ((rows[0],-X),(rows[-1],X)):
+        add('trim:r34vinyl',row,[tuple(range(len(row)))],out=out)
+    for column in (2,6):
+        line('r34piping',[row[column]+Z*.1 for row in rows],.13,6)
+
 def build_dashboard():
     # Curved full-width dash pad, shaped over instrument binnacle.
     for left,right in ((17,75),):
@@ -287,11 +325,7 @@ def build_dashboard():
     disc('r34button',(35.5,-7,57.8),Z,.8,.3,24)
     box('r34alloy',(35.2,3.2,57.15),(7.6,12.5,.8),.35)
     box('r34plastic',(32.1,3.2,57.62),(.55,9.5,.28),.1)
-    box('r34plastic',(12,0,49),(67,26,13),4)
-    box('r34alloy',(15,0,56),(28,22,2.3),1.3)
-    box('black',(15,0,57.4),(15,13,1.4),2)
-    plate=[(1,-10.2),(3,-11),(27,-11),(30,-9),(30,9),(27,11),(3,11),(1,10.2),(1,-10.2)]
-    line('r34alloy',[(x,y,57.3) for x,y in plate],.75,10)
+    build_console()
     part('GearLever')
     line('r34alloy',[(0,0,0),(-2,0,8)],.85,12)
     boot=[(-5.2,6.4),(-4.2,5.9),(-2.8,4.4),(-1.2,3.9),(.6,3.2),(2.4,2.6),(4.2,1.9),(6.2,1.45)]
@@ -321,17 +355,20 @@ def build_dashboard():
     box('black',(-2,0,top),(.07,1.17,.03))
     label('black',(-2.95,.15,top),'2 4 6 R',.55,Y,X)
     part('Body')
-    box('trim:r34vinyl',(-25,0,57),(32,22,6),2.4)
-    for y in (-10,10):
-        line('red',[(-39,y,59.6),(-25,y,60.1),(-10,y,59.6)],.13,6)
+    build_armrest()
     lathe('trim:r34vinyl',(-12,9,54),V((.75,0,.65)),[(-4,3.0),(-2,3.4),(1,2.4),(4,1.75),(5,1.6)],28)
     part('Handbrake')
-    line('trim:r34vinyl',[(0,0,0),(15,0,1.5)],1.55,14)
-    for i in range(16):
-        x=3+i*.72
+    # Leather boot gathered at the grip, then the stitched handle and release.
+    boot=[(-1.5,4.3,-1.4),(1.5,3.7,-.3),(4.5,2.5,.45),(7,1.7,.7)]
+    rows=[[V((x,r*cos(i*tau/32)*(1+.07*sin(i*tau*5/32+x)),z+r*.8*sin(i*tau/32))) for i in range(32)] for x,r,z in boot]
+    grid('trim:r34vinyl',rows,True)
+    ring('r34plastic',(7,0,.7),X,1.7,.25,32)
+    lathe('trim:r34vinyl',(7,0,.7),V((1,0,.1)),[(0,1.3),(1,1.55),(7,1.45),(9.5,1.62),(10.2,1.3),(10.3,.1)],32)
+    for i in range(12):
+        x=8+i*.68
         for side in (-1,1):
-            box('red',(x,side*.32,1.5*x/15+1.55),(.14,.75,.11),.03,(0,0,side*.75))
-    disc('r34alloy',(15.8,0,1.5),X,.69,1.3,16)
+            box('r34piping',(x,side*.3,.1*(x-7)+2.22),(.11,.62,.08),.02,(0,0,side*.75))
+    disc('r34alloy',(17.6,0,1.76),V((1,0,.1)),.72,1.1,24)
     part('Body')
     box('r34plastic',(37,34,72),(22,13,8),3)
     for side in (-1,1):
