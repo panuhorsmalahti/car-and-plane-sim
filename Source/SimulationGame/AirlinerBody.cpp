@@ -94,6 +94,12 @@ void AAirliner::BuildJet()
     Art.Mount(TEXT("Gear"),Wheels);
     GearHandle = Art.Mount(TEXT("GearHandle"),Hull,{1491,19,77});
     BuildOverhead(Art);
+    DeckMaterials = Mats.FilterByPredicate([](const auto& Pair)
+    {
+        const FString Finish = Pair.Key.ToString();
+        return Finish.StartsWith(TEXT("scr:")) || Finish==TEXT("tex:OVERHEAD") || Finish==TEXT("tex:GLAREL") ||
+            Finish==TEXT("tex:GLARER") || Finish==TEXT("tex:QUAD") || Finish==TEXT("tex:AFT");
+    });
     FlapHandle = Art.Mount(TEXT("FlapHandle"),Hull,{1418.99,16.86,63.88});
     SpoilerHandle = Art.Mount(TEXT("SpoilerHandle"),Hull,{1438.46,-16.86,65.04});
     for (double Side : {-1.,1.})
@@ -156,13 +162,6 @@ void AAirliner::BuildJet()
     };
     const FColor White(235,242,245);
     Compass = AddText({1504.15,0,169.5},1.8f,FColor(247,175,63));
-    for (double Y : {-16.,-6.,6.,16.})
-    {
-        auto* Radio = AddText({1373,Y,67.43},1.75f,FColor(247,175,63));
-        Radio->SetRelativeRotation(FRotator(90,180,0));
-        Radios.Add(Radio);
-    }
-
     for (const auto& Control : McpControls)
     {
         if (Control.Rotary)
@@ -240,8 +239,14 @@ void AAirliner::UpdateMcp()
     }
 }
 
-void AAirliner::RenderPfdLeft(UCanvas* Canvas,int32 Width,int32 Height) { RenderPfd(Canvas,Width,Height,0); }
-void AAirliner::RenderPfdRight(UCanvas* Canvas,int32 Width,int32 Height) { RenderPfd(Canvas,Width,Height,1); }
+void AAirliner::RenderOutboard(UCanvas* Canvas,int32 Width,int32 Height,int32 Side)
+{
+    const int32 Selected = Setting(Side ? TEXT("FO OUTBD DU") : TEXT("CAPT OUTBD DU"));
+    if (Selected==0) RenderPfd(Canvas,Width,Height,Side);
+    else if (Selected==1) DrawNavigation(Canvas,Side);
+}
+void AAirliner::RenderPfdLeft(UCanvas* Canvas,int32 Width,int32 Height) { RenderOutboard(Canvas,Width,Height,0); }
+void AAirliner::RenderPfdRight(UCanvas* Canvas,int32 Width,int32 Height) { RenderOutboard(Canvas,Width,Height,1); }
 
 void AAirliner::RenderPfd(UCanvas* Canvas,int32 Width,int32 Height,int32 Side)
 {

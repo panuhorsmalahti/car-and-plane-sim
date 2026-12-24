@@ -43,8 +43,8 @@ for _side in ('L', 'R'):
     paint['scr:PFD_' + _side] = paint['scr:PFD']
 for _name, _rough, _glow in [('PANEL', .60, 0.), ('STBY_ADI', .22, .16), ('STBY_ASI', .30, .10),
                              ('STBY_ALT', .30, .10), ('CLOCK', .28, .12), ('MCP', .52, 0.),
-                             ('WARN_L', .35, .32), ('WARN_R', .35, .32), ('OVERHEAD', .55, .55),
-                             ('PEDESTAL', .56, 0.), ('OVERHEAD_LIT', .4, 1.6), ('CDU_KEYS', .48, 0.)]:
+                             ('OVERHEAD', .55, .55),
+                             ('PEDESTAL', .56, 0.), ('OVERHEAD_LIT', .4, 1.6), ('GLAREL', .55, .35), ('GLAREL_LIT', .4, 1.6), ('GLARER', .55, .35), ('GLARER_LIT', .4, 1.6), ('QUAD', .55, .35), ('QUAD_LIT', .4, 1.6), ('AFT', .55, .35), ('AFT_LIT', .4, 1.6), ('CDU_KEYS', .48, 0.)]:
     paint['tex:' + _name] = (1., 1., 1., 0., _rough, _glow, 0.)
 
 FWD = X
@@ -189,16 +189,6 @@ def build_main_panel():
         wbox('ck_green', (-.25, dy, 0), (.42, 1.92, 1.22), .18)
     part('Body')
 
-    # Display selector knobs (main panel DUs, lower DU) on both sides.
-    top_knobs = [(-49.2, 32), (-41.8, 68), (-34.4, -20), (-26.9, 40),
-                 (26.9, -35), (34.4, 20), (41.8, 55), (49.2, -10)]
-    for ky, angle in top_knobs:
-        knob('Body', (L.PANEL_X - .1, ky, 113.6), RGT, UPV, radius=1.05, depth=1.45, angle=angle, mat='ck_ridge')
-    for ky, angle in ((-10.5, 30), (-3.5, -25), (3.5, 10), (10.5, -15)):
-        knob('Body', (L.PANEL_X - .1, ky, 113.5), RGT, UPV, radius=.86, depth=1.0, angle=angle)
-    for ky, angle in ((-81.5, 10), (-68.5, -40), (68.5, 35), (81.5, 0)):
-        knob('Body', (L.PANEL_X - .1, ky, 54.6), RGT, UPV, radius=.72, depth=.85, angle=angle)
-
 
 # ----------------------------------------------------------------------- MCP
 MCP_C = V(L.MCP_CENTER)
@@ -255,11 +245,10 @@ def build_glareshield():
     wbox('trim:glareshield', (1513, 0, 141.7), (68, 178, 3.6), 1.65)
     wbox('trim:rubber', (1488, 0, 142.3), (24, 126, 2.4), 1.1)
     wbox('ck_black', (1489, 0, 122.6), (8, 175, 1.6), .6)
-    for side, tex in ((-1, 'tex:WARN_L'), (1, 'tex:WARN_R')):
+    for side in (-1, 1):
         wing = V((MCP_C.x, side * 75, MCP_C.z))
         obox('trim:glareshield', wing + X * 4, Y, MCP_U, (28, 15, 8), 2)
         obox('ck_black', wing, Y, MCP_U, (23, 8, 2), .5)
-        texplane(tex, wing + MCP_N * 1.04, Y, MCP_U, 22, 7.3, out=MCP_N)
         # EFIS controls for each pilot, with nested range and mode selectors.
         c = V((MCP_C.x, side * 50.8, MCP_C.z))
         obox('trim:cockpit', c + X, Y, MCP_U, (22, 13, 2), .48)
@@ -301,46 +290,78 @@ def overhead_point(u, v, lift=0.0):
             + V(L.OVERHEAD_NORMAL) * lift)
 
 
+def panel_point(panel, x, y, lift=0.0):
+    return (V(panel['centre']) + V(panel['right'])*(x-panel['width']/2) + V(panel['up'])*(panel['length']/2-y)
+            + V(panel['normal'])*lift)
+
+
+def build_switch_panel(panel):
+    key, W, H = panel['key'], panel['width'], panel['length']
+    R, U, N = V(panel['right']), V(panel['up']), V(panel['normal'])
+
+    def at(x, y, lift):
+        return panel_point(panel, x, y, lift)
+
+    def face(mat, x, y, w, h, lift):
+        texplane(mat, at(x, y, lift), R, U, w, h, out=N,
+                 uv=((x-w/2)/W, (y-h/2)/H, (x+w/2)/W, (y+h/2)/H))
+
+    if panel['printed']:
+        depth = 3.4 if key == 'OVERHEAD' else 1.4
+        grow = 3. if key == 'OVERHEAD' else .5
+        obox('ck_black', V(panel['centre'])-N*(depth/2-.1), R, U, (W+grow, H+grow/2, depth), .4)
+        face('tex:' + key, W/2, H/2, W, H, .62)
+    for title, x, y, w, h, on in O.MODULES:
+        if on != key or min(w, h) < 9:
+            continue
+        for dx in (.9, w-.9):
+            for dy in (.9, h-.9):
+                fastener(at(x+dx, y+dy, .72), N)
+    for name, x, y, kind, default, positions, title, on in O.CONTROLS:
+        if on != key:
+            continue
+        p = at(x, y, .66)
+        if kind in ('sw', 'sw3', 'guard'):
+            lathe('ck_metal', p, N, [(0, .84), (.18, .84), (.42, .66), (.66, .54)], 12)
+        elif kind == 'knob' and panel['printed']:
+            lathe('ck_darkmetal', p, N, [(0, 1.62), (.16, 1.55)], 28)
+        elif kind == 'push' and title:
+            # Buttons without a legend are the lit annunciator itself.
+            ring('ck_metal', at(x, y, .75), N, .72, .14, 24)
+            disc('ck_btn', at(x, y, .9), N, .6, .55, 24)
+    for name, x, y, w, h, legend, colour, on in O.LAMPS:
+        if on != key:
+            continue
+        for sign in (-1, 1):
+            obox('ck_black', at(x, y+sign*h/2, .78), R, U, (w+.3, .16, .3), .05)
+            obox('ck_black', at(x+sign*w/2, y, .78), R, U, (.16, h+.3, .3), .05)
+    for name, x, y, r, title, low, high, marks, on in O.GAUGES:
+        if on != key:
+            continue
+        ring('ck_black', at(x, y, .8), N, r+.12, .22, 44)
+        ring('ck_metal', at(x, y, 1.0), N, r+.02, .08, 44)
+    for name, x, y, w, h, on in O.WINDOWS:
+        if on != key:
+            continue
+        obox('ck_black', at(x, y, .72), R, U, (w, h, .12), .05)
+        for sign in (-1, 1):
+            obox('ck_darkmetal', at(x, y+sign*(h/2+.2), .9), R, U, (w+.8, .4, .55), .12)
+            obox('ck_darkmetal', at(x+sign*(w/2+.2), y, .9), R, U, (.4, h, .55), .12)
+    for i, (name, x, y, w, h, legend, colour, on) in enumerate(O.LAMPS):
+        if on == key:
+            part('Lamp%d' % i)
+            face('tex:%s_LIT' % key, x, y, w-.1, h-.1, .74)
+            part('Body')
+
+
 def build_overhead():
     N = V(L.OVERHEAD_NORMAL)
     U = V(L.OVERHEAD_UP)
     C = V(L.OVERHEAD_CENTER)
-
-    def at(x, y, lift):
-        return overhead_point(x/O.WIDTH, y/O.LENGTH, lift)
-
-    def face(mat, x, y, w, h, lift):
-        texplane(mat, at(x, y, lift), Y, U, w, h, out=N,
-                 uv=((x-w/2)/O.WIDTH, (y-h/2)/O.LENGTH, (x+w/2)/O.WIDTH, (y+h/2)/O.LENGTH))
-
-    obox('ck_black', C-N*1.6, Y, U, (110, 65.5, 3.4), 1.1)
-    face('tex:OVERHEAD', O.WIDTH/2, O.LENGTH/2, O.WIDTH, O.LENGTH, .62)
-    for title, x, y, w, h in O.MODULES:
-        for dx in (.9, w-.9):
-            for dy in (.9, h-.9):
-                fastener(at(x+dx, y+dy, .72), N)
-    for name, x, y, kind, default, positions, title in O.CONTROLS:
-        p = at(x, y, .66)
-        if kind in ('sw', 'sw3', 'guard'):
-            lathe('ck_metal', p, N, [(0, .84), (.18, .84), (.42, .66), (.66, .54)], 12)
-        elif kind == 'knob':
-            lathe('ck_darkmetal', p, N, [(0, 1.62), (.16, 1.55)], 28)
-    for name, x, y, w, h, legend, colour in O.LAMPS:
-        for sign in (-1, 1):
-            obox('ck_black', at(x, y+sign*h/2, .78), Y, U, (w+.3, .16, .3), .05)
-            obox('ck_black', at(x+sign*w/2, y, .78), Y, U, (.16, h+.3, .3), .05)
-    for name, x, y, r, *rest in O.GAUGES:
-        ring('ck_black', at(x, y, .8), N, r+.12, .22, 44)
-        ring('ck_metal', at(x, y, 1.0), N, r+.02, .08, 44)
-    for name, x, y, w, h in O.WINDOWS:
-        face_at = at(x, y, .72)
-        obox('ck_black', face_at, Y, U, (w, h, .12), .05)
-        for sign in (-1, 1):
-            obox('ck_darkmetal', at(x, y+sign*(h/2+.2), .9), Y, U, (w+.8, .4, .55), .12)
-            obox('ck_darkmetal', at(x+sign*(w/2+.2), y, .9), Y, U, (.4, h, .55), .12)
-    for i, (name, x, y, w, h, legend, colour) in enumerate(O.LAMPS):
-        part('Lamp%d' % i)
-        face('tex:OVERHEAD_LIT', x, y, w-.1, h-.1, .74)
+    for panel in O.PANELS:
+        build_switch_panel(panel)
+    # Aft electronic panel pedestal, down to the floor.
+    wbox('trim:cockpit', (1344.0, 0.0, 52.0), (72.0, 51.0, 24.0), 2.5)
 
     # Moving parts are modelled at the origin in the panel frame.
     part('DeckSwitch')
@@ -377,32 +398,33 @@ def build_overhead():
     def vec(p):
         return f'{{{p.x:.4f},{p.y:.4f},{p.z:.4f}}}'
 
-    kinds = {'sw': 'Toggle', 'sw3': 'Toggle3', 'guard': 'Guarded', 'knob': 'Knob', 'value': 'Value'}
+    kinds = {'sw': 'Toggle', 'sw3': 'Toggle3', 'guard': 'Guarded', 'knob': 'Knob', 'value': 'Value', 'push': 'Push'}
+    order = [panel['key'] for panel in O.PANELS]
+    by_key = {panel['key']: panel for panel in O.PANELS}
     lines = ['// Generated by Tools/Art/cockpit.py from overhead_layout.py.', '#pragma once',
              '#include "CoreMinimal.h"', '',
-             'enum class EOverheadKind : uint8 { Toggle, Toggle3, Guarded, Knob, Value };',
-             'struct FOverheadControl { const TCHAR* Name; FVector Position; EOverheadKind Kind;',
-             '    int32 Default; int32 Positions; const TCHAR* Labels[4]; };',
+             'enum class EOverheadKind : uint8 { Toggle, Toggle3, Guarded, Knob, Value, Push };',
+             'struct FDeckPanel { FVector Right, Up, Normal; };',
+             'struct FOverheadControl { const TCHAR* Name; FVector Position; int32 Panel; EOverheadKind Kind;',
+             '    int32 Default; int32 Positions; const TCHAR* Labels[6]; };',
              'struct FOverheadLamp { const TCHAR* Name; };',
-             'struct FOverheadGauge { const TCHAR* Name; FVector Position; float Radius; float Low; float High; };',
-             'struct FOverheadWindow { const TCHAR* Name; FVector Position; };',
-             f'inline const FVector OverheadNormal{vec(N)};', f'inline const FVector OverheadUp{vec(U)};',
-             'inline const FOverheadControl OverheadControls[] =', '{']
-    for name, x, y, kind, default, positions, title in O.CONTROLS:
-        names = [p for p in positions]
-        if len(names) > 4:
-            names = []
-        labels = ','.join(f'TEXT("{n}")' for n in names)
-        lines.append(f'    {{TEXT("{name}"),{vec(at(x, y, .66))},EOverheadKind::{kinds[kind]},'
-                     f'{default},{len(positions)},{{{labels}}}}},')
+             'struct FOverheadGauge { const TCHAR* Name; FVector Position; int32 Panel; float Radius; float Low; float High; };',
+             'struct FOverheadWindow { const TCHAR* Name; FVector Position; int32 Panel; };',
+             'inline const FDeckPanel DeckPanels[] =', '{']
+    lines += [f"    {{{vec(V(p['right']))},{vec(V(p['up']))},{vec(V(p['normal']))}}}," for p in O.PANELS]
+    lines += ['};', 'inline const FOverheadControl OverheadControls[] =', '{']
+    for name, x, y, kind, default, positions, title, on in O.CONTROLS:
+        labels = ','.join(f'TEXT("{n}")' for n in positions)
+        lines.append(f'    {{TEXT("{name}"),{vec(panel_point(by_key[on], x, y, .66))},{order.index(on)},'
+                     f'EOverheadKind::{kinds[kind]},{default},{len(positions)},{{{labels}}}}},')
     lines += ['};', 'inline const FOverheadLamp OverheadLampNames[] =', '{']
     lines += [f'    {{TEXT("{lamp[0]}")}},' for lamp in O.LAMPS]
     lines += ['};', 'inline const FOverheadGauge OverheadGauges[] =', '{']
-    for name, x, y, r, title, low, high, marks in O.GAUGES:
-        lines.append(f'    {{TEXT("{name}"),{vec(at(x, y, .75))},{r:.2f}f,{low}.f,{high}.f}},')
+    for name, x, y, r, title, low, high, marks, on in O.GAUGES:
+        lines.append(f'    {{TEXT("{name}"),{vec(panel_point(by_key[on], x, y, .75))},{order.index(on)},{r:.2f}f,{low}.f,{high}.f}},')
     lines += ['};', 'inline const FOverheadWindow OverheadWindows[] =', '{']
-    for name, x, y, w, h in O.WINDOWS:
-        lines.append(f'    {{TEXT("{name}"),{vec(at(x, y, .82))}}},')
+    for name, x, y, w, h, on in O.WINDOWS:
+        lines.append(f'    {{TEXT("{name}"),{vec(panel_point(by_key[on], x, y, .82))},{order.index(on)}}},')
     lines += ['};', '']
     target = root/'Source/SimulationGame/OverheadLayout.h'
     content = '\n'.join(lines)
@@ -552,17 +574,6 @@ def build_pedestal():
         label('white', (1384, y, 68.64), name, 1.35, Y, X)
         for d in (-1,1):
             line('ck_steel', [(1381, y+d*2.7, 67), (1387, y+d*2.7, 67)], .22)
-    for side in (-1, 1):
-        y = side*11
-        wbox('trim:cockpit', (1369, y, 66), (15, 21, 2), .45)
-        for d in (-5,5):
-            wbox('ck_black', (1373, y+d, 67), (3.3, 8.6, .6), .25)
-
-            knob('Body', (1367, y+d, 67), Y, X, 1.74, 1.9, 28, 'ck_ridge')
-    # Pedestal aft section and trim indicator.
-    wbox('trim:cockpit', (1371.0, 0.0, 59.0), (28.0, 43.0, 9.0), 2.0)
-    wbox('ck_black', (1362.0, 0.0, 64.0), (12.0, 26.0, 3.0), .8)
-
 
 # ------------------------------------------------------------------------ yokes
 def build_yoke_columns():
@@ -760,13 +771,13 @@ def build_shell():
     obox('trim:carpet', (1392.0, 0.0, 31.0), X, Y, (216.0, 176.0, 3.0), .8)
     # Crew seats: low cushions, backs and headrests kept clear of the eye point.
     for s in (-1, 1):
-        sy = s * 52.0
+        sy = s * 55.0
         obox('trim:seat', (1331.0, sy, 55.0), X, Y, (64.0, 51.0, 13.0), 5.0)
         back_up = unit((-0.20, 0.0, 1.0))
         obox('trim:seat', (1293.0, sy, 95.0), RGT, back_up, (50.0, 73.0, 15.0), 5.0)
         obox('trim:seat', (1287.0, sy, 139.0), RGT, back_up, (31.0, 25.0, 13.5), 5.0)
         for side in (-1, 1):
-            ay = sy + side * 29.0
+            ay = sy + side * 27.0
             obox('trim:cockpit', (1340.0, ay, 73.0), X, UPV, (45.0, 6.0, 5.0), 2.0)
             obox('trim:glareshield', (1352.0, ay, 77.0), X, UPV, (30.0, 4.0, 7.0), 1.8)
         # Rear equipment wall behind the seats.

@@ -201,6 +201,11 @@ In the 737 captain view, look toward a panel before right-clicking. Move the cro
   - Annunciators, meters, gauges and digital windows follow the simulation: pumps and generators, bus transfer, crossfeed, hydraulic pressure, bleed ducts and packs, APU exhaust temperature, cabin altitude and differential pressure.
   - **ENG START** at GRD needs duct pressure: use APU bleed (or ground power on the stand); for the second engine switch a pack off or open the isolation valve. Keys 1 / 2 remain a shortcut that skips this.
   - Anti-ice bleed costs a little thrust, the wipers sweep, and armed emergency lighting comes on if power is lost. There is no ice build-up, so window and probe heat only drive their lights.
+- **Glareshield:** fire warning, master caution and system annunciators follow the overhead. Press master caution to acknowledge, a system light to recall, fire warning to silence.
+- **Main panel:** display selectors and brightness knobs change what the six screens show; N1 and speed reference bugs, fuel flow/used and autobrake (RTO to MAX) work.
+- **Behind the thrust levers:** parking brake, stabiliser trim cutouts and gear horn cutout.
+- **Aft electronic panel** (look down and back): COM and NAV radios with tune and transfer, transponder, fire test, audio selectors, pedestal flood light, lamp test, aileron and rudder trim.
+  - NAV frequencies, the transponder code and microphone selectors are displayed only: there is no ATC or radio-navigation model, and warnings have no sound.
 - On the glare shield, CMD starts or stops the guided circuit and CWS commands level flight. These are simulator shortcuts. Gear selection retains the ground lock.
 - Look down and right for engine start/cutoff switches, flaps, speed brake and thrust. Clicking the thrust levers selects idle. Clicking the speed brake latches it until the next click. The B key still extends it while held.
 - The cursor temporarily hides the HUD. Changing views, resetting or leaving the plane returns to mouse look.

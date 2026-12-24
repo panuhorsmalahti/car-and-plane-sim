@@ -88,6 +88,7 @@ void AAirliner::DrawFlightScales(UCanvas* Canvas,int32 Side)
     FDisplay D{Canvas};
     D.Fill(0,0,768,768);
     D.Box(5,5,758,70);
+    if (SpeedReference>0) D.Text(100,735,FString::Printf(TEXT("REF %.0f"),SpeedReference),28,InkGreen);
     D.Text(100,39,Controls.throttle>.95 ? TEXT("N1") : TEXT("THR"),28,InkGreen);
     D.Text(284,39,Guided ? TEXT("CIRCUIT") : Guidance.Engaged() || Guidance.Director[Side] ?
         Guidance.LateralLabel() : TEXT("MANUAL"),28,InkGreen);
@@ -156,8 +157,15 @@ void AAirliner::DrawFlightScales(UCanvas* Canvas,int32 Side)
     D.Text(384,749,TEXT("HDG"),22,InkGreen);
 }
 
-void AAirliner::RenderNdLeft(UCanvas* Canvas,int32,int32) { DrawNavigation(Canvas,0); }
-void AAirliner::RenderNdRight(UCanvas* Canvas,int32,int32) { DrawNavigation(Canvas,1); }
+void AAirliner::RenderInboard(UCanvas* Canvas,int32 Width,int32 Height,int32 Side)
+{
+    const int32 Selected = Setting(Side ? TEXT("FO INBD DU") : TEXT("CAPT INBD DU"));
+    if (Selected==1) RenderPfd(Canvas,Width,Height,Side);
+    else if (Selected==2) DrawEnginePage(Canvas,false);
+    else DrawNavigation(Canvas,Side);
+}
+void AAirliner::RenderNdLeft(UCanvas* Canvas,int32 Width,int32 Height) { RenderInboard(Canvas,Width,Height,0); }
+void AAirliner::RenderNdRight(UCanvas* Canvas,int32 Width,int32 Height) { RenderInboard(Canvas,Width,Height,1); }
 
 void AAirliner::DrawNavigation(UCanvas* Canvas,int32 Side)
 {
@@ -249,7 +257,14 @@ void AAirliner::DrawNavigation(UCanvas* Canvas,int32 Side)
 }
 
 void AAirliner::RenderUpper(UCanvas* Canvas,int32,int32) { DrawEnginePage(Canvas,false); }
-void AAirliner::RenderLower(UCanvas* Canvas,int32,int32) { DrawEnginePage(Canvas,true); }
+void AAirliner::RenderLower(UCanvas* Canvas,int32,int32)
+{
+    // Either pilot's lower selector can call up a page; otherwise the unit is blank.
+    int32 Selected = Setting(TEXT("CAPT LOWER DU"));
+    if (!Selected) Selected = Setting(TEXT("FO LOWER DU"));
+    if (Selected==1) DrawEnginePage(Canvas,true);
+    else if (Selected==2) DrawNavigation(Canvas,0);
+}
 
 void AAirliner::DrawEnginePage(UCanvas* Canvas,bool Lower)
 {
@@ -269,7 +284,9 @@ void AAirliner::DrawEnginePage(UCanvas* Canvas,bool Lower)
         if (!Lower)
         {
             D.Dial({X,504},108,State.exhaustC[I],1000,TEXT("EGT"),State.exhaustC[I]>920 ? InkAmber : InkWhite);
-            D.Text(X,652,FString::Printf(TEXT("%.0f KG/H"),State.flowKgHour[I]),29);
+            D.Text(X,652,Setting(TEXT("FUEL FLOW"))==2 ?
+                FString::Printf(TEXT("%.0f KG USED"),FMath::Max(0.,FuelAtReset-State.fuelKg)*.5) :
+                FString::Printf(TEXT("%.0f KG/H"),State.flowKgHour[I]),29);
         }
         else
         {
@@ -290,6 +307,7 @@ void AAirliner::DrawEnginePage(UCanvas* Canvas,bool Lower)
     else
     {
         D.Text(384,154,TEXT("THR"),24,InkCyan);
+        if (N1Reference>0) D.Text(384,92,FString::Printf(TEXT("N1 REF %.1f"),N1Reference),26,InkGreen);
         D.Text(384,195,FString::Printf(TEXT("%.0f%%"),Controls.throttle*100),33);
         D.Text(384,471,TEXT("FUEL"),24,InkCyan);
         D.Text(384,507,FString::Printf(TEXT("%.1f T"),State.fuelKg/1000),32);

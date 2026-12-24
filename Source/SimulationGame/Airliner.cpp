@@ -343,6 +343,7 @@ void AAirliner::Tick(float Seconds)
         if (!SwitchOn(TEXT("SPOILER A")) && !SwitchOn(TEXT("SPOILER B"))) Controls.spoilers = 0;
         // Bleed air taken for anti-ice costs a little thrust.
         FlightInput Sent = Controls;
+        ApplyPanelControls(Sent);
         Sent.throttle *= 1-.02*AntiIceCount();
         if (!FlightStep(Model,&Sent,&State) || State.height<2 || (State.height<4 && FMath::Abs(State.bank)>12))
         {

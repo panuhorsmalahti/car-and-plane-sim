@@ -1,0 +1,245 @@
+// Glareshield, main panel, throttle quadrant and aft electronic panel controls.
+#include "Airliner.h"
+#include "Algo/Find.h"
+#include "OverheadLayout.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+namespace
+{
+    // Amber overhead annunciators that each system light on the glareshield reports.
+    struct FCautionGroup { const TCHAR* Name; TArray<FName> Lamps; };
+    const TArray<FCautionGroup>& CautionGroups()
+    {
+        static const TArray<FCautionGroup> Groups =
+        {
+            {TEXT("FLT CONT"),{"LOW PRESS A","LOW PRESS B","YAW DAMPER OFF"}},
+            {TEXT("ELEC"),{"STBY PWR OFF","TRANSFER BUS 1","TRANSFER BUS 2","GEN 1 OFF BUS","GEN 2 OFF BUS"}},
+            {TEXT("APU"),{}},
+            {TEXT("FUEL"),{"CTR PUMP L LOW","CTR PUMP R LOW","FUEL L AFT LOW","FUEL L FWD LOW","FUEL R FWD LOW","FUEL R AFT LOW"}},
+            {TEXT("OVHT DET"),{"ENG1 FIRE","ENG2 FIRE"}},
+            {TEXT("IRS"),{}},
+            {TEXT("DOORS"),{}},
+            {TEXT("AIR COND"),{"PACK L OFF","PACK R OFF","DUAL BLEED","BLEED 1 OFF","BLEED 2 OFF","AUTO FAIL","OFF SCHED"}},
+            {TEXT("ANTI ICE"),{"PROBE A OFF","PROBE B OFF"}},
+            {TEXT("HYD"),{"ENG HYD 1 LOW","ENG HYD 2 LOW","ELEC HYD A LOW","ELEC HYD B LOW"}},
+            {TEXT("ENG"),{}},
+            {TEXT("OVERHEAD"),{"EMER NOT ARMED"}},
+        };
+        return Groups;
+    }
+
+    const TCHAR* Radios[] = {TEXT("COM1"),TEXT("COM2"),TEXT("NAV1"),TEXT("NAV2")};
+    double Level(int32 Detent) { const double Values[] = {.35,.65,1,1.3}; return Values[FMath::Clamp(Detent,0,3)]; }
+}
+
+void AAirliner::ResetPanels()
+{
+    for (int32 I=0;I<2;++I)
+    {
+        Frequencies[I*2] = 118600;
+        Frequencies[I*2+1] = 121700;
+        Frequencies[4+I*2] = 110300;
+        Frequencies[5+I*2] = 114200;
+        Burning[I] = false;
+    }
+    Acknowledged.Reset();
+    Silenced = HornSilenced = false;
+    SquawkHigh = 020;
+    SquawkLow = 0;
+    N1Reference = SpeedReference = AileronTrim = RudderTrim = 0;
+    FuelAtReset = 0;
+    IdentUntil = 0;
+}
+
+bool AAirliner::FireAlarm() const { return Burning[0] || Burning[1] || Setting(TEXT("FIRE TEST"))==2; }
+
+// Momentary buttons and endless knobs. Returns false for ordinary switches.
+bool AAirliner::OperatePanel(FName Key,int32 Direction,bool Value)
+{
+    const FString Name = Key.ToString();
+    if (Value)
+    {
+        const int32 Step = Direction ? Direction : 1;
+        // Remembered only to turn the knob on screen.
+        Settings.FindOrAdd(Key) += Step;
+        for (int32 I=0;I<4;++I)
+            if (Name==FString(Radios[I])+TEXT(" TUNE"))
+            {
+                const bool Nav = I>=2;
+                int32& Standby = Frequencies[I*2+1];
+                Standby = FMath::Clamp(Standby+Step*(Nav ? 50 : 25),Nav ? 108000 : 118000,Nav ? 117950 : 136975);
+                ClickFeedback = FString::Printf(TEXT("%s standby %.3f MHz"),Radios[I],Standby/1000.);
+                return true;
+            }
+        if (Key==TEXT("FLT ALT")) FlightAltitude = FMath::Clamp(FlightAltitude+Step*500,0.,42000.);
+        else if (Key==TEXT("LAND ALT")) LandAltitude = FMath::Clamp(LandAltitude+Step*50,-1000.,14000.);
+        else if (Key==TEXT("XPDR HI")) SquawkHigh = (SquawkHigh+Step+64)%64;
+        else if (Key==TEXT("XPDR LO")) SquawkLow = (SquawkLow+Step+64)%64;
+        else if (Key==TEXT("N1 SET")) N1Reference = FMath::Clamp((N1Reference>0 ? N1Reference : 90)+Step*.5,60.,104.);
+        else if (Key==TEXT("SPD REF")) SpeedReference = FMath::Clamp((SpeedReference>0 ? SpeedReference : 140)+Step,100.,220.);
+        else if (Key==TEXT("RUDDER TRIM")) RudderTrim = FMath::Clamp(RudderTrim+Step*.5,-15.,15.);
+        ClickFeedback = OverheadState(Key);
+        return true;
+    }
+
+    const auto Control = Algo::FindByPredicate(OverheadControls,[Key](const auto& C) { return Key==C.Name; });
+    if (!Control || Control->Kind!=EOverheadKind::Push) return false;
+    ClickFeedback = Name;
+    for (int32 I=0;I<4;++I)
+    {
+        if (Name==FString(Radios[I])+TEXT(" SWAP")) Swap(Frequencies[I*2],Frequencies[I*2+1]);
+        if (Name==FString(Radios[I])+TEXT(" TEST")) ClickFeedback = FString::Printf(TEXT("%s squelch open"),Radios[I]);
+    }
+    if (Name.StartsWith(TEXT("MASTER CAUT")))
+    {
+        for (const auto& Group : CautionGroups())
+            for (const FName Lamp : Group.Lamps)
+                if (LampOn(Lamp)) Acknowledged.Add(Lamp);
+        ClickFeedback = TEXT("Cautions acknowledged");
+    }
+    if (Name.StartsWith(TEXT("RECALL ")))
+    {
+        for (const auto& Group : CautionGroups())
+            if (Name.RightChop(7)==Group.Name)
+                for (const FName Lamp : Group.Lamps) Acknowledged.Remove(Lamp);
+        ClickFeedback = TEXT("Recall");
+    }
+    if (Name.StartsWith(TEXT("FIRE WARN")) || Key==TEXT("BELL CUTOUT"))
+    {
+        Silenced = true;
+        ClickFeedback = FireAlarm() ? TEXT("Fire warning silenced") : TEXT("No fire warning");
+    }
+    if (Key==TEXT("HORN CUTOUT")) HornSilenced = true;
+    if (Key==TEXT("IDENT")) IdentUntil = FlightSeconds+18;
+    if (Key==TEXT("TRIM RESET"))
+    {
+        AileronTrim = RudderTrim = 0;
+        ClickFeedback = TEXT("Aileron and rudder trim centred");
+    }
+    for (const TCHAR* Seat : {TEXT("CAPT MIC"),TEXT("FO MIC")})
+    {
+        const TCHAR* Sources[] = {TEXT("VHF1"),TEXT("VHF2"),TEXT("VHF3"),TEXT("HF1"),TEXT("FLT"),TEXT("CAB"),TEXT("PA"),TEXT("SVC")};
+        for (int32 I=0;I<UE_ARRAY_COUNT(Sources);++I)
+            if (Name==FString(Seat)+TEXT(" ")+Sources[I]) Settings.Add(Seat,I);
+    }
+    return true;
+}
+
+bool AAirliner::PanelLamp(FName Key,bool& Lit) const
+{
+    const FString Name = Key.ToString();
+    Lit = false;
+    if (Name.StartsWith(TEXT("SA ")))
+    {
+        for (const auto& Group : CautionGroups())
+            if (Name.RightChop(3)==Group.Name)
+                for (const FName Lamp : Group.Lamps) Lit |= LampOn(Lamp) && !Acknowledged.Contains(Lamp);
+        return true;
+    }
+    if (Name.StartsWith(TEXT("CAUTION ")))
+    {
+        for (const auto& Group : CautionGroups())
+            for (const FName Lamp : Group.Lamps) Lit |= LampOn(Lamp) && !Acknowledged.Contains(Lamp);
+        return true;
+    }
+    if (Key==TEXT("FIRE L") || Key==TEXT("FIRE R")) Lit = FireAlarm() && !Silenced;
+    else if (Key==TEXT("ENG1 FIRE")) Lit = Burning[0] || Setting(TEXT("FIRE TEST"))==2;
+    else if (Key==TEXT("ENG2 FIRE")) Lit = Burning[1] || Setting(TEXT("FIRE TEST"))==2;
+    else if (Key==TEXT("APU FIRE")) Lit = Setting(TEXT("FIRE TEST"))==2;
+    else if (Key==TEXT("PARK BRAKE")) Lit = SwitchOn(TEXT("PARK BRAKE"));
+    else if (Key==TEXT("GEAR HORN")) Lit = GearHorn() && !HornSilenced;
+    else if (Key==TEXT("IDENT")) Lit = FlightSeconds<IdentUntil;
+    else if (Name.Contains(TEXT(" MIC ")))
+    {
+        const TCHAR* Sources[] = {TEXT("VHF1"),TEXT("VHF2"),TEXT("VHF3"),TEXT("HF1"),TEXT("FLT"),TEXT("CAB"),TEXT("PA"),TEXT("SVC")};
+        const FString Seat = Name.StartsWith(TEXT("CAPT")) ? TEXT("CAPT MIC") : TEXT("FO MIC");
+        Lit = Name==Seat+TEXT(" ")+Sources[FMath::Clamp(Setting(*Seat),0,7)]+TEXT(" ON");
+    }
+    else return false;
+    return true;
+}
+
+bool AAirliner::GearHorn() const
+{
+    return !State.onGround && State.flaps>.6 && State.gear<.5 && State.height<300;
+}
+
+FString AAirliner::PanelWindow(FName Key) const
+{
+    const FString Name = Key.ToString();
+    for (int32 I=0;I<4;++I)
+    {
+        if (Name==FString(Radios[I])+TEXT(" ACT")) return FString::Printf(TEXT("%.3f"),Frequencies[I*2]/1000.);
+        if (Name==FString(Radios[I])+TEXT(" STBY")) return FString::Printf(TEXT("%.3f"),Frequencies[I*2+1]/1000.);
+    }
+    if (Key==TEXT("XPDR")) return FString::Printf(TEXT("%d%d%d%d"),SquawkHigh/8,SquawkHigh%8,SquawkLow/8,SquawkLow%8);
+    if (Key==TEXT("AIL UNITS")) return FString::Printf(TEXT("%+.1f"),AileronTrim);
+    if (Key==TEXT("RUD UNITS")) return FString::Printf(TEXT("%+.1f"),RudderTrim);
+    return FString();
+}
+
+// Autobrake, parking brake and the trim panel act on what the flight model receives.
+void AAirliner::ApplyPanelControls(FlightInput& Sent) const
+{
+    Sent.roll = FMath::Clamp(Sent.roll+AileronTrim*.012,-1.,1.);
+    Sent.yaw = FMath::Clamp(Sent.yaw+RudderTrim*.008,-1.,1.);
+    if (SwitchOn(TEXT("PARK BRAKE"))) Sent.brake = 1;
+    const int32 Selected = Setting(TEXT("AUTOBRAKE"));
+    if (State.onGround && Sent.throttle<.02 && BusPowered())
+    {
+        const double Braking[] = {1,0,.25,.4,.6,1};
+        // Rejected take-off brakes only above 80 knots; landing settings from 30.
+        if (State.groundKnots>(Selected==0 ? 80 : 30))
+            Sent.brake = FMath::Max(Sent.brake,Braking[FMath::Clamp(Selected,0,5)]);
+    }
+}
+
+void AAirliner::UpdatePanels()
+{
+    // A caution that goes away must be annunciated afresh if it returns.
+    for (auto It=Acknowledged.CreateIterator();It;++It)
+        if (!LampOn(*It)) It.RemoveCurrent();
+    if (!FireAlarm()) Silenced = false;
+    if (!GearHorn()) HornSilenced = false;
+    if (Setting(TEXT("FUEL FLOW"))==0)
+    {
+        FuelAtReset = State.fuelKg;
+        SetSetting(TEXT("FUEL FLOW"),1);
+    }
+    if (FuelAtReset<=0) FuelAtReset = State.fuelKg;
+
+    const bool Power = BusPowered();
+    const double Panel = Level(Setting(TEXT("MAIN PANEL BRT")));
+    for (auto& Lamp : DeckLights) Lamp->SetIntensity(.38f*Panel);
+    if (PedestalLight)
+    {
+        PedestalLight->SetIntensity(Setting(TEXT("FLOOD"))*.45f);
+        PedestalLight->SetVisibility(Power && Inside() && SwitchOn(TEXT("FLOOD")));
+    }
+    for (const auto& Pair : DeckMaterials)
+    {
+        const FName Finish = Pair.Key;
+        if (auto* Material = Pair.Value)
+        {
+            // Screen gain follows the display knobs; printed panels their backlight.
+            const FString Text = Finish.ToString();
+            if (Text.StartsWith(TEXT("scr:PFD")))
+                Material->SetScalarParameterValue(TEXT("Gain"),2.8*Level(Setting(TEXT("OUTBD DU BRT"))));
+            else if (Text.StartsWith(TEXT("scr:ND")))
+                Material->SetScalarParameterValue(TEXT("Gain"),2.8*Level(Setting(TEXT("INBD DU BRT"))));
+            else if (Finish==TEXT("scr:EICAS"))
+                Material->SetScalarParameterValue(TEXT("Gain"),2.8*Level(Setting(TEXT("CAPT UPPER BRT"))));
+            else if (Finish==TEXT("scr:AUX"))
+                Material->SetScalarParameterValue(TEXT("Gain"),2.8*Level(Setting(TEXT("FO UPPER BRT"))));
+            else
+                Material->SetScalarParameterValue(TEXT("Glow"),
+                    (Text==TEXT("tex:OVERHEAD") ? .55 : .35)*Level(Setting(TEXT("BACKGROUND BRT")))*(Power && PanelLights));
+        }
+    }
+    // Annunciators dim with the lights switch.
+    const float Glow = Setting(TEXT("LAMP TEST"))==2 ? .5f : 1.6f;
+    for (const auto& Material : LampMaterials)
+        if (Material) Material->SetScalarParameterValue(TEXT("Glow"),Glow);
+}

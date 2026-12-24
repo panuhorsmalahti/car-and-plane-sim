@@ -905,10 +905,17 @@ def make_panel():
 
 
 # ---------------------------------------------------------------------- overhead
-def make_overhead():
+def make_switch_panels():
+    for panel in O.PANELS:
+        if panel['printed']:
+            make_switch_panel(panel)
+
+
+def make_switch_panel(panel):
     """The printed face and a matching sheet of illuminated annunciator legends."""
-    S = 36
-    W, H = int(O.WIDTH*S), int(O.LENGTH*S)
+    key = panel['key']
+    S = 36 if panel['width'] > 50 else 44
+    W, H = int(panel['width']*S), int(panel['length']*S)
 
     def px(x, y):
         return x*S, y*S
@@ -918,8 +925,8 @@ def make_overhead():
 
     img = noisy_background(W, H, (38, 41, 46), amp=1.8, coarse=2.0, seed=71)
     d = ImageDraw.Draw(img)
-    for n, (title, x, y, w, h) in enumerate(O.MODULES):
-        plate = noisy_background(int(w*S), int(h*S), (99, 106, 116), amp=2.4, coarse=2.6, seed=80+n, streaks=.8)
+    for n, (title, x, y, w, h, _) in enumerate(m for m in O.MODULES if m[5] == key):
+        plate = noisy_background(int(w*S), int(h*S), panel['base'], amp=2.4, coarse=2.6, seed=80+n, streaks=.8)
         img.paste(plate, (int(x*S), int(y*S)))
         d = ImageDraw.Draw(img)
         d.rounded_rectangle((*px(x, y), *px(x+w, y+h)), radius=.5*S, outline=(52, 57, 64), width=6)
@@ -928,7 +935,9 @@ def make_overhead():
     lit = img.copy()
     lit_draw = ImageDraw.Draw(lit)
 
-    for name, x, y, kind, default, positions, title in O.CONTROLS:
+    for name, x, y, kind, default, positions, title, on in O.CONTROLS:
+        if on != key:
+            continue
         if kind == 'knob':
             count = len(positions)
             for i, position in enumerate(positions):
@@ -937,6 +946,9 @@ def make_overhead():
                 if position:
                     text(d, x+sin(a)*2.85, y-cos(a)*2.65, position, .58)
             text(d, x, y+2.55, title, .66)
+        elif kind == 'push':
+            if title:
+                text(d, x, y-1.55, title, .56)
         elif kind == 'value':
             text(d, x, y+2.1, title, .78)
             text(d, x-2.3, y, '\u2212', .9)
@@ -955,7 +967,9 @@ def make_overhead():
 
     colours = {'amber': ((255, 176, 40), (96, 54, 6)), 'blue': ((96, 170, 255), (10, 34, 82)),
                'green': ((110, 240, 140), (6, 62, 28)), 'red': ((255, 84, 66), (92, 10, 6))}
-    for name, x, y, w, h, legend, colour in O.LAMPS:
+    for name, x, y, w, h, legend, colour, on in O.LAMPS:
+        if on != key:
+            continue
         lines = legend.split('|')
         size = min(.6, 1.55*w/max(len(v) for v in lines)/1.0)
         for draw, back, ink in ((d, (20, 22, 26), (92, 96, 100)),
@@ -964,7 +978,9 @@ def make_overhead():
             for i, value in enumerate(lines):
                 text(draw, x, y+(i-(len(lines)-1)/2)*.68, value, size, ink)
 
-    for name, x, y, r, title, low, high, marks in O.GAUGES:
+    for name, x, y, r, title, low, high, marks, on in O.GAUGES:
+        if on != key:
+            continue
         d.ellipse((*px(x-r-.25, y-r-.25), *px(x+r+.25, y+r+.25)), fill=(30, 33, 37))
         d.ellipse((*px(x-r, y-r), *px(x+r, y+r)), fill=(9, 10, 12))
         for i in range(25):
@@ -976,64 +992,21 @@ def make_overhead():
             text(d, x+sin(a)*r*.62, y-cos(a)*r*.62, value, r*.17)
         text(d, x, y+r*.82, title, r*.15)
 
-    for name, x, y, w, h in O.WINDOWS:
+    for name, x, y, w, h, on in O.WINDOWS:
+        if on != key:
+            continue
         d.rectangle((*px(x-w/2, y-h/2), *px(x+w/2, y+h/2)), fill=(8, 9, 10))
         if name.endswith('METER'):
             text(d, x, y-h/2-.75, 'DC AMPS  VOLTS' if name[0] == 'D' else 'AC VOLTS  FREQ', .5)
+        elif name.endswith(' ACT') or name.endswith(' STBY'):
+            text(d, x, y-h/2-.7, 'ACTIVE' if name.endswith('ACT') else 'STANDBY', .52)
     # Bracket lines that tie the bleed switches to their manifold.
-    for a, b in (((67.6, 36.3), (81.0, 36.3)), ((67.6, 35.0), (67.6, 36.3)),
+    for a, b in () if key != 'OVERHEAD' else (((67.6, 36.3), (81.0, 36.3)), ((67.6, 35.0), (67.6, 36.3)),
                  ((74.3, 35.0), (74.3, 36.3)), ((81.0, 35.0), (81.0, 36.3))):
         d.line([px(*a), px(*b)], fill=(236, 238, 238), width=5)
-    finish(img, 'T_OVERHEAD.png', (2048, 1224))
-    finish(lit, 'T_OVERHEAD_LIT.png', (2048, 1224))
-
-
-# ------------------------------------------------------------------ warning panels
-def make_warnings():
-    for side, name in ((-1, 'T_WARN_L.png'), (1, 'T_WARN_R.png')):
-        W, H = 768, 280
-        img = noisy_background(W, H, (47, 52, 59), amp=2.2, coarse=2.6, seed=52 + side)
-        d = ImageDraw.Draw(img)
-        white = (238, 238, 232, 255)
-        # Large fire warning and master caution switches on the outer end.
-        for i, (txt, bg, fg, lit) in enumerate((('FIRE', 'WARN', (255, 238, 224, 255), True),
-                                                ('MASTER', 'CAUTION', (32, 24, 14, 255), True))):
-            bx = (10 + i * 132) if side < 0 else (W - 142 - i * 132)
-            fill = (126, 36, 28, 255) if i == 0 else (138, 90, 20, 255)
-            if i == 0:
-                fill = (168, 42, 30, 255)
-            d.rounded_rectangle((bx, 14, bx + 124, H - 14), radius=10, fill=(22, 25, 29, 255), outline=(122, 128, 134, 255), width=3)
-            d.rounded_rectangle((bx + 9, 23, bx + 115, H - 23), radius=7,
-                                fill=fill, outline=(238, 174, 86, 255) if i else (240, 112, 76, 255), width=3)
-            # Illuminated lens look.
-            glow = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-            gd = ImageDraw.Draw(glow)
-            gx = bx + 62
-            gd.ellipse((gx - 58, H // 2 - 70, gx + 58, H // 2 + 70), fill=(255, 180, 60, 90) if i else (255, 80, 50, 90))
-            img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(16)))
-            d = ImageDraw.Draw(img)
-            label(d, (gx, H // 2 - 17), txt, 28 if i else 31, fg, 'arialbd.ttf')
-            label(d, (gx, H // 2 + 20), bg, 23 if i else 31, fg, 'arialbd.ttf')
-        # Small back-lit system annunciators.
-        labels = [('FLT', 'CONT'), ('ELEC', ''), ('APU', ''), ('FUEL', ''), ('OVERHEAD', ''),
-                  ('DOORS', ''), ('AIR', 'COND'), ('ANTI', 'ICE'), ('HYD', ''), ('GEAR', '')]
-        for i, (a, b) in enumerate(labels):
-            col = i % 5
-            row = i // 5
-            tx = 282 + col * 94 if side < 0 else 14 + col * 94
-            ty = 14 + row * 128
-            lit = (col, row) in ((1, 0), (2, 1))
-            d.rounded_rectangle((tx, ty, tx + 84, ty + 116), radius=5, fill=(22, 25, 29, 255),
-                                outline=(112, 118, 124, 255), width=2)
-            d.rounded_rectangle((tx + 6, ty + 6, tx + 78, ty + 110), radius=3,
-                                fill=(86, 57, 24, 255) if lit else (31, 35, 40, 255),
-                                outline=(182, 130, 58, 255) if lit else (74, 80, 86, 255), width=2)
-            fg = (255, 210, 130, 255) if lit else (188, 193, 196, 255)
-            fs = 13 if len(a) > 6 else 16
-            label(d, (tx + 42, ty + 46 if b else ty + 58), a, fs, fg, 'arialbd.ttf')
-            if b:
-                label(d, (tx + 42, ty + 72), b, fs, fg, 'arialbd.ttf')
-        finish(img, name, (W, H))
+    size = (2048, 1224) if key == 'OVERHEAD' else (W, H)
+    finish(img, 'T_%s.png' % key, size)
+    finish(lit, 'T_%s_LIT.png' % key, size)
 
 
 # --------------------------------------------------------------------- pedestal
@@ -1090,6 +1063,5 @@ if __name__ == '__main__':
     make_mcp()
     make_cdu()
     make_panel()
-    make_warnings()
-    make_overhead()
+    make_switch_panels()
     make_pedestal()

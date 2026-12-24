@@ -1,9 +1,32 @@
-"""737 NG forward overhead: one description for print, geometry and hit targets.
+"""737 NG switch panels: one description for print, geometry and hit targets.
 
-Positions are centimetres on the panel face, x from the left edge and y from the
-aft edge toward the windscreen, as seen by a pilot looking up.
+Positions are centimetres on each panel face, x from the left edge and y from
+the top of the panel as its user reads it.
 """
-WIDTH, LENGTH = 107., 64.
+from math import radians, sin, cos
+
+import cockpit_layout as L
+
+PANELS = []
+
+
+def panel(key, centre, up, width, length, printed=True, right=(0., 1., 0.), base=(99, 106, 116)):
+    # The face normal points toward the reader.
+    r, u = right, up
+    normal = (r[2]*u[1]-r[1]*u[2], r[0]*u[2]-r[2]*u[0], r[1]*u[0]-r[0]*u[1])
+    PANELS.append(dict(key=key, centre=centre, right=r, up=u, normal=normal,
+                       width=width, length=length, printed=printed, base=base))
+
+
+panel('OVERHEAD', L.OVERHEAD_CENTER, L.OVERHEAD_UP, 107., 64.)
+for side, key in ((-1, 'GLAREL'), (1, 'GLARER')):
+    centre = tuple(c + n*1.15 for c, n in zip((L.MCP_CENTER[0], side*75., L.MCP_CENTER[2]), L.MCP_NORMAL))
+    panel(key, centre, L.MCP_UP, 22., 7.3, base=(47, 52, 59))
+# The knobs on the main instrument panel sit on its existing printed face.
+panel('MAIN', (1491.9, 0., 87.), (0., 0., 1.), 200., 70., printed=False)
+slope = radians(3.4)
+panel('QUAD', (1397., 0., 63.6), (cos(slope), 0., sin(slope)), 24., 13.)
+panel('AFT', (1344., 0., 66.), (1., 0., 0.), 48., 68.)
 
 # (title, x, y, w, h) printed modules.
 MODULES = []
@@ -17,24 +40,32 @@ GAUGES = []
 WINDOWS = []
 
 
+current = 'OVERHEAD'
+
+
+def on(key):
+    global current
+    current = key
+
+
 def module(title, x, y, w, h):
-    MODULES.append((title, x, y, w, h))
+    MODULES.append((title, x, y, w, h, current))
 
 
 def control(name, x, y, kind='sw', default=0, positions=('OFF', 'ON'), title=None):
-    CONTROLS.append((name, x, y, kind, default, tuple(positions), name if title is None else title))
+    CONTROLS.append((name, x, y, kind, default, tuple(positions), name if title is None else title, current))
 
 
 def lamp(name, x, y, legend, colour='amber', w=4.4, h=1.9):
-    LAMPS.append((name, x, y, w, h, legend, colour))
+    LAMPS.append((name, x, y, w, h, legend, colour, current))
 
 
 def gauge(name, x, y, r, title, low, high, marks):
-    GAUGES.append((name, x, y, r, title, low, high, tuple(marks)))
+    GAUGES.append((name, x, y, r, title, low, high, tuple(marks), current))
 
 
 def window(name, x, y, w, h=2.2):
-    WINDOWS.append((name, x, y, w, h))
+    WINDOWS.append((name, x, y, w, h, current))
 
 
 GUARDED = ('OFF', 'ON')
@@ -165,6 +196,92 @@ for x, name, title, default in ((71.0, 'LOGO', 'LOGO', 0), (77.0, 'POSITION', 'P
                                 (83.2, 'STROBE', 'STROBE', 0), (89.4, 'BEACON', 'ANTI COLL', 1),
                                 (95.6, 'WING LT', 'WING', 0), (101.8, 'WHEEL LT', 'WHEEL WELL', 0)):
     control(name, x, 58.0, default=default, title=title)
+
+
+# Glareshield: fire warning, master caution and system annunciators.
+for key, side, groups in (('GLAREL', 'L', ('FLT CONT', 'ELEC', 'APU', 'FUEL', 'OVHT DET', 'IRS')),
+                          ('GLARER', 'R', ('DOORS', 'AIR COND', 'ANTI ICE', 'HYD', 'ENG', 'OVERHEAD'))):
+    on(key)
+    module('', .1, .1, 21.8, 7.1)
+    outer = 3.0 if side == 'L' else 19.0
+    step = 4.7 if side == 'L' else -4.7
+    control('FIRE WARN ' + side, outer, 3.65, 'push', title='')
+    lamp('FIRE ' + side, outer, 3.65, 'FIRE|WARN', 'red', w=4.0, h=5.6)
+    control('MASTER CAUT ' + side, outer + step, 3.65, 'push', title='')
+    lamp('CAUTION ' + side, outer + step, 3.65, 'MASTER|CAUTION', 'amber', w=4.0, h=5.6)
+    start = 12.9 if side == 'L' else 2.8
+    for i, name in enumerate(groups):
+        x, y = start + (i % 3)*3.2, 2.1 + (i//3)*3.1
+        control('RECALL ' + name, x, y, 'push', title='')
+        lamp('SA ' + name, x, y, name.replace(' ', '|'), 'amber', w=3.0, h=2.8)
+
+# Main instrument panel knobs; y is measured down from 122 cm.
+on('MAIN')
+for side, sign in (('CAPT', -1), ('FO', 1)):
+    control(side + ' OUTBD DU', 100 + sign*49.2, 8.4, 'knob', 0, ('NORM', 'ND', 'OFF'), '')
+    control(side + ' INBD DU', 100 + sign*41.8, 8.4, 'knob', 0, ('NORM', 'PFD', 'ENG'), '')
+    control(side + ' UPPER BRT', 100 + sign*34.4, 8.4, 'knob', 2, ('DIM', 'LOW', 'NORM', 'MAX'), '')
+    control(side + ' LOWER DU', 100 + sign*26.9, 8.4, 'knob', 1 if side == 'CAPT' else 0, ('NORM', 'ENG', 'ND'), '')
+control('N1 SET', 89.5, 8.5, 'value', 0, (), '')
+control('SPD REF', 96.5, 8.5, 'value', 0, (), '')
+control('FUEL FLOW', 103.5, 8.5, 'knob', 1, ('RESET', 'RATE', 'USED'), '')
+control('AUTOBRAKE', 110.5, 8.5, 'knob', 1, ('RTO', 'OFF', '1', '2', '3', 'MAX'), '')
+for name, x in (('MAIN PANEL BRT', 18.5), ('BACKGROUND BRT', 31.5), ('INBD DU BRT', 168.5), ('OUTBD DU BRT', 181.5)):
+    control(name, x, 67.4, 'knob', 2, ('DIM', 'LOW', 'NORM', 'MAX'), '')
+
+# Behind the thrust levers.
+on('QUAD')
+module('', .2, .2, 23.6, 12.6)
+control('PARK BRAKE', 5.0, 6.0, title='PARKING BRAKE')
+lamp('PARK BRAKE', 5.0, 10.8, 'PARK BRAKE', 'red', w=5.6)
+control('TRIM ELEC', 13.6, 6.0, 'guard', 1, ('CUTOUT', 'NORMAL'), 'MAIN ELECT')
+control('TRIM AUTO', 19.4, 6.0, 'guard', 1, ('CUTOUT', 'NORMAL'), 'AUTOPILOT')
+control('HORN CUTOUT', 9.4, 6.0, 'push', title='HORN')
+lamp('GEAR HORN', 9.4, 10.8, 'GEAR', 'red', w=2.8)
+
+# Aft electronic panel.
+on('AFT')
+for name, x, y in (('COM1', 0, 0), ('COM2', 32, 0), ('NAV1', 0, 17), ('NAV2', 32, 17)):
+    module(name.replace('1', ' 1').replace('2', ' 2'), x + .2, y + .2, 15.6, 16.6)
+    window(name + ' ACT', x + 4.2, y + 5.0, 6.6)
+    window(name + ' STBY', x + 11.8, y + 5.0, 6.6)
+    control(name + ' SWAP', x + 8.0, y + 9.0, 'push', title='TFR')
+    control(name + ' TUNE', x + 11.8, y + 12.2, 'value', title='TUNE')
+    control(name + ' TEST', x + 4.2, y + 12.2, 'push', title='TEST')
+
+module('FIRE PROTECTION', 16.2, .2, 15.6, 16.6)
+control('FIRE TEST', 20.6, 7.6, 'sw3', 1, ('FAULT', 'OFF', 'FIRE'), 'TEST')
+control('BELL CUTOUT', 27.2, 7.6, 'push', title='BELL CUTOUT')
+lamp('ENG1 FIRE', 19.8, 13.6, 'ENG 1|FIRE', 'red', w=3.8, h=2.4)
+lamp('APU FIRE', 24.0, 13.6, 'APU|FIRE', 'red', w=3.8, h=2.4)
+lamp('ENG2 FIRE', 28.2, 13.6, 'ENG 2|FIRE', 'red', w=3.8, h=2.4)
+
+module('ATC / TCAS', 16.2, 17.2, 15.6, 16.6)
+window('XPDR', 24.0, 21.8, 8.0)
+control('XPDR HI', 20.0, 26.6, 'value', title='1 - 2')
+control('XPDR LO', 28.0, 26.6, 'value', title='3 - 4')
+control('XPDR MODE', 24.0, 29.0, 'knob', 1, ('STBY', 'XPDR', 'TA/RA'), '')
+control('IDENT', 18.4, 31.4, 'push', title='IDENT')
+lamp('IDENT', 29.2, 31.4, 'IDENT', 'green', w=3.4, h=1.5)
+
+for name, x in (('CAPT MIC', 0), ('FO MIC', 32)):
+    module('AUDIO  ' + name.split()[0], x + .2, 34.2, 15.6, 16.6)
+    for i, radio in enumerate(('VHF1', 'VHF2', 'VHF3', 'HF1', 'FLT', 'CAB', 'PA', 'SVC')):
+        bx, by = x + 2.7 + (i % 4)*3.55, 39.6 + (i//4)*5.6
+        control(name + ' ' + radio, bx, by, 'push', title=radio)
+        lamp(name + ' ' + radio + ' ON', bx, by + 2.2, 'MIC', 'green', w=2.4, h=1.1)
+
+module('LIGHTING', 16.2, 34.2, 15.6, 16.6)
+control('FLOOD', 20.6, 42.0, 'knob', 1, ('OFF', 'DIM', 'BRT'), 'PED FLOOD')
+control('LAMP TEST', 27.4, 42.0, 'sw3', 1, ('TEST', 'BRT', 'DIM'), 'LIGHTS')
+
+module('AILERON TRIM', .2, 51.2, 15.6, 16.6)
+control('AILERON TRIM', 8.0, 57.6, 'sw3', 1, ('LWD', '', 'RWD'), 'L WING DOWN  /  R')
+window('AIL UNITS', 8.0, 63.8, 6.0)
+module('RUDDER TRIM', 16.2, 51.2, 31.6, 16.6)
+window('RUD UNITS', 24.0, 56.4, 6.6)
+control('RUDDER TRIM', 24.0, 63.0, 'value', title='NOSE L  /  R')
+control('TRIM RESET', 37.0, 60.0, 'push', title='ZERO TRIM')
 
 
 def knob_angle(index, count):

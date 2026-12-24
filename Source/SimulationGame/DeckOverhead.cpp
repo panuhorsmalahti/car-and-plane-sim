@@ -4,11 +4,15 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
 #include "ProceduralMeshComponent.h"
 
 namespace
 {
+    // Moving parts are modelled in the overhead panel's frame.
+    const FVector OverheadNormal = DeckPanels[0].Normal;
+
     const FOverheadControl* FindOverhead(FName Key)
     {
         for (const auto& Control : OverheadControls)
@@ -103,6 +107,9 @@ int32 AAirliner::AntiIceCount() const
 bool AAirliner::LampOn(FName Key) const
 {
     if (!BusPowered()) return false;
+    // The lights test position illuminates every annunciator.
+    if (Setting(TEXT("LAMP TEST"))==0) return true;
+    if (bool Lit; PanelLamp(Key,Lit)) return Lit;
     auto Is = [&Key](const TCHAR* Name) { return Key==Name; };
     const bool AnyGenerator = GeneratorOnline(0) || GeneratorOnline(1);
     if (Is(TEXT("LOW PRESS A"))) return !SwitchOn(TEXT("FLT CTRL A")) || !HydraulicPower(0);
@@ -173,6 +180,7 @@ double AAirliner::GaugeValue(FName Key) const
 FString AAirliner::WindowText(FName Key) const
 {
     if (!BusPowered()) return FString();
+    if (const FString Panel = PanelWindow(Key); !Panel.IsEmpty()) return Panel;
     if (Key==TEXT("FLT ALT")) return FString::Printf(TEXT("%05.0f"),FlightAltitude);
     if (Key==TEXT("LAND ALT")) return FString::Printf(TEXT("%05.0f"),LandAltitude);
     const bool Generating = GeneratorOnline(0) || GeneratorOnline(1) || ApuPower() || GroundPower();
@@ -193,10 +201,22 @@ FString AAirliner::OverheadState(FName Key) const
 {
     const auto* Control = FindOverhead(Key);
     if (!Control) return FString();
+    if (Control->Kind==EOverheadKind::Push) return TEXT("Press");
     if (Control->Kind==EOverheadKind::Value)
-        return FString::Printf(TEXT("%.0f ft   Wheel +/-"),Key==TEXT("FLT ALT") ? FlightAltitude : LandAltitude);
+    {
+        FString Now = PanelWindow(Key);
+        if (Key==TEXT("FLT ALT")) Now = FString::Printf(TEXT("%.0f ft"),FlightAltitude);
+        else if (Key==TEXT("LAND ALT")) Now = FString::Printf(TEXT("%.0f ft"),LandAltitude);
+        else if (Key==TEXT("N1 SET")) Now = N1Reference>0 ? FString::Printf(TEXT("N1 %.1f%%"),N1Reference) : TEXT("Auto");
+        else if (Key==TEXT("SPD REF")) Now = SpeedReference>0 ? FString::Printf(TEXT("%.0f kt"),SpeedReference) : TEXT("Off");
+        else if (Key==TEXT("RUDDER TRIM")) Now = FString::Printf(TEXT("%+.1f units"),RudderTrim);
+        else if (Key==TEXT("XPDR HI") || Key==TEXT("XPDR LO")) Now = PanelWindow(TEXT("XPDR"));
+        else if (FString(Control->Name).EndsWith(TEXT(" TUNE")))
+            Now = PanelWindow(*FString(Control->Name).Replace(TEXT(" TUNE"),TEXT(" STBY")));
+        return Now+TEXT("   Wheel +/-");
+    }
     const int32 Position = Setting(Key);
-    FString Result = Position>=0 && Position<4 ? Control->Labels[Position] : TEXT("");
+    FString Result = Position>=0 && Position<6 ? Control->Labels[Position] : TEXT("");
     if (Result.IsEmpty()) Result = Position==1 && Key==TEXT("TEMP") ? TEXT("COOL") :
         Position==3 && Key==TEXT("TEMP") ? TEXT("WARM") : TEXT("NEUTRAL");
     if (Control->Kind==EOverheadKind::Knob || Control->Kind==EOverheadKind::Toggle3) Result += TEXT("   Wheel +/-");
@@ -218,24 +238,23 @@ void AAirliner::ResetOverhead()
     ApuStarted = false;
     ApuSpool = CabinAltitude = ApuExhaust = 0;
     CabinTemperature = 21;
+    ResetPanels();
     FuelTemperature = 12;
     OutflowValve = 1;
     FlightAltitude = 35000;
     LandAltitude = 200;
-    Frequencies[0] = Frequencies[2] = 118600;
-    Frequencies[1] = Frequencies[3] = 121700;
 }
 
 void AAirliner::OperateOverhead(FName Key,int32 Direction)
 {
     const auto* Control = FindOverhead(Key);
     if (!Control) return;
-    if (Control->Kind==EOverheadKind::Value)
+    if (OperatePanel(Key,Direction,Control->Kind==EOverheadKind::Value)) return;
+    if (Key==TEXT("AILERON TRIM"))
     {
-        const int32 Step = Direction ? Direction : 1;
-        if (Key==TEXT("FLT ALT")) FlightAltitude = FMath::Clamp(FlightAltitude+Step*500,0.,42000.);
-        else LandAltitude = FMath::Clamp(LandAltitude+Step*50,-1000.,14000.);
-        ClickFeedback = OverheadState(Key);
+        // Spring loaded: each operation moves the trim one step.
+        AileronTrim = FMath::Clamp(AileronTrim+(Direction ? Direction : 1)*.5,-5.,5.);
+        ClickFeedback = FString::Printf(TEXT("Aileron trim %+.1f"),AileronTrim);
         return;
     }
     const int32 Count = Control->Positions;
@@ -272,6 +291,10 @@ void AAirliner::OperateOverhead(FName Key,int32 Direction)
             return;
         }
         if (Before==0 && Position!=0 && !State.running[I]) Requested[I] = false;
+    }
+    else if (Key==TEXT("TRIM AUTO") && !Position)
+    {
+        if (OpenGuards.Contains(Key)) Guidance.Disengage();
     }
     else if (Key==TEXT("GRD PWR") && Position && !Parked)
     {
@@ -313,31 +336,41 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
     for (const auto& Control : OverheadControls)
     {
         const bool Lever = Control.Kind!=EOverheadKind::Knob && Control.Kind!=EOverheadKind::Value;
-        OverheadHandles.Add(Art.Mount(Lever ? TEXT("DeckSwitch") : Control.Kind==EOverheadKind::Knob ?
-            TEXT("DeckKnob") : TEXT("DeckValueKnob"),Hull,Control.Position));
-        OverheadGuards.Add(Control.Kind==EOverheadKind::Guarded ?
-            Art.Mount(TEXT("DeckGuard"),Hull,Control.Position) : nullptr);
+        USceneComponent* Handle = nullptr;
+        if (Control.Kind!=EOverheadKind::Push)
+            Handle = Art.Mount(Lever ? TEXT("DeckSwitch") : Control.Kind==EOverheadKind::Knob ?
+                TEXT("DeckKnob") : TEXT("DeckValueKnob"),Hull,Control.Position);
+        OverheadHandles.Add(Handle);
+        auto* Guard = Control.Kind==EOverheadKind::Guarded ?
+            Art.Mount(TEXT("DeckGuard"),Hull,Control.Position) : nullptr;
+        OverheadGuards.Add(Guard);
     }
     for (int32 I=0;I<UE_ARRAY_COUNT(OverheadLampNames);++I)
-        OverheadLamps.Add(Art.Mount(*FString::Printf(TEXT("Lamp%d"),I),Hull));
+    {
+        TArray<TPair<FName,UMaterialInstanceDynamic*>> Materials;
+        OverheadLamps.Add(Art.Mount(*FString::Printf(TEXT("Lamp%d"),I),Hull,
+            FVector::ZeroVector,FRotator::ZeroRotator,&Materials));
+        for (const auto& Pair : Materials) LampMaterials.Add(Pair.Value);
+    }
     for (const auto& Gauge : OverheadGauges)
     {
         auto* Needle = Art.Mount(TEXT("DeckNeedle"),Hull,Gauge.Position);
         if (Needle) Needle->SetRelativeScale3D(FVector(Gauge.Radius));
         OverheadNeedles.Add(Needle);
     }
-    // Text faces out of the panel with its top toward the aft edge.
-    const FRotator Facing = FRotationMatrix::MakeFromXZ(OverheadNormal,OverheadUp).Rotator();
     for (const auto& Window : OverheadWindows)
     {
+        // Text faces out of the panel with its top toward the panel top.
+        const FDeckPanel& Panel = DeckPanels[Window.Panel];
         auto* Text = NewObject<UTextRenderComponent>(this);
         Text->SetupAttachment(Hull);
         Text->SetHorizontalAlignment(EHTA_Center);
         Text->SetVerticalAlignment(EVRTA_TextCenter);
         const bool Meter = FString(Window.Name).EndsWith(TEXT("METER"));
-        Text->SetWorldSize(Meter ? 1.15f : 2.1f);
+        Text->SetWorldSize(Meter ? 1.15f : 1.9f);
         Text->SetTextRenderColor(FColor(255,190,70));
-        Text->SetRelativeLocationAndRotation(Window.Position+OverheadNormal*.1,Facing);
+        Text->SetRelativeLocationAndRotation(Window.Position+Panel.Normal*.1,
+            FRotationMatrix::MakeFromXZ(Panel.Normal,Panel.Up).Rotator());
         Text->RegisterComponent();
         OverheadText.Add(Text);
     }
@@ -374,6 +407,15 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
     Lamp(TEXT("BEACON"),{0,0,287},FLinearColor::Red,70,1200);
     Lamp(TEXT("BEACON"),{0,0,-114},FLinearColor::Red,70,1200);
     Lamp(TEXT("LOGO"),{-1570,0,304},FLinearColor::White,100,800);
+    PedestalLight = NewObject<UPointLightComponent>(this);
+    PedestalLight->SetupAttachment(Hull);
+    PedestalLight->SetRelativeLocation({1346,0,104});
+    PedestalLight->SetMobility(EComponentMobility::Movable);
+    PedestalLight->SetIntensityUnits(ELightUnits::Candelas);
+    PedestalLight->SetLightColor(FLinearColor(1.f,.8f,.55f));
+    PedestalLight->SetAttenuationRadius(75.f);
+    PedestalLight->SetCastShadows(false);
+    PedestalLight->RegisterComponent();
     Lamp(TEXT("DOME LT"),{1380,0,181},FLinearColor(.92f,.86f,.72f),1.6f,260);
     Lamp(TEXT("EMER LT"),{1340,-65,169},FLinearColor(1,.52f,.18f),.7f,200);
     Lamp(TEXT("CABIN LT"),{1315,0,165},FLinearColor(.86f,.82f,.72f),1.1f,230);
@@ -381,24 +423,31 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
 
 void AAirliner::UpdateOverhead()
 {
+    UpdatePanels();
+    // Handles are modelled in the overhead's frame.
+    auto Frame = [](int32 Panel)
+    {
+        auto Basis = [](int32 I) { return FRotationMatrix::MakeFromYZ(DeckPanels[I].Right,DeckPanels[I].Normal).ToQuat(); };
+        return Basis(Panel)*Basis(0).Inverse();
+    };
     const bool Power = BusPowered();
     for (int32 I=0;I<OverheadHandles.Num();++I)
     {
         const auto& Control = OverheadControls[I];
         const FName Key(Control.Name);
         if (!OverheadHandles[I]) continue;
+        const FQuat Base = Frame(Control.Panel);
         if (Control.Kind==EOverheadKind::Knob)
-            OverheadHandles[I]->SetRelativeRotation(FQuat(OverheadNormal,
+            OverheadHandles[I]->SetRelativeRotation(Base*FQuat(OverheadNormal,
                 FMath::DegreesToRadians(DetentAngle(Setting(Key),Control.Positions))));
         else if (Control.Kind==EOverheadKind::Value)
-            OverheadHandles[I]->SetRelativeRotation(FQuat(OverheadNormal,
-                (Key==TEXT("FLT ALT") ? FlightAltitude/500 : LandAltitude/50)*.35));
+            OverheadHandles[I]->SetRelativeRotation(Base*FQuat(OverheadNormal,Setting(Key)*.35));
         else
         {
             const float Along = Control.Positions==3 ? Setting(Key)*.5f : float(Setting(Key)>0);
-            OverheadHandles[I]->SetRelativeRotation(FRotator(FMath::Lerp(5.f,-51.f,Along),0,0));
+            OverheadHandles[I]->SetRelativeRotation(Base*FRotator(FMath::Lerp(5.f,-51.f,Along),0,0).Quaternion());
         }
-        if (OverheadGuards[I]) OverheadGuards[I]->SetRelativeRotation(
+        if (OverheadGuards[I]) OverheadGuards[I]->SetRelativeRotation(Base*
             FQuat(FVector::RightVector,OpenGuards.Contains(Key) ? FMath::DegreesToRadians(105.f) : 0.f));
     }
     for (int32 I=0;I<OverheadLamps.Num();++I)
@@ -408,7 +457,7 @@ void AAirliner::UpdateOverhead()
         const auto& Gauge = OverheadGauges[I];
         if (!OverheadNeedles[I]) continue;
         const double Along = FMath::Clamp((GaugeValue(Gauge.Name)-Gauge.Low)/(Gauge.High-Gauge.Low),0.,1.);
-        OverheadNeedles[I]->SetRelativeRotation(FQuat(OverheadNormal,FMath::DegreesToRadians(-135+270*Along)));
+        OverheadNeedles[I]->SetRelativeRotation(Frame(Gauge.Panel)*FQuat(OverheadNormal,FMath::DegreesToRadians(-135+270*Along)));
     }
     for (int32 I=0;I<OverheadText.Num();++I)
         OverheadText[I]->SetText(FText::FromString(WindowText(OverheadWindows[I].Name)));
@@ -448,14 +497,4 @@ void AAirliner::UpdatePedestal()
         FuelHandles[I]->SetRelativeRotation(FRotator(Requested[I] ? 0 : 53,0,0));
         TrimWheels[I]->SetRelativeRotation(FRotator(Controls.trim*540,0,0));
     }
-    for (int I=0;I<4;++I)
-        Radios[I]->SetText(FText::FromString(FString::Printf(TEXT("%.3f"),Frequencies[I]/1000.)));
-}
-
-void AAirliner::OperateRadio(int32 Index,int32 Direction)
-{
-    if (Direction)
-        Frequencies[Index] = FMath::Clamp(Frequencies[Index]+Direction*25,118000,136975);
-    else Swap(Frequencies[Index],Frequencies[Index^1]);
-    ClickFeedback = FString::Printf(TEXT("COM %d   %.3f MHz"),Index/2+1,Frequencies[Index]/1000.);
 }

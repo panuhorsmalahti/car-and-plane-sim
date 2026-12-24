@@ -70,7 +70,7 @@ private:
     bool Ready() const;
     friend class FB738Sequence;
     enum class EDeckControl { None, Battery, Lights, LeftEngine, RightEngine, Gear, Flaps,
-                              Spoiler, Thrust, Circuit, Level, Cdu, CduFocus, Mcp, Efis, Overhead, Trim, Radio, Fire };
+                              Spoiler, Thrust, Circuit, Level, Cdu, CduFocus, Mcp, Efis, Overhead, Trim, Fire };
     bool CursorMode = false, PanelLights = true, SpoilerLatched = false;
     FVector2D Cursor = FVector2D::ZeroVector;
     FString ClickFeedback;
@@ -166,10 +166,26 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> TrimWheels;
     UPROPERTY()
-    TArray<TObjectPtr<class UTextRenderComponent>> Radios;
-    int32 Frequencies[4] = {118600,121700,118600,121700};
+    TArray<TObjectPtr<class UMaterialInstanceDynamic>> LampMaterials;
+    UPROPERTY()
+    TObjectPtr<class UPointLightComponent> PedestalLight;
+    // Printed panels and screens whose brightness the knobs adjust.
+    TArray<TPair<FName,class UMaterialInstanceDynamic*>> DeckMaterials;
+    // Active and standby pairs for COM 1, COM 2, NAV 1 and NAV 2.
+    int32 Frequencies[8] = {};
+    TSet<FName> Acknowledged;
+    bool Burning[2] = {}, Silenced = false, HornSilenced = false;
+    int32 SquawkHigh = 020, SquawkLow = 0;
+    double N1Reference = 0, SpeedReference = 0, AileronTrim = 0, RudderTrim = 0, FuelAtReset = 0, IdentUntil = 0;
+    void ResetPanels();
+    void UpdatePanels();
+    bool OperatePanel(FName Key,int32 Direction,bool Value);
+    bool PanelLamp(FName Key,bool& Lit) const;
+    FString PanelWindow(FName Key) const;
+    void ApplyPanelControls(struct FlightInput& Sent) const;
+    bool FireAlarm() const;
+    bool GearHorn() const;
     void UpdatePedestal();
-    void OperateRadio(int32 Index,int32 Direction);
     bool CockpitHud = false;
     void ToggleCockpitHud() { CockpitHud = !CockpitHud; }
     void TogglePanel() { PanelOpen = !PanelOpen; }
@@ -210,6 +226,8 @@ private:
     UFUNCTION()
     void RenderPfdRight(class UCanvas* Canvas,int32 Width,int32 Height);
     void RenderPfd(class UCanvas* Canvas,int32 Width,int32 Height,int32 Side);
+    void RenderOutboard(class UCanvas* Canvas,int32 Width,int32 Height,int32 Side);
+    void RenderInboard(class UCanvas* Canvas,int32 Width,int32 Height,int32 Side);
     UFUNCTION()
     void RenderStbyAdi(class UCanvas* Canvas,int32 Width,int32 Height);
     UFUNCTION()

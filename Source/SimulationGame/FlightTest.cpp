@@ -62,10 +62,14 @@ public:
             }
             return false;
         }
-        if (Stage==4 && FApp::CanEverRender() && PedestalStage<2)
+        if (Stage==4 && FApp::CanEverRender() && PedestalStage<6)
         {
             if (PedestalStage++==0) Jet->ApplyLookInput(145.f,-135.f);
-            else FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckPedestal.png"),false,false);
+            else if (PedestalStage==2) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckPedestal.png"),false,false);
+            else if (PedestalStage==3) Jet->ApplyLookInput(390.f,-40.f);
+            else if (PedestalStage==4) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckAft.png"),false,false);
+            // Put the head back where the cursor checks expect it.
+            else if (PedestalStage==6) Jet->ApplyLookInput(-390.f,40.f);
             return false;
         }
         if (Stage==4 && FApp::CanEverRender() && CursorStage<9)
@@ -240,6 +244,32 @@ public:
                 Jet->SetSetting(TEXT("PACK R"),1);
                 Test.TestTrue(TEXT("Running engines pressurise both ducts"),
                     Jet->DuctPressure(0) && Jet->DuctPressure(1) && Jet->GaugeValue(TEXT("DUCT PRESS"))>20);
+                Jet->SetSetting(TEXT("YAW DAMPER"),0);
+                Test.TestTrue(TEXT("A caution lights master caution and its system light"),
+                    Jet->LampOn(TEXT("CAUTION L")) && Jet->LampOn(TEXT("SA FLT CONT")));
+                Jet->OperateOverhead(TEXT("MASTER CAUT L"));
+                Test.TestFalse(TEXT("Master caution resets"),Jet->LampOn(TEXT("CAUTION L")));
+                Jet->OperateOverhead(TEXT("RECALL FLT CONT"));
+                Test.TestTrue(TEXT("Recall brings the caution back"),Jet->LampOn(TEXT("SA FLT CONT")));
+                Jet->Acknowledged.Reset();
+                const int32 Standby = Jet->Frequencies[1];
+                Jet->OperateOverhead(TEXT("COM1 TUNE"),1);
+                Jet->OperateOverhead(TEXT("COM1 SWAP"));
+                Test.TestEqual(TEXT("Tuned standby frequency transfers to active"),Jet->Frequencies[0],Standby+25);
+                Jet->Silenced = false;
+                Jet->SetSetting(TEXT("FIRE TEST"),2);
+                Test.TestTrue(TEXT("Fire test sounds the warning"),Jet->LampOn(TEXT("FIRE L")));
+                Jet->OperateOverhead(TEXT("FIRE WARN L"));
+                Test.TestFalse(TEXT("Fire warning switch silences it"),Jet->LampOn(TEXT("FIRE L")));
+                Jet->SetSetting(TEXT("FIRE TEST"),1);
+                Jet->SetSetting(TEXT("PARK BRAKE"),1);
+                FlightInput Sent;
+                Sent.brake = 0;
+                Jet->ApplyPanelControls(Sent);
+                Test.TestEqual(TEXT("Parking brake holds the wheels"),Sent.brake,1.);
+                Jet->ResetOverhead();
+                Jet->Battery = SavedBattery;
+                Jet->PanelLights = SavedLights;
                 Test.TestEqual(TEXT("All annunciators mounted"),
                     Jet->OverheadLamps.Num(),int32(UE_ARRAY_COUNT(OverheadLampNames)));
             }

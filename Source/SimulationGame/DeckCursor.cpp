@@ -100,9 +100,6 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
             FString::Printf(TEXT("Engine %d   %s   Click to start or cut"),I+1,Mode));
     }
     Mark(EDeckControl::Fire,{1384,0,68},TEXT("APU fire cutoff"),2);
-    for (int I=0;I<4;++I)
-        Mark(EDeckControl::Radio,{1367,Radios[I]->GetRelativeLocation().Y,69},
-            FString::Printf(TEXT("COM %d   %.3f MHz   Wheel +/-   Click to swap"),I/2+1,Frequencies[I]/1000.),I);
     // Outline only the control that a click would operate.
     if (Hud && Selected.Id!=EDeckControl::None && Selected.Id!=EDeckControl::Cdu)
     {
@@ -126,7 +123,7 @@ void AAirliner::OperateControl(int Direction)
         const auto Under = Picked.Id;
         if (!(Under==EDeckControl::Overhead && OverheadTurns(FName(*Picked.Key))) &&
             Under!=EDeckControl::Thrust && Under!=EDeckControl::Mcp && Under!=EDeckControl::Efis &&
-            Under!=EDeckControl::Flaps && Under!=EDeckControl::Trim && Under!=EDeckControl::Radio)
+            Under!=EDeckControl::Flaps && Under!=EDeckControl::Trim)
         {
             ZoomView(Direction);
             return;
@@ -141,12 +138,6 @@ void AAirliner::OperateControl(int Direction)
     if (Id==EDeckControl::Overhead)
     {
         OperateOverhead(FName(*Hit.Key),Direction);
-        return;
-    }
-    if (Id==EDeckControl::Radio)
-    {
-        if (BusPowered()) OperateRadio(Hit.Side,Direction);
-        else ClickFeedback = TEXT("Bus off");
         return;
     }
     if (Id==EDeckControl::Mcp || Id==EDeckControl::Efis)
@@ -218,7 +209,8 @@ void AAirliner::OperateControl(int Direction)
         break;
     }
     case EDeckControl::Trim:
-        Controls.trim = Direction ? FMath::Clamp(Controls.trim+Direction*.025,-1.,1.) : 0.;
+        // With the electric trim cut out the wheel is hand cranked, a little at a time.
+        Controls.trim = Direction ? FMath::Clamp(Controls.trim+Direction*(SwitchOn(TEXT("TRIM ELEC")) ? .025 : .005),-1.,1.) : 0.;
         ClickFeedback = FString::Printf(TEXT("Trim %.1f"),Controls.trim*10);
         break;
     case EDeckControl::Fire:
@@ -230,6 +222,8 @@ void AAirliner::OperateControl(int Direction)
         else
         {
             Fault[Hit.Side] = true;
+            // The extinguisher goes with the handle.
+            Burning[Hit.Side] = false;
             Requested[Hit.Side] = false;
             Guidance.Disengage();
         }
@@ -320,6 +314,11 @@ void AAirliner::OperateMcp(const FDeckHit& Hit,int32 Direction)
     if (Key==TEXT("LNAV") && !Computer.Active.Legs.IsValidIndex(Computer.Leg))
     {
         ClickFeedback = TEXT("Execute a route first");
+        return;
+    }
+    if (Key.StartsWith(TEXT("CMD")) && !SwitchOn(TEXT("TRIM AUTO")))
+    {
+        ClickFeedback = TEXT("Autopilot stab trim is cut out");
         return;
     }
     if (Key.StartsWith(TEXT("CMD")) && State.onGround)

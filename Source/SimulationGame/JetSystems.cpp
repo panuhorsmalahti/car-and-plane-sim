@@ -26,7 +26,7 @@ void AAirliner::ToggleEngine(int Index)
 void AAirliner::FailEngine(int Index)
 {
     if (!PanelOpen) return;
-    Fault[Index] = true;
+    Fault[Index] = Burning[Index] = true;
     Requested[Index] = false;
     Guided = Accelerated = false;
 }
@@ -36,7 +36,7 @@ void AAirliner::Service()
     if (!PanelOpen || !Parked || !State.onGround || State.groundKnots>=.5 ||
         Requested[0] || Requested[1] || State.running[0] || State.running[1]) return;
     Charge = 100;
-    Fault[0] = Fault[1] = false;
+    Fault[0] = Fault[1] = Burning[0] = Burning[1] = false;
 }
 
 void AAirliner::UpdatePower()
