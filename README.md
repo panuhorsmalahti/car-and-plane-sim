@@ -196,7 +196,7 @@ Run `./Build.ps1 -TestFlight` for the native takeoff, touchdown, braking and ful
 
 The Bayside Blue body follows the 1999 BNR34 GT-R V-spec. The exported shell measures 4,600 × 1,785 × 1,360 mm from the road plane, excluding mirrors. The wheelbase is 2,665 mm, with 1,480 mm front and 1,490 mm rear tracks. The static model uses 130 mm ground clearance. See [Nissan's 1999 technical specifications](https://uk.nissannews.com/en-GB/releases/nissan-skyline-gt-r-technical-specifications). Panel contours, overhang split, trim and paint color are estimates from the reference photographs. The driving suspension changes the ride height.
 
-The exterior uses a separate `Coachwork` mesh with flared arches, curved glazing, a two-stage rear wing, recessed grilles, reflector bowls, lens covers and panel seams. `M_R34Paint` uses a metallic base and a clear coat with a fine roughness texture. The mesh checks measure the shell independently from the cabin, wheels and mirrors.
+The exterior uses a separate `Coachwork` mesh with flared arches, curved glazing, a two-stage rear wing, recessed grilles, reflector bowls, lens covers and panel seams. `M_R34Paint` uses a metallic base and an even, glossy clear coat. Screen-traced reflections are off for the whole game because they speckled the paint, so glossy surfaces reflect the sky. The mesh checks measure the shell independently from the cabin, wheels and mirrors.
 
 Press **C** twice from the Skyline chase camera to sit on the right. Use **J** to toggle the cabin HUD and **H** to center the view. The cabin follows the [R34 reference collection](References/README.md), especially the 1999 V-spec dashboard and seat photos.
 
