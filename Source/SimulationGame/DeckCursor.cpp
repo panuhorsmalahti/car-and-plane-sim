@@ -85,6 +85,12 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
         Efis(TEXT("WPT"),-2.8,-4.5);
         Efis(TEXT("ARPT"),0,-4.5);
         Efis(TEXT("DATA"),2.8,-4.5);
+        Efis(TEXT("WXR"),-8.4,-4.5);
+        Efis(TEXT("STA"),-5.6,-4.5);
+        Efis(TEXT("POS"),5.6,-4.5);
+        Efis(TEXT("TERR"),8.4,-4.5);
+        Efis(TEXT("VOR1"),-8.4,-.75);
+        Efis(TEXT("VOR2"),8.4,-.75);
     }
     Mark(EDeckControl::Gear,{1483,19,Controls.gear>.5 ? 77. : 99.},Controls.gear>.5 ? TEXT("Gear   DOWN") : TEXT("Gear   UP"));
     Mark(EDeckControl::Flaps,FlapHandle->GetRelativeTransform().TransformPosition({-2,0,12}),FString::Printf(TEXT("Flaps   %.0f%%   Click to cycle"),Controls.flaps*100));
@@ -357,5 +363,12 @@ void AAirliner::OperateEfis(const FDeckHit& Hit,int32 Direction)
     else if (Key==TEXT("ARPT")) Airports[I] = !Airports[I];
     else if (Key==TEXT("WPT")) Waypoints[I] = !Waypoints[I];
     else if (Key==TEXT("DATA")) MapData[I] = !MapData[I];
+    // Weather radar and terrain share the map background.
+    else if (Key==TEXT("WXR")) { WeatherRadar[I] = !WeatherRadar[I]; Terrain[I] = false; }
+    else if (Key==TEXT("TERR")) { Terrain[I] = !Terrain[I]; WeatherRadar[I] = false; }
+    else if (Key==TEXT("STA")) ShowStations[I] = !ShowStations[I];
+    else if (Key==TEXT("POS")) ShowPosition[I] = !ShowPosition[I];
+    else if (Key==TEXT("VOR1")) VorPointer[I][0] = !VorPointer[I][0];
+    else if (Key==TEXT("VOR2")) VorPointer[I][1] = !VorPointer[I][1];
     ClickFeedback = Key;
 }

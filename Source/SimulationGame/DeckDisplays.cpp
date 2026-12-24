@@ -1,4 +1,5 @@
 #include "Airliner.h"
+#include "Navaids.h"
 #include "Engine/Canvas.h"
 #include "Engine/CanvasRenderTarget2D.h"
 #include "Engine/Engine.h"
@@ -215,6 +216,42 @@ void AAirliner::DrawNavigation(UCanvas* Canvas,int32 Side)
     {
         return P.X>20 && P.X<748 && P.Y>110 && P.Y<705;
     };
+    // Radar returns only when there is rain to reflect; the field itself is flat.
+    if (WeatherRadar[Side])
+    {
+        D.Text(100,600,Raining ? TEXT("WXR") : TEXT("WXR  CLEAR"),26,InkCyan);
+        const FVector2D Cells[] = {{900,-350},{1700,500},{2900,-100},{4200,900}};
+        for (const auto& Cell : Cells)
+            for (int32 I=0;Raining && I<30;++I)
+            {
+                const double Spread = 45+I*7;
+                const auto P = Map(State.north+Cell.X+Spread*FMath::Cos(I*2.4),State.east+Cell.Y+Spread*FMath::Sin(I*2.4));
+                if (Visible(P)) D.Fill(P.X-7,P.Y-7,14,14,I<8 ? InkAmber : InkGreen*.6f);
+            }
+    }
+    if (Terrain[Side])
+    {
+        D.Text(100,600,TEXT("TERR"),26,InkCyan);
+        for (int32 X=-6;(State.height-3.3)/.3048<2500 && X<=6;++X)
+            for (int32 Y=-6;Y<=6;++Y)
+            {
+                const auto P = Map((FMath::FloorToInt(State.north/500)+X)*500.,(FMath::FloorToInt(State.east/500)+Y)*500.);
+                if (Visible(P)) D.Fill(P.X-2,P.Y-2,4,4,InkGreen*.45f);
+            }
+    }
+    for (const auto& Station : Navaids)
+    {
+        const auto P = Map(Station.North,Station.East+EastOffset);
+        if (ShowStations[Side] && Visible(P))
+        {
+            D.Arc(P,9,0,360,InkCyan,3);
+            D.Text(P.X-20,P.Y+18,Station.Ident,20,InkCyan);
+        }
+        if (ShowPosition[Side]) D.Line(Center,P,InkGreen*.5f,2);
+    }
+    if (ShowPosition[Side])
+        D.Text(100,570,FString::Printf(TEXT("GPS N%.4f E%.4f"),60.3172+State.north/111320,
+            24.9633+(State.east-EastOffset)/55100),22,InkWhite);
     // Runway endpoints use the same local datum as the modeled airfield.
     const auto Near = Map(-200,0), Far = Map(3200,0);
     if (Airports[Side] && Visible(Near) && Visible(Far)) D.Line(Near,Far,InkCyan,6);

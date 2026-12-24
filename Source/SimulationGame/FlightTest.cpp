@@ -322,6 +322,19 @@ public:
                 Jet->WindowFog[0] = 1;
                 Jet->UpdateAvionics(10.f);
                 Test.TestTrue(TEXT("Window heat clears the fog"),Jet->WindowFog[0]<.01);
+                // Every EFIS button and selector flips what it controls.
+                for (const TCHAR* Button : {TEXT("WXR"),TEXT("TERR"),TEXT("STA"),TEXT("POS"),TEXT("VOR1"),TEXT("VOR2"),TEXT("FPV")})
+                {
+                    const auto Snapshot = [&]{ return int32(Jet->WeatherRadar[0])|Jet->Terrain[0]<<1|Jet->ShowStations[0]<<2|
+                        Jet->ShowPosition[0]<<3|Jet->VorPointer[0][0]<<4|Jet->VorPointer[0][1]<<5|Jet->FlightPath[0]<<6; };
+                    AAirliner::FDeckHit Hit;
+                    Hit.Side = 0;
+                    Hit.Key = Button;
+                    const int32 Before = Snapshot();
+                    Jet->OperateEfis(Hit,0);
+                    Test.TestTrue(FString::Printf(TEXT("EFIS %s changes the display"),Button),Snapshot()!=Before);
+                    Jet->OperateEfis(Hit,0);
+                }
                 Jet->ResetOverhead();
                 Jet->Battery = SavedBattery;
                 Jet->PanelLights = SavedLights;

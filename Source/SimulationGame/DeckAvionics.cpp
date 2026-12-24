@@ -1,5 +1,6 @@
 // Radio navigation, radio messages, inertial reference and flight deck audio.
 #include "Airliner.h"
+#include "Navaids.h"
 #include "CockpitSound.h"
 #include "SimGameMode.h"
 #include "CanvasItem.h"
@@ -13,18 +14,11 @@
 
 namespace
 {
-    // Runway-relative positions in metres: north along the runway, east of its centreline.
-    struct FStation { int32 Frequency; const TCHAR* Ident; const TCHAR* Morse; double North, East; bool Ils; };
-    const FStation Stations[] =
-    {
-        {110300,TEXT("IHK"),TEXT(".. .... -.-"),1900,0,true},
-        {114200,TEXT("HEL"),TEXT(".... . .-.."),500,600,false},
-    };
     constexpr double GlidePathNorth = 150, GlideSlope = 3;
 
-    const FStation* Tuned(int32 Frequency)
+    const FNavaid* Tuned(int32 Frequency)
     {
-        for (const auto& Station : Stations)
+        for (const auto& Station : Navaids)
             if (Station.Frequency==Frequency) return &Station;
         return nullptr;
     }
@@ -212,7 +206,7 @@ void AAirliner::UpdateAvionics(float Seconds)
         IgniterClock = 0;
         ++DeckAudio->Clicks;
     }
-    const FStation* Ident = nullptr;
+    const FNavaid* Ident = nullptr;
     for (int32 I=0;I<2;++I)
         if (Listening(I ? TEXT("NAV2") : TEXT("NAV1")))
             if (const auto* Station = Tuned(Frequencies[4+I*2])) Ident = Station;
@@ -272,6 +266,21 @@ void AAirliner::DrawRadioAids(UCanvas* Canvas,int32 Side,bool Primary)
             Cover(20,120,140,440);
             Text(90,340,TEXT("IAS DISAGREE"),26,Amber);
         }
+        if (FlightPath[Side] && AttitudeValid(Side))
+        {
+            const bool Moving = State.groundKnots>30;
+            const double Path = Moving ? FMath::RadiansToDegrees(FMath::Atan2(State.climbFpm*.00508,State.groundKnots*.5144)) : State.pitch;
+            const double Drift = Moving ? FRotator::NormalizeAxis(State.track-State.heading) : 0;
+            const FVector2D C(384+FMath::Clamp(Drift*11,-150.,150.),338+FMath::Clamp((State.pitch-Path)*11,-190.,190.));
+            for (int32 I=0;I<12;++I)
+            {
+                const auto At = [&](int32 K) { return C+FVector2D(FMath::Cos(K*UE_PI/6),FMath::Sin(K*UE_PI/6))*13; };
+                Canvas->K2_DrawLine(At(I),At(I+1),4,White);
+            }
+            Canvas->K2_DrawLine(C+FVector2D(-34,0),C+FVector2D(-13,0),4,White);
+            Canvas->K2_DrawLine(C+FVector2D(13,0),C+FVector2D(34,0),4,White);
+            Canvas->K2_DrawLine(C+FVector2D(0,-13),C+FVector2D(0,-26),4,White);
+        }
         if (!Station || !Station->Ils) return;
         Text(268,116,FString::Printf(TEXT("%s/360   DME %.1f"),Station->Ident,Distance),24,White);
         // Positive deviation: the beam lies to the right of the aircraft.
@@ -298,15 +307,22 @@ void AAirliner::DrawRadioAids(UCanvas* Canvas,int32 Side,bool Primary)
         return;
     }
     if (Setting(TEXT("XPDR MODE"))!=2) Text(92,690,TEXT("TCAS OFF"),26,Amber);
-    if (!Station) return;
-    const double Bearing = FMath::RadiansToDegrees(FMath::Atan2(Station->East-East,Station->North-North));
-    Text(676,632,FString::Printf(TEXT("%s %s"),Side ? TEXT("VOR2") : TEXT("VOR1"),Station->Ident),24,Green);
-    Text(676,662,FString::Printf(TEXT("%03d  %.1f NM"),(FMath::RoundToInt32(Bearing)+360)%360,Distance),24,Green);
-    // Bearing pointer around the aircraft symbol.
-    const double Relative = FMath::DegreesToRadians(Bearing-State.track);
-    const FVector2D Centre(384,Centered[Side] ? 389 : 632), Along(FMath::Sin(Relative),-FMath::Cos(Relative));
-    const FVector2D Tip = Centre+Along*190, Wing(-Along.Y,Along.X);
-    Canvas->K2_DrawLine(Centre+Along*70,Tip,4,Green);
-    Canvas->K2_DrawLine(Tip,Tip-Along*22+Wing*12,4,Green);
-    Canvas->K2_DrawLine(Tip,Tip-Along*22-Wing*12,4,Green);
+    // One bearing pointer for each VOR selector that is up.
+    const FVector2D Centre(384,Centered[Side] ? 389 : 632);
+    for (int32 Radio=0;Radio<2;++Radio)
+    {
+        const auto* Selected = BusPowered() && VorPointer[Side][Radio] ? Tuned(Frequencies[4+Radio*2]) : nullptr;
+        if (!Selected) continue;
+        const double Bearing = FMath::RadiansToDegrees(FMath::Atan2(Selected->East-East,Selected->North-North));
+        const double X = Radio ? 560 : 92;
+        Text(X,632,FString::Printf(TEXT("VOR%d %s"),Radio+1,Selected->Ident),24,Green);
+        Text(X,662,FString::Printf(TEXT("%03d  %.1f NM"),(FMath::RoundToInt32(Bearing)+360)%360,
+            FVector2D(Selected->North-North,Selected->East-East).Size()/1852.),24,Green);
+        const double Relative = FMath::DegreesToRadians(Bearing-State.track);
+        const FVector2D Along(FMath::Sin(Relative),-FMath::Cos(Relative)), Wing(-Along.Y,Along.X);
+        const FVector2D Tip = Centre+Along*(Radio ? 165 : 190);
+        Canvas->K2_DrawLine(Centre+Along*70,Tip,Radio ? 7 : 4,Green);
+        Canvas->K2_DrawLine(Tip,Tip-Along*22+Wing*12,4,Green);
+        Canvas->K2_DrawLine(Tip,Tip-Along*22-Wing*12,4,Green);
+    }
 }

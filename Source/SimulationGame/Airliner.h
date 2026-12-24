@@ -107,6 +107,8 @@ private:
     bool MapData[2] = {};
     bool FlightPath[2] = {};
     bool Meters[2] = {};
+    bool WeatherRadar[2] = {}, Terrain[2] = {}, ShowStations[2] = {}, ShowPosition[2] = {};
+    bool VorPointer[2][2] = {{true,false},{false,true}};
     int32 FocusedCdu = INDEX_NONE;
     FVector2D SavedLook = FVector2D::ZeroVector;
     FVector SavedEye = FVector::ZeroVector;
