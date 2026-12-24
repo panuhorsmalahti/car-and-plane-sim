@@ -92,6 +92,26 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
         Efis(TEXT("VOR1"),-8.4,-.75);
         Efis(TEXT("VOR2"),8.4,-.75);
     }
+    for (int32 Side=0;Side<Yokes.Num();++Side)
+    {
+        const double S = Side ? 1 : -1;
+        const FTransform Wheel = Yokes[Side]->GetRelativeTransform();
+        const auto Button = [&](const TCHAR* Key,const TCHAR* Name,double Pod,double Z)
+        {
+            Mark(EDeckControl::Extra,Wheel.TransformPosition(FVector(-3.45,Pod*22.6+Pod*.25,7.2+Z)),Name,Side,Key);
+        };
+        // Trim thumb switches sit on the outboard horn, the microphone on the inboard one.
+        Button(TEXT("AP"),TEXT("Autopilot disconnect"),S,.6);
+        Button(TEXT("AP"),TEXT("Autopilot disconnect"),-S,.6);
+        Button(TEXT("TRIM UP"),TEXT("Stabiliser trim nose up"),S,-.5);
+        Button(TEXT("TRIM DN"),TEXT("Stabiliser trim nose down"),S,-1.6);
+        Button(TEXT("PTT"),TEXT("Push to talk"),-S,-.5);
+        Button(TEXT("PTT"),TEXT("Push to talk"),-S,-1.6);
+    }
+    for (const FVector& Clock : {FVector(1489.6,18.75,116.5),FVector(1487.9,-83,101),FVector(1487.9,83,101)})
+        Mark(EDeckControl::Extra,Clock,TEXT("Chronometer   Start / stop / reset"),0,TEXT("CHRONO"));
+    Mark(EDeckControl::Extra,{1489.4,-18.75,80.5},
+        FString::Printf(TEXT("Standby altimeter %d hPa   Wheel to set"),StandbyBaro),0,TEXT("STBY BARO"));
     Mark(EDeckControl::Gear,{1483,19,Controls.gear>.5 ? 77. : 99.},Controls.gear>.5 ? TEXT("Gear   DOWN") : TEXT("Gear   UP"));
     Mark(EDeckControl::Flaps,FlapHandle->GetRelativeTransform().TransformPosition({-2,0,12}),FString::Printf(TEXT("Flaps   %.0f%%   Click to cycle"),Controls.flaps*100));
     Mark(EDeckControl::Spoiler,SpoilerHandle->GetRelativeTransform().TransformPosition({-2,0,12}),SpoilerLatched ? TEXT("Speed brake   Extended") : TEXT("Speed brake   Retracted"));
@@ -130,7 +150,8 @@ void AAirliner::OperateControl(int Direction)
         const auto Under = Picked.Id;
         if (!(Under==EDeckControl::Overhead && OverheadTurns(FName(*Picked.Key))) &&
             Under!=EDeckControl::Thrust && Under!=EDeckControl::Mcp && Under!=EDeckControl::Efis &&
-            Under!=EDeckControl::Flaps && Under!=EDeckControl::Trim)
+            Under!=EDeckControl::Flaps && Under!=EDeckControl::Trim &&
+            !(Under==EDeckControl::Extra && Picked.Key==TEXT("STBY BARO")))
         {
             ZoomView(Direction);
             return;
@@ -153,6 +174,11 @@ void AAirliner::OperateControl(int Direction)
         if (!BusPowered()) ClickFeedback = TEXT("Bus off");
         else if (Id==EDeckControl::Mcp) OperateMcp(Hit,Direction);
         else OperateEfis(Hit,Direction);
+        return;
+    }
+    if (Id==EDeckControl::Extra)
+    {
+        OperateExtra(Hit,Direction);
         return;
     }
     if (Id==EDeckControl::CduFocus)

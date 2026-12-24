@@ -335,6 +335,25 @@ public:
                     Test.TestTrue(FString::Printf(TEXT("EFIS %s changes the display"),Button),Snapshot()!=Before);
                     Jet->OperateEfis(Hit,0);
                 }
+                const auto Press = [&](const TCHAR* Button,int32 Direction)
+                {
+                    AAirliner::FDeckHit Hit;
+                    Hit.Key = Button;
+                    Jet->OperateExtra(Hit,Direction);
+                };
+                const double SavedTrim = Jet->Controls.trim;
+                Jet->SetSetting(TEXT("TRIM ELEC"),1);
+                Press(TEXT("TRIM UP"),0);
+                Test.TestTrue(TEXT("Yoke switch trims"),Jet->Controls.trim>SavedTrim || SavedTrim>=1);
+                Press(TEXT("TRIM DN"),0);
+                Press(TEXT("CHRONO"),0);
+                Test.TestEqual(TEXT("Clock starts the chronometer"),Jet->ChronoState,1);
+                Press(TEXT("CHRONO"),0);
+                Press(TEXT("CHRONO"),0);
+                Press(TEXT("STBY BARO"),1);
+                Test.TestEqual(TEXT("Standby altimeter sets"),Jet->StandbyBaro,1014);
+                Press(TEXT("PTT"),0);
+                Test.TestFalse(TEXT("Push to talk gets a reply"),Jet->LastMessage.IsEmpty());
                 Jet->ResetOverhead();
                 Jet->Battery = SavedBattery;
                 Jet->PanelLights = SavedLights;

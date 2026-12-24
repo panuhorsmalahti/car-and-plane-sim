@@ -147,6 +147,51 @@ void AAirliner::DrawWindowFog(AHUD& Hud,UCanvas& Canvas) const
     }
 }
 
+void AAirliner::OperateExtra(const FDeckHit& Hit,int32 Direction)
+{
+    const FString& Key = Hit.Key;
+    if (Key==TEXT("STBY BARO"))
+    {
+        StandbyBaro = Direction ? FMath::Clamp(StandbyBaro+Direction,950,1050) : 1013;
+        ClickFeedback = FString::Printf(TEXT("Standby %d hPa"),StandbyBaro);
+    }
+    else if (Direction) return;
+    else if (Key==TEXT("CHRONO"))
+    {
+        // One button: start, then stop, then back to zero.
+        if (ChronoState==0) ChronoStart = FlightSeconds;
+        if (ChronoState==1) ChronoHeld = FlightSeconds-ChronoStart;
+        ChronoState = (ChronoState+1)%3;
+        if (ChronoState==0) ChronoHeld = 0;
+        ClickFeedback = ChronoState==1 ? TEXT("Chronometer running") : ChronoState==2 ?
+            TEXT("Chronometer stopped") : TEXT("Chronometer reset");
+    }
+    else if (Key==TEXT("AP"))
+    {
+        if (Guided) ToggleCircuit();
+        Guidance.Disengage();
+        ClickFeedback = TEXT("Autopilot disengaged");
+    }
+    else if (Key==TEXT("PTT"))
+    {
+        const int32 Radio = Listening(TEXT("VHF1")) ? 0 : Listening(TEXT("VHF2")) ? 1 : INDEX_NONE;
+        FString Reply = Radio==INDEX_NONE ? Interphone() : RadioMessage(Radio);
+        if (!BusPowered()) Reply.Reset();
+        else if (Reply.IsEmpty()) Reply = TEXT("No reply on this frequency.");
+        LastMessage = Reply;
+        MessageUntil = FlightSeconds+9;
+        MessageRepeat = FlightSeconds+45;
+        SquelchUntil = FlightSeconds+1;
+        ClickFeedback = BusPowered() ? TEXT("Transmitting") : TEXT("Bus off");
+    }
+    else if (!BusPowered() || !SwitchOn(TEXT("TRIM ELEC"))) ClickFeedback = TEXT("Electric trim is cut out");
+    else
+    {
+        Controls.trim = FMath::Clamp(Controls.trim+(Key==TEXT("TRIM UP") ? .025 : -.025),-1.,1.);
+        ClickFeedback = FString::Printf(TEXT("Trim %.1f"),Controls.trim*10);
+    }
+}
+
 void AAirliner::UpdateAvionics(float Seconds)
 {
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();

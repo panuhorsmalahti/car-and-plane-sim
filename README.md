@@ -206,6 +206,7 @@ In the 737 captain view, look toward a panel before right-clicking. Move the cro
 - **Behind the thrust levers:** parking brake, stabiliser trim cutouts and gear horn cutout.
 - **Aft electronic panel** (look down and back): COM and NAV radios with tune and transfer, transponder, fire test, audio selectors, pedestal flood light, lamp test, aileron and rudder trim.
   - **ILS and VOR:** NAV 110.30 is the runway 36 ILS (localiser, glideslope and DME on the flight display); 114.20 is a VOR with a bearing pointer on the map.
+  - **Yokes and instruments:** autopilot disconnect, trim and push-to-talk buttons on both yokes; click any clock to start, stop and reset the chronometer; wheel over the standby altimeter to set its pressure.
   - **EFIS:** WXR (returns only in rain), STA, WPT, ARPT, DATA, POS, TERR, FPV, MTRS and the VOR1/VOR2 selectors all change the displays.
   - **Radio:** with VHF1 or VHF2 selected on an audio panel, tune 135.075 for weather information, 118.6 for the tower (which reacts to your transponder code and mode) or 121.7 for ground. NAV1 / NAV2 plays the station identifier in Morse.
   - **Sound:** fire bell, gear horn, caution and cabin chimes and switch clicks. **IRS** selectors sit on the aft overhead; off or realigning removes attitude and map, and alignment needs a parked aircraft (about 20 seconds).

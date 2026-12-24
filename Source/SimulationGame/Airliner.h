@@ -73,7 +73,7 @@ private:
     bool Ready() const;
     friend class FB738Sequence;
     enum class EDeckControl { None, Battery, Lights, LeftEngine, RightEngine, Gear, Flaps,
-                              Spoiler, Thrust, Circuit, Level, Cdu, CduFocus, Mcp, Efis, Overhead, Trim, Fire };
+                              Spoiler, Thrust, Circuit, Level, Cdu, CduFocus, Mcp, Efis, Overhead, Trim, Fire, Extra };
     bool CursorMode = false, PanelLights = true, SpoilerLatched = false;
     FVector2D Cursor = FVector2D::ZeroVector;
     FString ClickFeedback;
@@ -99,6 +99,11 @@ private:
     void UpdateMcp();
     void OperateMcp(const FDeckHit& Hit,int32 Direction);
     void OperateEfis(const FDeckHit& Hit,int32 Direction);
+    // Yoke switches, the chronometer and the standby altimeter setting.
+    void OperateExtra(const FDeckHit& Hit,int32 Direction);
+    int32 ChronoState = 0, StandbyBaro = 1013;
+    double ChronoStart = 0, ChronoHeld = 0;
+    double ChronoSeconds() const { return ChronoState==1 ? FlightSeconds-ChronoStart : ChronoHeld; }
     int32 Barometer[2] = {1013,1013};
     int32 Minimum[2] = {200,200};
     bool Centered[2] = {};

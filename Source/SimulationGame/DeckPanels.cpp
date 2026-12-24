@@ -48,6 +48,9 @@ void AAirliner::ResetPanels()
     Acknowledged.Reset();
     Settings.Add(TEXT("CAPT MIC VHF1"),1);
     LastMessage.Reset();
+    ChronoState = 0;
+    ChronoHeld = 0;
+    StandbyBaro = 1013;
     WindowFog[0] = WindowFog[1] = SquelchUntil = 0;
     MessageUntil = MessageRepeat = 0;
     Silenced = HornSilenced = false;

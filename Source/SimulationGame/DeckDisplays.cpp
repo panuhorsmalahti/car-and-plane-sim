@@ -387,16 +387,18 @@ void AAirliner::DrawStandbyDial(UCanvas* Canvas,int32 Dial)
     }
     else if (Dial==1)
     {
-        const double Feet = FMath::Max(0.,(State.height-3.3)/.3048);
+        const double Feet = (State.height-3.3)/.3048+(StandbyBaro-Controls.seaLevelHpa)*27;
         D.Text(128,86,TEXT("ALT"),18);
-        D.Text(128,166,FString::Printf(TEXT("%.0f"),Controls.seaLevelHpa),19);
+        D.Text(128,166,FString::Printf(TEXT("%d"),StandbyBaro),19);
         D.Line(C,C+D.Polar(Feet*.36,95),InkWhite,4);
         D.Line(C,C+D.Polar(Feet*.036,59),InkWhite,7);
         D.Line(C,C+D.Polar(Feet*.0036,39),InkAmber,3);
     }
     else
     {
-        D.Text(128,167,TEXT("ET"),16);
+        const int32 Elapsed = FMath::FloorToInt32(ChronoSeconds());
+        D.Text(128,167,ChronoState ? FString::Printf(TEXT("ET %02d:%02d"),Elapsed/60,Elapsed%60) : FString(TEXT("ET")),
+            ChronoState ? 24 : 16);
         D.Line(C,C+D.Polar(FlightSeconds*.1,62),InkWhite,6);
         D.Line(C,C+D.Polar(FlightSeconds*6,97),InkAmber,3);
     }
