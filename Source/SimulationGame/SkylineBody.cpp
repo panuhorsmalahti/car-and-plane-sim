@@ -18,6 +18,7 @@ void ASkyline::BuildBody()
     auto* Chassis = GetRootComponent();
     const FVector Road(0,0,-54.66);
     TArray<TPair<FName,UMaterialInstanceDynamic*>> Materials;
+    Art.Mount(TEXT("Coachwork"),Chassis,Road);
     Art.Mount(TEXT("Body"),Chassis,Road,FRotator::ZeroRotator,&Materials);
     Steering = Art.Mount(TEXT("Steering"),Chassis,Road+FVector(17,34,78));
     Tach = Art.Mount(TEXT("Tach"),Chassis,Road+FVector(36.8,27,88.3));

@@ -58,9 +58,8 @@ public:
             ++Step;
             return false;
         }
-        // Preserve the usual driving camera, but capture the reference angle
-        // close to the right front wheel and a second tread view before driving.
-        if (Step==0 && FApp::CanEverRender() && WheelPhotoStage<11)
+        // Capture the exterior reference angles before restoring the driving camera.
+        if (Step==0 && FApp::CanEverRender() && PhotoStage<19)
         {
             auto PlaceCamera = [&](FVector Position,FVector Target=FVector(133.25,74,-22))
             {
@@ -69,7 +68,7 @@ public:
                 Car->Boom->SetRelativeRotation((Target-Position).Rotation());
                 Car->Camera->SetFieldOfView(52);
             };
-            switch (WheelPhotoStage++)
+            switch (PhotoStage++)
             {
             case 0:
                 SavedArmLength=Car->Boom->TargetArmLength;
@@ -110,6 +109,32 @@ public:
                 FScreenshotRequest::RequestScreenshot(TEXT("R34MirrorHousing.png"),false,false);
                 break;
             case 10:
+                PlaceCamera({500,-330,130},{40,0,9});
+                break;
+            case 11:
+                FScreenshotRequest::RequestScreenshot(TEXT("R34BodyFront.png"),false,false);
+                break;
+            case 12:
+                PlaceCamera({-510,320,115},{-60,0,8});
+                break;
+            case 13:
+                FScreenshotRequest::RequestScreenshot(TEXT("R34BodyRear.png"),false,false);
+                break;
+            case 14:
+                PlaceCamera({0,840,15},{-8,0,15});
+                Car->Camera->SetFieldOfView(37);
+                break;
+            case 15:
+                FScreenshotRequest::RequestScreenshot(TEXT("R34BodyProfile.png"),false,false);
+                break;
+            case 16:
+                PlaceCamera({515,0,38},{215,0,-5});
+                Car->Camera->SetFieldOfView(40);
+                break;
+            case 17:
+                FScreenshotRequest::RequestScreenshot(TEXT("R34BodyNose.png"),false,false);
+                break;
+            case 18:
                 Car->Boom->TargetArmLength=SavedArmLength;
                 Car->Boom->SetRelativeLocation(SavedArmLocation);
                 Car->Boom->SetRelativeRotation(SavedArmRotation);
@@ -145,7 +170,12 @@ public:
         switch (Stage)
         {
         case 0:
+        {
             Test.TestEqual(TEXT("All wheels supported"),Contact,4);
+            const auto& Hubs = Drive->WheelSetups;
+            Test.TestEqual(TEXT("R34 wheelbase (cm)"), Hubs[0].AdditionalOffset.X-Hubs[2].AdditionalOffset.X,266.5);
+            Test.TestEqual(TEXT("R34 front track (cm)"), Hubs[1].AdditionalOffset.Y-Hubs[0].AdditionalOffset.Y,148.);
+            Test.TestEqual(TEXT("R34 rear track (cm)"), Hubs[3].AdditionalOffset.Y-Hubs[2].AdditionalOffset.Y,149.);
             Test.TestEqual(TEXT("Four separate brake uprights"),Car->WheelUprights.Num(),4);
             Test.TestEqual(TEXT("Four separate spinning hubs"),Car->Wheels.Num(),4);
             Test.TestEqual(TEXT("Starts in first"),Gear,1);
@@ -153,6 +183,7 @@ public:
             Key(EKeys::W,true);
             NextTime = Now + 3.2;
             break;
+        }
         case 1:
             for (int32 I=0;I<4;++I)
             {
@@ -537,7 +568,7 @@ public:
 private:
     FAutomationTestBase& Test;
     int Step = 0;
-    int WheelPhotoStage = 0;
+    int PhotoStage = 0;
     float SavedArmLength=0,SavedFov=0;
     FVector SavedArmLocation;
     FRotator SavedArmRotation;

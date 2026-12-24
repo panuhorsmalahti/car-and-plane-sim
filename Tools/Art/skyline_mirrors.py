@@ -87,7 +87,7 @@ def glass_and_shell(name,origin,pitch,yaw,width,height,convex):
                shape(10.3,width*.64,height*.61,.18),
                shape(10.93,width*.34,height*.33,.12),
                shape(11.16,width*.08,height*.08,.05)]
-        material='blue'
+        material='r34:paint'
     grid(material,list(reversed(rings)),True)
     add(material,rings[-1],[tuple(range(len(points)))],True,out=F)
     line('mirror_edge',rings[0]+[rings[0][0]],.12,8)
@@ -104,7 +104,7 @@ def glass_and_shell(name,origin,pitch,yaw,width,height,convex):
     part('Body')
     if center:
         # Rounded windshield mount, short angled stem, ball joint, day/night tab.
-        anchor=V((59,0,117.7))
+        anchor=V((53,0,117.7))
         base=world(3.45,0,1.0)
         line('mirror_trim',[anchor,V((51,0,121.5)),V((44,0,121.8)),base],1.03,20)
         disc('mirror_trim',anchor,unit_normal((-.56,0,.83)),2.35,.85,40)
@@ -118,9 +118,9 @@ def unit_normal(v): return V(v).normalized()
 def mounting_sail(side):
     # A compact moulded triangular base integrated into the front corner of
     # the door and windshield pillar. The pedestal flows into the lower shell.
-    front=V((88,side*76,86))
-    rear=V((60,side*76,86))
-    top=V((68,side*72.3,103))
+    front=V((84,side*76,88))
+    rear=V((60,side*76,88))
+    top=V((65,side*72.3,102))
     tri=[rear,front,top]
     C=sum(tri,V((0,0,0)))/3
     # Closed loft across the door's inner and outer mounting surfaces.

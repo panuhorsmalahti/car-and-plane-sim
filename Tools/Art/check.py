@@ -6,7 +6,7 @@ import zlib
 
 folder = Path(__file__).resolve().parents[2] / 'Content' / 'Vehicles'
 for model, layers, minimum, maximum in [
-    ('Skyline', {'Body','Wheel','MirrorCenter','MirrorLeft','MirrorRight','FrontRotor','RearRotor','FrontCaliper','RearCaliper','FrontCaliperLeft','RearCaliperLeft','Steering','Speed','Tach','Fuel','Coolant','Oil','GearLever','Handbrake'}, 450, 480),
+    ('Skyline', {'Body','Coachwork','Wheel','MirrorCenter','MirrorLeft','MirrorRight','FrontRotor','RearRotor','FrontCaliper','RearCaliper','FrontCaliperLeft','RearCaliperLeft','Steering','Speed','Tach','Fuel','Coolant','Oil','GearLever','Handbrake'}, 450, 480),
     ('Airliner', {'Body','Gear','Fan','Yoke','YokeClip','Needle','GearHandle','DownLocks','ThrustLevers','Windshield','DeckSwitch'}, 3930, 3970)
 ]:
     packed = (folder/(model+'.vmesh')).read_bytes()
@@ -17,6 +17,7 @@ for model, layers, minimum, maximum in [
     pos = 8
     groups = set()
     length = []
+    shell = []
     tire_radius = []
     tire_axial = []
     for _ in range(count):
@@ -27,16 +28,35 @@ for model, layers, minimum, maximum in [
         nv,ni = fields[-2:]
         pos += 84
         assert ni%3==0 and 0<nv and ni>0
-        for vertex in struct.iter_unpack('<8f',data[pos:pos+32*nv]):
+        vertices = list(struct.iter_unpack('<8f',data[pos:pos+32*nv]))
+        for vertex in vertices:
             assert all(map(math.isfinite,vertex))
             if layer=='Body': length.append(vertex[0])
+            if layer=='Coachwork': shell.append(vertex[:3])
             if model=='Skyline' and layer=='Wheel' and finish in ('pbr:WHEEL_TREAD','pbr:WHEEL_SIDE'):
                 tire_radius.append(math.hypot(vertex[0],vertex[2]))
                 tire_axial.append(vertex[1])
         pos += nv*32
-        assert max(i[0] for i in struct.iter_unpack('<I',data[pos:pos+ni*4]))<nv
+        indices = struct.unpack_from(f'<{ni}I',data,pos)
+        assert max(indices)<nv
+        if layer=='Coachwork':
+            for i,j,k in zip(indices[::3],indices[1::3],indices[2::3]):
+                a,b,c = vertices[i],vertices[j],vertices[k]
+                u = (b[0]-a[0],b[1]-a[1],b[2]-a[2])
+                v = (c[0]-a[0],c[1]-a[1],c[2]-a[2])
+                area = math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])
+                assert area>1e-6, (layer,finish,i,j,k)
         pos += ni*4
     assert pos==len(data) and groups==layers
+    if model=='Skyline':
+        # Nissan 1999 GT-R dimensions exclude the mirrors. The wheel contact
+        # plane is z=0 and the V-spec lower lip is at 130 mm.
+        bounds=[(min(axis),max(axis)) for axis in zip(*shell)]
+        for (lo,hi),(expected_lo,expected_hi) in zip(bounds,[(-238,222),(-89.25,89.25),(13,136)]):
+            assert abs(lo-expected_lo)<.02 and abs(hi-expected_hi)<.02, bounds
+        length=[p[0] for p in shell]
+        print('  Body %.0f x %.0f x %.0f mm, clearance %.0f mm'%((bounds[0][1]-bounds[0][0])*10,
+              (bounds[1][1]-bounds[1][0])*10,bounds[2][1]*10,bounds[2][0]*10))
     assert minimum < max(length)-min(length) < maximum
     print(model,count,'sections, length %.2f m'%((max(length)-min(length))/100))
     if model=='Skyline':

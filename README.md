@@ -185,6 +185,10 @@ Run `./Build.ps1 -TestFlight` for the native takeoff, touchdown, braking and ful
 
 ## Vehicle art
 
+The Bayside Blue body follows the 1999 BNR34 GT-R V-spec. The exported shell measures 4,600 × 1,785 × 1,360 mm from the road plane, excluding mirrors. The wheelbase is 2,665 mm, with 1,480 mm front and 1,490 mm rear tracks. The static model uses 130 mm ground clearance. See [Nissan's 1999 technical specifications](https://uk.nissannews.com/en-GB/releases/nissan-skyline-gt-r-technical-specifications). Panel contours, overhang split, trim and paint color are estimates from the reference photographs. The driving suspension changes the ride height.
+
+The exterior uses a separate `Coachwork` mesh with flared arches, curved glazing, a two-stage rear wing, recessed grilles, reflector bowls, lens covers and panel seams. `M_R34Paint` uses a metallic base and a clear coat with a fine roughness texture. The mesh checks measure the shell independently from the cabin, wheels and mirrors.
+
 Press **C** twice from the Skyline chase camera to sit on the right. Use **J** to toggle the cabin HUD and **H** to center the view. The cabin follows the [R34 reference collection](References/README.md), especially the 1999 V-spec dashboard and seat photos.
 
 - The brushed instrument cluster has a 180 km/h speedometer, 10,000 RPM tachometer, fuel and coolant gauges, simulated oil-pressure inset and a session odometer. Speed and RPM follow Chaos Vehicles, fuel and coolant follow RoadSystems, and oil pressure is estimated from RPM and coolant temperature. The speedometer saturates at the top of its factory scale.
@@ -193,7 +197,7 @@ Press **C** twice from the Skyline chase camera to sit on the right. Use **J** t
 
 The R34 wheel model follows the photographed factory six-spoke titanium-finish alloy, with a covered GT-R hub, bead flange, valve stem, wheel weights, convex tire sidewalls, 245/40ZR18 markings and tread blocks modeled with recessed channels. Nissan lists 18x9JJ wheels and 245/40ZR18 tires in the [R34 factory wheel specification](https://faq2.nissan.co.jp/faq/show/988?category_id=230&site_domain=default). The original tire branding is represented in the generated texture and the tread is an approximate summer performance pattern. The tire's material uses albedo, normal and roughness maps. Smooth swept rotor faces have fine circumferential wear, visible vent ribs and gold calipers. Each brake upright moves with suspension and steering, while its wheel and rotor spin independently. Black wheelhouse liners shield the opposite side of the car. Tire deformation under load and brake hardware dimensions remain approximations.
 
-The rendered test captures `R34Wheel.png`, `R34Tread.png` and `R34RearWheel.png` at wheel height and verifies the four separate steering/suspension and spinning pivots.
+The rendered test checks the wheelbase and tracks and captures `R34BodyFront.png`, `R34BodyRear.png`, `R34BodyProfile.png` and `R34BodyNose.png`. It also captures `R34Wheel.png`, `R34Tread.png` and `R34RearWheel.png` at wheel height and verifies the four separate steering/suspension and spinning pivots.
 
 Run `SimulationGame.exe --test-drive` for the rendered driving and cabin checks, including fuel and coolant gauge tracking and odometer distance. The test saves R34Cabin.png and R34CabinConsole.png in `Saved/Screenshots/WindowsEditor`.
 
@@ -215,6 +219,7 @@ python -m pip install pillow numpy
 python Tools/Art/cockpit_textures.py
 python Tools/Art/skyline_textures.py
 python Tools/Art/skyline_wheel_textures.py
+python Tools/Art/skyline_paint_texture.py
 & "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" `
   "$PWD\SimulationGame.uproject" -run=pythonscript -script="$PWD\Tools\Art\cockpit_assets.py" `
   -unattended -nullrhi -nosplash -nopause -NoP4
@@ -224,14 +229,17 @@ python Tools/Art/skyline_wheel_textures.py
 & "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" `
   "$PWD\SimulationGame.uproject" -run=pythonscript -script="$PWD\Tools/Art/mirror.py" `
   -unattended -nullrhi -nosplash -nopause -NoP4
+& "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" `
+  "$PWD\SimulationGame.uproject" -run=pythonscript -script="$PWD\Tools\Art\skyline_paint.py" `
+  -unattended -nullrhi -nosplash -nopause -NoP4
 & $Blender --background --factory-startup --python-exit-code 1 --python Tools/Art/skyline.py
 & $Blender --background --factory-startup --python-exit-code 1 --python Tools/Art/airliner.py
 python Tools/Art/check.py
 ```
 
-This creates editable inspection scenes in `Intermediate/Skyline.blend` and `Intermediate/Airliner.blend`. The scripts and layout constants (`Tools/Art/cockpit_layout.py`) are the source of truth. Moving layers use pivot-local coordinates. Unreal places them on the vehicle. The version 2 `.vmesh` files store indexed triangles, normals, UVs, layer/finish names and material parameters. The mirror shells, seating and glass frusta are generated together by `Tools/Art/skyline_mirrors.py`. The R34 wheel and caliper source is `Tools/Art/skyline_wheels.py`. Wheel PBR surfaces use `M_WheelPBR` and mapped tangent-space normals. The R34 cabin source is `Tools/Art/skyline_cabin.py`; its textures are imported by `skyline_assets.py` or the full cockpit asset import. The material graphs are generated by `materials.py`, `trim.py`, `mirror.py` and `cockpit_assets.py` in `Tools/Art` using Unreal's Python plugin; display/decal surfaces resolve to `M_Screen` and `M_Decal` plus textures under `Content/Vehicles/Textures`.
+This creates editable inspection scenes in `Intermediate/Skyline.blend` and `Intermediate/Airliner.blend`. The scripts and layout constants (`Tools/Art/cockpit_layout.py`) are the source of truth. Moving layers use pivot-local coordinates. Unreal places them on the vehicle. The version 2 `.vmesh` files store indexed triangles, normals, UVs, layer/finish names and material parameters. The exterior is generated by `Tools/Art/skyline_body.py`. The mirror shells, seating and glass frusta are generated together by `Tools/Art/skyline_mirrors.py`. The R34 wheel and caliper source is `Tools/Art/skyline_wheels.py`. Wheel PBR surfaces use `M_WheelPBR` and mapped tangent-space normals. The R34 cabin source is `Tools/Art/skyline_cabin.py`; its textures are imported by `skyline_assets.py` or the full cockpit asset import. The material graphs are generated by `materials.py`, `trim.py`, `mirror.py` and `cockpit_assets.py` in `Tools/Art` using Unreal's Python plugin; display/decal surfaces resolve to `M_Screen` and `M_Decal` plus textures under `Content/Vehicles/Textures`.
 
-Run rendered vehicle tests one at a time to limit GPU memory use. The car and exterior airframe shapes remain approximations. Cabin panels, rubber and upholstery use local procedural grain. Paint microstructure, weathering, external airframe panel shapes and accurate exterior reflections still need work.
+Run rendered vehicle tests one at a time to limit GPU memory use. The car and exterior airframe shapes remain approximations. Cabin panels, rubber and upholstery use local procedural grain. Weathering, external airframe panel shapes and accurate exterior reflections still need work.
 
 ## Windows build
 

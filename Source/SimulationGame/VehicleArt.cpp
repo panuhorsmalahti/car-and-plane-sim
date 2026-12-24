@@ -71,11 +71,13 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
         if (S.Layer!=Layer) continue;
         // Finish names carry their material family: scr: animated screens,
         // tex: printed or emissive decals, trim: grain-shaded polymer/leather.
+        const bool bPaint = S.FinishKey==TEXT("r34:paint");
         const bool bMirror = S.FinishKey==TEXT("mirror:glass");
         const bool bScreen = S.FinishKey.StartsWith(TEXT("scr:"));
         const bool bDecal = S.FinishKey.StartsWith(TEXT("tex:"));
         const bool bWheelPbr = S.FinishKey.StartsWith(TEXT("pbr:"));
         auto* Base = LoadObject<UMaterialInterface>(nullptr,
+            bPaint ? TEXT("/Game/Vehicles/M_R34Paint.M_R34Paint") :
             bMirror ? TEXT("/Game/Vehicles/M_RearView.M_RearView") :
             bWheelPbr ? TEXT("/Game/Vehicles/M_WheelPBR.M_WheelPBR") :
             bScreen ? TEXT("/Game/Vehicles/M_Screen.M_Screen") :

@@ -100,7 +100,7 @@ def build_side(s):
     box('trim:r34carpet',(25,cy,32),(59,45,1.5),.6)
     line('trim:r34vinyl',[(-4,cy-22,33),(51,cy-22,33),(51,cy+22,33),(-4,cy+22,33)],.55)
     box('r34alloy',(-1,s*77,30),(103,6,1.6),.5)
-    line('trim:r34headliner',[(92,s*74,86),(24,s*61,131),(-76,s*61,131),(-143,s*73,87)],2.8,12)
+    line('trim:r34headliner',[(83,s*73,90),(24,s*59,130),(-76,s*59,130),(-143,s*70,98)],2.1,12)
 
 def vent(y,z,w,h):
     box('r34plastic',(45,y,z),(4,w,h),1.1)
@@ -216,7 +216,8 @@ def build_cabin():
     for s in (-1,1):
         texplane('tex:R34_CLOTH',(-110,s*33,47.0),Y,X,59,42,out=Z)
         texplane('tex:R34_CLOTH',(-81.7,s*33,56),Y,Z,59,32,out=X)
-    box('trim:r34headliner',(-25,0,132),(106,117,2.2),1.2)
+    from skyline_body import roof
+    roof('trim:r34headliner',-1.6)
     box('trim:r34headliner',(18,0,128),(13,15,2.5),1)
     box('ivory',(18,0,126.6),(8,10,.5),.45)
     for s in (-1,1):
