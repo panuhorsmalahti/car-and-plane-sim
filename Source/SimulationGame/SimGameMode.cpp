@@ -28,6 +28,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "Camera/CameraComponent.h"
+#include "SimSettings.h"
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
@@ -215,40 +217,82 @@ void ASimGameMode::BeginPlay()
         InputComponent->BindKey(EKeys::F7,IE_Pressed,this,&ASimGameMode::ToggleStats);
         InputComponent->BindKey(EKeys::F6,IE_Pressed,this,&ASimGameMode::CycleWeather);
         InputComponent->BindKey(EKeys::F8,IE_Pressed,this,&ASimGameMode::TeleportToAircraft);
-        InputComponent->BindKey(EKeys::Escape,IE_Pressed,this,&ASimGameMode::ToggleMouse);
-        // The click must still reach the flight deck controls.
-        InputComponent->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&ASimGameMode::RecaptureMouse).bConsumeInput = false;
+        BindMenuKeys();
     }
+    FSimSettings::Get().Load();
+    FSimSettings::Get().Apply();
 }
 
-void ASimGameMode::ToggleMouse()
+void ASimGameMode::BindMenuKeys()
+{
+    // These stay live while paused and never take keys away from the vehicles.
+    auto Bind = [this](FKey Key,void (ASimGameMode::*Handler)())
+    {
+        auto& Binding = InputComponent->BindKey(Key,IE_Pressed,this,Handler);
+        Binding.bExecuteWhenPaused = true;
+        Binding.bConsumeInput = false;
+    };
+    Bind(EKeys::Escape,&ASimGameMode::ToggleMenu);
+    Bind(EKeys::Up,&ASimGameMode::MenuUp);
+    Bind(EKeys::W,&ASimGameMode::MenuUp);
+    Bind(EKeys::Down,&ASimGameMode::MenuDown);
+    Bind(EKeys::S,&ASimGameMode::MenuDown);
+    Bind(EKeys::Left,&ASimGameMode::MenuLeft);
+    Bind(EKeys::A,&ASimGameMode::MenuLeft);
+    Bind(EKeys::Right,&ASimGameMode::MenuRight);
+    Bind(EKeys::D,&ASimGameMode::MenuRight);
+    Bind(EKeys::Q,&ASimGameMode::MenuPrevious);
+    Bind(EKeys::E,&ASimGameMode::MenuNext);
+    Bind(EKeys::Enter,&ASimGameMode::MenuActivate);
+    Bind(EKeys::LeftMouseButton,&ASimGameMode::MenuClick);
+}
+
+void ASimGameMode::ToggleMenu()
+{
+    Menu.Open = !Menu.Open;
+    bViewStale = true;
+    if (Menu.Open) Menu.Build(*this);
+    SetMouseFree(Menu.Open);
+    UGameplayStatics::SetGamePaused(this,Menu.Open);
+}
+
+void ASimGameMode::MenuClick()
+{
+    float X,Y;
+    auto* PC = GetWorld()->GetFirstPlayerController();
+    if (Menu.Open && PC && PC->GetMousePosition(X,Y)) Menu.Click({X,Y});
+}
+
+void ASimGameMode::SetMouseFree(bool Free)
 {
     auto* PC = GetWorld()->GetFirstPlayerController();
     if (!PC) return;
-    if (PC->bShowMouseCursor) { RecaptureMouse(); return; }
-    PC->SetShowMouseCursor(true);
-    FInputModeGameAndUI Mode;
-    Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-    Mode.SetHideCursorDuringCapture(false);
-    PC->SetInputMode(Mode);
-    if (auto* Viewport = GetWorld()->GetGameViewport())
+    PC->SetShowMouseCursor(Free);
+    auto* Viewport = GetWorld()->GetGameViewport();
+    if (Free)
     {
-        Viewport->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
-        Viewport->SetMouseLockMode(EMouseLockMode::DoNotLock);
+        FInputModeGameAndUI Mode;
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        Mode.SetHideCursorDuringCapture(false);
+        PC->SetInputMode(Mode);
+    }
+    else PC->SetInputMode(FInputModeGameOnly());
+    if (Viewport)
+    {
+        Viewport->SetMouseCaptureMode(Free ? EMouseCaptureMode::NoCapture : EMouseCaptureMode::CapturePermanently);
+        Viewport->SetMouseLockMode(Free ? EMouseLockMode::DoNotLock : EMouseLockMode::LockOnCapture);
     }
 }
 
-void ASimGameMode::RecaptureMouse()
+void ASimGameMode::ApplyViewSettings()
 {
-    auto* PC = GetWorld()->GetFirstPlayerController();
-    if (!PC || !PC->bShowMouseCursor) return;
-    PC->SetShowMouseCursor(false);
-    if (auto* Viewport = GetWorld()->GetGameViewport())
-    {
-        Viewport->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently);
-        Viewport->SetMouseLockMode(EMouseLockMode::LockOnCapture);
-    }
-    PC->SetInputMode(FInputModeGameOnly());
+    auto* Player = UGameplayStatics::GetPlayerPawn(this,0);
+    ViewedPawn = Player;
+    if (auto* Car = Cast<ASkyline>(Player)) Car->ApplyFieldOfView();
+    else if (auto* Jet = Cast<AAirliner>(Player)) Jet->ApplyFieldOfView();
+    else if (Player)
+        if (auto* Eyes = Player->FindComponentByClass<UCameraComponent>())
+            Eyes->SetFieldOfView(FSimSettings::Get().WalkFov);
 }
 
 void ASimGameMode::TeleportToAircraft()
@@ -281,6 +325,9 @@ void ASimGameMode::TeleportToAircraft()
 void ASimGameMode::Tick(float Seconds)
 {
     Super::Tick(Seconds);
+    // A newly possessed pawn, or a change made in the menu just closed.
+    if (ViewedPawn.Get()!=UGameplayStatics::GetPlayerPawn(this,0) || bViewStale) ApplyViewSettings();
+    bViewStale = false;
     if (!Haze) return;
     if (FApp::CanEverRender() && RegionActor)
         if (auto* Player = UGameplayStatics::GetPlayerPawn(this,0))
@@ -303,6 +350,21 @@ void ASimHUD::DrawHUD()
 {
     Super::DrawHUD();
     if (!Canvas || !PlayerOwner) return;
+    const FSimSettings& Preferences = FSimSettings::Get();
+    auto* Mode = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    if (Mode && Mode->Menu.Open)
+    {
+        float X,Y;
+        if (PlayerOwner->GetMousePosition(X,Y) && FVector2D(X,Y)!=MenuPointer)
+        {
+            MenuPointer = {X,Y};
+            Mode->Menu.Hover(MenuPointer);
+        }
+        if (PlayerOwner->GetMousePosition(X,Y))
+            Mode->Menu.Drag({X,Y},PlayerOwner->IsInputKeyDown(EKeys::LeftMouseButton));
+        Mode->Menu.Draw(*this,*Canvas,Canvas->SizeX,Canvas->SizeY);
+        return;
+    }
     if (const auto* Car = Cast<ASkyline>(PlayerOwner->GetPawn()); Car && Car->CleanCabin()) return;
     if (const auto* Aircraft = Cast<AAirliner>(PlayerOwner->GetPawn()))
     {
@@ -313,9 +375,14 @@ void ASimHUD::DrawHUD()
         }
         if (Aircraft->CleanCockpit()) return;
     }
+    if (!Preferences.Hud)
+    {
+        if (Mode) DrawWeather(Mode->Weather,false);
+        return;
+    }
     if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>())
     {
-        DrawWeather(Game->Weather);
+        DrawWeather(Game->Weather,true);
         const double Now = FPlatformTime::Seconds();
         ++Frames;
         if (Now-SampleStart>.5)
@@ -348,10 +415,13 @@ void ASimHUD::DrawHUD()
         const int Gear = Car->Drive->GetCurrentGear();
         Car->DrawSystems(*this,Canvas->SizeX);
         const int RPM = Car->Systems.Running ? FMath::RoundToInt(Car->Drive->GetEngineRotationSpeed()) : 0;
-        const int Speed = FMath::RoundToInt(FMath::Abs(Car->Drive->GetForwardSpeed()) * 0.036f);
+        const int Speed = FMath::RoundToInt(FMath::Abs(Car->Drive->GetForwardSpeed()) * (Preferences.Mph ? 0.022369f : 0.036f));
         const FString Label = Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
-        DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,860,40);
-        DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Handbrake  Mouse Look  H Center  J HUD  C View  R Reset  F8 Go to 737  Esc Mouse  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
+        if (Preferences.ControlHints)
+        {
+            DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,860,40);
+            DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Handbrake  Mouse Look  H Center  J HUD  C View  R Reset  F8 Go to 737  Esc Settings  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
+        }
         const FVector P = Car->GetActorLocation();
         // The garage is about 1 km south-west of Hangar 01; join the airport
         // parking approach from the relocated handling course via the access road.
@@ -372,7 +442,7 @@ void ASimHUD::DrawHUD()
         const float X0 = Canvas->SizeX - 332;
         const float Y0 = Canvas->SizeY - 112;
         DrawRect(FLinearColor(0,0.01f,0.03f,0.9f),X0,Y0,312,92);
-        DrawText(FString::Printf(TEXT("%03d km/h    %s"), Speed,*Label), FLinearColor::White,X0+16,Y0+10,nullptr,2.1f);
+        DrawText(FString::Printf(TEXT("%03d %s    %s"), Speed,Preferences.Mph ? TEXT("mph") : TEXT("km/h"),*Label), FLinearColor::White,X0+16,Y0+10,nullptr,2.1f);
         DrawText(FString::Printf(TEXT("%d RPM    %s    /    SKYLINE GT-R    R34"),RPM,
             Car->IsClutchHeld() ? TEXT("CLUTCH") : (Car->Inside() ? TEXT("MOUSE LOOK") : TEXT(""))), FLinearColor::White,X0+16,Y0+49);
         DrawRect(RPM>6800 ? FLinearColor::Red : FLinearColor(0.03f,0.6f,1),X0+16,Y0+73,280*FMath::Clamp(RPM/8000.f,0.f,1.f),6);
@@ -406,7 +476,7 @@ void ASimHUD::DrawHUD()
     }
 }
 
-void ASimHUD::DrawWeather(const FSummerWeather& Sky)
+void ASimHUD::DrawWeather(const FSummerWeather& Sky,bool Readout)
 {
     FVector Eye;
     FRotator Look;

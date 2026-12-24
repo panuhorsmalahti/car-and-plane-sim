@@ -17,9 +17,12 @@ public:
     }
     TAtomic<float> N1{0.f}, Gain{0.f}, Airspeed{0.f};
 
+    // Player volume for every instance of this generator.
+    static inline TAtomic<float> Volume{1.f};
+
     virtual int32 OnGeneratePCMAudio(TArray<uint8>& Audio,int32 Count) override
     {
-        const float Speed = N1.Load(), DesiredGain = Gain.Load(), Wind = Airspeed.Load();
+        const float Speed = N1.Load(), DesiredGain = Gain.Load()*Volume.Load(), Wind = Airspeed.Load();
         Audio.SetNumUninitialized(Count*sizeof(int16));
         int16* Samples = reinterpret_cast<int16*>(Audio.GetData());
         for (int32 I=0; I<Count; ++I)

@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "SummerWeather.h"
 #include "LakeRoad.h"
+#include "SettingsMenu.h"
 #include "SimGameMode.generated.h"
 
 UCLASS()
@@ -31,9 +32,9 @@ private:
 public:
     // Testing shortcut: put the player on foot beside the 737's forward left door.
     void TeleportToAircraft();
-    // Esc hands the mouse back to Windows; Esc again or a click in the game takes it.
-    void ToggleMouse();
-    void RecaptureMouse();
+    // Esc opens the settings menu, which pauses the game and frees the mouse.
+    void ToggleMenu();
+    FSettingsMenu Menu;
 private:
     UPROPERTY()
     TObjectPtr<class UDirectionalLightComponent> Sunlight;
@@ -46,6 +47,19 @@ private:
     UPROPERTY()
     TObjectPtr<class UMaterialInstanceDynamic> Pavement;
     void ToggleStats() { ShowStats = !ShowStats; }
+    void SetMouseFree(bool Free);
+    void BindMenuKeys();
+    void MenuUp() { if (Menu.Open) Menu.MoveRow(-1); }
+    void MenuDown() { if (Menu.Open) Menu.MoveRow(1); }
+    void MenuLeft() { if (Menu.Open) Menu.Adjust(-1); }
+    void MenuRight() { if (Menu.Open) Menu.Adjust(1); }
+    void MenuPrevious() { if (Menu.Open) Menu.MovePage(-1); }
+    void MenuNext() { if (Menu.Open) Menu.MovePage(1); }
+    void MenuActivate() { if (Menu.Open) Menu.Activate(); }
+    void MenuClick();
+    void ApplyViewSettings();
+    TWeakObjectPtr<APawn> ViewedPawn;
+    bool bViewStale = false;
     UPROPERTY()
     TObjectPtr<AActor> RegionActor;
     UPROPERTY()
@@ -68,5 +82,6 @@ public:
 private:
     double SampleStart = 0, FPS = 0;
     int Frames = 0;
-    void DrawWeather(const FSummerWeather& Sky);
+    void DrawWeather(const FSummerWeather& Sky,bool Readout);
+    FVector2D MenuPointer = FVector2D::ZeroVector;
 };

@@ -1,3 +1,4 @@
+#include "SimSettings.h"
 #include "Airliner.h"
 #include "SimGameMode.h"
 #include "Walker.h"
@@ -110,13 +111,20 @@ void AAirliner::ChangeView()
     const FVector Offset[] = {{-5550,-420,1480},{1370,-49,157},{2300,-4750,950}};
     Camera->SetRelativeLocation(Offset[View]);
     Camera->SetRelativeRotation(View==1 ? FRotator(CockpitBasePitch,0,0) : (FVector(0,0,105)-Offset[View]).Rotation());
-    Camera->SetFieldOfView(View==1 ? 94 : 59);
+    ApplyFieldOfView();
+}
+
+void AAirliner::ApplyFieldOfView()
+{
+    // A zoomed instrument keeps its own view until the player leaves it.
+    if (FocusedCdu!=INDEX_NONE) return;
+    Camera->SetFieldOfView(View==1 ? FSimSettings::Get().CockpitFov : 59);
 }
 
 void AAirliner::ApplyLookInput(float DeltaX,float DeltaY)
 {
-    LookYaw = FMath::Clamp(LookYaw+DeltaX*LookSensitivity,-150.,150.);
-    LookPitch = FMath::Clamp(LookPitch+DeltaY*LookSensitivity,-65.,102.);
+    LookYaw = FMath::Clamp(LookYaw+DeltaX*LookSensitivity*FSimSettings::Get().Sensitivity,-150.,150.);
+    LookPitch = FMath::Clamp(LookPitch+DeltaY*LookSensitivity*FSimSettings::Get().Sensitivity*(FSimSettings::Get().InvertY ? -1 : 1),-65.,102.);
 }
 
 void AAirliner::RecenterLook()

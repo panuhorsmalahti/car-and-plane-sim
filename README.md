@@ -29,6 +29,19 @@ This is a synthetic summer front over the whole map. Timings and grip coefficien
 
 `./Build.ps1 -TestDrive` checks the automatic cycle, F6 transitions and a pair of dry and saturated braking runs with an initial chassis speed of 60 km/h. The rendered `.\SimulationGame.exe --test-drive` also captures Shower.png and Mist.png under Saved/Screenshots/WindowsEditor. `./Build.ps1 -TestFlight` compares wet and dry landing rolls, checks headwind and density, and runs guided circuits with and without gusts. `./Build.ps1 -TestWorld` starts a shower on foot, flies from the hangar and checks the wet road on returning to the car.
 
+## Settings menu
+
+Press **Esc** to pause and open the menu. Use the arrows or WASD to select and change, **Q / E** to switch pages, or the mouse.
+
+- **Display:** window mode, resolution, vertical sync, frame rate limit and gamma.
+- **Graphics:** quality preset, render scale, each quality group, motion blur and live car mirrors.
+- **Audio:** master, car engine, tyre and jet volume.
+- **Controls:** mouse sensitivity, inverted Y and field of view for each camera.
+- **Game:** HUD, control hints, speed units, weather and frame rate display.
+- **Keys** lists the bindings. **System** resumes, restores defaults or quits.
+
+Settings are saved between sessions. Automated test runs never save them.
+
 ## Mechanical systems
 
 Normal launches keep the engines running at spawn. Use these optional Windows shortcuts to practice starting from rest.
@@ -69,7 +82,7 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 |---|---|
 | W / S | Throttle / brake |
 | A / D | Steer left / right |
-| Esc | Release the mouse to use other windows; press Esc again or click the game to take it back |
+| Esc | Open or close the settings menu. It pauses the game and frees the mouse for other windows |
 | Q / E | Shift down / up through R, N and gears 1–6 |
 | Space | Hold the rear handbrake |
 | Shift | Optional clutch pedal: hold to coast and rev, tap **Q/E** to preselect a gear, release to engage |

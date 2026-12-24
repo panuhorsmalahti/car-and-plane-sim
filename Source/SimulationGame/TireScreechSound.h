@@ -22,11 +22,14 @@ public:
     TAtomic<float> TargetPitch{1.f};
     TAtomic<float> TargetGain{1.f};
 
+    // Player volume for every instance of this generator.
+    static inline TAtomic<float> Volume{1.f};
+
     virtual int32 OnGeneratePCMAudio(TArray<uint8>& Audio, int32 Count) override
     {
         const float ScreechStrength = TargetStrength.Load();
         const float PitchTarget = TargetPitch.Load();
-        const float MasterGain = TargetGain.Load();
+        const float MasterGain = TargetGain.Load()*Volume.Load();
         const float TargetAmp = ScreechStrength * MasterGain;
         Audio.SetNumUninitialized(Count * sizeof(int16));
         int16* Samples = reinterpret_cast<int16*>(Audio.GetData());

@@ -12,7 +12,7 @@ public class SimulationGame : ModuleRules
         PrivateDependencyModuleNames.Add("RenderCore");
         PublicDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "PhysicsCore", "InputCore", "EnhancedInput",
-            "ChaosVehicles", "ChaosVehiclesCore", "Chaos", "ProceduralMeshComponent", "AudioExtensions"
+            "ChaosVehicles", "ChaosVehiclesCore", "Chaos", "ProceduralMeshComponent", "AudioExtensions", "SlateCore"
         });
     }
 }

@@ -1,3 +1,4 @@
+#include "SimSettings.h"
 #include "Walker.h"
 #include "Airliner.h"
 #include "UseTarget.h"
@@ -141,8 +142,10 @@ void AWalker::Look(const FInputActionValue& Value)
 {
     if (auto* PC = Cast<APlayerController>(GetController()); PC && PC->bShowMouseCursor) return;
     const FVector2D Delta = Value.Get<FVector2D>();
-    AddControllerYawInput(Delta.X * LookSensitivity);
-    AddControllerPitchInput(-Delta.Y * LookSensitivity);
+    const auto& Preferences = FSimSettings::Get();
+    const float Speed = LookSensitivity*Preferences.Sensitivity;
+    AddControllerYawInput(Delta.X*Speed);
+    AddControllerPitchInput((Preferences.InvertY ? Delta.Y : -Delta.Y)*Speed);
 }
 
 AUseTarget* AWalker::Focus() const

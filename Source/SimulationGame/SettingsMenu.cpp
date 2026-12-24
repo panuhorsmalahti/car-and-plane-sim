@@ -1,0 +1,463 @@
+#include "SettingsMenu.h"
+#include "SimGameMode.h"
+#include "SimSettings.h"
+#include "CanvasItem.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "GameFramework/GameUserSettings.h"
+#include "GameFramework/HUD.h"
+#include "Kismet/KismetSystemLibrary.h"
+
+namespace
+{
+    using FItem = FSettingsMenu::FItem;
+
+    FString OnOff(bool Value) { return Value ? TEXT("On") : TEXT("Off"); }
+
+    UGameUserSettings* User() { return GEngine->GetGameUserSettings(); }
+
+    void Keep()
+    {
+        FSimSettings::Get().Apply();
+        FSimSettings::Get().Save();
+    }
+
+    void Commit()
+    {
+        User()->ApplyNonResolutionSettings();
+        if (!GIsAutomationTesting) User()->SaveSettings();
+    }
+
+    FItem Switch(const TCHAR* Label,TFunction<bool()> Read,TFunction<void()> Flip)
+    {
+        FItem Item;
+        Item.Label = Label;
+        Item.Value = [Read] { return OnOff(Read()); };
+        Item.Change = [Flip](int32) { Flip(); };
+        Item.Switch = Read;
+        return Item;
+    }
+
+    FItem Toggle(const TCHAR* Label,bool FSimSettings::* Member)
+    {
+        return Switch(Label,[Member] { return FSimSettings::Get().*Member; },
+            [Member] { auto& S = FSimSettings::Get(); S.*Member = !(S.*Member); Keep(); });
+    }
+
+    FItem Slider(const TCHAR* Label,float FSimSettings::* Member,float Low,float High,float Step,
+        TFunction<FString(float)> Format)
+    {
+        auto Set = [Member,Low,High,Step](float Value)
+        {
+            FSimSettings::Get().*Member = FMath::Clamp(FMath::RoundToFloat(Value/Step)*Step,Low,High);
+            Keep();
+        };
+        FItem Item;
+        Item.Label = Label;
+        Item.Value = [Member,Format] { return Format(FSimSettings::Get().*Member); };
+        Item.Change = [Member,Step,Set](int32 Direction) { Set(FSimSettings::Get().*Member+Direction*Step); };
+        Item.Fraction = [Member,Low,High] { return (FSimSettings::Get().*Member-Low)/(High-Low); };
+        Item.SetFraction = [Low,High,Set](float Along) { Set(Low+Along*(High-Low)); };
+        return Item;
+    }
+
+    FItem Volume(const TCHAR* Label,float FSimSettings::* Member)
+    {
+        return Slider(Label,Member,0,1,.1f,[](float V) { return FString::Printf(TEXT("%.0f %%"),V*100); });
+    }
+
+    FItem Degrees(const TCHAR* Label,float FSimSettings::* Member)
+    {
+        return Slider(Label,Member,60,115,2,[](float V) { return FString::Printf(TEXT("%.0f\u00B0"),V); });
+    }
+
+    FItem Quality(const TCHAR* Label,int32 (UGameUserSettings::*Read)() const,void (UGameUserSettings::*Write)(int32))
+    {
+        static const TCHAR* Names[] = { TEXT("Low"),TEXT("Medium"),TEXT("High"),TEXT("Epic"),TEXT("Cinematic") };
+        return {Label,
+            [Read] { return FString(Names[FMath::Clamp((User()->*Read)(),0,4)]); },
+            [Read,Write](int32 Direction)
+            {
+                (User()->*Write)(FMath::Clamp((User()->*Read)()+Direction,0,4));
+                Commit();
+            }};
+    }
+
+    // Zero means the engine's default, which renders at full size here.
+    float RenderScale()
+    {
+        float Current,Value,Low,High;
+        User()->GetResolutionScaleInformationEx(Current,Value,Low,High);
+        return Value>0 ? Value : 100.f;
+    }
+
+    // The level shared by every quality group, whatever the render scale.
+    int32 PresetLevel()
+    {
+        const int32 Level = User()->GetViewDistanceQuality();
+        for (int32 Other : {User()->GetAntiAliasingQuality(),User()->GetShadowQuality(),
+            User()->GetGlobalIlluminationQuality(),User()->GetReflectionQuality(),User()->GetTextureQuality(),
+            User()->GetVisualEffectQuality(),User()->GetPostProcessingQuality(),User()->GetFoliageQuality(),
+            User()->GetShadingQuality()})
+            if (Other!=Level) return -1;
+        return Level;
+    }
+
+    void ApplyResolution()
+    {
+        // Automated runs keep the window they were launched with.
+        if (GIsAutomationTesting) return;
+        User()->ApplyResolutionSettings(false);
+        User()->ConfirmVideoMode();
+        User()->SaveSettings();
+    }
+
+    FItem Info(const TCHAR* Label,const TCHAR* Value)
+    {
+        return {Label,[Value] { return FString(Value); }};
+    }
+}
+
+void FSettingsMenu::Build(ASimGameMode& Game)
+{
+    Pages.Reset();
+    TWeakObjectPtr<ASimGameMode> Mode(&Game);
+
+    FPage& Display = Pages.Add_GetRef({TEXT("Display")});
+    Display.Items.Add({TEXT("Window mode"),
+        []
+        {
+            const auto Window = User()->GetFullscreenMode();
+            return FString(Window==EWindowMode::Fullscreen ? TEXT("Fullscreen") :
+                Window==EWindowMode::WindowedFullscreen ? TEXT("Borderless") : TEXT("Windowed"));
+        },
+        [](int32 Direction)
+        {
+            User()->SetFullscreenMode(EWindowMode::ConvertIntToWindowMode(
+                (static_cast<int32>(User()->GetFullscreenMode())+Direction+3)%3));
+            ApplyResolution();
+        }});
+    Display.Items.Add({TEXT("Resolution"),
+        []
+        {
+            const FIntPoint Size = User()->GetScreenResolution();
+            return FString::Printf(TEXT("%d x %d"),Size.X,Size.Y);
+        },
+        [](int32 Direction)
+        {
+            TArray<FIntPoint> Sizes;
+            if (!UKismetSystemLibrary::GetSupportedFullscreenResolutions(Sizes) || Sizes.IsEmpty())
+                Sizes = {{1280,720},{1600,900},{1920,1080},{2560,1440}};
+            int32 Index = Sizes.IndexOfByKey(User()->GetScreenResolution());
+            if (Index==INDEX_NONE) Index = 0;
+            User()->SetScreenResolution(Sizes[(Index+Direction+Sizes.Num())%Sizes.Num()]);
+            ApplyResolution();
+        }});
+    Display.Items.Add(Switch(TEXT("Vertical sync"),
+        [] { return User()->IsVSyncEnabled(); },
+        [] { User()->SetVSyncEnabled(!User()->IsVSyncEnabled()); Commit(); }));
+    Display.Items.Add({TEXT("Frame rate limit"),
+        []
+        {
+            const float Limit = User()->GetFrameRateLimit();
+            return Limit>0 ? FString::Printf(TEXT("%.0f FPS"),Limit) : FString(TEXT("Unlimited"));
+        },
+        [](int32 Direction)
+        {
+            const TArray<float> Limits = {0,30,45,60,90,120,144};
+            const int32 Index = FMath::Max(0,Limits.IndexOfByKey(User()->GetFrameRateLimit()));
+            User()->SetFrameRateLimit(Limits[(Index+Direction+Limits.Num())%Limits.Num()]);
+            Commit();
+        }});
+    Display.Items.Add(Slider(TEXT("Gamma (brightness)"),&FSimSettings::Gamma,1.6f,2.8f,.1f,
+        [](float V) { return FString::Printf(TEXT("%.1f"),V); }));
+
+    FPage& Graphics = Pages.Add_GetRef({TEXT("Graphics")});
+    Graphics.Items.Add({TEXT("Quality preset"),
+        []
+        {
+            static const TCHAR* Names[] = { TEXT("Low"),TEXT("Medium"),TEXT("High"),TEXT("Epic"),TEXT("Cinematic") };
+            const int32 Level = PresetLevel();
+            return FString(Level>=0 && Level<=4 ? Names[Level] : TEXT("Custom"));
+        },
+        [](int32 Direction)
+        {
+            const int32 Level = PresetLevel();
+            const float Scale = RenderScale();
+            User()->SetOverallScalabilityLevel(Level<0 ? 2 : FMath::Clamp(Level+Direction,0,4));
+            // The preset leaves the separately chosen render scale alone.
+            User()->SetResolutionScaleValueEx(Scale);
+            Commit();
+        }});
+    Graphics.Items.Add({TEXT("Render scale"),
+        [] { return FString::Printf(TEXT("%.0f %%"),RenderScale()); },
+        [](int32 Direction)
+        {
+            User()->SetResolutionScaleValueEx(FMath::Clamp(RenderScale()+Direction*10,50.f,100.f));
+            Commit();
+        }});
+#define QUALITY(Label,Name) Graphics.Items.Add(Quality(TEXT(Label), \
+    &UGameUserSettings::Get##Name,&UGameUserSettings::Set##Name))
+    QUALITY("View distance",ViewDistanceQuality);
+    QUALITY("Anti-aliasing",AntiAliasingQuality);
+    QUALITY("Shadows",ShadowQuality);
+    QUALITY("Global illumination",GlobalIlluminationQuality);
+    QUALITY("Reflections",ReflectionQuality);
+    QUALITY("Textures",TextureQuality);
+    QUALITY("Effects",VisualEffectQuality);
+    QUALITY("Post-processing",PostProcessingQuality);
+    QUALITY("Foliage",FoliageQuality);
+    QUALITY("Shading",ShadingQuality);
+#undef QUALITY
+    Graphics.Items.Add(Toggle(TEXT("Motion blur"),&FSimSettings::MotionBlur));
+    Graphics.Items.Add(Toggle(TEXT("Live car mirrors"),&FSimSettings::Mirrors));
+
+    FPage& Audio = Pages.Add_GetRef({TEXT("Audio")});
+    Audio.Items.Add(Volume(TEXT("Master volume"),&FSimSettings::Master));
+    Audio.Items.Add(Volume(TEXT("Car engine"),&FSimSettings::Engine));
+    Audio.Items.Add(Volume(TEXT("Tyre squeal"),&FSimSettings::Tires));
+    Audio.Items.Add(Volume(TEXT("Jet engines and wind"),&FSimSettings::Jet));
+
+    FPage& Controls = Pages.Add_GetRef({TEXT("Controls")});
+    Controls.Items.Add(Slider(TEXT("Mouse sensitivity"),&FSimSettings::Sensitivity,.2f,3,.1f,
+        [](float V) { return FString::Printf(TEXT("%.1f x"),V); }));
+    Controls.Items.Add(Toggle(TEXT("Invert mouse Y"),&FSimSettings::InvertY));
+    Controls.Items.Add(Degrees(TEXT("Field of view: driver seat"),&FSimSettings::DriverFov));
+    Controls.Items.Add(Degrees(TEXT("Field of view: chase camera"),&FSimSettings::ChaseFov));
+    Controls.Items.Add(Degrees(TEXT("Field of view: on foot"),&FSimSettings::WalkFov));
+    Controls.Items.Add(Degrees(TEXT("Field of view: flight deck"),&FSimSettings::CockpitFov));
+
+    FPage& Play = Pages.Add_GetRef({TEXT("Game")});
+    Play.Items.Add(Toggle(TEXT("On-screen HUD"),&FSimSettings::Hud));
+    Play.Items.Add(Toggle(TEXT("Control hints"),&FSimSettings::ControlHints));
+    Play.Items.Add({TEXT("Car speed units"),
+        [] { return FString(FSimSettings::Get().Mph ? TEXT("mph") : TEXT("km/h")); },
+        [](int32) { FSimSettings::Get().Mph = !FSimSettings::Get().Mph; Keep(); }});
+    Play.Items.Add({TEXT("Weather (F6)"),
+        [Mode] { return FString(Mode.IsValid() ? Mode->Weather.Name() : TEXT("")); },
+        [Mode](int32 Direction)
+        {
+            if (Mode.IsValid()) Mode->Weather.Mode = FSummerWeather::EMode((Mode->Weather.Mode+Direction+4)%4);
+        }});
+    Play.Items.Add(Switch(TEXT("Frame rate display (F7)"),
+        [Mode] { return Mode.IsValid() && Mode->ShowStats; },
+        [Mode] { if (Mode.IsValid()) Mode->ShowStats = !Mode->ShowStats; }));
+
+    FPage& Keys = Pages.Add_GetRef({TEXT("Keys")});
+    Keys.Items.Add(Info(TEXT("Car: drive and steer"),TEXT("W / S,  A / D,  Space handbrake")));
+    Keys.Items.Add(Info(TEXT("Car: gears"),TEXT("Q / E,  Shift clutch")));
+    Keys.Items.Add(Info(TEXT("Car: ignition, service, panel"),TEXT("I,  P,  M")));
+    Keys.Items.Add(Info(TEXT("Camera"),TEXT("C view,  H centre,  J cabin HUD")));
+    Keys.Items.Add(Info(TEXT("On foot"),TEXT("WASD,  Shift walk,  Ctrl crouch,  E use")));
+    Keys.Items.Add(Info(TEXT("Get in or out"),TEXT("Tab")));
+    Keys.Items.Add(Info(TEXT("737: flaps, gear, circuit"),TEXT("F,  G,  T")));
+    Keys.Items.Add(Info(TEXT("737: cockpit cursor"),TEXT("Right click,  left click,  wheel")));
+    Keys.Items.Add(Info(TEXT("Restart,  weather,  go to 737"),TEXT("R,  F6,  F8")));
+
+    FPage& System = Pages.Add_GetRef({TEXT("System")});
+    System.Items.Add({TEXT("Resume"),nullptr,nullptr,
+        [Mode] { if (Mode.IsValid()) Mode->ToggleMenu(); }});
+    System.Items.Add({TEXT("Restore default settings"),nullptr,nullptr,
+        []
+        {
+            FSimSettings::Get() = FSimSettings();
+            Keep();
+            User()->SetOverallScalabilityLevel(3);
+            User()->SetResolutionScaleValueEx(100);
+            User()->SetVSyncEnabled(false);
+            User()->SetFrameRateLimit(0);
+            Commit();
+        }});
+    System.Items.Add({TEXT("Quit to desktop"),nullptr,nullptr,
+        [Mode]
+        {
+            if (Mode.IsValid()) UKismetSystemLibrary::QuitGame(Mode.Get(),nullptr,EQuitPreference::Quit,false);
+        }});
+}
+
+void FSettingsMenu::MoveRow(int32 Direction)
+{
+    const int32 Count = Pages[Page].Items.Num();
+    Row = (Row+Direction+Count)%Count;
+}
+
+void FSettingsMenu::MovePage(int32 Direction)
+{
+    Page = (Page+Direction+Pages.Num())%Pages.Num();
+    Row = 0;
+}
+
+void FSettingsMenu::Adjust(int32 Direction)
+{
+    if (const auto& Item = Pages[Page].Items[Row]; Item.Change) Item.Change(Direction);
+}
+
+void FSettingsMenu::Activate()
+{
+    // Resume closes the menu, so copy the action before running it.
+    const FItem Item = Pages[Page].Items[Row];
+    if (Item.Action) Item.Action();
+    else if (Item.Change) Item.Change(1);
+}
+
+void FSettingsMenu::Hover(FVector2D At)
+{
+    for (int32 I=0; I<RowAreas.Num(); ++I)
+        if (RowAreas[I].IsInside(At)) Row = I;
+}
+
+void FSettingsMenu::Click(FVector2D At)
+{
+    for (int32 I=0; I<TabAreas.Num(); ++I)
+        if (TabAreas[I].IsInside(At))
+        {
+            Page = I;
+            Row = 0;
+            return;
+        }
+    for (int32 I=0; I<RowAreas.Num(); ++I)
+    {
+        if (!RowAreas[I].IsInside(At)) continue;
+        Row = I;
+        const FItem& Item = Pages[Page].Items[I];
+        if (TrackAreas[I].bIsValid && TrackAreas[I].IsInside(At))
+        {
+            Dragging = I;
+            Drag(At,true);
+        }
+        else if (LessAreas[I].bIsValid && LessAreas[I].IsInside(At)) Adjust(-1);
+        else if (MoreAreas[I].bIsValid && MoreAreas[I].IsInside(At)) Adjust(1);
+        else if (Item.Action || Item.Switch) Activate();
+        return;
+    }
+}
+
+void FSettingsMenu::Drag(FVector2D At,bool Held)
+{
+    if (!Held || !Pages[Page].Items.IsValidIndex(Dragging) || !TrackAreas.IsValidIndex(Dragging))
+    {
+        Dragging = INDEX_NONE;
+        return;
+    }
+    const FBox2D Track = TrackAreas[Dragging];
+    Pages[Page].Items[Dragging].SetFraction(FMath::Clamp((At.X-Track.Min.X)/Track.GetSize().X,0.,1.));
+}
+
+void FSettingsMenu::Draw(AHUD& Hud,UCanvas& Canvas,float Width,float Height)
+{
+    // Laid out on a 1920 x 1080 sheet and scaled to the window.
+    const float U = FMath::Min(Width/1920.f,Height/1080.f);
+    auto Colour = [](uint8 R,uint8 G,uint8 B,uint8 A=255)
+    {
+        FLinearColor Result = FLinearColor::FromSRGBColor(FColor(R,G,B));
+        Result.A = A/255.f;
+        return Result;
+    };
+    const FLinearColor White = Colour(236,239,243), Grey = Colour(141,149,160), Faint = Colour(255,255,255,10);
+    const FLinearColor Lit = Colour(255,255,255,24), Accent = Colour(232,163,61), Well = Colour(255,255,255,30);
+    auto Rect = [&Hud](float X,float Y,float W,float H,FLinearColor Ink) { Hud.DrawRect(Ink,X,Y,W,H); };
+    // Sizes are cap heights on the design sheet; Slate fonts stay sharp at any scale.
+    // A runtime font asset, so every size is rasterised sharply.
+    const UFont* Face = LoadObject<UFont>(nullptr,TEXT("/Engine/EngineFonts/Roboto.Roboto"));
+    auto Text = [&Canvas,U,Face](const FString& Value,float X,float Y,float Size,FLinearColor Ink,
+        bool Bold=false,bool Centre=false)
+    {
+        FCanvasTextItem Item(FVector2D(X,Y),FText::FromString(Value),
+            FSlateFontInfo(Face,FMath::Max(7,FMath::RoundToInt(Size*U)),Bold ? TEXT("Bold") : TEXT("Regular")),Ink);
+        Item.bCentreX = Centre;
+        Item.bCentreY = true;
+        Canvas.DrawItem(Item);
+    };
+
+    Rect(0,0,Width,Height,Colour(9,11,15,222));
+    // Navigation bar with the page names across the top.
+    Rect(0,0,Width,96*U,Colour(0,0,0,150));
+    Rect(0,96*U,Width,FMath::Max(1.f,U),Well);
+    const float Centre = Width/2;
+    const float TabWidth = 172*U;
+    TabAreas.Reset();
+    for (int32 I=0; I<Pages.Num(); ++I)
+    {
+        const float Left = Centre+(I-Pages.Num()*.5f)*TabWidth;
+        TabAreas.Emplace(FVector2D(Left,0),FVector2D(Left+TabWidth,96*U));
+        if (I==Page)
+        {
+            Rect(Left,0,TabWidth,96*U,Faint);
+            Rect(Left+18*U,91*U,TabWidth-36*U,5*U,Accent);
+        }
+        Text(Pages[I].Title.ToUpper(),Left+TabWidth/2,48*U,17,I==Page ? White : Grey,true,true);
+    }
+
+    const float Column = 1120*U, Left = Centre-Column/2;
+    Text(Pages[Page].Title.ToUpper()+TEXT(" SETTINGS"),Left,142*U,14,Accent,true);
+    Rect(Left,166*U,Column,FMath::Max(1.f,U),Well);
+
+    const auto& Items = Pages[Page].Items;
+    RowAreas.Reset();
+    LessAreas.Init(FBox2D(ForceInit),Items.Num());
+    MoreAreas.Init(FBox2D(ForceInit),Items.Num());
+    TrackAreas.Init(FBox2D(ForceInit),Items.Num());
+    auto Area = [](float X,float Y,float W,float H) { return FBox2D(FVector2D(X,Y),FVector2D(X+W,Y+H)); };
+    for (int32 I=0; I<Items.Num(); ++I)
+    {
+        const FItem& Item = Items[I];
+        const float Top = (180+I*55)*U, Tall = 51*U, Mid = Top+Tall/2;
+        const bool Chosen = I==Row;
+        RowAreas.Add(Area(Left,Top,Column,Tall));
+        Rect(Left,Top,Column,Tall,Chosen ? Lit : Faint);
+        if (Chosen) Rect(Left,Top,4*U,Tall,Accent);
+        if (Item.Action)
+        {
+            Text(Item.Label.ToUpper(),Centre,Mid,15,Chosen ? Accent : White,true,true);
+            continue;
+        }
+        Text(Item.Label,Left+26*U,Mid,15,Chosen ? White : Colour(205,210,217));
+        if (!Item.Value) continue;
+        const float Control = Left+Column-500*U, Span = 476*U;
+        if (!Item.Change)
+        {
+            Text(Item.Value(),Control,Mid,14,Grey);
+        }
+        else if (Item.Switch)
+        {
+            const bool On = Item.Switch();
+            const float Half = Span/2;
+            Rect(Control,Top+9*U,Span,Tall-18*U,Colour(0,0,0,110));
+            Rect(Control+(On ? Half : 0),Top+9*U,Half,Tall-18*U,On ? Accent : Colour(92,99,110));
+            Text(TEXT("OFF"),Control+Half*.5f,Mid,13,On ? Grey : White,true,true);
+            Text(TEXT("ON"),Control+Half*1.5f,Mid,13,On ? Colour(20,16,8) : Grey,true,true);
+        }
+        else if (Item.Fraction)
+        {
+            const float Track = 360*U, Along = FMath::Clamp(Item.Fraction(),0.f,1.f);
+            TrackAreas[I] = Area(Control,Top+6*U,Track,Tall-12*U);
+            Rect(Control,Mid-3*U,Track,6*U,Well);
+            Rect(Control,Mid-3*U,Track*Along,6*U,Accent);
+            Rect(Control+Track*Along-5*U,Mid-12*U,10*U,24*U,White);
+            Text(Item.Value(),Control+Track+68*U,Mid,14,White,true,true);
+        }
+        else
+        {
+            LessAreas[I] = Area(Control,Top,56*U,Tall);
+            MoreAreas[I] = Area(Control+Span-56*U,Top,56*U,Tall);
+            Rect(Control,Top+7*U,Span,Tall-14*U,Colour(0,0,0,110));
+            Text(TEXT("\u2039"),Control+28*U,Mid-2*U,24,Chosen ? Accent : Grey,true,true);
+            Text(TEXT("\u203A"),Control+Span-28*U,Mid-2*U,24,Chosen ? Accent : Grey,true,true);
+            Text(Item.Value(),Control+Span/2,Mid,14,White,true,true);
+        }
+    }
+
+    // Key hints along the bottom.
+    Rect(0,Height-64*U,Width,64*U,Colour(0,0,0,150));
+    const TCHAR* Hints[][2] = { {TEXT("\u2191 \u2193"),TEXT("Select")}, {TEXT("\u2190 \u2192"),TEXT("Change")},
+        {TEXT("Q  E"),TEXT("Page")}, {TEXT("ENTER"),TEXT("Confirm")}, {TEXT("ESC"),TEXT("Resume")} };
+    float X = Left;
+    for (const auto& Hint : Hints)
+    {
+        Rect(X,Height-47*U,72*U,30*U,Well);
+        Text(Hint[0],X+36*U,Height-32*U,11,White,true,true);
+        Text(Hint[1],X+84*U,Height-32*U,12,Grey);
+        X += 228*U;
+    }
+}

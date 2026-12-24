@@ -1,3 +1,4 @@
+#include "SimSettings.h"
 #include "Skyline.h"
 #include "R34MirrorLayout.h"
 #include "VehicleArt.h"
@@ -96,6 +97,7 @@ bool ASkyline::CaptureMirror(int32 Index,const FVector& Eye)
 
 void ASkyline::UpdateMirrors()
 {
+    if (!FSimSettings::Get().Mirrors) return;
     if (!RearView || SideMirrors.Num()!=2 || MirrorSurfaces.Num()!=3) return;
     auto* PC = GetWorld()->GetFirstPlayerController();
     if (!PC || !PC->PlayerCameraManager) return;

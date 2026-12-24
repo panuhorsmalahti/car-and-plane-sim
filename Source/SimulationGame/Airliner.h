@@ -21,6 +21,7 @@ public:
     void DrawCursor(class AHUD& Hud, float Width, float Height) const;
     // Mouse delta in PlayerInput units; also used by automated camera checks.
     void ApplyLookInput(float DeltaX, float DeltaY);
+    void ApplyFieldOfView();
     void RecenterLook();
     float GetLookYaw() const { return (float)LookYaw; }
     float GetLookPitch() const { return (float)LookPitch; }

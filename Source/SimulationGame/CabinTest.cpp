@@ -1,5 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Skyline.h"
+#include "SimGameMode.h"
+#include "SimSettings.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
@@ -142,7 +144,7 @@ public:
         case 16: Shot(TEXT("CabinDoor.png"),{-8,22,108},{6,-78,56},92); break;
         case 17: Shot(TEXT("CabinRear.png"),{-38,-20,116},{-122,6,58},94); break;
         case 18: Shot(TEXT("CabinConsole.png"),{-48,-4,104},{-4,6,54},62); break;
-        case 20:
+        case 19:
             PC->SetViewTarget(Car);
             // Sustained load: oil climbs well after the water has settled.
             {
@@ -162,18 +164,31 @@ public:
                 Test.TestTrue(TEXT("Overheated oil limits power"),Engine.Power()<1);
             }
             break;
-        case 19:
+        case 20:
             PC->SetViewTarget(Car);
             Key(EKeys::Escape,true);
             break;
         case 21:
-            Test.TestTrue(TEXT("Esc frees the mouse"),PC->bShowMouseCursor);
+            Game = World->GetAuthGameMode<ASimGameMode>();
+            Test.TestTrue(TEXT("Esc opens the menu and frees the mouse"),Game->Menu.Open && PC->bShowMouseCursor);
+            Test.TestTrue(TEXT("The menu pauses the game"),World->IsPaused());
             Key(EKeys::Escape,false);
             break;
-        case 22: Key(EKeys::Escape,true); break;
-        case 23:
-            Test.TestFalse(TEXT("Esc again takes the mouse back"),PC->bShowMouseCursor);
-            Key(EKeys::Escape,false);
+        case 22: if (!Capture(TEXT("Menu_Display.png"))) return false; Key(EKeys::E,true); break;
+        case 23: Key(EKeys::E,false); break;
+        case 24: if (!Capture(TEXT("Menu_Graphics.png"))) return false; Game->Menu.Page = 3; Game->Menu.Row = 1; break;
+        case 25: Key(EKeys::Right,true); break;
+        case 26:
+            Test.TestTrue(TEXT("Right arrow changes the selected setting"),FSimSettings::Get().InvertY);
+            Key(EKeys::Right,false);
+            FSimSettings::Get().InvertY = false;
+            break;
+        case 27: if (!Capture(TEXT("Menu_Controls.png"))) return false; Game->Menu.Page = 5; Game->Menu.Row = 0; break;
+        case 28: if (!Capture(TEXT("Menu_Keys.png"))) return false; Game->Menu.Page = 6; break;
+        case 29: Key(EKeys::Enter,true); break;
+        case 30:
+            Test.TestTrue(TEXT("Resume closes the menu"),!Game->Menu.Open && !World->IsPaused() && !PC->bShowMouseCursor);
+            Key(EKeys::Enter,false);
             break;
         default:
             return T>14;
@@ -182,6 +197,16 @@ public:
         return false;
     }
 private:
+    // Waits a few frames for the menu to draw, then captures it.
+    bool Capture(const TCHAR* Name)
+    {
+        if (++Settle<12) return false;
+        if (Settle==12 && FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(Name,false,false);
+        if (Settle<24) return false;
+        Settle = 0;
+        return true;
+    }
+    ASimGameMode* Game = nullptr;
     FAutomationTestBase& Test;
     ASkyline* Car = nullptr;
     ACameraActor* Camera = nullptr;

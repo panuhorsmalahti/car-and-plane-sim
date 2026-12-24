@@ -53,6 +53,7 @@ public:
     float GetLookPitch() const { return LookPitch; }
     // Mouse delta in PlayerInput units; also used by automated camera checks.
     void ApplyLookInput(float DeltaX, float DeltaY);
+    void ApplyFieldOfView();
     void RecenterLook();
     bool CanEnter(const AWalker& Walker) const;
     void Enter(AWalker& Walker);

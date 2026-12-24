@@ -285,7 +285,7 @@ void AAirliner::LeaveFocus()
     LookPitch = SavedLook.Y;
     FocusedCdu = INDEX_NONE;
     Camera->SetRelativeLocation(SavedEye);
-    Camera->SetFieldOfView(94);
+    ApplyFieldOfView();
 }
 
 void AAirliner::OperateMcp(const FDeckHit& Hit,int32 Direction)

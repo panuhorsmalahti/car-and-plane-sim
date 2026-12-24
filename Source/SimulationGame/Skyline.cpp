@@ -1,3 +1,4 @@
+#include "SimSettings.h"
 #include "Skyline.h"
 #include "R34Suspension.h"
 #include "SimGameMode.h"
@@ -299,8 +300,8 @@ void ASkyline::ReleaseClutch()
 
 void ASkyline::ApplyLookInput(float DeltaX, float DeltaY)
 {
-    LookYaw = FMath::Clamp(LookYaw + DeltaX * LookSensitivity,-150.f,150.f);
-    LookPitch = FMath::Clamp(LookPitch + DeltaY * LookSensitivity,-55.f,50.f);
+    LookYaw = FMath::Clamp(LookYaw + DeltaX*LookSensitivity*FSimSettings::Get().Sensitivity,-150.f,150.f);
+    LookPitch = FMath::Clamp(LookPitch + DeltaY*LookSensitivity*FSimSettings::Get().Sensitivity*(FSimSettings::Get().InvertY ? -1 : 1),-55.f,50.f);
 }
 
 void ASkyline::RecenterLook()
@@ -318,9 +319,15 @@ void ASkyline::View()
     Boom->TargetArmLength = ViewIndex==0 ? 690 : ViewIndex==3 ? 610 : 0;
     Boom->SetRelativeLocation(Position[ViewIndex]);
     Boom->SetRelativeRotation(Rotation[ViewIndex]);
-    Camera->SetFieldOfView(ViewIndex==2 ? 92 : ViewIndex==3 ? 59 : 78);
+    ApplyFieldOfView();
     Camera->PostProcessSettings.bOverride_MotionBlurAmount = Inside();
     Camera->PostProcessSettings.MotionBlurAmount = 0.f;
+}
+
+void ASkyline::ApplyFieldOfView()
+{
+    const auto& Preferences = FSimSettings::Get();
+    Camera->SetFieldOfView(ViewIndex==2 ? Preferences.DriverFov : ViewIndex==3 ? 59 : Preferences.ChaseFov);
 }
 
 bool ASkyline::Stopped() const
