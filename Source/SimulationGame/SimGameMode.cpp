@@ -1,4 +1,6 @@
 #include "SimGameMode.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 #include "HelsinkiTraffic.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/VolumetricCloudComponent.h"
@@ -350,6 +352,9 @@ void ASimHUD::DrawHUD()
 {
     Super::DrawHUD();
     if (!Canvas || !PlayerOwner) return;
+    // Tell the launcher to drop its loading screen once frames are settling.
+    if (FString Ready; ++DrawnFrames==20 && FParse::Value(FCommandLine::Get(),TEXT("ReadyFile="),Ready))
+        FFileHelper::SaveStringToFile(TEXT("ready"),*Ready);
     const FSimSettings& Preferences = FSimSettings::Get();
     auto* Mode = GetWorld()->GetAuthGameMode<ASimGameMode>();
     if (Mode && Mode->Menu.Open)

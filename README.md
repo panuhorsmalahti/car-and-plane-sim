@@ -1,6 +1,6 @@
 # Helsinki Drive and Flight
 
-Double-click **SimulationGame.exe** in this folder to play. Walk toward either front door of the blue R34 and press **Tab** when the entry prompt appears. Use **WASD** to run by default. Hold **Shift** to walk or **Ctrl** to crouch. Release Ctrl to stand and press **Space** to jump. Use the **mouse** to look, **E** to operate the switch under the crosshair and **Alt+F4** to quit. Allow time for Unreal to load on the first launch.
+Double-click **SimulationGame.exe** in this folder to play. A loading screen covers the engine's start-up, about half a minute. Walk toward either front door of the blue R34 and press **Tab** when the entry prompt appears. Use **WASD** to run by default. Hold **Shift** to walk or **Ctrl** to crouch. Release Ctrl to stand and press **Space** to jump. Use the **mouse** to look, **E** to operate the switch under the crosshair and **Alt+F4** to quit. Allow time for Unreal to load on the first launch.
 
 This local launcher opens a 1280 × 720 game window using the installed Unreal Engine. Keep it alongside the project and its Binaries folder. Run `./Build.ps1` after cloning, moving the engine or changing C++ code. The executable and local engine path are generated and excluded from Git.
 

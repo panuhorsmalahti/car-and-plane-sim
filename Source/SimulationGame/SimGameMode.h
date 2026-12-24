@@ -84,4 +84,5 @@ private:
     int Frames = 0;
     void DrawWeather(const FSummerWeather& Sky,bool Readout);
     FVector2D MenuPointer = FVector2D::ZeroVector;
+    int32 DrawnFrames = 0;
 };
