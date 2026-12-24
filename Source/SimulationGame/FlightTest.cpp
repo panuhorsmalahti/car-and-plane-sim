@@ -62,7 +62,7 @@ public:
             }
             return false;
         }
-        if (Stage==4 && FApp::CanEverRender() && PedestalStage<6)
+        if (Stage==4 && FApp::CanEverRender() && PedestalStage<9)
         {
             if (PedestalStage++==0) Jet->ApplyLookInput(145.f,-135.f);
             else if (PedestalStage==2) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckPedestal.png"),false,false);
@@ -70,6 +70,21 @@ public:
             else if (PedestalStage==4) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckAft.png"),false,false);
             // Put the head back where the cursor checks expect it.
             else if (PedestalStage==6) Jet->ApplyLookInput(-390.f,40.f);
+            // The viewpoint of the reference photographs: between the seats, looking forward.
+            else if (PedestalStage==7)
+            {
+                SeatEye = Jet->Camera->GetRelativeLocation();
+                Jet->Camera->SetRelativeLocation({1352,0,158});
+                Jet->RecenterLook();
+                Jet->ApplyLookInput(0.f,-40.f);
+            }
+            else if (PedestalStage==8) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckCentre.png"),false,false);
+            else if (PedestalStage==9)
+            {
+                Jet->Camera->SetRelativeLocation(SeatEye);
+                Jet->RecenterLook();
+                Jet->ApplyLookInput(145.f,-135.f);
+            }
             return false;
         }
         if (Stage==4 && FApp::CanEverRender() && CursorStage<9)
@@ -376,6 +391,7 @@ private:
     int CursorStage = 0;
     int OverheadStage = 0;
     int PedestalStage = 0;
+    FVector SeatEye = FVector::ZeroVector;
     bool CapturedDeck = false;
     int Stage = 0;
     double Next = 0;

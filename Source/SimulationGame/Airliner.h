@@ -212,6 +212,8 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<class UPointLightComponent>> DeckLights;
     UPROPERTY()
+    TArray<TObjectPtr<class UPointLightComponent>> DaylightFill;
+    UPROPERTY()
     TObjectPtr<class UTexture2D> WhiteTexture;
     UPROPERTY()
     TArray<TObjectPtr<class UCanvasRenderTarget2D>> Displays;

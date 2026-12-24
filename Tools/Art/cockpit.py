@@ -15,6 +15,7 @@ paint.update({
     'trim:sidewall': (.150, .168, .185, 0., .68),
     'trim:carpet': (.011, .019, .038, 0., .95),
     'trim:seat': (.026, .043, .076, 0., .9),
+    'trim:sheepskin': (.30, .31, .31, 0., 1.),
     'trim:rubber': (.008, .009, .011, 0., .82),
     'ck_black': (.006, .0075, .0095, .12, .32),
     'ck_darkmetal': (.042, .048, .057, .70, .37),
@@ -776,6 +777,12 @@ def build_shell():
         back_up = unit((-0.20, 0.0, 1.0))
         obox('trim:seat', (1293.0, sy, 95.0), RGT, back_up, (50.0, 73.0, 15.0), 5.0)
         obox('trim:seat', (1287.0, sy, 139.0), RGT, back_up, (31.0, 25.0, 13.5), 5.0)
+        # Sheepskin covers over the cushion, lumbar panel and side bolsters.
+        obox('trim:sheepskin', (1334.0, sy, 62.0), X, Y, (56.0, 45.0, 4.0), 2.0)
+        face = V((1293.0, sy, 95.0)) + unit((1.0, 0.0, .2))*8.2
+        obox('trim:sheepskin', face, RGT, back_up, (42.0, 66.0, 3.0), 1.5)
+        for bolster in (-1, 1):
+            obox('trim:sheepskin', face + Y*bolster*19 + X*1.6, RGT, back_up, (8.0, 62.0, 4.0), 2.0)
         for side in (-1, 1):
             ay = sy + side * 27.0
             obox('trim:cockpit', (1340.0, ay, 73.0), X, UPV, (45.0, 6.0, 5.0), 2.0)

@@ -127,6 +127,23 @@ void AAirliner::BuildJet()
             Lamp->RegisterComponent();
             DeckLights.Add(Lamp);
         }
+        // Daylight bounced around the flight deck from the windows, which the
+        // fixed cockpit exposure would otherwise leave far darker than the eye sees.
+        for (double Y : {-48.,48.})
+        {
+            auto* Fill = NewObject<UPointLightComponent>(this);
+            Fill->SetupAttachment(Hull);
+            Fill->SetRelativeLocation({1408,Y,172});
+            Fill->SetMobility(EComponentMobility::Movable);
+            Fill->SetIntensityUnits(ELightUnits::Candelas);
+            Fill->SetIntensity(1.6f);
+            Fill->SetLightColor(FLinearColor(.86f,.91f,1.f));
+            Fill->SetAttenuationRadius(230.f);
+            Fill->SetSourceRadius(30.f);
+            Fill->SetCastShadows(false);
+            Fill->RegisterComponent();
+            DaylightFill.Add(Fill);
+        }
         WhiteTexture = LoadObject<UTexture2D>(nullptr,TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
         BindDisplay(Mats,TEXT("scr:PFD_L"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderPfdLeft),768);
         BindDisplay(Mats,TEXT("scr:PFD_R"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderPfdRight),768);
@@ -185,6 +202,7 @@ void AAirliner::UpdateDeck(double Seconds)
     if (Fans.Num()!=2) return;
     const bool Power = BusPowered();
     for (auto& Lamp : DeckLights) Lamp->SetVisibility(Power && PanelLights && Inside() && IsPlayerControlled());
+    for (auto& Fill : DaylightFill) Fill->SetVisibility(Inside() && IsPlayerControlled());
     UpdateOverhead();
     UpdatePedestal();
     GearHandle->SetRelativeLocation({1491,19,Controls.gear>.5 ? 77. : 99.});
