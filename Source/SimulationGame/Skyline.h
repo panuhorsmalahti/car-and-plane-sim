@@ -77,7 +77,7 @@ private:
     void Puncture() { if (PanelOpen) Systems.Puncture = true; }
     void Leak() { if (PanelOpen) Systems.Leak = true; }
     void Service();
-    void ApplySystems(float Dt,float Throttle,float Brake);
+    void ApplySystems(float Dt,float Throttle);
     double BlockedUntil = 0;
     UPROPERTY()
     TObjectPtr<class USkylineSound> MotorSound;

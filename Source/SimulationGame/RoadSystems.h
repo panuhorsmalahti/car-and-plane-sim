@@ -4,8 +4,8 @@
 // Game tuning in litres, Celsius, bar and metres per second.
 struct FRoadSystems
 {
-    float Fuel = 65, Coolant = 85, Brakes = 21, Pressure = 2.3f;
-    float PreviousSpeed = 0, Starter = 0;
+    float Fuel = 65, Coolant = 85, Pressure = 2.3f;
+    float Starter = 0;
     float Oil = 82;                                    // sump oil, Celsius
     float Boost = -480;                                // manifold gauge pressure, mmHg
     float Injector = 0, Exhaust = 21, Intake = 21;     // duty %, Celsius, Celsius
@@ -16,7 +16,7 @@ struct FRoadSystems
         if (Running || Starter>0) { Running = false; Starter = 0; }
         else if (!Seized && Fuel>0) Starter = 1.15f;
     }
-    void Advance(float Dt,float Load,float Speed,float Brake,float Ambient,float Rain,float RPM=900)
+    void Advance(float Dt,float Load,float Speed,float Ambient,float RPM=900)
     {
         const float Revs = FMath::Clamp(RPM/8000.f,0.f,1.f);
         // Oil lags the water by minutes. Revs and load heat it through friction and
@@ -48,11 +48,6 @@ struct FRoadSystems
         }
         else Coolant += (Ambient-Coolant)*FMath::Min(1.f,Dt*.008f);
 
-        // Only heat the discs for kinetic energy lost under pedal braking.
-        const float Loss = FMath::Max(0.f,PreviousSpeed*PreviousSpeed-Speed*Speed);
-        Brakes += Loss*.091f*Brake;
-        Brakes += (Ambient-Brakes)*FMath::Min(1.f,Dt*(.009f+.00055f*Speed+.02f*Rain));
-        PreviousSpeed = Speed;
         if (Puncture) Pressure = FMath::Max(.25f,Pressure-Dt*.18f);
     }
     // Approximate pressure regulator and hot-oil viscosity response, in bar.
@@ -65,7 +60,6 @@ struct FRoadSystems
     // Overheated water or oil both make the engine computer pull torque.
     float Power() const { return Running ? FMath::Min(FMath::Clamp((129-Coolant)/23,.18f,1.f),
         FMath::Clamp((160-Oil)/25,.3f,1.f)) : 0; }
-    float BrakeFactor() const { return FMath::Clamp(1-(Brakes-360)/490,.31f,1.f); }
     const TCHAR* Status() const
     {
         return Seized ? TEXT("ENGINE SEIZED") : Fuel<=0 ? TEXT("EMPTY") :

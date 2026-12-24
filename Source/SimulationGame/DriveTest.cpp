@@ -608,23 +608,15 @@ bool FDriveTest::RunTest(const FString& Parameters)
     }
     FRoadSystems Motor;
     Motor.Leak = true;
-    for (int I=0; I<170; ++I) Motor.Advance(.1f,1,25,0,20,0);
+    for (int I=0; I<170; ++I) Motor.Advance(.1f,1,25,20);
     TestTrue(TEXT("Leak derates torque"),Motor.Power()<.5f && Motor.Power()>0);
-    for (int I=0; I<40; ++I) Motor.Advance(.1f,1,25,0,20,0);
+    for (int I=0; I<40; ++I) Motor.Advance(.1f,1,25,20);
     Motor.Ignition();
     TestTrue(TEXT("Seized engine blocks restart"),Motor.Seized && Motor.Starter==0 && !Motor.Running);
     Motor = {};
     Motor.Fuel = .00001f;
-    Motor.Advance(.1f,1,0,0,21,0);
+    Motor.Advance(.1f,1,0,21);
     TestTrue(TEXT("Empty tank stops engine"),!Motor.Running);
-    for (int I=0; I<5; ++I)
-    {
-        Motor.Advance(.1f,0,40,0,21,0);
-        Motor.Advance(.1f,0,0,1,21,0);
-    }
-    TestTrue(TEXT("Repeated braking fades"),Motor.BrakeFactor()<.7f);
-    for (int I=0; I<1200; ++I) Motor.Advance(.1f,0,15,0,21,1);
-    TestTrue(TEXT("Cooling restores braking"),Motor.BrakeFactor()==1);
     FSummerWeather Sky;
     for (int I=0; I<2200; ++I) Sky.Advance(.1f);
     TestTrue(TEXT("Automatic front saturates pavement"),Sky.Grip()<.61f && Sky.Wind(200).Size()>Sky.Wind(0).Size());

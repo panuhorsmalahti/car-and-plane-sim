@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "TireModel.h"
+#include "BrakeModel.h"
 #include "R34Suspension.generated.h"
 
 // BNR34 multilink suspension. Each corner is a sprung chassis, an unsprung hub and a
@@ -34,9 +35,9 @@ struct FR34Telemetry
     FCriticalSection Lock;
     FR34Corner Corners[4];
     FR34Tire Tires[4];
+    Brake::FState Brakes[4];
     // Written by the game thread.
     Tire::FEnvironment Environment;
-    float BrakeTemp = 20;
     float FrontRightLeak = 1;
     bool ResetTires = true;
 };
@@ -65,8 +66,9 @@ public:
     virtual TUniquePtr<Chaos::FSimpleWheeledVehicle> CreatePhysicsVehicle() override;
     FR34Corner Corner(int32 Wheel) const;
     FR34Tire TireState(int32 Wheel) const;
-    void SetTireEnvironment(const Tire::FEnvironment& Environment,float BrakeTemp,float FrontRightLeak);
-    // New tyres at ambient temperature.
+    Brake::FState BrakeState(int32 Wheel) const;
+    void SetTireEnvironment(const Tire::FEnvironment& Environment,float FrontRightLeak);
+    // New tyres, pads and fluid at ambient temperature.
     void FitNewTires();
 
 private:

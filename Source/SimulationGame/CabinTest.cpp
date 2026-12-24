@@ -150,10 +150,10 @@ public:
             {
                 FRoadSystems Engine;
                 Engine.Coolant = Engine.Oil = 21;
-                for (int32 I=0; I<600; ++I) Engine.Advance(.1f,.2f,15,0,21,0,2500);
+                for (int32 I=0; I<600; ++I) Engine.Advance(.1f,.2f,15,21,2500);
                 const float Warm = Engine.Oil, Water = Engine.Coolant;
                 Test.TestTrue(TEXT("Cold oil lags the water"),Warm<Water-10);
-                for (int32 I=0; I<9000; ++I) Engine.Advance(.1f,1,30,0,21,0,6500);
+                for (int32 I=0; I<9000; ++I) Engine.Advance(.1f,1,30,21,6500);
                 Test.AddInfo(FString::Printf(TEXT("Oil: %.0f C after 1 min, %.0f C after 15 min flat out (water %.0f C)"),
                     Warm,Engine.Oil,Engine.Coolant));
                 Test.TestTrue(TEXT("Hard running heats the oil"),Engine.Oil>110 && Engine.Oil<140);

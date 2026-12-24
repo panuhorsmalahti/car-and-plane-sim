@@ -64,7 +64,7 @@ Press **M** to expand the systems panel. **7** and **8** inject failures only wh
 | 8 | Start a coolant leak | Fail the right engine |
 | P | Repair, cool and refuel when stopped with ignition off | Repair engines and charge battery when parked at idle with both engines off |
 
-**Skyline.** Press **I** and wait for RUNNING. Fuel consumption depends on throttle and speed. A leaking cooling system leads to reduced torque and eventually a seized engine. A puncture progressively lowers the front-right tire pressure and grip. Repeated heavy braking can cause fade. The brakes cool with airflow and rain. Use **I** to switch off before leaving the car if you want to avoid idle fuel use. An empty tank or seized engine requires service.
+**Skyline.** Press **I** and wait for RUNNING. Fuel consumption depends on throttle and speed. A leaking cooling system leads to reduced torque and eventually a seized engine. A puncture progressively lowers the front-right tire pressure and grip. Repeated hard braking causes [brake](#brakes) fade. Use **I** to switch off before leaving the car if you want to avoid idle fuel use. An empty tank or seized engine requires service.
 
 **737.** In the cold start, switch on the battery with **I**. Leave throttle at idle and press **1** and **2** once each. Watch N2 rise and wait for both engines to show RUN before using **T** for the guided circuit. Each starter spools its own JSBSim engine before fuel is admitted. Either running engine powers the bus. Switching off the battery with both engines off blanks the electronic readouts and prevents starting. An engine cut or failure returns guidance to manual control at normal speed. A normal cut allows a restart at idle with power available. A failure stays latched until service. Aircraft service keeps the current fuel load. **R** resets the aircraft on the runway.
 
@@ -106,6 +106,9 @@ For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. 
 - **Wet:** grip falls with road water, more on worn tread, and standing water lifts the tyre at speed.
 
 The coefficients are estimates for a 245/40 R18 road-sport tyre, not measured or manufacturer data. There is no separate grass or gravel surface, no rubbered racing line and no force feedback.
+
+### Brakes
+`Source/SimulationGame/BrakeModel.h` simulates each disc on its own. Pad friction varies with temperature (a little weak cold, fading above about 420 C), each disc has a fast friction surface over a slower core cooled by airflow and radiation, heat soaks into the caliper after you stop, boiling fluid gives a long soft pedal, pads wear, and a wet disc bites late until the pads wipe it. Disc heat also warms the air in the tyres. The tyre readout shows each disc temperature; the **M** panel adds fluid temperature and pad thickness. **P** with the engine off fits new pads and fluid. Coefficients are estimates for the V-spec's Brembo discs, not measured data.
 
 ### Suspension
 

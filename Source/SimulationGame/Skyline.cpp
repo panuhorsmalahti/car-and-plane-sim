@@ -446,7 +446,7 @@ void ASkyline::Tick(float DeltaSeconds)
         };
         const float Pedal = Axis(EKeys::W,EKeys::Gamepad_RightTriggerAxis);
         const float Brake = Axis(EKeys::S,EKeys::Gamepad_LeftTriggerAxis);
-        ApplySystems(DeltaSeconds,Pedal,Brake);
+        ApplySystems(DeltaSeconds,Pedal);
         const float Throttle = Systems.Running ? Pedal : 0.f;
         MotorSound->TargetGain.Store(Systems.Running ? 1.f : 0.f);
         auto* Chassis = CastChecked<UBoxComponent>(GetRootComponent());
@@ -455,7 +455,7 @@ void ASkyline::Tick(float DeltaSeconds)
         Drive->SetThrottleInput(Throttle);
         MotorSound->TargetLoad.Store(Throttle);
         MotorSound->TargetRPM.Store(FMath::Clamp(Drive->GetEngineRotationSpeed(),900.f,8000.f));
-        Drive->SetBrakeInput(Brake*Systems.BrakeFactor());
+        Drive->SetBrakeInput(Brake);
         Drive->SetSteeringInput(PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A)
             + PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX));
         Drive->SetHandbrakeInput(PC->IsInputKeyDown(EKeys::SpaceBar));
@@ -472,7 +472,7 @@ void ASkyline::Tick(float DeltaSeconds)
     else
     {
         if (bClutchHeld) ReleaseClutch();
-        ApplySystems(DeltaSeconds,0,0);
+        ApplySystems(DeltaSeconds,0);
         Drive->SetHandbrakeInput(true);
         MotorSound->TargetRPM.Store(900.f);
         float Attenuation = 0.f;
@@ -541,10 +541,10 @@ void ASkyline::Service()
     Systems.Coolant = Systems.Oil = 21;
 }
 
-void ASkyline::ApplySystems(float Dt,float Throttle,float Brake)
+void ASkyline::ApplySystems(float Dt,float Throttle)
 {
     const auto& Weather = GetWorld()->GetAuthGameMode<ASimGameMode>()->Weather;
-    Systems.Advance(Dt,Throttle,FMath::Abs(Drive->GetForwardSpeed())*.01f,Brake,Weather.TemperatureC(),Weather.Rain,
+    Systems.Advance(Dt,Throttle,FMath::Abs(Drive->GetForwardSpeed())*.01f,Weather.TemperatureC(),
         Drive->GetEngineRotationSpeed());
     const float Power = Systems.Power();
     if (Power!=LastPower)
@@ -559,28 +559,39 @@ void ASkyline::ApplySystems(float Dt,float Throttle,float Brake)
     Env.Road = Env.Air+15.f*(1.f-FMath::Max3(Weather.Rain,Weather.Mist,Weather.Wetness))-2.f*Weather.Wetness;
     RoadTemperature = Env.Road;
     // A puncture loses gas; the tyre model turns that into less pressure and grip.
-    CastChecked<UR34Movement>(Drive)->SetTireEnvironment(Env,Systems.Brakes,
+    CastChecked<UR34Movement>(Drive)->SetTireEnvironment(Env,
         FMath::Clamp((Systems.Pressure+1.013f)/3.313f-(Systems.Puncture ? (2.3f-Systems.Pressure)*.12f : 0.f),0.f,1.f));
 }
 
 void ASkyline::DrawSystems(AHUD& Hud,float Width) const
 {
     const auto& S = Systems;
-    const bool Warn = S.Leak || S.Puncture || S.BrakeFactor()<1 || !S.Running || S.Fuel<5;
+    // The weakest and hottest corner decide the warning.
+    const auto* Movement = CastChecked<UR34Movement>(Drive);
+    float Braking = 1, Disc = 0, Fluid = 0, Pad = Brake::NewPad;
+    for (int32 I=0; I<4; ++I)
+    {
+        const Brake::FState B = Movement->BrakeState(I);
+        // Cold pads are normal; only heat, boiling and wear count as a fault.
+        if (B.Surface>420 || B.Vapour>.02f || B.Pad<1) Braking = FMath::Min(Braking,Brake::Effectiveness(B));
+        Disc = FMath::Max(Disc,B.Surface);
+        Fluid = FMath::Max(Fluid,B.Fluid);
+        Pad = FMath::Min(Pad,B.Pad);
+    }
+    const bool Warn = S.Leak || S.Puncture || Braking<.95f || !S.Running || S.Fuel<5;
     const float X = Width-363;
     Hud.DrawRect(FLinearColor(.005f,.017f,.034f,.9f),X,107,343,PanelOpen ? 215 : 30);
     Hud.DrawText(FString::Printf(TEXT("M   R34      %s     %.2f L     %s"),S.Status(),S.Fuel,
-        S.Leak ? TEXT("LEAK") : S.Puncture ? TEXT("FLAT") : S.BrakeFactor()<1 ? TEXT("FADE") : TEXT("")),
+        S.Leak ? TEXT("LEAK") : S.Puncture ? TEXT("FLAT") : Braking<.95f ? TEXT("FADE") : TEXT("")),
         Warn ? FLinearColor::Yellow : FLinearColor::White,X+10,115);
     if (!PanelOpen) return;
     auto Row = [&](float Y,const FString& Line) { Hud.DrawText(Line,FLinearColor::White,X+10,Y); };
     Row(137,FString::Printf(TEXT("Water %.0f C   Oil %.0f C   Power %.0f%%  %s"),S.Coolant,S.Oil,S.Power()*100,S.Leak ? TEXT("COOLANT LEAK") : TEXT("")));
-    Row(157,FString::Printf(TEXT("Brakes %.0f C     Effectiveness %.0f%%"),S.Brakes,100*S.BrakeFactor()));
+    Row(157,FString::Printf(TEXT("Discs %.0f C   Fluid %.0f C   Pads %.1f mm"),Disc,Fluid,Pad));
     Row(177,FString::Printf(TEXT("Road %.0f C     %s"),RoadTemperature,
         S.Puncture ? TEXT("FRONT RIGHT PUNCTURE") : TEXT("")));
     Row(199,TEXT("I  Ignition     7  Puncture     8  Coolant leak"));
     Row(219,TEXT("P  Repair and refuel when stopped, engine off"));
-    const auto* Movement = CastChecked<UR34Movement>(Drive);
     Row(243,TEXT("Suspension    travel mm    tire load N    camber"));
     const TCHAR* Names[] = {TEXT("FL"),TEXT("FR"),TEXT("RL"),TEXT("RR")};
     for (int32 I=0; I<4; ++I)
@@ -593,8 +604,8 @@ void ASkyline::DrawSystems(AHUD& Hud,float Width) const
 void ASkyline::DrawTires(AHUD& Hud,float Width,float Height) const
 {
     const auto* Movement = CastChecked<UR34Movement>(Drive);
-    const float X = Width-248, Y = Height-310;
-    Hud.DrawRect(FLinearColor(.005f,.017f,.034f,.82f),X,Y,228,150);
+    const float X = Width-248, Y = Height-336;
+    Hud.DrawRect(FLinearColor(.005f,.017f,.034f,.82f),X,Y,228,176);
     // Blue is cold, green is in the working range, red is overheating.
     const auto Heat = [](float T)
     {
@@ -605,7 +616,7 @@ void ASkyline::DrawTires(AHUD& Hud,float Width,float Height) const
     for (int32 I=0; I<4; ++I)
     {
         const FR34Tire T = Movement->TireState(I);
-        const float BoxX = X+8+(I%2)*114, BoxY = Y+6+(I/2)*71;
+        const float BoxX = X+8+(I%2)*114, BoxY = Y+6+(I/2)*85;
         for (int32 Zone=0; Zone<3; ++Zone)
         {
             // Inner edges face each other across the car.
@@ -626,5 +637,10 @@ void ASkyline::DrawTires(AHUD& Hud,float Width,float Height) const
         const TCHAR* Damage = T.State.FlatSpot>.1f ? TEXT("FLAT SPOT") : T.State.Blister>.05f ? TEXT("BLISTER") :
             T.State.Graining>.15f ? TEXT("GRAINING") : T.Abs ? TEXT("ABS") : nullptr;
         if (Damage) Hud.DrawText(Damage,FLinearColor::Yellow,BoxX+46,BoxY+43,nullptr,.75f);
+        const Brake::FState B = Movement->BrakeState(I);
+        const FLinearColor Glow = B.Surface<420 ? FLinearColor(.75f,.8f,.85f) : B.Surface<600 ?
+            FLinearColor(1,.6f,.05f) : FLinearColor(1,.12f,.02f);
+        Hud.DrawText(FString::Printf(TEXT("disc %.0f%s"),B.Surface,B.Vapour>.02f ? TEXT("  BOIL") : TEXT("")),
+            B.Vapour>.02f ? FLinearColor::Red : Glow,BoxX,BoxY+54,nullptr,.75f);
     }
 }

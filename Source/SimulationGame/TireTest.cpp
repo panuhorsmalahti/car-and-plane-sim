@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "TireModel.h"
+#include "BrakeModel.h"
 #include "Misc/AutomationTest.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTireTest, "Simulation.Drive.Tires",
@@ -72,6 +73,60 @@ bool FTireTest::RunTest(const FString&)
     FState Parked = S;
     for (int32 I=0; I<200; ++I) Contact(Parked,4000,0,.01f,0,0,.001f,0);
     TestTrue(TEXT("Parked tyre resists being pushed"),Contact(Parked,4000,0,0,0,0,.001f,0).Y<-200);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBrakeTest, "Simulation.Drive.Brakes",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FBrakeTest::RunTest(const FString&)
+{
+    using namespace Brake;
+    TestTrue(TEXT("Pads bite best warm and fade when very hot"),PadFriction(20)<PadFriction(300) && PadFriction(650)<PadFriction(300)*.65f);
+
+    // One 200 km/h stop's worth of work in a front disc: about 400 kJ over five seconds.
+    const auto Stop = [](FState& S,int32 Times,float Rest,float Speed)
+    {
+        for (int32 N=0; N<Times; ++N)
+        {
+            for (int32 I=0; I<250; ++I) Heat(S,true,80000,30,20,0,.02f);
+            for (int32 I=0; I<int32(Rest/.02f); ++I) Heat(S,true,0,Speed,20,0,.02f);
+        }
+    };
+    FState Once;
+    Reset(Once,20);
+    Stop(Once,1,0,0);
+    AddInfo(FString::Printf(TEXT("One stop: surface %.0f core %.0f"),Once.Surface,Once.Core));
+    TestTrue(TEXT("One hard stop heats the disc"),Once.Surface>150 && Once.Surface<450 && Once.Core>60);
+    TestTrue(TEXT("The surface runs hotter than the core"),Once.Surface>Once.Core+30);
+    FState Repeated;
+    Reset(Repeated,20);
+    Stop(Repeated,8,6,30);
+    AddInfo(FString::Printf(TEXT("Eight stops: surface %.0f core %.0f fluid %.0f effectiveness %.2f pad %.2f"),
+        Repeated.Surface,Repeated.Core,Repeated.Fluid,Effectiveness(Repeated),Repeated.Pad));
+    TestTrue(TEXT("Repeated stops fade the brakes"),Effectiveness(Repeated)<.85f);
+    TestTrue(TEXT("Pads wear"),Repeated.Pad<NewPad-.05f);
+    FState Cooled = Repeated;
+    for (int32 I=0; I<15000; ++I) Heat(Cooled,true,0,28,20,0,.02f);
+    TestTrue(TEXT("Airflow cools and restores them"),Cooled.Surface<120 && Effectiveness(Cooled)>.9f);
+    FState Soaked = Repeated;
+    float Peak = Soaked.Fluid;
+    for (int32 I=0; I<6000; ++I) { Heat(Soaked,true,0,0,20,0,.02f); Peak = FMath::Max(Peak,Soaked.Fluid); }
+    TestTrue(TEXT("Heat soaks into the caliper after stopping"),Peak>Repeated.Fluid+10);
+    FState Boiled;
+    Reset(Boiled,20);
+    Boiled.Core = 500;
+    Boiled.Fluid = 260;
+    for (int32 I=0; I<500; ++I) Heat(Boiled,true,0,0,20,0,.02f);
+    TestTrue(TEXT("Boiling fluid gives a long soft pedal"),Boiled.Vapour>.3f && Effectiveness(Boiled)<.7f);
+    FState Wet;
+    Reset(Wet,20);
+    for (int32 I=0; I<500; ++I) Heat(Wet,true,0,30,15,1,.02f);
+    const float Damp = Effectiveness(Wet);
+    for (int32 I=0; I<100; ++I) Heat(Wet,true,30000,30,15,1,.02f);
+    TestTrue(TEXT("A wet disc bites late until wiped"),Effectiveness(Wet)>Damp*1.2f);
+    FState Lag;
+    Reset(Lag,20);
+    TestTrue(TEXT("Line pressure builds over a few hundredths"),Torque(Lag,1000,.005f)<200);
     return true;
 }
 #endif
