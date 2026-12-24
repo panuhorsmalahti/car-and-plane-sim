@@ -103,3 +103,28 @@ sidewall()
 tread()
 rotor()
 cap()
+
+def noise(size,cells):
+    """Tileable value noise."""
+    small=rng.random((cells,cells)).astype(np.float32)
+    tiled=np.tile(small,(3,3))
+    big=np.asarray(Image.fromarray(tiled,mode='F').resize((size*3,size*3),Image.BICUBIC))
+    return big[size:2*size,size:2*size]-.5
+
+def suspension_metal():
+    w=1024
+    grain=noise(w,256)*.7+noise(w,512)*.5
+    blotch=noise(w,8)+noise(w,32)*.5
+    grime=np.clip(noise(w,6)+noise(w,24)*.6,0,1)
+    # Sand-cast aluminium, dulled by road film.
+    base=150+grain*30+blotch*24-grime*46
+    save(np.stack([base*1.01,base,base*.975],axis=-1),'SUSPCAST')
+    normal(grain*.010+noise(w,96)*.012,'SUSPCAST',9/w,9/w)
+    roughness(np.clip(.44+grime*.30+grain*.08,.30,.82),'SUSPCAST')
+    # Chip-resistant black coating with orange peel and pale dust.
+    dust=grime*34
+    base=19+blotch*5+dust
+    save(np.stack([base*1.04,base,base*.95],axis=-1),'SUSPSTEEL')
+    normal(noise(w,128)*.006+grain*.0012,'SUSPSTEEL',9/w,9/w)
+    roughness(np.clip(.36+grime*.42+grain*.05,.28,.86),'SUSPSTEEL')
+suspension_metal()

@@ -91,6 +91,7 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
         // analytic tangents. Use the exported smooth normals and these
         // tangents so the PBR normal maps rotate with the wheel.
         TArray<FProcMeshTangent> Tangents;
+        const bool bMetal = S.FinishKey.StartsWith(TEXT("pbr:WHEEL_SUSP"));
         if (bWheelPbr)
         {
             Tangents.Reserve(S.Positions.Num());
@@ -99,8 +100,8 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
                 const FVector P = S.Positions[I], N = S.Normals[I].GetSafeNormal();
                 const bool Tread = S.FinishKey==TEXT("pbr:WHEEL_TREAD");
                 const bool Sidewall = S.FinishKey==TEXT("pbr:WHEEL_SIDE");
-                const FVector U = Tread ? FVector(-P.Z,0,P.X) : FVector(Sidewall && P.Y<0 ? -1 : 1,0,0);
-                const FVector V = Tread ? FVector(0,1,0) : FVector(0,0,-1);
+                const FVector U = bMetal ? FVector::ForwardVector : Tread ? FVector(-P.Z,0,P.X) : FVector(Sidewall && P.Y<0 ? -1 : 1,0,0);
+                const FVector V = bMetal ? FVector::UpVector : Tread ? FVector(0,1,0) : FVector(0,0,-1);
                 const FVector T = (U-N*FVector::DotProduct(N,U)).GetSafeNormal();
                 Tangents.Emplace(T,FVector::DotProduct(FVector::CrossProduct(N,T),V)<0);
             }

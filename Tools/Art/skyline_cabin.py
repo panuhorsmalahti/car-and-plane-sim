@@ -212,9 +212,9 @@ def build_cabin():
     for s in (-1,1): build_side(s)
     box('trim:r34carpet',(0,0,30),(174,151,3),1)
     box('trim:r34vinyl',(-87,0,53),(10,143,45),4)
-    box('trim:r34vinyl',(-110,0,40),(49,140,13),5)
+    box('trim:r34vinyl',(-110,0,40),(49,89,13),5)
     for s in (-1,1):
-        texplane('tex:R34_CLOTH',(-110,s*33,47.0),Y,X,59,42,out=Z)
+        texplane('tex:R34_CLOTH',(-110,s*23,47.0),Y,X,41,42,out=Z)
         texplane('tex:R34_CLOTH',(-81.7,s*33,56),Y,Z,59,32,out=X)
     from skyline_body import roof
     roof('trim:r34headliner',-1.6)

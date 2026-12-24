@@ -62,6 +62,7 @@ function Invoke-SimulationCheck($TestName, $Map, $LogName) {
 if ($Test) { Invoke-SimulationCheck 'Simulation.Garage.WalkAndUse' '/Engine/Maps/Entry' 'GarageTest' }
 if ($TestLake) { Invoke-SimulationCheck 'Simulation.Helsinki.Lake' '/Engine/Maps/Entry?Lake' 'LakeTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.R34' '/Engine/Maps/Entry?Drive' 'DriveTest' }
+if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Suspension' '/Engine/Maps/Entry?Drive' 'SuspensionTest' }
 if ($TestFlight) { Invoke-SimulationCheck 'Simulation.Flight.B738' '/Engine/Maps/Entry?Fly' 'FlightTest' }
 if ($TestTraffic) { Invoke-SimulationCheck 'Simulation.Helsinki.Traffic' '/Engine/Maps/Entry?Airport' 'TrafficTest' }
 if ($TestWorld) { Invoke-SimulationCheck 'Simulation.Helsinki.RoundTrip' '/Engine/Maps/Entry?Airport' 'WorldTest' }

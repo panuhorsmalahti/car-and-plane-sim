@@ -15,6 +15,9 @@ build_mirrors()
 build_steering()
 from skyline_wheels import build_wheels
 build_wheels()
+from skyline_suspension import build_suspension, finish_uvs
+build_suspension()
+finish_uvs()
 # A continuous local chart keeps the metallic grain fixed to the panels.
 for (_,material),(vertices,_,_,uvs) in meshes.items():
     if material=='r34:paint':

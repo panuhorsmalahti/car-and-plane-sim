@@ -76,13 +76,22 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 | H | Recenter the driver view |
 | C | Cycle chase, hood, driver and front three-quarter views |
 | R | Reset the session and restart at the grid |
+| F8 | Testing shortcut: leave the car or walk straight to the 737's boarding door |
 | Tab | Enter beside a door or exit while stopped |
 
 For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. Use **W** to back up. The clutch is assisted and remains automatic unless you hold **Shift**. With the clutch held, the gearbox opens into neutral so the engine can rev freely and a gear can be preselected; releasing **Shift** drops the clutch into that gear. The gearbox rejects shifts that would over-rev the engine or engage the opposite direction at speed. Hard braking, wheelspin, handbrake slides and sideways skids trigger procedural tire squeal and leave persistent black skid marks on the road (the newest 1,600 trail segments are kept).
 
+### Suspension
+
+The R34 has its own multilink suspension model in place of the Chaos springs. Each corner has a 44 kg hub on a tire spring, a coil spring, two-stage bump and rebound damping, progressive bump stops, top-out springs and front and rear anti-roll bars. Camber and toe change with travel, camber produces side force, grip falls off slightly as tire load rises, and roll-centre, anti-dive and anti-squat forces bypass the springs. A five-ray tire envelope lets wheels roll up edges. The links, coil-overs, uprights, half shafts and anti-roll bar arms move with the simulated hubs. Press **M** to see travel, tire load and camber at each corner.
+
+Spring, damper, bar rates and hardpoints are estimates for a road car, not measured BNR34 data. The hardpoints are in `Source/SimulationGame/R34Hardpoints.h`. Links are posed between simulated points, so their length can change slightly; bushing compliance and a solved multilink linkage are not modeled. The current roads are flat, so the travel you see in play comes from acceleration, braking and cornering.
+
+`./Build.ps1 -TestDrive` also checks ride height, tire loads, squat, dive, roll, full droop, a 1.2 m drop and the F8 shortcut.
+
 ### Physics and checks
 
-The prototype uses the [Nissan GT-R V·spec II specifications](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/280_skyline_gt-r_v-spec_ii.html) for dimensions, tire size, mass and engine peaks. The [six forward ratios and final drive](https://www.gtrusablog.com/2014/03/nissan-skyline-gt-r-transmissions-and.html) feed the Chaos transmission. Torque between reference points, rear-biased fixed AWD split, suspension, tire grip, brake torque and aerodynamics are approximations. The course uses a single dry surface, including its painted runoff. Engine and tire-squeal audio are synthesized.
+The prototype uses the [Nissan GT-R V·spec II specifications](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/280_skyline_gt-r_v-spec_ii.html) for dimensions, tire size, mass and engine peaks. The [six forward ratios and final drive](https://www.gtrusablog.com/2014/03/nissan-skyline-gt-r-transmissions-and.html) feed the Chaos transmission. Torque between reference points, rear-biased fixed AWD split, suspension rates, tire grip, brake torque and aerodynamics are approximations. The course uses a single dry surface, including its painted runoff. Engine and tire-squeal audio are synthesized.
 
 Run `./Build.ps1 -TestDrive` for the headless driving test or `.\SimulationGame.exe --test-drive` for a rendered run. Check `Saved/Logs/DriveTest.log` or `Saved/Logs/LauncherTest.log` respectively for the test result and sampled speeds. Rendered checks also save the chase, hood, driver and front three-quarter views under `Saved/Screenshots/WindowsEditor/`.
 

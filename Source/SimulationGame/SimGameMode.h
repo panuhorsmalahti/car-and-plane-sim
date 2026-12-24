@@ -28,6 +28,10 @@ public:
 
 private:
     void CycleWeather() { Weather.Cycle(); }
+public:
+    // Testing shortcut: put the player on foot beside the 737's forward left door.
+    void TeleportToAircraft();
+private:
     UPROPERTY()
     TObjectPtr<class UDirectionalLightComponent> Sunlight;
     UPROPERTY()

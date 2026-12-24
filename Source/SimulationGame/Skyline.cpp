@@ -1,4 +1,5 @@
 #include "Skyline.h"
+#include "R34Suspension.h"
 #include "SimGameMode.h"
 #include "SkylineSound.h"
 #include "TireScreechSound.h"
@@ -28,12 +29,9 @@ UR34RearWheel::UR34RearWheel(const FObjectInitializer& Init) : Super(Init)
     bAffectedByHandbrake = true;
     bABSEnabled = true;
     MaxBrakeTorque = 1200;
-    SpringRate = 480;
-    SpringPreload = 100;
-    SuspensionDampingRatio = 0.65f;
-    SuspensionMaxDrop = 10;
-    SuspensionMaxRaise = 9;
-    WheelLoadRatio = 0.85f;
+    // UR34Movement owns springs and dampers. These only bound the road traces.
+    SuspensionMaxDrop = R34Suspension::Droop;
+    SuspensionMaxRaise = R34Suspension::TraceRaise;
     FrictionForceMultiplier = 1.6f;
 }
 
@@ -44,7 +42,6 @@ UR34FrontWheel::UR34FrontWheel(const FObjectInitializer& Init) : Super(Init)
     bAffectedBySteering = true;
     MaxSteerAngle = 33;
     MaxBrakeTorque = 2100;
-    SpringRate = 540;
 }
 
 ASkyline::ASkyline()
@@ -58,7 +55,10 @@ ASkyline::ASkyline()
     Chassis->SetCollisionProfileName(TEXT("Vehicle"));
     Chassis->SetSimulatePhysics(true);
     Chassis->SetUseCCD(true);
-    Drive = CreateDefaultSubobject<UChaosWheeledVehicleMovementComponent>(TEXT("Drive"));
+    // The physics island must not sleep part way through a suspension oscillation either.
+    Chassis->BodyInstance.SleepFamily = ESleepFamily::Custom;
+    Chassis->BodyInstance.CustomSleepThresholdMultiplier = 0.f;
+    Drive = CreateDefaultSubobject<UR34Movement>(TEXT("Drive"));
     Drive->SetUpdatedComponent(Chassis);
     Drive->Mass = 1560;
     Drive->ChassisWidth = 178;
@@ -67,6 +67,8 @@ ASkyline::ASkyline()
     Drive->CenterOfMassOverride = FVector(13,0,-4);
     Drive->DragCoefficient = 0.35f;
     Drive->DownforceCoefficient = 0.08f;
+    // Never sleep: speed passes through zero at the top of every bounce on the springs.
+    Drive->SleepThreshold = 0.f;
     Drive->bReverseAsBrake = false;
     Drive->bThrottleAsBrake = false;
     Drive->SteeringSetup.SteeringType = ESteeringType::Ackermann;
@@ -400,6 +402,13 @@ void ASkyline::Walk()
     }
     FRotator Facing = (GetActorLocation()-Location).Rotation();
     Facing.Pitch = 0;
+    StepOut(Location,Facing);
+}
+
+void ASkyline::StepOut(FVector Location,FRotator Facing)
+{
+    auto* PC = Cast<APlayerController>(GetController());
+    if (!PC) return;
     // Direct starts on the grid have no on-foot pawn yet.
     if (!Driver) Driver = GetWorld()->SpawnActor<AWalker>(Location,Facing);
     if (!Driver) return;
@@ -475,9 +484,15 @@ void ASkyline::Tick(float DeltaSeconds)
     for (int32 I=0; I<Wheels.Num() && I<Drive->Wheels.Num(); ++I)
     {
         auto* Wheel = Drive->Wheels[I].Get();
-        WheelUprights[I]->SetRelativeLocationAndRotation(Drive->WheelSetups[I].AdditionalOffset
-            + FVector(0,0,Wheel->GetSuspensionOffset()), FRotator(0,Wheel->GetSteerAngle(),0));
+        const FR34Corner Corner = CastChecked<UR34Movement>(Drive)->Corner(I);
+        const float Side = I%2 ? 1.f : -1.f;
+        // Negative camber leans the top of either wheel towards the centreline.
+        const FTransform Upright(FRotator(0,Wheel->GetSteerAngle(),0).Quaternion()
+            * FQuat(FVector::ForwardVector,FMath::DegreesToRadians(Side*Corner.Camber)),
+            Drive->WheelSetups[I].AdditionalOffset+FVector(0,0,Corner.Travel));
+        WheelUprights[I]->SetRelativeTransform(Upright);
         Wheels[I]->SetRelativeRotation(FRotator(Wheel->GetRotationAngle(),0,0));
+        Suspension.Pose(I,Upright,Corner.Travel,FMath::DegreesToRadians(Wheel->GetRotationAngle()));
     }
 }
 
@@ -544,7 +559,7 @@ void ASkyline::DrawSystems(AHUD& Hud,float Width) const
     const auto& S = Systems;
     const bool Warn = S.Leak || S.Puncture || S.BrakeFactor()<1 || !S.Running || S.Fuel<5;
     const float X = Width-363;
-    Hud.DrawRect(FLinearColor(.005f,.017f,.034f,.9f),X,107,343,PanelOpen ? 137 : 30);
+    Hud.DrawRect(FLinearColor(.005f,.017f,.034f,.9f),X,107,343,PanelOpen ? 215 : 30);
     Hud.DrawText(FString::Printf(TEXT("M   R34      %s     %.2f L     %s"),S.Status(),S.Fuel,
         S.Leak ? TEXT("LEAK") : S.Puncture ? TEXT("FLAT") : S.BrakeFactor()<1 ? TEXT("FADE") : TEXT("")),
         Warn ? FLinearColor::Yellow : FLinearColor::White,X+10,115);
@@ -555,4 +570,12 @@ void ASkyline::DrawSystems(AHUD& Hud,float Width) const
     Row(177,FString::Printf(TEXT("Front right %.2f bar    Wear %.0f%%    %s"),S.Pressure,S.Wear*100,S.Puncture ? TEXT("PUNCTURE") : TEXT("")));
     Row(199,TEXT("I  Ignition     7  Puncture     8  Coolant leak"));
     Row(219,TEXT("P  Repair and refuel when stopped, engine off"));
+    const auto* Movement = CastChecked<UR34Movement>(Drive);
+    Row(243,TEXT("Suspension    travel mm    tire load N    camber"));
+    const TCHAR* Names[] = {TEXT("FL"),TEXT("FR"),TEXT("RL"),TEXT("RR")};
+    for (int32 I=0; I<4; ++I)
+    {
+        const FR34Corner C = Movement->Corner(I);
+        Row(259+I*14,FString::Printf(TEXT("%s    %+4.0f    %5.0f    %+.1f"),Names[I],C.Travel*10,C.TireLoad,C.Camber));
+    }
 }

@@ -1,4 +1,5 @@
 #include "Skyline.h"
+#include "R34Suspension.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "ProceduralMeshComponent.h"
 #include "VehicleArt.h"
@@ -16,7 +17,8 @@ void ASkyline::BuildBody()
     FVehicleArt Art;
     if (!ensureMsgf(Art.Read(TEXT("Skyline")),TEXT("Failed to load Skyline.vmesh"))) return;
     auto* Chassis = GetRootComponent();
-    const FVector Road(0,0,-54.66);
+    // Design ride height: hub at -22, tire squashed by its static deflection.
+    const FVector Road(0,0,-22-(32.66f-R34Suspension::StaticTireDeflection));
     TArray<TPair<FName,UMaterialInstanceDynamic*>> Materials;
     Art.Mount(TEXT("Coachwork"),Chassis,Road);
     Art.Mount(TEXT("Body"),Chassis,Road,FRotator::ZeroRotator,&Materials);
@@ -70,7 +72,13 @@ void ASkyline::BuildBody()
             ? (I<2 ? TEXT("FrontCaliperLeft") : TEXT("RearCaliperLeft"))
             : (I<2 ? TEXT("FrontCaliper") : TEXT("RearCaliper")));
         Art.Mount(BrakeLayer,Upright);
+        const FString Knuckle = FString(I<2 ? TEXT("FrontKnuckle") : TEXT("RearKnuckle"))
+            + (Hub.AdditionalOffset.Y<0 ? TEXT("Left") : TEXT(""));
+        Art.Mount(FName(*Knuckle),Upright);
     }
+    const FVector Hubs[4] = {Drive->WheelSetups[0].AdditionalOffset,Drive->WheelSetups[1].AdditionalOffset,
+        Drive->WheelSetups[2].AdditionalOffset,Drive->WheelSetups[3].AdditionalOffset};
+    Suspension.Build(Art,Chassis,Hubs);
 }
 
 void ASkyline::UpdateInstruments()

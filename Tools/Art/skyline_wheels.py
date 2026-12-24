@@ -223,7 +223,7 @@ def build_wheelhouses():
     part('Body')
     for s in (-1,1):
         for cx in (-133.25,133.25):
-            inner=44 if cx>0 else 51
+            inner=33 if cx>0 else 45
             angles=[radians(-12+204*i/72) for i in range(73)]
             rows=[]
             for a in angles:
@@ -236,14 +236,6 @@ def build_wheelhouses():
             for a in (radians(22),radians(61),radians(104),radians(149)):
                 q=V((cx+38.5*cos(a),s*82,33+38.5*sin(a)))
                 disc('wheel_stem',q,s*Y,.55,.3,12)
-            # Suspension structure is tucked inboard of the tire.
-            base=V((cx-5,s*(inner+4),48))
-            top=base+V((-3,-s*4,35))
-            line('wheel_strut',[base,top],2.0,18)
-            line('wheel_steel',[top-Z*9,top],.86,12)
-            coil=[base+V((-3*t,s*(-4*t),7+20*t))+V((3.45*cos(t*tau*6),3.45*sin(t*tau*6),0))
-                  for i in range(121) for t in (i/120,)]
-            line('wheel_strut',coil,.42,8)
 
 def build_wheels():
     part('Wheel')

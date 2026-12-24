@@ -6,7 +6,7 @@ import zlib
 
 folder = Path(__file__).resolve().parents[2] / 'Content' / 'Vehicles'
 for model, layers, minimum, maximum in [
-    ('Skyline', {'Body','Coachwork','Wheel','MirrorCenter','MirrorLeft','MirrorRight','FrontRotor','RearRotor','FrontCaliper','RearCaliper','FrontCaliperLeft','RearCaliperLeft','Steering','Speed','Tach','Fuel','Coolant','Oil','GearLever','Handbrake'}, 450, 480),
+    ('Skyline', {'Body','Coachwork','Wheel','MirrorCenter','MirrorLeft','MirrorRight','FrontRotor','RearRotor','FrontCaliper','RearCaliper','FrontCaliperLeft','RearCaliperLeft','Steering','Speed','Tach','Fuel','Coolant','Oil','GearLever','Handbrake','FrontLower','FrontTension','FrontUpperA','FrontUpperB','FrontTie','RearLowerA','RearLowerB','RearUpperA','RearUpperB','RearTraction','RearToe','FrontDamper','RearDamper','FrontRod','RearRod','FrontCoil','RearCoil','TopMount','FrontBarArm','RearBarArm','DropLink','HalfShaft','FrontKnuckle','RearKnuckle','FrontKnuckleLeft','RearKnuckleLeft'}, 450, 480),
     ('Airliner', {'Body','Gear','Fan','Yoke','YokeClip','McpLamp','McpPointer','GearHandle','DownLocks','ThrustLevers','Windshield','DeckSwitch','SwitchLamp','FlapHandle','FuelHandle','SpoilerHandle','TrimWheelL','TrimWheelR'}, 3930, 3970)
 ]:
     packed = (folder/(model+'.vmesh')).read_bytes()

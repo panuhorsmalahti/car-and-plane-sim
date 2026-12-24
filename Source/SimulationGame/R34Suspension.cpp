@@ -1,0 +1,238 @@
+#include "R34Suspension.h"
+#include "PhysicsProxy/SingleParticlePhysicsProxy.h"
+#include "ChaosVehicleManager.h"
+#include "Engine/World.h"
+#include "PBDRigidsSolver.h"
+
+namespace R34Suspension
+{
+    // Ride frequencies of about 1.9 Hz front and 2.0 Hz rear.
+    float SpringRate(bool Front) { return Front ? 56000.f : 48000.f; }
+
+    float DamperForce(bool Front, float Velocity, float SprungMass)
+    {
+        // Digressive: firm for body motion, blowing off above 0.1 m/s for sharp bumps.
+        const float Critical = 2.f*FMath::Sqrt(SpringRate(Front)*SprungMass);
+        const float Low = Critical*(Velocity>0 ? (Front ? .36f : .38f) : (Front ? .70f : .72f));
+        constexpr float Knee = .10f;
+        const float Speed = FMath::Abs(Velocity);
+        const float Force = Low*(FMath::Min(Speed,Knee)+.42f*FMath::Max(0.f,Speed-Knee));
+        return Velocity>0 ? Force : -Force;
+    }
+
+    float ElasticForce(bool Front, float X, float StaticForce)
+    {
+        float Force = StaticForce+SpringRate(Front)*X;
+        // Progressive polyurethane bump stop over the last 35 mm of jounce.
+        const float Packer = X-(Jounce*.01f-.035f);
+        if (Packer>0) Force += 40000.f*Packer+4.5e7f*Packer*Packer;
+        // Damper top-out spring over the last 25 mm of droop.
+        const float TopOut = -(Droop*.01f-.025f)-X;
+        if (TopOut>0) Force -= 30000.f*TopOut+2.5e6f*TopOut*TopOut;
+        return Force;
+    }
+
+    // Multilink kinematics: camber builds in jounce, the rear gains toe-in.
+    float Camber(bool Front, float Travel) { return Front ? -1.0f-.22f*Travel : -1.2f-.27f*Travel; }
+    float Toe(bool Front, float Travel) { return Front ? -.012f*Travel : .10f+.035f*Travel; }
+}
+
+namespace
+{
+using namespace R34Suspension;
+
+class FR34Simulation final : public UChaosWheeledVehicleSimulation
+{
+public:
+    explicit FR34Simulation(const TSharedRef<FR34Telemetry,ESPMode::ThreadSafe>& In) : Telemetry(In) {}
+
+    virtual void PerformSuspensionTraces(const TArray<Chaos::FSuspensionTrace>& Traces, FCollisionQueryParams& Query,
+        FCollisionResponseContainer& Response, TArray<FWheelTraceParams>& Params) override
+    {
+        UChaosWheeledVehicleSimulation::PerformSuspensionTraces(Traces,Query,Response,Params);
+        // Rigid-ring envelope: probes ahead of and behind the hub let the tire
+        // roll up an edge instead of stepping onto it.
+        const FCollisionResponseParams ResponseParams(Response);
+        const FVector Forward = VehicleState.VehicleForwardAxis;
+        for (int32 I=0; I<Traces.Num() && I<4; ++I)
+        {
+            const float Radius = PVehicle->Wheels[I].GetEffectiveRadius();
+            FHitResult& Centre = WheelState.TraceResult[I];
+            const FVector Dir = (Traces[I].End-Traces[I].Start).GetSafeNormal();
+            for (const float Offset : {-.75f,-.42f,.42f,.75f})
+            {
+                const FVector Shift = Forward*(Offset*Radius);
+                FHitResult Hit;
+                if (!World->LineTraceSingleByChannel(Hit,Traces[I].Start+Shift,Traces[I].End+Shift,
+                    ECC_WorldDynamic,Query,ResponseParams) || Hit.bStartPenetrating) continue;
+                const float Lift = Radius*(1.f-FMath::Sqrt(1.f-Offset*Offset));
+                const float Distance = Hit.Distance+Lift;
+                if (Centre.bBlockingHit && Distance>=Centre.Distance-.05f) continue;
+                Hit.Distance = Distance;
+                Hit.ImpactPoint = Traces[I].Start+Dir*Distance;
+                Hit.Location = Hit.ImpactPoint;
+                Centre = Hit;
+            }
+        }
+    }
+
+    virtual void ProcessSteering(const FControlInputs& Inputs) override
+    {
+        UChaosWheeledVehicleSimulation::ProcessSteering(Inputs);
+        for (int32 I=0; I<PVehicle->Wheels.Num() && I<4; ++I)
+        {
+            auto& Wheel = PVehicle->Wheels[I];
+            const float Side = I%2 ? 1.f : -1.f;
+            Wheel.SetSteeringAngle(Wheel.GetSteeringAngle()-Side*State[I].Toe);
+        }
+    }
+
+    virtual void ApplySuspensionForces(float Dt, TArray<FWheelTraceParams>& Params) override
+    {
+        if (PVehicle->Suspension.Num()!=4 || Dt<=0 || !RigidHandle) return;
+        const float Mass = RigidHandle->M();
+        const float ComX = RigidHandle->CenterOfMass().X;
+        const float FrontX = PVehicle->Suspension[0].GetLocalRestingPosition().X;
+        const float RearX = PVehicle->Suspension[2].GetLocalRestingPosition().X;
+        const float FrontShare = FMath::Clamp((ComX-RearX)/(FrontX-RearX),.3f,.7f);
+        const FVector Up = VehicleState.VehicleUpAxis;
+
+        float Road[4], Static[4], Link[4];
+        for (int32 I=0; I<4; ++I)
+        {
+            const bool Front = I<2;
+            const float Side = I%2 ? 1.f : -1.f;
+            const FHitResult& Hit = WheelState.TraceResult[I];
+            auto& Wheel = PVehicle->Wheels[I];
+            // Hub offset at which the tire would just touch the road, in metres.
+            Road[I] = Hit.bBlockingHit ? (TraceRaise+Wheel.GetEffectiveRadius()-Hit.Distance)*.01f : -10.f;
+            const float Corner = Mass*9.81f*(Front ? FrontShare : 1.f-FrontShare)*.5f;
+            Static[I] = Corner-HubMass*9.81f;
+            // Roll centre, anti-dive and anti-squat: the share of the tire force
+            // that the links carry straight into the body, bypassing the springs.
+            const FVector Tire = Wheel.GetForceFromFriction()*.01f;
+            const float Steer = FMath::DegreesToRadians(Wheel.GetSteeringAngle());
+            const float Fx = Tire.X*FMath::Cos(Steer)-Tire.Y*FMath::Sin(Steer);
+            const float Fy = Tire.X*FMath::Sin(Steer)+Tire.Y*FMath::Cos(Steer);
+            const float RollCentre = Front ? .06f : .09f;
+            const float HalfTrack = Front ? .74f : .745f;
+            // Fade in with road speed: static friction at a standstill is solver noise.
+            const float Rolling = FMath::Clamp(FMath::Abs(VehicleState.ForwardSpeed)/150.f,0.f,1.f);
+            const float Geometric = State[I].Contact ? -Side*Fy*RollCentre/HalfTrack+(Front ? -.055f : .075f)*Fx : 0.f;
+            LinkForce[I] = FMath::Lerp(LinkForce[I],Geometric*Rolling,FMath::Min(1.f,Dt*30.f));
+            Link[I] = LinkForce[I];
+            if (!Started)
+            {
+                Hub[I] = FMath::Clamp(Road[I]-StaticTireDeflection*.01f,-Droop*.01f,Jounce*.01f);
+                Speed[I] = 0;
+                LastRoad[I] = Road[I];
+            }
+        }
+        Started = true;
+
+        const int32 Steps = FMath::Clamp(FMath::CeilToInt(Dt/.0005f),1,200);
+        const float Step = Dt/Steps;
+        float Body[4]{}, Load[4]{}, Strut[4]{};
+        for (int32 N=1; N<=Steps; ++N)
+        {
+            float Force[4];
+            for (int32 I=0; I<4; ++I)
+            {
+                const bool Front = I<2;
+                const float Sprung = (Static[I]+HubMass*9.81f)/9.81f;
+                // Anti-roll bar couples the two ends of an axle.
+                const float Bar = (Front ? 24000.f : 14000.f)*(Hub[I]-Hub[I^1]);
+                Force[I] = ElasticForce(Front,Hub[I],Static[I])+DamperForce(Front,Speed[I],Sprung)+Bar;
+            }
+            for (int32 I=0; I<4; ++I)
+            {
+                const bool Airborne = Road[I]<-5.f;
+                const bool Was = LastRoad[I]>-5.f;
+                const float Ground = Airborne ? -10.f : Was ? FMath::Lerp(LastRoad[I],Road[I],float(N)/Steps) : Road[I];
+                const float Rate = !Airborne && Was ? (Road[I]-LastRoad[I])/Dt : 0.f;
+                const float Deflection = Ground-Hub[I];
+                const float Tire = Deflection>0 ? FMath::Max(0.f,TireRate*Deflection+TireDamping*(Rate-Speed[I])) : 0.f;
+                Speed[I] += Step*(Tire-Force[I]-HubMass*9.81f-Link[I])/HubMass;
+                Hub[I] += Step*Speed[I];
+                float Stop = 0;
+                if (Hub[I]>Jounce*.01f || Hub[I]<-Droop*.01f)
+                {
+                    const float Limit = Hub[I]>0 ? Jounce*.01f : -Droop*.01f;
+                    // Metal to metal: whatever the hub still carries reaches the body.
+                    if (Hub[I]>0) Stop = FMath::Max(0.f,Tire-Force[I]-HubMass*9.81f);
+                    Hub[I] = Limit;
+                    Speed[I] = 0;
+                }
+                Body[I] += Force[I]+HubMass*9.81f+Link[I]+Stop;
+                Load[I] += Tire;
+                Strut[I] += Force[I];
+            }
+        }
+
+        FR34Corner Out[4];
+        for (int32 I=0; I<4; ++I)
+        {
+            LastRoad[I] = Road[I];
+            const bool Front = I<2;
+            const float Side = I%2 ? 1.f : -1.f;
+            auto& Wheel = PVehicle->Wheels[I];
+            auto& Suspension = PVehicle->Suspension[I];
+            const FHitResult& Hit = WheelState.TraceResult[I];
+            FR34Corner& C = State[I];
+            C.Travel = Hub[I]*100.f;
+            C.Velocity = Speed[I];
+            C.Spring = Strut[I]/Steps;
+            C.TireLoad = Load[I]/Steps;
+            C.Contact = C.TireLoad>1.f;
+            C.Camber = Camber(Front,C.Travel);
+            C.Toe = Toe(Front,C.Travel);
+            Out[I] = C;
+
+            // Chaos derives wheel pose from this length; keep it in step with the hub.
+            Suspension.SetSuspensionLength(FMath::Max(0.f,TraceRaise-C.Travel)+Wheel.GetEffectiveRadius(),Wheel.GetEffectiveRadius());
+            Wheel.SetOnGround(C.Contact);
+            Wheel.SetMassPerWheel(Mass/4.f);
+            const float Nominal = Static[I]+HubMass*9.81f;
+            // Tire load sensitivity: grip rises less than proportionally with load,
+            // which is what lets the anti-roll bars set the handling balance.
+            const float Effective = C.Contact ? C.TireLoad*FMath::Pow(FMath::Clamp(C.TireLoad/Nominal,.25f,3.f),-.09f) : 0.f;
+            Wheel.SetWheelLoadForce(Effective*100.f);
+
+            const FVector Point = WheelState.WheelWorldLocation[I];
+            const float Chassis = Body[I]/Steps;
+            if (Hit.bBlockingHit || C.Travel>-Droop+.01f)
+                AddForceAtPosition(Up*(Chassis*100.f),Point);
+            if (C.Contact)
+            {
+                // Camber thrust from the wheel's lean to the road, not just to the body.
+                const float Roll = FMath::Asin(FMath::Clamp(FVector::DotProduct(Hit.Normal,VehicleState.VehicleRightAxis),-1.f,1.f));
+                const float Lean = FMath::DegreesToRadians(C.Camber)+Side*Roll;
+                const FVector Across = FVector::VectorPlaneProject(VehicleState.VehicleRightAxis,Hit.Normal).GetSafeNormal();
+                AddForceAtPosition(Across*(Side*.75f*Lean*C.TireLoad*100.f),Hit.ImpactPoint);
+            }
+        }
+        FScopeLock Lock(&Telemetry->Lock);
+        for (int32 I=0; I<4; ++I) Telemetry->Corners[I] = Out[I];
+    }
+
+private:
+    TSharedRef<FR34Telemetry,ESPMode::ThreadSafe> Telemetry;
+    FR34Corner State[4];
+    float Hub[4]{}, Speed[4]{}, LastRoad[4]{}, LinkForce[4]{};
+    bool Started = false;
+};
+}
+
+UR34Movement::UR34Movement(const FObjectInitializer& Init) : Super(Init) {}
+
+TUniquePtr<Chaos::FSimpleWheeledVehicle> UR34Movement::CreatePhysicsVehicle()
+{
+    VehicleSimulationPT = MakeUnique<FR34Simulation>(Telemetry);
+    return UChaosVehicleMovementComponent::CreatePhysicsVehicle();
+}
+
+FR34Corner UR34Movement::Corner(int32 Wheel) const
+{
+    FScopeLock Lock(&Telemetry->Lock);
+    return Telemetry->Corners[FMath::Clamp(Wheel,0,3)];
+}

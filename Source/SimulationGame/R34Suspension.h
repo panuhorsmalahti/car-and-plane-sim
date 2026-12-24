@@ -1,0 +1,53 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "ChaosWheeledVehicleMovementComponent.h"
+#include "R34Suspension.generated.h"
+
+// BNR34 multilink suspension. Each corner is a sprung chassis, an unsprung hub and a
+// tire spring against the road. Rates are wheel rates in SI units, estimated for a
+// road-going V-spec rather than measured from a car.
+struct FR34Corner
+{
+    float Travel = 0;      // cm from design ride height, jounce positive
+    float Velocity = 0;    // m/s, jounce positive
+    float Spring = 0;      // N through spring, damper, stops and bar
+    float TireLoad = 0;    // N
+    float Camber = 0;      // degrees relative to the body, negative leans the top inboard
+    float Toe = 0;         // degrees, toe-in positive
+    bool Contact = false;
+};
+
+struct FR34Telemetry
+{
+    FCriticalSection Lock;
+    FR34Corner Corners[4];
+};
+
+namespace R34Suspension
+{
+    constexpr float Jounce = 8.f, Droop = 10.f, TraceRaise = 14.f;  // cm
+    constexpr float HubMass = 44.f;                                 // kg per corner
+    constexpr float TireRate = 275000.f, TireDamping = 700.f;       // N/m, Ns/m
+    constexpr float StaticTireDeflection = 1.45f;                   // cm, for the art ride height
+
+    float SpringRate(bool Front);
+    float DamperForce(bool Front, float Velocity, float SprungMass);
+    // Spring, packer and top-out force pushing the wheel away from the body.
+    float ElasticForce(bool Front, float TravelMetres, float StaticForce);
+    float Camber(bool Front, float Travel);
+    float Toe(bool Front, float Travel);
+}
+
+UCLASS()
+class UR34Movement : public UChaosWheeledVehicleMovementComponent
+{
+    GENERATED_BODY()
+public:
+    UR34Movement(const FObjectInitializer& Init);
+    virtual TUniquePtr<Chaos::FSimpleWheeledVehicle> CreatePhysicsVehicle() override;
+    FR34Corner Corner(int32 Wheel) const;
+
+private:
+    TSharedRef<FR34Telemetry, ESPMode::ThreadSafe> Telemetry = MakeShared<FR34Telemetry, ESPMode::ThreadSafe>();
+};

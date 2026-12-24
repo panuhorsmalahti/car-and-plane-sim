@@ -12,6 +12,8 @@
 #include "Skyline.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -211,6 +213,34 @@ void ASimGameMode::BeginPlay()
         EnableInput(PC);
         InputComponent->BindKey(EKeys::F7,IE_Pressed,this,&ASimGameMode::ToggleStats);
         InputComponent->BindKey(EKeys::F6,IE_Pressed,this,&ASimGameMode::CycleWeather);
+        InputComponent->BindKey(EKeys::F8,IE_Pressed,this,&ASimGameMode::TeleportToAircraft);
+    }
+}
+
+void ASimGameMode::TeleportToAircraft()
+{
+    auto* PC = GetWorld()->GetFirstPlayerController();
+    AAirliner* Jet = nullptr;
+    for (TActorIterator<AAirliner> It(GetWorld()); It; ++It) { Jet = *It; break; }
+    // Nothing to do from the flight deck.
+    if (!PC || !Jet || PC->GetPawn()==Jet) return;
+
+    // A short step outboard of AAirliner's boarding point, facing the door.
+    const FRotator Heading(0,Jet->GetActorRotation().Yaw,0);
+    FVector Spot = Jet->GetActorLocation()+Heading.RotateVector({1300,-500,-230});
+    const FRotator Facing(0,Heading.Yaw+90,0);
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(AircraftTeleport),false,Jet);
+    if (PC->GetPawn()) Query.AddIgnoredActor(PC->GetPawn());
+    FHitResult Floor;
+    if (GetWorld()->LineTraceSingleByChannel(Floor,Spot+FVector(0,0,150),Spot-FVector(0,0,400),ECC_Pawn,Query))
+        Spot.Z = Floor.ImpactPoint.Z+100;
+
+    if (auto* Car = Cast<ASkyline>(PC->GetPawn())) Car->StepOut(Spot,Facing);
+    else if (auto* Walker = Cast<AWalker>(PC->GetPawn()))
+    {
+        Walker->GetCharacterMovement()->StopMovementImmediately();
+        Walker->SetActorLocation(Spot,false,nullptr,ETeleportType::TeleportPhysics);
+        PC->SetControlRotation(Facing);
     }
 }
 
@@ -287,7 +317,7 @@ void ASimHUD::DrawHUD()
         const int Speed = FMath::RoundToInt(FMath::Abs(Car->Drive->GetForwardSpeed()) * 0.036f);
         const FString Label = Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
         DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,860,40);
-        DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Handbrake  Mouse Look  H Center  J HUD  C View  R Reset  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
+        DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Handbrake  Mouse Look  H Center  J HUD  C View  R Reset  F8 Go to 737  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
         const FVector P = Car->GetActorLocation();
         // The garage is about 1 km south-west of Hangar 01; join the airport
         // parking approach from the relocated handling course via the access road.
@@ -323,6 +353,8 @@ void ASimHUD::DrawHUD()
     DrawRect(Target ? FLinearColor::Yellow : FLinearColor::White, X-2, Y-2, 4, 4);
     DrawRect(FLinearColor(0,0,0,0.75f), 16, 16, 700, 42);
     DrawText(TEXT("WASD  Run     Shift  Walk     Ctrl  Crouch     Space  Jump     Mouse  Look     E  Use     Tab  Board vehicle"), FLinearColor::White, 28, 28, nullptr, 1.15f);
+    DrawRect(FLinearColor(0,0,0,0.75f), 16, 62, 170, 26);
+    DrawText(TEXT("F8  Jump to the 737"), FLinearColor::White, 28, 66);
     if (Target)
     {
         DrawRect(FLinearColor(0,0,0,0.8f), X-100, Y+20, 200, 36);

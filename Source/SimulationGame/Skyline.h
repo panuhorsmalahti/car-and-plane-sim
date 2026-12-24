@@ -4,6 +4,7 @@
 #include "ChaosVehicleWheel.h"
 #include "GameFramework/Pawn.h"
 #include "RoadSystems.h"
+#include "R34SuspensionRig.h"
 #include "Skyline.generated.h"
 
 class UChaosWheeledVehicleMovementComponent;
@@ -56,6 +57,8 @@ public:
     bool CanEnter(const AWalker& Walker) const;
     void Enter(AWalker& Walker);
     FString ExitPrompt() const;
+    // Leave the seat and reappear on foot, parking the car where it is.
+    void StepOut(FVector Location,FRotator Facing);
 
 private:
     UPROPERTY()
@@ -107,6 +110,7 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> WheelUprights;
     void BuildBody();
+    FR34SuspensionRig Suspension;
     void BuildMirrors(const class FVehicleArt& Art, FVector Road);
     bool CaptureMirror(int32 Index,const FVector& Eye);
     void UpdateMirrors();
@@ -144,6 +148,7 @@ private:
     float DistanceKm = 0;
     double NextMfd = 0;
     friend class FDriveSequence;
+    friend class FSuspensionSequence;
     UPROPERTY()
     TObjectPtr<class USceneCaptureComponent2D> RearView;
     UPROPERTY()
