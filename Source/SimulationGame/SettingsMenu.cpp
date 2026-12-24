@@ -210,7 +210,6 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     QUALITY("Foliage",FoliageQuality);
     QUALITY("Shading",ShadingQuality);
 #undef QUALITY
-    Graphics.Items.Add(Toggle(TEXT("Motion blur"),&FSimSettings::MotionBlur));
     Graphics.Items.Add(Toggle(TEXT("Live car mirrors"),&FSimSettings::Mirrors));
 
     FPage& Audio = Pages.Add_GetRef({TEXT("Audio")});
@@ -252,7 +251,7 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     Keys.Items.Add(Info(TEXT("On foot"),TEXT("WASD,  Shift walk,  Ctrl crouch,  E use")));
     Keys.Items.Add(Info(TEXT("Get in or out"),TEXT("Tab")));
     Keys.Items.Add(Info(TEXT("737: flaps, gear, circuit"),TEXT("F,  G,  T")));
-    Keys.Items.Add(Info(TEXT("737: cockpit cursor"),TEXT("Right click,  left click,  wheel")));
+    Keys.Items.Add(Info(TEXT("737: cockpit cursor"),TEXT("Right click,  left click,  wheel zooms")));
     Keys.Items.Add(Info(TEXT("Restart,  weather,  go to 737"),TEXT("R,  F6,  F8")));
 
     FPage& System = Pages.Add_GetRef({TEXT("System")});

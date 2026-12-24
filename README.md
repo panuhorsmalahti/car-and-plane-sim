@@ -29,12 +29,14 @@ This is a synthetic summer front over the whole map. Timings and grip coefficien
 
 `./Build.ps1 -TestDrive` checks the automatic cycle, F6 transitions and a pair of dry and saturated braking runs with an initial chassis speed of 60 km/h. The rendered `.\SimulationGame.exe --test-drive` also captures Shower.png and Mist.png under Saved/Screenshots/WindowsEditor. `./Build.ps1 -TestFlight` compares wet and dry landing rolls, checks headwind and density, and runs guided circuits with and without gusts. `./Build.ps1 -TestWorld` starts a shower on foot, flies from the hangar and checks the wet road on returning to the car.
 
+In the 737 flight deck the **scroll wheel** zooms the view up to 4x, except over a knob or lever it turns. **H** resets it.
+
 ## Settings menu
 
 Press **Esc** to pause and open the menu. Use the arrows or WASD to select and change, **Q / E** to switch pages, or the mouse.
 
 - **Display:** window mode, resolution, vertical sync, frame rate limit and gamma.
-- **Graphics:** quality preset, render scale, each quality group, motion blur and live car mirrors.
+- **Graphics:** quality preset, render scale, each quality group and live car mirrors.
 - **Audio:** master, car engine, tyre and jet volume.
 - **Controls:** mouse sensitivity, inverted Y and field of view for each camera.
 - **Game:** HUD, control hints, speed units, weather and frame rate display.

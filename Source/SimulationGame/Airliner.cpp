@@ -1,5 +1,5 @@
-#include "SimSettings.h"
 #include "Airliner.h"
+#include "SimSettings.h"
 #include "SimGameMode.h"
 #include "Walker.h"
 #include "Helsinki.h"
@@ -104,6 +104,7 @@ void AAirliner::RestartJet()
 void AAirliner::ChangeView()
 {
     LeaveFocus();
+    Zoom = 1;
     CursorMode = false;
     View = (View+1)%3;
     if (Windshield) Windshield->SetVisibility(!Inside());
@@ -118,18 +119,27 @@ void AAirliner::ApplyFieldOfView()
 {
     // A zoomed instrument keeps its own view until the player leaves it.
     if (FocusedCdu!=INDEX_NONE) return;
-    Camera->SetFieldOfView(View==1 ? FSimSettings::Get().CockpitFov : 59);
+    Camera->SetFieldOfView(View==1 ? FSimSettings::Get().CockpitFov/Zoom : 59);
+}
+
+void AAirliner::ZoomView(int32 Steps)
+{
+    if (View!=1 || FocusedCdu!=INDEX_NONE) return;
+    Zoom = FMath::Clamp(Zoom*FMath::Pow(1.2f,float(Steps)),1.f,4.f);
+    ApplyFieldOfView();
 }
 
 void AAirliner::ApplyLookInput(float DeltaX,float DeltaY)
 {
-    LookYaw = FMath::Clamp(LookYaw+DeltaX*LookSensitivity*FSimSettings::Get().Sensitivity,-150.,150.);
-    LookPitch = FMath::Clamp(LookPitch+DeltaY*LookSensitivity*FSimSettings::Get().Sensitivity*(FSimSettings::Get().InvertY ? -1 : 1),-65.,102.);
+    LookYaw = FMath::Clamp(LookYaw+DeltaX*LookSensitivity*FSimSettings::Get().Sensitivity/Zoom,-150.,150.);
+    LookPitch = FMath::Clamp(LookPitch+DeltaY*LookSensitivity*FSimSettings::Get().Sensitivity/Zoom*(FSimSettings::Get().InvertY ? -1 : 1),-65.,102.);
 }
 
 void AAirliner::RecenterLook()
 {
     LeaveFocus();
+    Zoom = 1;
+    ApplyFieldOfView();
     LookYaw = LookPitch = 0;
     if (View==1) Camera->SetRelativeRotation(FRotator(CockpitBasePitch,0,0));
 }

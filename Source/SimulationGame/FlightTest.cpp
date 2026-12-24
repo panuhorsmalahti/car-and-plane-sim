@@ -11,6 +11,7 @@
 #include "InputKeyEventArgs.h"
 #include "Misc/AutomationTest.h"
 #include "UnrealClient.h"
+#include "Camera/CameraComponent.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FB738Test, "Simulation.Flight.B738",
     EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
@@ -195,12 +196,22 @@ public:
                 Key(EKeys::RightMouseButton,false);
                 Jet->Guidance.Heading = 0;
             }
-            Test.TestTrue(TEXT("Cursor and speed brake released"),!Jet->UsingCursor() && !Jet->SpoilerLatched);
+            if (Jet->Inside())
+            {
+                const float Wide = Jet->Camera->FieldOfView;
+                Jet->ZoomView(3);
+                Test.TestTrue(TEXT("Wheel zoom narrows the flight deck view"),Jet->Camera->FieldOfView<Wide*.7f);
+                Jet->RecenterLook();
+                Test.TestEqual(TEXT("Recentre resets the zoom"),Jet->GetZoom(),1.f);
+            }
+            Test.TestTrue(TEXT("Speed brake released"),!Jet->SpoilerLatched);
             Test.TestTrue(TEXT("Aircraft persisted"),Jet==Original.Get());
             Key(EKeys::Tab,false);
             Key(EKeys::C,true);
             break;
         case 5:
+            // The right click that closes the cursor is handled a frame after it is sent.
+            Test.TestFalse(TEXT("Cursor released"),Jet->UsingCursor());
             if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("United.png"),false,false);
             Key(EKeys::C,false);
             Key(EKeys::W,true);

@@ -22,6 +22,9 @@ public:
     // Mouse delta in PlayerInput units; also used by automated camera checks.
     void ApplyLookInput(float DeltaX, float DeltaY);
     void ApplyFieldOfView();
+    // Scroll wheel steps: positive narrows the flight deck view.
+    void ZoomView(int32 Steps);
+    float GetZoom() const { return Zoom; }
     void RecenterLook();
     float GetLookYaw() const { return (float)LookYaw; }
     float GetLookPitch() const { return (float)LookPitch; }
@@ -50,6 +53,7 @@ private:
     FlightState State;
     double Pending = 0, PitchTarget = 0, BankTarget = 0;
     double LookYaw = 0, LookPitch = 0;
+    float Zoom = 1;
     static constexpr float LookSensitivity = 0.25f;
     static constexpr float CockpitBasePitch = -18.f;
     int View = 0;

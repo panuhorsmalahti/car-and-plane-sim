@@ -1,6 +1,5 @@
 #include "SimSettings.h"
 #include "Engine/Engine.h"
-#include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
 #include "SkylineSound.h"
 #include "TireScreechSound.h"
@@ -8,7 +7,7 @@
 
 namespace
 {
-    const TCHAR* Section = TEXT("SimulationGame.Settings");
+    const TCHAR* SettingsSection = TEXT("SimulationGame.Settings");
 }
 
 FSimSettings& FSimSettings::Get()
@@ -24,15 +23,15 @@ template<typename VisitorType> void FSimSettings::Visit(FSimSettings& S,VisitorT
     V(TEXT("DriverFov"),S.DriverFov); V(TEXT("ChaseFov"),S.ChaseFov);
     V(TEXT("WalkFov"),S.WalkFov); V(TEXT("CockpitFov"),S.CockpitFov);
     V(TEXT("Hud"),S.Hud); V(TEXT("ControlHints"),S.ControlHints); V(TEXT("Mph"),S.Mph);
-    V(TEXT("Mirrors"),S.Mirrors); V(TEXT("MotionBlur"),S.MotionBlur); V(TEXT("Gamma"),S.Gamma);
+    V(TEXT("Mirrors"),S.Mirrors); V(TEXT("Gamma"),S.Gamma);
 }
 
 void FSimSettings::Load()
 {
     struct
     {
-        void operator()(const TCHAR* Key,float& Value) const { GConfig->GetFloat(Section,Key,Value,GGameUserSettingsIni); }
-        void operator()(const TCHAR* Key,bool& Value) const { GConfig->GetBool(Section,Key,Value,GGameUserSettingsIni); }
+        void operator()(const TCHAR* Key,float& Value) const { GConfig->GetFloat(SettingsSection,Key,Value,GGameUserSettingsIni); }
+        void operator()(const TCHAR* Key,bool& Value) const { GConfig->GetBool(SettingsSection,Key,Value,GGameUserSettingsIni); }
     } Read;
     Visit(*this,Read);
 }
@@ -43,8 +42,8 @@ void FSimSettings::Save() const
     if (GIsAutomationTesting) return;
     struct
     {
-        void operator()(const TCHAR* Key,float Value) const { GConfig->SetFloat(Section,Key,Value,GGameUserSettingsIni); }
-        void operator()(const TCHAR* Key,bool Value) const { GConfig->SetBool(Section,Key,Value,GGameUserSettingsIni); }
+        void operator()(const TCHAR* Key,float Value) const { GConfig->SetFloat(SettingsSection,Key,Value,GGameUserSettingsIni); }
+        void operator()(const TCHAR* Key,bool Value) const { GConfig->SetBool(SettingsSection,Key,Value,GGameUserSettingsIni); }
     } Write;
     FSimSettings Copy = *this;
     Visit(Copy,Write);
@@ -57,6 +56,4 @@ void FSimSettings::Apply() const
     UTireScreechSound::Volume.Store(Master*Tires);
     UTurbofanSound::Volume.Store(Master*Jet);
     if (GEngine) GEngine->DisplayGamma = Gamma;
-    if (auto* Blur = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionBlurQuality")))
-        Blur->Set(MotionBlur ? 4 : 0,ECVF_SetByGameSetting);
 }

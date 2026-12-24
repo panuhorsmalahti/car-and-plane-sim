@@ -115,12 +115,21 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
 
 void AAirliner::OperateControl(int Direction)
 {
+    // The wheel turns knobs under the cursor and zooms everywhere else.
+    if (Direction)
+    {
+        const auto Under = UsingCursor() && !Failed ? PickControl(nullptr).Id : EDeckControl::None;
+        if (Under!=EDeckControl::Thrust && Under!=EDeckControl::Mcp && Under!=EDeckControl::Efis &&
+            Under!=EDeckControl::Flaps && Under!=EDeckControl::Trim && Under!=EDeckControl::Radio)
+        {
+            ZoomView(Direction);
+            return;
+        }
+    }
     if (!UsingCursor() || Failed) return;
     const auto Hit = PickControl(nullptr);
     const auto Id = Hit.Id;
     if (Id==EDeckControl::None) return;
-    if (Direction && Id!=EDeckControl::Thrust && Id!=EDeckControl::Mcp && Id!=EDeckControl::Efis &&
-        Id!=EDeckControl::Flaps && Id!=EDeckControl::Trim && Id!=EDeckControl::Radio) return;
     ClickFeedback = TEXT("Updated");
     FeedbackUntil = GetWorld()->GetTimeSeconds()+1.3;
     if (Id==EDeckControl::Overhead)

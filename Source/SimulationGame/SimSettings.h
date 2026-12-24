@@ -8,7 +8,7 @@ struct FSimSettings
     float Sensitivity = 1;
     bool InvertY = false;
     float DriverFov = 92, ChaseFov = 78, WalkFov = 90, CockpitFov = 94;
-    bool Hud = true, ControlHints = true, Mph = false, Mirrors = true, MotionBlur = true;
+    bool Hud = true, ControlHints = true, Mph = false, Mirrors = true;
     float Gamma = 2.2f;
 
     static FSimSettings& Get();

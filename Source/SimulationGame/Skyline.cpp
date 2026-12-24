@@ -1,5 +1,5 @@
-#include "SimSettings.h"
 #include "Skyline.h"
+#include "SimSettings.h"
 #include "R34Suspension.h"
 #include "SimGameMode.h"
 #include "SkylineSound.h"

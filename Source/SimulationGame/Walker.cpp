@@ -1,5 +1,5 @@
-#include "SimSettings.h"
 #include "Walker.h"
+#include "SimSettings.h"
 #include "Airliner.h"
 #include "UseTarget.h"
 #include "Camera/CameraComponent.h"
