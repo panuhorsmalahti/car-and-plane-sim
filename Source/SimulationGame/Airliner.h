@@ -104,47 +104,45 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<class UPointLightComponent>> DeckLights;
     UPROPERTY()
-    TObjectPtr<class UCanvasRenderTarget2D> PfdImage;
-    UPROPERTY()
-    TObjectPtr<class UTexture2D> PfdBaseTexture;
-    UPROPERTY()
     TObjectPtr<class UTexture2D> WhiteTexture;
     UPROPERTY()
-    TArray<TObjectPtr<class UMaterialInstanceDynamic>> PfdMaterials;
-    UPROPERTY()
-    TObjectPtr<class UCanvasRenderTarget2D> StbyImage;
-    UPROPERTY()
-    TObjectPtr<class UTexture2D> StbyBaseTexture;
-    UPROPERTY()
-    TArray<TObjectPtr<class UMaterialInstanceDynamic>> StbyMaterials;
+    TArray<TObjectPtr<class UCanvasRenderTarget2D>> Displays;
+    void BindDisplay(const TArray<TPair<FName,class UMaterialInstanceDynamic*>>& Materials,
+                     FName Finish,FName Callback,int32 Size);
+    void DrawFlightScales(class UCanvas* Canvas);
+    void DrawNavigation(class UCanvas* Canvas,int32 Side);
+    void DrawEnginePage(class UCanvas* Canvas,bool Lower);
+    void DrawStandbyDial(class UCanvas* Canvas,int32 Dial);
     UFUNCTION()
-    void RenderPfd(class UCanvas* Canvas, int32 Width, int32 Height);
+    void RenderPfd(class UCanvas* Canvas,int32 Width,int32 Height);
     UFUNCTION()
-    void RenderStbyAdi(class UCanvas* Canvas, int32 Width, int32 Height);
+    void RenderStbyAdi(class UCanvas* Canvas,int32 Width,int32 Height);
+    UFUNCTION()
+    void RenderNdLeft(class UCanvas* Canvas,int32 Width,int32 Height);
+    UFUNCTION()
+    void RenderNdRight(class UCanvas* Canvas,int32 Width,int32 Height);
+    UFUNCTION()
+    void RenderUpper(class UCanvas* Canvas,int32 Width,int32 Height);
+    UFUNCTION()
+    void RenderLower(class UCanvas* Canvas,int32 Width,int32 Height);
+    UFUNCTION()
+    void RenderAirspeed(class UCanvas* Canvas,int32 Width,int32 Height);
+    UFUNCTION()
+    void RenderAltimeter(class UCanvas* Canvas,int32 Width,int32 Height);
+    UFUNCTION()
+    void RenderClock(class UCanvas* Canvas,int32 Width,int32 Height);
+    double FlightSeconds = 0;
+    int32 MapRange[2] = {10,10};
+    UPROPERTY()
+    TObjectPtr<class UTextRenderComponent> Compass;
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> Fans;
-    UPROPERTY()
-    TArray<TObjectPtr<USceneComponent>> CentreNeedles;
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> Yokes;
     UPROPERTY()
     TObjectPtr<USceneComponent> YokeClip;
     UPROPERTY()
     TArray<TObjectPtr<class UTextRenderComponent>> InstrumentsText;
-    UPROPERTY()
-    TArray<TObjectPtr<class UTextRenderComponent>> PfdSpeed;
-    UPROPERTY()
-    TArray<TObjectPtr<class UTextRenderComponent>> PfdAlt;
-    UPROPERTY()
-    TArray<TObjectPtr<class UTextRenderComponent>> PfdVs;
-    UPROPERTY()
-    TArray<TObjectPtr<class UTextRenderComponent>> PfdHdg;
-    UPROPERTY()
-    TArray<TObjectPtr<class UTextRenderComponent>> NdTrk;
-    UPROPERTY()
-    TArray<TObjectPtr<class UTextRenderComponent>> EicasN1;
-    UPROPERTY()
-    TArray<TObjectPtr<class UTextRenderComponent>> AuxN2;
     UPROPERTY()
     TArray<TObjectPtr<class UTextRenderComponent>> McpDisplays;
     double NextDisplay = 0;

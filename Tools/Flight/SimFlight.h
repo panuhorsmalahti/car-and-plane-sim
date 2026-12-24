@@ -19,6 +19,8 @@ struct FlightState
     int running[2] = {};
     double n2[2] = {}, thrustLbs[2] = {};
     int onGround = 1;
+    double trueKnots = 0, track = 0, totalAirC = 0;
+    double exhaustC[2] = {}, oilPsi[2] = {}, oilC[2] = {}, flowKgHour[2] = {};
 };
 struct FlightModel;
 #ifdef SIMFLIGHT_BUILD

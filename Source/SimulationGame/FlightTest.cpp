@@ -50,7 +50,11 @@ public:
         {
             CapturedDeck = true;
             Test.TestTrue(TEXT("Captain view defaults to instruments only"),Jet->CleanCockpit());
-            if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeck.png"),false,false);
+            if (FApp::CanEverRender())
+            {
+                Test.TestEqual(TEXT("Live display targets including both navigation displays"),Jet->Displays.Num(),9);
+                FScreenshotRequest::RequestScreenshot(TEXT("FlightDeck.png"),false,false);
+            }
             return false;
         }
         if (Stage==4 && FApp::CanEverRender() && PedestalStage<2)
@@ -150,6 +154,8 @@ public:
             break;
         case 11:
             Test.TestTrue(TEXT("Right turn, gear retracting"),State.bank>4 && State.gear<1);
+            Test.TestTrue(TEXT("Live flight and engine data"),State.trueKnots>100 && State.exhaustC[0]>100 &&
+                State.flowKgHour[0]>0 && State.oilPsi[1]>0 && Jet->FlightSeconds>30);
             Key(EKeys::C,false);
             if (FApp::CanEverRender()) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckClimb.png"),false,false);
             break;

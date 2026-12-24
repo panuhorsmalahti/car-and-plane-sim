@@ -1,5 +1,7 @@
 #include "SimFlight.h"
 #include <FGFDMExec.h>
+#include <models/FGPropulsion.h>
+#include <models/propulsion/FGTurbine.h>
 #include <cmath>
 #include <memory>
 
@@ -104,11 +106,22 @@ int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* sta
         s.heading = get("attitude/psi-deg");
         s.knots = get("velocities/vc-kts");
         s.groundKnots = get("velocities/vg-fps")*0.592484;
+        s.trueKnots = get("velocities/vtrue-kts");
+        s.track = s.groundKnots<1 ? s.heading :
+            std::atan2(get("velocities/v-east-fps"),get("velocities/v-north-fps"))*180/M_PI;
+        if (s.track<0) s.track+=360;
+        s.totalAirC = get("propulsion/tat-c");
         s.climbFpm = -get("velocities/v-down-fps")*60;
         for (int i=0; i<2; ++i)
         {
             s.running[i] = get(running[i])>0;
             s.n2[i] = get(spool[i]);
+            const auto turbine = std::dynamic_pointer_cast<JSBSim::FGTurbine>(sim.GetPropulsion()->GetEngine(i));
+            if (!turbine) return 0;
+            s.exhaustC[i] = turbine->GetEGT();
+            s.oilPsi[i] = turbine->getOilPressure_psi();
+            s.oilC[i] = (turbine->getOilTemp_degF()-32)*5/9;
+            s.flowKgHour[i] = turbine->GetFuelFlowRate()*3600*0.45359237;
         }
         s.thrustLbs[0] = get("propulsion/engine/thrust-lbs");
         s.thrustLbs[1] = get("propulsion/engine[1]/thrust-lbs");

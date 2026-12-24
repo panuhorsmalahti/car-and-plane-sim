@@ -16,17 +16,10 @@
 
 namespace
 {
-    constexpr double ScreenX = 1489.56;
-    constexpr double GlassSize = 20.3;
     const FVector McpCenter(1482.0,0.0,133.7);
     const FVector McpUp(0.173648,0.0,0.984808);
     const FVector McpNormal(-0.984808,0.0,0.173648);
     constexpr double McpWidth = 78.0, McpHeight = 13.0;
-
-    FVector ScreenPoint(double CenterY,double CenterZ,double U,double V)
-    {
-        return {ScreenX,CenterY+(U-.5)*GlassSize,CenterZ+(.5-V)*GlassSize};
-    }
 
     FVector McpPoint(double U,double V)
     {
@@ -121,31 +114,16 @@ void AAirliner::BuildJet()
             Lamp->RegisterComponent();
             DeckLights.Add(Lamp);
         }
-        PfdImage = UCanvasRenderTarget2D::CreateCanvasRenderTarget2D(this,UCanvasRenderTarget2D::StaticClass(),768,768);
-        PfdBaseTexture = LoadObject<UTexture2D>(nullptr,TEXT("/Game/Vehicles/Textures/T_PFD.T_PFD"));
         WhiteTexture = LoadObject<UTexture2D>(nullptr,TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
-        if (PfdImage && PfdBaseTexture && WhiteTexture)
-        {
-            PfdImage->ClearColor = FLinearColor::Black;
-            PfdImage->OnCanvasRenderTargetUpdate.AddDynamic(this,&AAirliner::RenderPfd);
-            for (const auto& Pair : Mats)
-                if (Pair.Key==FName(TEXT("scr:PFD")) && Pair.Value)
-                    PfdMaterials.AddUnique(Pair.Value);
-            for (auto& Material : PfdMaterials) Material->SetTextureParameterValue(TEXT("Surface"),PfdImage);
-            PfdImage->UpdateResource();
-        }
-        StbyImage = UCanvasRenderTarget2D::CreateCanvasRenderTarget2D(this,UCanvasRenderTarget2D::StaticClass(),256,256);
-        StbyBaseTexture = LoadObject<UTexture2D>(nullptr,TEXT("/Game/Vehicles/Textures/T_STBY_ADI.T_STBY_ADI"));
-        if (StbyImage && StbyBaseTexture && WhiteTexture)
-        {
-            StbyImage->ClearColor = FLinearColor::Black;
-            StbyImage->OnCanvasRenderTargetUpdate.AddDynamic(this,&AAirliner::RenderStbyAdi);
-            for (const auto& Pair : Mats)
-                if (Pair.Key==FName(TEXT("scr:STBY_ADI")) && Pair.Value)
-                    StbyMaterials.AddUnique(Pair.Value);
-            for (auto& Material : StbyMaterials) Material->SetTextureParameterValue(TEXT("Surface"),StbyImage);
-            StbyImage->UpdateResource();
-        }
+        BindDisplay(Mats,TEXT("scr:PFD"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderPfd),768);
+        BindDisplay(Mats,TEXT("scr:ND_L"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderNdLeft),768);
+        BindDisplay(Mats,TEXT("scr:ND_R"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderNdRight),768);
+        BindDisplay(Mats,TEXT("scr:EICAS"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderUpper),768);
+        BindDisplay(Mats,TEXT("scr:AUX"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderLower),768);
+        BindDisplay(Mats,TEXT("scr:STBY_ADI"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderStbyAdi),256);
+        BindDisplay(Mats,TEXT("scr:STBY_ASI"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderAirspeed),256);
+        BindDisplay(Mats,TEXT("scr:STBY_ALT"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderAltimeter),256);
+        BindDisplay(Mats,TEXT("scr:CLOCK"),GET_FUNCTION_NAME_CHECKED(AAirliner,RenderClock),256);
     }
     for (double S : {-1.,1.})
     {
@@ -153,11 +131,6 @@ void AAirliner::BuildJet()
         Yokes.Add(Art.Mount(TEXT("Yoke"),Hull,{1458,S*53,89}));
     }
     YokeClip = Art.Mount(TEXT("YokeClip"),Hull,{1458,-53,89});
-    // N1 needles on the upper centre display and N2 needles on the lower DU.
-    for (double Z : {102.165,75.965})
-        for (double Y : {-5.075,5.075})
-            CentreNeedles.Add(Art.Mount(TEXT("Needle"),Hull,{1489.55,Y,Z}));
-
     auto AddText = [&](FVector Position,float Size,FColor Color)
     {
         auto* Text = NewObject<UTextRenderComponent>(this);
@@ -171,22 +144,8 @@ void AAirliner::BuildJet()
         InstrumentsText.Add(Text);
         return Text;
     };
-    const FColor White(235,242,245), DisplayGreen(112,255,153);
-
-    // Electronic flight instruments: 768x768 screen artwork, live values on top.
-    for (double S : {-1.,1.})
-    {
-        const double PY=-65.5*S, NY=-37.5*S, Z=98.2;
-        PfdSpeed.Add(AddText(ScreenPoint(PY,Z,.129,.458),1.55f,White));
-        PfdAlt.Add(AddText(ScreenPoint(PY,Z,.874,.458),1.10f,White));
-        PfdVs.Add(AddText(ScreenPoint(PY,Z,.893,.714),1.05f,White));
-        PfdHdg.Add(AddText(ScreenPoint(PY,Z,.500,.911),1.65f,White));
-        NdTrk.Add(AddText(ScreenPoint(NY,Z,.500,.058),1.85f,White));
-    }
-    EicasN1.Add(AddText(ScreenPoint(0,98.2,.250,.305),2.15f,DisplayGreen));
-    EicasN1.Add(AddText(ScreenPoint(0,98.2,.750,.305),2.15f,DisplayGreen));
-    AuxN2.Add(AddText(ScreenPoint(0,72.0,.250,.305),2.15f,DisplayGreen));
-    AuxN2.Add(AddText(ScreenPoint(0,72.0,.750,.305),2.15f,DisplayGreen));
+    const FColor White(235,242,245);
+    Compass = AddText({1504.15,0,169.5},1.8f,FColor(247,175,63));
 
     // Mode control panel LED windows, top row of the sloped MCP.
     for (const auto& Led : {TPair<double,double>(.080,.275),TPair<double,double>(.920,.275),
@@ -226,33 +185,15 @@ void AAirliner::UpdateDeck(double Seconds)
             YokeClip->SetRelativeLocation(YokePosition);
         }
     }
-    // N1 (0..100%) and N2 (0..110%) needles across a 270-degree sweep.
-    for (int I=0; I<2; ++I)
-    {
-        const double N1 = I==0 ? State.n1Left : State.n1Right;
-        CentreNeedles[I]->SetRelativeRotation(FRotator(0,0,-135+270*FMath::Clamp(N1/100.,0.,1.)));
-        CentreNeedles[2+I]->SetRelativeRotation(FRotator(0,0,-135+270*FMath::Clamp(State.n2[I]/110.,0.,1.)));
-    }
     if (GetWorld()->GetTimeSeconds()<NextDisplay) return;
     NextDisplay = GetWorld()->GetTimeSeconds()+.08;
-    if (PfdImage) PfdImage->UpdateResource();
-    if (StbyImage) StbyImage->UpdateResource();
+    if (Power && Inside() && IsPlayerControlled())
+        for (auto& Display : Displays) Display->FastUpdateResource();
     const int32 Speed = FMath::Max(0,FMath::RoundToInt(State.knots));
     const int32 Feet = FMath::Max(0,FMath::RoundToInt((State.height-3.3)/.3048));
     const int32 Heading = ((FMath::RoundToInt(State.heading)%360)+360)%360;
     const int32 Vs = FMath::RoundToInt(State.climbFpm/10.)*10;
-    for (int I=0; I<2; ++I)
-    {
-        PfdSpeed[I]->SetText(FText::FromString(FString::Printf(TEXT("%03d"),Speed)));
-        PfdAlt[I]->SetText(FText::FromString(FString::Printf(TEXT("%05d"),Feet)));
-        PfdVs[I]->SetText(FText::FromString(FString::Printf(TEXT("%+04d"),Vs)));
-        PfdHdg[I]->SetText(FText::FromString(FString::Printf(TEXT("%03d"),Heading)));
-        NdTrk[I]->SetText(FText::FromString(FString::Printf(TEXT("%03d"),Heading)));
-    }
-    EicasN1[0]->SetText(FText::FromString(FString::Printf(TEXT("%5.1f"),State.n1Left)));
-    EicasN1[1]->SetText(FText::FromString(FString::Printf(TEXT("%5.1f"),State.n1Right)));
-    AuxN2[0]->SetText(FText::FromString(FString::Printf(TEXT("%5.1f"),State.n2[0])));
-    AuxN2[1]->SetText(FText::FromString(FString::Printf(TEXT("%5.1f"),State.n2[1])));
+    Compass->SetText(FText::FromString(FString::Printf(TEXT("%03d"),Heading)));
     // MCP windows: captain and F/O course, IAS, heading, altitude and vertical speed.
     McpDisplays[0]->SetText(FText::FromString(FString::Printf(TEXT("%03d"),Heading)));
     McpDisplays[1]->SetText(FText::FromString(FString::Printf(TEXT("%03d"),Heading)));
@@ -264,11 +205,10 @@ void AAirliner::UpdateDeck(double Seconds)
 
 void AAirliner::RenderPfd(UCanvas* Canvas,int32 Width,int32 Height)
 {
-    if (!Canvas || !PfdBaseTexture) return;
+    if (!Canvas || !WhiteTexture) return;
     const float S=Width/768.f;
     auto P=[S](float X,float Y) { return FVector2D(X*S,Y*S); };
-    Canvas->K2_DrawTexture(PfdBaseTexture,FVector2D::ZeroVector,FVector2D(Width,Height),
-        FVector2D::ZeroVector,FVector2D::UnitVector,FLinearColor::White,BLEND_Opaque);
+    DrawFlightScales(Canvas);
     // Repaint the attitude director indicator with live pitch and roll.
     const float X0=178*S, Y0=96*S, X1=590*S, Y1=594*S;
     const float CX=384*S, CY=338*S, PPD=11.5f*S;
@@ -348,7 +288,7 @@ void AAirliner::RenderPfd(UCanvas* Canvas,int32 Width,int32 Height)
 
 void AAirliner::RenderStbyAdi(UCanvas* Canvas,int32 Width,int32 Height)
 {
-    if (!Canvas || !StbyBaseTexture) return;
+    if (!Canvas || !WhiteTexture) return;
     const float S=Width/256.f;
     auto P=[S](float X,float Y) { return FVector2D(X*S,Y*S); };
     const FLinearColor Sky(0.0064f,0.104f,0.279f,1), Ground(0.121f,0.048f,0.0154f,1);

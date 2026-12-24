@@ -33,8 +33,10 @@ paint.update({
 
 # Textured display glass (scr:) and printed/illuminated decals (tex:).
 # Values: tint RGB, metal, roughness, emissive gain/glow, glazing density.
-for _name, _gain in {'PFD': 2.8, 'ND': 2.8, 'EICAS': 2.8, 'AUX': 2.8, 'CDUL': 2.2, 'CDUR': 2.2, 'STBY_ADI': 2.8}.items():
+for _name, _gain in {'PFD': 2.8, 'ND': 2.8, 'EICAS': 2.8, 'AUX': 2.8, 'CDUL': 2.2, 'CDUR': 2.2, 'STBY_ADI': 2.8, 'STBY_ASI': 2.5, 'STBY_ALT': 2.5, 'CLOCK': 2.5}.items():
     paint['scr:' + _name] = (1., 1., 1., 0., .12, _gain, 0.)
+for _side in ('L', 'R'):
+    paint['scr:ND_' + _side] = paint['scr:ND']
 for _name, _rough, _glow in [('PANEL', .60, 0.), ('STBY_ADI', .22, .16), ('STBY_ASI', .30, .10),
                              ('STBY_ALT', .30, .10), ('CLOCK', .28, .12), ('MCP', .52, 0.),
                              ('WARN_L', .35, .32), ('WARN_R', .35, .32), ('OVERHEAD', .50, 0.),
@@ -151,13 +153,13 @@ def build_main_panel():
     # Top lip and head roll under the glare shield.
     wbox('ck_darkmetal', (1500.0, 0, L.PANEL_TOP + .2), (3.0, 204.0, 1.4), .35)
     for key, center in L.DISPLAYS.items():
-        screen = {'ND_L': 'scr:ND', 'PFD_L': 'scr:PFD', 'EICAS': 'scr:EICAS',
-                  'AUX': 'scr:AUX', 'PFD_R': 'scr:PFD', 'ND_R': 'scr:ND'}[key]
+        screen = {'ND_L': 'scr:ND_L', 'PFD_L': 'scr:PFD', 'EICAS': 'scr:EICAS',
+                  'AUX': 'scr:AUX', 'PFD_R': 'scr:PFD', 'ND_R': 'scr:ND_R'}[key]
         build_display('Body', key, center, screen)
 
     # Integrated standby instrument column, left of the EICAS.
     sy = -18.75
-    for (sz, face, radius) in ((105.5, 'scr:STBY_ADI', 4.5), (93.0, 'tex:STBY_ASI', 4.35), (80.5, 'tex:STBY_ALT', 4.35)):
+    for (sz, face, radius) in ((105.5, 'scr:STBY_ADI', 4.5), (93.0, 'scr:STBY_ASI', 4.35), (80.5, 'scr:STBY_ALT', 4.35)):
         disc('ck_black', (1490.8, sy, sz), X, 5.15, 2.2, 40)
         disc_uv(face, (1489.55 - .06, sy, sz), RGT, UPV, radius, out=PILOT_FWD, n=56)
         ring('ck_black', (1489.45, sy, sz), X, 4.78, .50, 56)
@@ -165,7 +167,7 @@ def build_main_panel():
     # Glareshield chronometer on the right side of the upper strip.
     cy, cz = 18.75, 116.5
     disc('ck_black', (1490.9, cy, cz), X, 2.85, 2.0, 36)
-    disc_uv('tex:CLOCK', (1489.65, cy, cz), RGT, UPV, 2.35, out=PILOT_FWD, n=48)
+    disc_uv('scr:CLOCK', (1489.65, cy, cz), RGT, UPV, 2.35, out=PILOT_FWD, n=48)
     ring('ck_black', (1489.55, cy, cz), X, 2.55, .30, 48)
 
     # Landing gear lever and its three green down-lock lamps.
@@ -482,7 +484,7 @@ def build_yoke_columns():
         c = V((1488, s*83, 101))
         obox('ck_btn', c + X*2, Y, Z, (9.5, 12, 4), .7)
         ring('ck_black', c, X, 3.92, .57, 36)
-        disc_uv('tex:CLOCK', c-X*.1, Y, Z, 3.7, out=-X)
+        disc_uv('scr:CLOCK', c-X*.1, Y, Z, 3.7, out=-X)
         for dy in (-3,3):
             disc('ck_ridge', c+Y*dy-Z*4.8, X, .45, .8, 12)
 
@@ -626,7 +628,6 @@ def build_shell():
     obox('ck_black', cb, RGT, UPV, (6.6, 5.4, 4.2), .8)
     obox('ck_darkmetal', cb + V((-2.28, 0, 0)), RGT, UPV, (4.8, 3.5, .35), .4)
     obox('screen', cb + V((-2.5, 0, 0)), RGT, UPV, (3.8, 2.3, .12), .2)
-    label('amber', cb + V((-2.62, 0, 0)), '352', 1.9)
     label('white', cb + V((-2.05, 0, -2.1)), 'STBY COMPASS', .62)
     # Glareshield side cheek panels closing the gap to the side walls.
     for s in (-1, 1):

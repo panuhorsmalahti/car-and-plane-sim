@@ -178,7 +178,4 @@ part('Body')
 # Detailed 737-800 NG flight deck modelled from the N35204 reference photo.
 from cockpit import build_cockpit
 build_cockpit()
-part('Needle')
-line('green',[(0,0,0),(0,0,3.1)],.15)
-disc('white',(0,0,0),X,.25,.25,12)
 export('Airliner')

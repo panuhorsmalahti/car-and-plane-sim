@@ -26,6 +26,9 @@ int Run(const char* root, double wetness, double& stop)
         u.pitch = s.knots>130 && !landed ? std::clamp((target-s.pitch)*0.12,-0.5,0.8) : 0;
         if (!FlightStep(model.get(),&u,&s)) return 2;
         if (!i) fuel = s.fuelKg;
+        if (i==120*25 && (s.trueKnots<100 || s.track<0 || s.track>=360 ||
+            !std::isfinite(s.totalAirC) || s.exhaustC[0]<100 || s.oilPsi[1]<=0 ||
+            !std::isfinite(s.oilC[0]) || s.flowKgHour[1]<=0)) return 5;
         if (i==120*25 && (s.n1Left<90 || s.n1Right<90 || s.knots<130)) return 3;
         peak = std::max(peak,s.height);
     }

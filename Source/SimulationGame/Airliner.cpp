@@ -81,7 +81,8 @@ void AAirliner::RestartJet()
     Failed = !FlightStep(Model,&Controls,&State);
     if (Failed) UE_LOG(LogTemp,Error,TEXT("Cannot initialize JSBSim from %s"),*Root);
     Parked = true;
-    Pending = PitchTarget = BankTarget = 0;
+    Pending = PitchTarget = BankTarget = FlightSeconds = 0;
+    MapRange[0] = MapRange[1] = 10;
     SetActorLocationAndRotation(Start,FRotator::ZeroRotator);
     Wheels->SetVisibility(true,true);
     Wheels->SetRelativeLocation(FVector::ZeroVector);
@@ -241,6 +242,7 @@ void AAirliner::Tick(float Seconds)
     while (Pending>=FlightDelta)
     {
         Pending -= FlightDelta;
+        FlightSeconds += FlightDelta;
         if (Guided)
         {
             Guide.Update(State,Controls);
