@@ -9,7 +9,7 @@ public class SimulationGame : ModuleRules
         string Root = Path.GetFullPath(Path.Combine(ModuleDirectory, "../.."));
         PublicIncludePaths.Add(Path.Combine(Root, "Tools/Flight"));
         PublicAdditionalLibraries.Add(Path.Combine(Root, "Intermediate/BridgeBuild/Release/SimFlight.lib"));
-        PrivateDependencyModuleNames.Add("RenderCore");
+        PrivateDependencyModuleNames.AddRange(new[] { "RenderCore", "Slate" });
         PublicDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "PhysicsCore", "InputCore", "EnhancedInput",
             "ChaosVehicles", "ChaosVehiclesCore", "Chaos", "ProceduralMeshComponent", "AudioExtensions", "SlateCore"

@@ -28,6 +28,9 @@ struct FSettingsMenu
     TArray<FPage> Pages;
     int32 Page = 0, Row = 0;
     bool Open = false;
+    // Where the tabs and rows were last drawn, in viewport pixels.
+    const TArray<FBox2D>& Tabs() const { return TabAreas; }
+    const TArray<FBox2D>& Rows() const { return RowAreas; }
 
     void Build(ASimGameMode& Game);
     void MoveRow(int32 Direction);

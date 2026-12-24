@@ -10,10 +10,30 @@
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/AutomationTest.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Engine/GameViewportClient.h"
+#include "Widgets/SViewport.h"
 #include "UnrealClient.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCabinTest, "Simulation.Drive.Cabin",
     EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+// A real left click through Slate at a viewport pixel, as the mouse would send it.
+static void ClickViewport(FVector2D Pixel)
+{
+    auto& Slate = FSlateApplication::Get();
+    const auto Viewport = GEngine->GameViewport->GetGameViewportWidget();
+    const auto Window = GEngine->GameViewport->GetWindow();
+    if (!Viewport || !Window) return;
+    const FVector2D At = FVector2D(Viewport->GetTickSpaceGeometry().GetAbsolutePosition())+Pixel;
+    Slate.SetCursorPos(At);
+    const TSet<FKey> None, Left{EKeys::LeftMouseButton};
+    Slate.ProcessMouseMoveEvent(FPointerEvent(0,At,At,None,FKey(),0,FModifierKeysState()));
+    Slate.ProcessMouseButtonDownEvent(Window->GetNativeWindow(),
+        FPointerEvent(0,At,At,Left,EKeys::LeftMouseButton,0,FModifierKeysState()));
+    Slate.ProcessMouseButtonUpEvent(
+        FPointerEvent(0,At,At,None,EKeys::LeftMouseButton,0,FModifierKeysState()));
+}
 
 class FCabinSequence final : public IAutomationLatentCommand
 {
@@ -176,14 +196,31 @@ public:
             break;
         case 22: if (!Capture(TEXT("Menu_Display.png"))) return false; Key(EKeys::E,true); break;
         case 23: Key(EKeys::E,false); break;
-        case 24: if (!Capture(TEXT("Menu_Graphics.png"))) return false; Game->Menu.Page = 3; Game->Menu.Row = 1; break;
-        case 25: Key(EKeys::Right,true); break;
+        case 24:
+            if (!Capture(TEXT("Menu_Graphics.png"))) return false;
+            // Click the Controls tab with the mouse.
+            if (FApp::CanEverRender() && Game->Menu.Tabs().IsValidIndex(3)) ClickViewport(Game->Menu.Tabs()[3].GetCenter());
+            else Game->Menu.Page = 3;
+            break;
+        case 25:
+            Test.TestEqual(TEXT("Clicking a tab changes page"),Game->Menu.Page,3);
+            Game->Menu.Page = 3;
+            Game->Menu.Row = 1;
+            Key(EKeys::Right,true);
+            break;
         case 26:
             Test.TestTrue(TEXT("Right arrow changes the selected setting"),FSimSettings::Get().InvertY);
             Key(EKeys::Right,false);
             FSimSettings::Get().InvertY = false;
+            // Then switch it back on by clicking its row.
+            if (FApp::CanEverRender() && Game->Menu.Rows().IsValidIndex(1)) ClickViewport(Game->Menu.Rows()[1].GetCenter());
             break;
-        case 27: if (!Capture(TEXT("Menu_Controls.png"))) return false; Game->Menu.Page = 5; Game->Menu.Row = 0; break;
+        case 27:
+            if (!Capture(TEXT("Menu_Controls.png"))) return false;
+            if (FApp::CanEverRender())
+                Test.TestTrue(TEXT("Clicking a row changes its setting"),FSimSettings::Get().InvertY);
+            FSimSettings::Get().InvertY = false;
+            Game->Menu.Page = 5; Game->Menu.Row = 0; break;
         case 28: if (!Capture(TEXT("Menu_Keys.png"))) return false; Game->Menu.Page = 6; break;
         case 29: Game->Menu.Row = 0; Key(EKeys::Enter,true); break;
         case 30:

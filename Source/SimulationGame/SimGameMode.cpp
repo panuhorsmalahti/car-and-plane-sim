@@ -281,7 +281,9 @@ void ASimGameMode::SetMouseFree(bool Free)
     else PC->SetInputMode(FInputModeGameOnly());
     if (Viewport)
     {
-        Viewport->SetMouseCaptureMode(Free ? EMouseCaptureMode::NoCapture : EMouseCaptureMode::CapturePermanently);
+        // With no capture at all the engine drops mouse presses, so hold it while a button is down.
+        Viewport->SetMouseCaptureMode(Free ? EMouseCaptureMode::CaptureDuringMouseDown :
+            EMouseCaptureMode::CapturePermanently_IncludingInitialMouseDown);
         Viewport->SetMouseLockMode(Free ? EMouseLockMode::DoNotLock : EMouseLockMode::LockOnCapture);
     }
 }
