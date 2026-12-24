@@ -185,7 +185,7 @@ public:
             break;
         case 27: if (!Capture(TEXT("Menu_Controls.png"))) return false; Game->Menu.Page = 5; Game->Menu.Row = 0; break;
         case 28: if (!Capture(TEXT("Menu_Keys.png"))) return false; Game->Menu.Page = 6; break;
-        case 29: Key(EKeys::Enter,true); break;
+        case 29: Game->Menu.Row = 0; Key(EKeys::Enter,true); break;
         case 30:
             Test.TestTrue(TEXT("Resume closes the menu"),!Game->Menu.Open && !World->IsPaused() && !PC->bShowMouseCursor);
             Key(EKeys::Enter,false);

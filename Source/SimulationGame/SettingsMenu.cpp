@@ -289,12 +289,14 @@ void FSettingsMenu::MovePage(int32 Direction)
 
 void FSettingsMenu::Adjust(int32 Direction)
 {
+    if (!Pages[Page].Items.IsValidIndex(Row)) return;
     if (const auto& Item = Pages[Page].Items[Row]; Item.Change) Item.Change(Direction);
 }
 
 void FSettingsMenu::Activate()
 {
     // Resume closes the menu, so copy the action before running it.
+    if (!Pages[Page].Items.IsValidIndex(Row)) return;
     const FItem Item = Pages[Page].Items[Row];
     if (Item.Action) Item.Action();
     else if (Item.Change) Item.Change(1);
@@ -302,7 +304,7 @@ void FSettingsMenu::Activate()
 
 void FSettingsMenu::Hover(FVector2D At)
 {
-    for (int32 I=0; I<RowAreas.Num(); ++I)
+    for (int32 I=0; I<RowAreas.Num() && I<Pages[Page].Items.Num(); ++I)
         if (RowAreas[I].IsInside(At)) Row = I;
 }
 
