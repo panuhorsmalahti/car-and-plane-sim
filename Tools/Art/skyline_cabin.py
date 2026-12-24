@@ -338,14 +338,66 @@ def build_pedals():
                 disc('black',p,normal,.46,.25,12)
     part('Body')
 
+def build_rear_seat():
+    """Factory two-place bench: scooped seats beside a raised centre section."""
+    cols=[-1+i/30 for i in range(61)]
+    def hump(y,low,high,height):
+        return height*min(1,max(0,(high-abs(y))/(high-low)))
+    def side(y,low,high,height):
+        return height*min(1,max(0,(abs(y)-low)/(high-low)))
+    def width(t):
+        return profile(t,[(0,44),(.45,45),(.7,57),(1,55)])
+    def back(t,u,lift=0):
+        y=width(t)*u
+        pad=2.6*max(0,min(1,(t-.72)/.08))*(1 if 11<abs(y)<33 else 0)
+        return V((-110-19*t+hump(y,6,13,3.2)+side(y,34,42,4)+pad+lift,y,45+48*t))
+    def base(j,u,lift=0):
+        y=44*u
+        z=41.5+hump(y,7,14,4.5)+side(y,33,42,4.5)+2.2*sin(pi*min(1,max(0,(j-.45)/.55)))-3.5*max(0,(j-.88)/.12)**2
+        return V((-111+37*j,y,z+lift))
+    ts=[j/48 for j in range(49)]
+    rows=[[back(t,u) for u in cols] for t in ts]
+    upholster(rows,lambda t,u:11<abs(width(t)*u)<34 and (t<.68 or t>.76),X,(6,3))
+    seat=[[base(j/24,u) for u in cols] for j in range(25)]
+    upholster(seat,lambda j,u:12<abs(44*u)<32 and j<.7,Z,(6,2.5))
+    grid('trim:r34suede',[seat[-1],[V((v.x,v.y,31)) for v in seat[-1]]],out=X)
+    grid('trim:r34vinyl',[rows[-1],[V((-150,v.y,92)) for v in rows[-1]]],out=Z)
+    for edge in (0,-1):
+        grid('trim:r34vinyl',[[row[edge],V((-135,row[edge].y,row[edge].z))] for row in rows],out=Y if edge else -Y)
+        grid('trim:r34vinyl',[[row[edge],V((row[edge].x,row[edge].y,31))] for row in seat],out=Y if edge else -Y)
+    for sign in (-1,1):
+        for t in (.12,.25,.38,.52,.68):
+            line('trim:r34vinyl',[back(t,sign*(11+23*i/8)/width(t),.02) for i in range(9)],.14,6)
+        for j in (.18,.36,.54,.7):
+            line('trim:r34vinyl',[base(j,sign*(12+20*i/8)/44,.02) for i in range(9)],.14,6)
+        line('r34piping',[back(t,sign*9.5/width(t),.15) for t in ts],.13,6)
+        line('r34piping',[base(j/24,sign*9.5/44,.15) for j in range(25)],.13,6)
+        # Outer belts with their tongues, and the buckle stalks beside the hump.
+        belt=[V((-126.5,sign*48,93)),V((-111,sign*41,70)),V((-100,sign*39,49.5))]
+        for offset in (-1.6,-.8,0,.8,1.6):
+            line('black',[v+Y*offset for v in belt],.48,6)
+        box('r34alloy',belt[1]+X*1.2,(1,3.4,5),.45)
+        box('black',(-101,sign*12,46),(5,3.6,4),.7)
+        box('red',(-101,sign*12,48.2),(2.6,2.4,.8),.3)
+
+def build_rear_trim():
+    """Quarter trim beside the rear seat, with its upholstered insert."""
+    for s in (-1,1):
+        def top(x):return interp_z(x,[(-150,93),(-100,93),(-70,90)])
+        def interp_z(x,points):return profile((x+150)/80,[((a+150)/80,b) for a,b in points])
+        xs=[-150+80*i/20 for i in range(21)]
+        grid('trim:r34vinyl',[[V((x,s*y,z)) for x in xs] for y,z in ((60,48),(65,62),(67,78),(68,88))]
+             +[[V((x,s*69,top(x))) for x in xs],[V((x,s*75,top(x)+.5)) for x in xs]],out=-s*Y)
+        insert=[(-131,69),(-126,82),(-96,85),(-86,78),(-92,68),(-118,66)]
+        add('tex:R34_CLOTH',[(x,s*65.4,z) for x,z in insert],[tuple(range(len(insert)))],out=-s*Y,
+            uvs=[((x+131)/15,(z-66)/15) for x,z in insert])
+        line('trim:r34vinyl',[(x,s*65.6,z) for x,z in insert+insert[:1]],1.1,10)
+
 def build_cabin():
     for s in (-1,1): build_side(s)
     box('trim:r34carpet',(0,0,30),(174,151,3),1)
-    box('trim:r34vinyl',(-87,0,53),(10,143,45),4)
-    box('trim:r34vinyl',(-110,0,40),(49,89,13),5)
-    for s in (-1,1):
-        texplane('tex:R34_CLOTH',(-110,s*23,47.0),Y,X,41,42,out=Z)
-        texplane('tex:R34_CLOTH',(-81.7,s*33,56),Y,Z,59,32,out=X)
+    build_rear_seat()
+    build_rear_trim()
     from skyline_body import roof
     roof('trim:r34headliner',-1.6)
     box('trim:r34headliner',(18,0,128),(13,15,2.5),1)
