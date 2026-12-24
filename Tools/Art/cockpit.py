@@ -7,6 +7,7 @@ X = 1492, the mode control panel on the glare shield and the pedestal below.
 from math import radians, sin, cos, tau, sqrt
 from model import *
 import cockpit_layout as L
+import overhead_layout as O
 
 paint.update({
     'trim:cockpit': (.074, .083, .095, 0., .60),
@@ -24,6 +25,8 @@ paint.update({
     'ck_amber': (.72, .28, .022, .15, .33, 1.15),
     'ck_green': (.022, .58, .16, 0., .34, .70),
     'ck_red': (.62, .028, .02, .1, .3, 1.05),
+    'ck_guard': (.34, .012, .01, .1, .34, .12),
+    'ck_knob': (.42, .43, .42, 0., .38, .10),
     'ck_yellow': (.77, .60, .014, .1, .35, .30),
     'paper': (.77, .77, .70, 0., .76),
     'glass_air': (.034, .068, .098, .0, .055, 0., .065),
@@ -40,8 +43,8 @@ for _side in ('L', 'R'):
     paint['scr:PFD_' + _side] = paint['scr:PFD']
 for _name, _rough, _glow in [('PANEL', .60, 0.), ('STBY_ADI', .22, .16), ('STBY_ASI', .30, .10),
                              ('STBY_ALT', .30, .10), ('CLOCK', .28, .12), ('MCP', .52, 0.),
-                             ('WARN_L', .35, .32), ('WARN_R', .35, .32), ('OVERHEAD', .50, 0.),
-                             ('PEDESTAL', .56, 0.), ('CDU_KEYS', .48, 0.)]:
+                             ('WARN_L', .35, .32), ('WARN_R', .35, .32), ('OVERHEAD', .55, .55),
+                             ('PEDESTAL', .56, 0.), ('OVERHEAD_LIT', .4, 1.6), ('CDU_KEYS', .48, 0.)]:
     paint['tex:' + _name] = (1., 1., 1., 0., _rough, _glow, 0.)
 
 FWD = X
@@ -302,48 +305,109 @@ def build_overhead():
     N = V(L.OVERHEAD_NORMAL)
     U = V(L.OVERHEAD_UP)
     C = V(L.OVERHEAD_CENTER)
-    obox('ck_black',C-N*1.6,Y,U,(110,65,3.4),1.1)
-    for title, center, width, rows in L.OVERHEAD_GROUPS:
-        q=C+Y*center
-        obox('trim:cockpit',q+N*.32,Y,U,(width-.4,62.5,.9),.33)
-        obox('ck_darkmetal',q+U*28.5+N*.84,Y,U,(width-1,3.5,.18),.08)
-        label('white',q+U*28.5+N*.97,title,1.05,Y,U)
-        for side in (-1,1):
-            for dz in (-29.,-10.,10.,29.):
-                fastener(q+Y*(side*9.3)+U*dz+N*.84,N)
-    entries=[]
-    for u,v,kind,text in L.OVERHEAD_ROWS:
-        p=overhead_point(u,v,.83)
-        label('white',p+U*2.7+N*.08,text,1.04,Y,U)
-        label('white',p-U*2.8+N*.08,'OFF',.7,Y,U)
-        obox('ck_black',p-Y*2.95+N*.25,Y,U,(2.75,1.35,.45),.12)
-        lathe('ck_metal',p,N,[(0,.82),(.18,.82),(.42,.64),(.65,.52)],12)
-        for sign in (-1,1):
-            line('ck_darkmetal',[p+Y*sign*4.05-U*3.4,p+Y*sign*4.05+U*3.4],.08,6)
-        entries.append((text,p+N*.65))
+
+    def at(x, y, lift):
+        return overhead_point(x/O.WIDTH, y/O.LENGTH, lift)
+
+    def face(mat, x, y, w, h, lift):
+        texplane(mat, at(x, y, lift), Y, U, w, h, out=N,
+                 uv=((x-w/2)/O.WIDTH, (y-h/2)/O.LENGTH, (x+w/2)/O.WIDTH, (y+h/2)/O.LENGTH))
+
+    obox('ck_black', C-N*1.6, Y, U, (110, 65.5, 3.4), 1.1)
+    face('tex:OVERHEAD', O.WIDTH/2, O.LENGTH/2, O.WIDTH, O.LENGTH, .62)
+    for title, x, y, w, h in O.MODULES:
+        for dx in (.9, w-.9):
+            for dy in (.9, h-.9):
+                fastener(at(x+dx, y+dy, .72), N)
+    for name, x, y, kind, default, positions, title in O.CONTROLS:
+        p = at(x, y, .66)
+        if kind in ('sw', 'sw3', 'guard'):
+            lathe('ck_metal', p, N, [(0, .84), (.18, .84), (.42, .66), (.66, .54)], 12)
+        elif kind == 'knob':
+            lathe('ck_darkmetal', p, N, [(0, 1.62), (.16, 1.55)], 28)
+    for name, x, y, w, h, legend, colour in O.LAMPS:
+        for sign in (-1, 1):
+            obox('ck_black', at(x, y+sign*h/2, .78), Y, U, (w+.3, .16, .3), .05)
+            obox('ck_black', at(x+sign*w/2, y, .78), Y, U, (.16, h+.3, .3), .05)
+    for name, x, y, r, *rest in O.GAUGES:
+        ring('ck_black', at(x, y, .8), N, r+.12, .22, 44)
+        ring('ck_metal', at(x, y, 1.0), N, r+.02, .08, 44)
+    for name, x, y, w, h in O.WINDOWS:
+        face_at = at(x, y, .72)
+        obox('ck_black', face_at, Y, U, (w, h, .12), .05)
+        for sign in (-1, 1):
+            obox('ck_darkmetal', at(x, y+sign*(h/2+.2), .9), Y, U, (w+.8, .4, .55), .12)
+            obox('ck_darkmetal', at(x+sign*(w/2+.2), y, .9), Y, U, (.4, h, .55), .12)
+    for i, (name, x, y, w, h, legend, colour) in enumerate(O.LAMPS):
+        part('Lamp%d' % i)
+        face('tex:OVERHEAD_LIT', x, y, w-.1, h-.1, .74)
+
+    # Moving parts are modelled at the origin in the panel frame.
     part('DeckSwitch')
-    line('ck_steel',[(0,0,0),(0,0,-2.4)],.31,12)
-    lathe('ivory',V((0,0,-2.15)),Z,[(-1.26,.15),(-1.08,.54),(-.67,.63),(.28,.61),(.48,.44)],18)
-    part('SwitchLamp')
-    obox('ck_amber',V((0,0,0)),Y,U,(2.3,.96,.16),.08)
+    line('ck_steel', [(0, 0, 0), (0, 0, -2.3)], .3, 12)
+    lathe('ck_knob', V((0, 0, -2.05)), Z, [(-1.2, .15), (-1.03, .52), (-.64, .6), (.27, .58), (.46, .42)], 18)
+    part('DeckKnob')
+    lathe('ck_knob', V((0, 0, 0)), N, [(.05, 1.3), (.45, 1.28), (.7, 1.05), (.78, .9)], 28)
+    obox('ck_knob', N*1.15, Y, U, (.82, 2.85, .85), .3)
+    obox('ck_black', N*1.6+U*.85, Y, U, (.16, 1.05, .08))
+    part('DeckValueKnob')
+    lathe('ck_knob', V((0, 0, 0)), N, [(.05, 1.25), (1.35, 1.18), (1.55, .9), (1.6, .3)], 28)
+    for i in range(18):
+        a = tau*i/18
+        q = (Y*cos(a)+U*sin(a))*1.24
+        line('ck_knob', [q+N*.15, q+N*1.3], .085, 5)
+    part('DeckGuard')
+    # Hinged along its aft edge; closed it lies over the lever toward the windscreen.
+    for sign in (-1, 1):
+        obox('ck_guard', Y*sign*.93-U*1.7+N*1.55, Y, U, (.2, 3.5, 2.5), .06)
+    obox('ck_guard', -U*1.7+N*2.85, Y, U, (2.06, 3.5, .26), .08)
+    line('ck_steel', [Y*-1.1+N*.35, Y*1.1+N*.35], .2, 8)
+    part('DeckNeedle')
+    line('ck_knob', [N*.12-U*.22, N*.12+U*.82], .045, 6)
+    disc('ck_black', N*.14, N, .2, .2, 14)
     part('Body')
-    # Retaining rim, cooling vents and overhead handholds.
-    for sign in (-1,1):
-        rail = C + Y*sign*54
-        line('ck_metal',[rail-U*31,rail+U*31],.54,10)
-        line('ck_black',[rail+U*8,rail+U*8+N*4,rail-U*7+N*4,rail-U*7],.78,14)
-    for z in (-31.5,31.5):
-        line('ck_metal',[C+U*z-Y*54,C+U*z+Y*54],.62,14)
-    lines=['// Generated from Tools/Art/cockpit_layout.py.', '#pragma once', '#include "CoreMinimal.h"', '',
-           'struct FOverheadControl { const TCHAR* Name; FVector Position; };',
-           'inline const FOverheadControl OverheadControls[] =', '{']
-    for name,p in entries:
-        lines.append(f'    {{TEXT("{name}"),{{{p.x:.4f},{p.y:.4f},{p.z:.4f}}}}},')
-    lines.extend(['};',''])
-    target=root/'Source/SimulationGame/OverheadLayout.h'
-    content='\n'.join(lines)
-    if not target.exists() or target.read_text()!=content:
-        target.write_text(content,newline='\n')
+    # Retaining rim and overhead handholds.
+    for sign in (-1, 1):
+        rail = C + Y*sign*55.4
+        line('ck_metal', [rail-U*31, rail+U*31], .54, 10)
+        line('ck_black', [rail+U*8, rail+U*8+N*4, rail-U*7+N*4, rail-U*7], .78, 14)
+    for z in (-33., 33.):
+        line('ck_metal', [C+U*z-Y*55.4, C+U*z+Y*55.4], .62, 14)
+
+    def vec(p):
+        return f'{{{p.x:.4f},{p.y:.4f},{p.z:.4f}}}'
+
+    kinds = {'sw': 'Toggle', 'sw3': 'Toggle3', 'guard': 'Guarded', 'knob': 'Knob', 'value': 'Value'}
+    lines = ['// Generated by Tools/Art/cockpit.py from overhead_layout.py.', '#pragma once',
+             '#include "CoreMinimal.h"', '',
+             'enum class EOverheadKind : uint8 { Toggle, Toggle3, Guarded, Knob, Value };',
+             'struct FOverheadControl { const TCHAR* Name; FVector Position; EOverheadKind Kind;',
+             '    int32 Default; int32 Positions; const TCHAR* Labels[4]; };',
+             'struct FOverheadLamp { const TCHAR* Name; };',
+             'struct FOverheadGauge { const TCHAR* Name; FVector Position; float Radius; float Low; float High; };',
+             'struct FOverheadWindow { const TCHAR* Name; FVector Position; };',
+             f'inline const FVector OverheadNormal{vec(N)};', f'inline const FVector OverheadUp{vec(U)};',
+             'inline const FOverheadControl OverheadControls[] =', '{']
+    for name, x, y, kind, default, positions, title in O.CONTROLS:
+        names = [p for p in positions]
+        if len(names) > 4:
+            names = []
+        labels = ','.join(f'TEXT("{n}")' for n in names)
+        lines.append(f'    {{TEXT("{name}"),{vec(at(x, y, .66))},EOverheadKind::{kinds[kind]},'
+                     f'{default},{len(positions)},{{{labels}}}}},')
+    lines += ['};', 'inline const FOverheadLamp OverheadLampNames[] =', '{']
+    lines += [f'    {{TEXT("{lamp[0]}")}},' for lamp in O.LAMPS]
+    lines += ['};', 'inline const FOverheadGauge OverheadGauges[] =', '{']
+    for name, x, y, r, title, low, high, marks in O.GAUGES:
+        lines.append(f'    {{TEXT("{name}"),{vec(at(x, y, .75))},{r:.2f}f,{low}.f,{high}.f}},')
+    lines += ['};', 'inline const FOverheadWindow OverheadWindows[] =', '{']
+    for name, x, y, w, h in O.WINDOWS:
+        lines.append(f'    {{TEXT("{name}"),{vec(at(x, y, .82))}}},')
+    lines += ['};', '']
+    target = root/'Source/SimulationGame/OverheadLayout.h'
+    content = '\n'.join(lines)
+    if not target.exists() or target.read_text() != content:
+        target.write_text(content, newline='\n')
 
 
 # --------------------------------------------------------------------- pedestal
@@ -667,6 +731,7 @@ def build_shell():
         rail = [(1537, side*y, 143.5+.018*y) for y in range(0, 80, 5)]
         line('trim:rubber', rail, 1.24, 12)
         disc('ck_metal', (1539, side*69, 145), Z, 2.2, 1.6, 16)
+        part('WiperL' if side < 0 else 'WiperR')
         line('ck_black', [(1539, side*69, 145), (1541, side*63, 147),
                           (1542, side*36, 147)], .57)
         line('ck_darkmetal', [(1542, side*59, 145), (1542, side*38, 147),
@@ -674,6 +739,7 @@ def build_shell():
         line('trim:rubber', [(1542, side*63, 145), (1542, side*9, 145)], .54)
         for y in (22, 38, 53):
             wbox('ck_black', (1542, side*y, 145.8), (1.3, 1.7, 1.75), .31)
+        part('Body')
         line('trim:cockpit', [(1428, side*88, 176), (1452, side*82, 178),
                               (1498, side*69, 181)], 3.8, 12)
     wbox('trim:sidewall', (1476, 0, 189), (48, 151, 9), 3.2)

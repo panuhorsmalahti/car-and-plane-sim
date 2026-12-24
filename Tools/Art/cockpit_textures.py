@@ -12,6 +12,7 @@ import random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import cockpit_layout as L
+import overhead_layout as O
 
 OUT = Path(__file__).resolve().parent / 'Textures'
 OUT.mkdir(exist_ok=True)
@@ -904,6 +905,89 @@ def make_panel():
 
 
 # ---------------------------------------------------------------------- overhead
+def make_overhead():
+    """The printed face and a matching sheet of illuminated annunciator legends."""
+    S = 36
+    W, H = int(O.WIDTH*S), int(O.LENGTH*S)
+
+    def px(x, y):
+        return x*S, y*S
+
+    def text(d, x, y, value, size, fill=(236, 238, 238), anchor='mm'):
+        label(d, px(x, y), value, size*S, fill, 'arialbd.ttf', anchor)
+
+    img = noisy_background(W, H, (38, 41, 46), amp=1.8, coarse=2.0, seed=71)
+    d = ImageDraw.Draw(img)
+    for n, (title, x, y, w, h) in enumerate(O.MODULES):
+        plate = noisy_background(int(w*S), int(h*S), (99, 106, 116), amp=2.4, coarse=2.6, seed=80+n, streaks=.8)
+        img.paste(plate, (int(x*S), int(y*S)))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle((*px(x, y), *px(x+w, y+h)), radius=.5*S, outline=(52, 57, 64), width=6)
+        if title:
+            text(d, x+w/2, y+1.05, title, .92)
+    lit = img.copy()
+    lit_draw = ImageDraw.Draw(lit)
+
+    for name, x, y, kind, default, positions, title in O.CONTROLS:
+        if kind == 'knob':
+            count = len(positions)
+            for i, position in enumerate(positions):
+                a = radians(O.knob_angle(i, count))
+                d.line([px(x+sin(a)*1.75, y-cos(a)*1.75), px(x+sin(a)*2.1, y-cos(a)*2.1)], fill=(232, 234, 234), width=4)
+                if position:
+                    text(d, x+sin(a)*2.85, y-cos(a)*2.65, position, .58)
+            text(d, x, y+2.55, title, .66)
+        elif kind == 'value':
+            text(d, x, y+2.1, title, .78)
+            text(d, x-2.3, y, '\u2212', .9)
+            text(d, x+2.3, y, '+', .9)
+        else:
+            text(d, x, y-2.55, title, .66)
+            if len(positions) == 3:
+                for dy, value in zip((1.55, 0, -1.55), positions):
+                    if value:
+                        text(d, x+1.05, y+dy, value, .5, anchor='lm')
+            else:
+                text(d, x, y+2.25, positions[0], .55)
+                text(d, x+1.1, y-1.3, positions[1], .5, anchor='lm')
+        if kind == 'guard':
+            d.rounded_rectangle((*px(x-1.35, y-1.9), *px(x+1.35, y+1.9)), radius=.3*S, outline=(150, 40, 34), width=5)
+
+    colours = {'amber': ((255, 176, 40), (96, 54, 6)), 'blue': ((96, 170, 255), (10, 34, 82)),
+               'green': ((110, 240, 140), (6, 62, 28)), 'red': ((255, 84, 66), (92, 10, 6))}
+    for name, x, y, w, h, legend, colour in O.LAMPS:
+        lines = legend.split('|')
+        size = min(.6, 1.55*w/max(len(v) for v in lines)/1.0)
+        for draw, back, ink in ((d, (20, 22, 26), (92, 96, 100)),
+                                (lit_draw, colours[colour][1], colours[colour][0])):
+            draw.rectangle((*px(x-w/2, y-h/2), *px(x+w/2, y+h/2)), fill=back)
+            for i, value in enumerate(lines):
+                text(draw, x, y+(i-(len(lines)-1)/2)*.68, value, size, ink)
+
+    for name, x, y, r, title, low, high, marks in O.GAUGES:
+        d.ellipse((*px(x-r-.25, y-r-.25), *px(x+r+.25, y+r+.25)), fill=(30, 33, 37))
+        d.ellipse((*px(x-r, y-r), *px(x+r, y+r)), fill=(9, 10, 12))
+        for i in range(25):
+            a = radians(-135+270*i/24)
+            d.line([px(x+sin(a)*r*.82, y-cos(a)*r*.82), px(x+sin(a)*r*.94, y-cos(a)*r*.94)], fill=(220, 224, 224), width=3)
+        for mark in marks:
+            a = radians(-135+270*(mark-low)/(high-low))
+            value = ('C' if mark == 0 else 'O') if name == 'OUTFLOW VALVE' else str(mark)
+            text(d, x+sin(a)*r*.62, y-cos(a)*r*.62, value, r*.17)
+        text(d, x, y+r*.82, title, r*.15)
+
+    for name, x, y, w, h in O.WINDOWS:
+        d.rectangle((*px(x-w/2, y-h/2), *px(x+w/2, y+h/2)), fill=(8, 9, 10))
+        if name.endswith('METER'):
+            text(d, x, y-h/2-.75, 'DC AMPS  VOLTS' if name[0] == 'D' else 'AC VOLTS  FREQ', .5)
+    # Bracket lines that tie the bleed switches to their manifold.
+    for a, b in (((67.6, 36.3), (81.0, 36.3)), ((67.6, 35.0), (67.6, 36.3)),
+                 ((74.3, 35.0), (74.3, 36.3)), ((81.0, 35.0), (81.0, 36.3))):
+        d.line([px(*a), px(*b)], fill=(236, 238, 238), width=5)
+    finish(img, 'T_OVERHEAD.png', (2048, 1224))
+    finish(lit, 'T_OVERHEAD_LIT.png', (2048, 1224))
+
+
 # ------------------------------------------------------------------ warning panels
 def make_warnings():
     for side, name in ((-1, 'T_WARN_L.png'), (1, 'T_WARN_R.png')):
@@ -1007,4 +1091,5 @@ if __name__ == '__main__':
     make_cdu()
     make_panel()
     make_warnings()
+    make_overhead()
     make_pedestal()

@@ -197,7 +197,10 @@ For a return in the prototype, line up with the long white markings, extend the 
 
 In the 737 captain view, look toward a panel before right-clicking. Move the crosshair over a cyan square for the control name and status. Right-click again to look elsewhere. Moving the mouse up looks up in both vehicle interiors.
 
-- Look up for the battery and panel lighting switches beside the overhead. The main panel lighting knobs also toggle the panel lights.
+- Look up for the **forward overhead**, printed and laid out like the NG panel: flight controls and fuel, electrical, anti-ice, hydraulics, cabin signs, air conditioning, cabin pressure, and the lights and engine start strip. Click a control, or turn selectors with the wheel. Red-guarded switches need one click to lift the cover and another to throw them.
+  - Annunciators, meters, gauges and digital windows follow the simulation: pumps and generators, bus transfer, crossfeed, hydraulic pressure, bleed ducts and packs, APU exhaust temperature, cabin altitude and differential pressure.
+  - **ENG START** at GRD needs duct pressure: use APU bleed (or ground power on the stand); for the second engine switch a pack off or open the isolation valve. Keys 1 / 2 remain a shortcut that skips this.
+  - Anti-ice bleed costs a little thrust, the wipers sweep, and armed emergency lighting comes on if power is lost. There is no ice build-up, so window and probe heat only drive their lights.
 - On the glare shield, CMD starts or stops the guided circuit and CWS commands level flight. These are simulator shortcuts. Gear selection retains the ground lock.
 - Look down and right for engine start/cutoff switches, flaps, speed brake and thrust. Clicking the thrust levers selects idle. Clicking the speed brake latches it until the next click. The B key still extends it while held.
 - The cursor temporarily hides the HUD. Changing views, resetting or leaving the plane returns to mouse look.
@@ -233,7 +236,7 @@ Press **C** once from the 737 chase camera for the left seat. The flight deck wa
 
 - Six display units: captain and first officer PFD/ND pairs, the upper EICAS and the lower centre engine/system display. Both PFDs draw moving tapes, attitude, heading and vertical speed. Each navigation display plots the local runway, stand, wind, true ground track, heading and guided-course cue. The upper and lower engine pages display JSBSim N1, N2, exhaust temperature, fuel flow, oil pressure and temperature, thrust, fuel load and configuration. The standby attitude indicator, airspeed and altitude needles, compass and elapsed flight clocks update in real time.
 - Recessed mode control panel between two EFIS control panels with live MCP windows, the left/right `A/C 0204` placards, warning annunciators, painted legends and 3D knobs and switches.
-- Overhead panel with switch rows, a detailed centre pedestal with CDUs, thrust levers, speed brake and flap handles and stabiliser trim wheels, floor-mounted yokes with the captain's clipped checklist, ribbed rudder pedals and panel lighting controls, landing-gear lever, standby instruments, chronometer, window frames, pillars, tinted visors, parked wipers, side consoles, map stowage and a radio panel with fixed frequencies.
+- Overhead panel with guarded, rotary and three-position controls, annunciators and gauges, a detailed centre pedestal with CDUs, thrust levers, speed brake and flap handles and stabiliser trim wheels, floor-mounted yokes with the captain's clipped checklist, ribbed rudder pedals and panel lighting controls, landing-gear lever, standby instruments, chronometer, window frames, pillars, tinted visors, parked wipers, side consoles, map stowage and a radio panel with fixed frequencies.
 - The paired thrust levers follow throttle demand. The gear handle follows the gear command, and the three green lamps follow the shared gear extension state and bus power. Warm panel lighting follows bus power in the captain view.
 - The exterior now carries `N35204`; window and cockpit materials use PBR trim, printed decals, emissive screen textures and glass.
 

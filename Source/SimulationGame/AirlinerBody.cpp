@@ -344,6 +344,8 @@ void AAirliner::RenderPfd(UCanvas* Canvas,int32 Width,int32 Height,int32 Side)
 void AAirliner::RenderStbyAdi(UCanvas* Canvas,int32 Width,int32 Height)
 {
     if (!Canvas || !WhiteTexture) return;
+    // Without standby power the horizon is dark unless the main buses are live.
+    if (!SwitchOn(TEXT("STBY PWR")) && !TransferBus(0) && !TransferBus(1)) return;
     const float S=Width/256.f;
     auto P=[S](float X,float Y) { return FVector2D(X*S,Y*S); };
     const FLinearColor Sky(0.0064f,0.104f,0.279f,1), Ground(0.121f,0.048f,0.0154f,1);

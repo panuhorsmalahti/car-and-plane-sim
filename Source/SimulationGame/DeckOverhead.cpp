@@ -7,82 +7,342 @@
 #include "Engine/World.h"
 #include "ProceduralMeshComponent.h"
 
-bool AAirliner::SwitchOn(FName Key) const
+namespace
+{
+    const FOverheadControl* FindOverhead(FName Key)
+    {
+        for (const auto& Control : OverheadControls)
+            if (Key==Control.Name) return &Control;
+        return nullptr;
+    }
+
+    // Pointer angle clockwise from panel-up, matching the printed detents.
+    float DetentAngle(int32 Index,int32 Count)
+    {
+        const float Spread = Count==2 ? 45.f : FMath::Min(150.f,50.f*(Count-1));
+        return -Spread*.5f+Spread*Index/(Count-1);
+    }
+
+    double AmbientPsi(double Feet)
+    {
+        return 14.696*FMath::Pow(1.-6.8756e-6*FMath::Clamp(Feet,0.,60000.),5.2559);
+    }
+}
+
+int32 AAirliner::Setting(FName Key) const
 {
     if (Key==TEXT("BATTERY")) return Battery;
     if (Key==TEXT("PANEL LT")) return PanelLights;
-    if (Key==TEXT("START 1")) return Requested[0] && !State.running[0];
-    if (Key==TEXT("START 2")) return Requested[1] && !State.running[1];
-    return Switches.Contains(Key);
+    if (const int32* Position = Settings.Find(Key)) return *Position;
+    const auto* Control = FindOverhead(Key);
+    return Control ? Control->Default : 0;
 }
+
+void AAirliner::SetSetting(FName Key,int32 Position)
+{
+    if (Key==TEXT("BATTERY")) Battery = Position!=0;
+    else if (Key==TEXT("PANEL LT")) PanelLights = Position!=0;
+    else Settings.Add(Key,Position);
+}
+
+bool AAirliner::SwitchOn(FName Key) const { return Setting(Key)>0; }
 
 bool AAirliner::GeneratorOnline(int32 Side) const
 {
     return State.running[Side] && SwitchOn(Side ? TEXT("GEN 2") : TEXT("GEN 1"));
 }
 
+bool AAirliner::ApuPower() const { return SwitchOn(TEXT("APU GEN")) && ApuSpool>.95; }
+bool AAirliner::GroundPower() const { return SwitchOn(TEXT("GRD PWR")) && Parked; }
+
+// Alternating current on one transfer bus.
+bool AAirliner::TransferBus(int32 Side) const
+{
+    return GeneratorOnline(Side) || ApuPower() || GroundPower() ||
+        (SwitchOn(TEXT("BUS TIE")) && GeneratorOnline(1-Side));
+}
+
 bool AAirliner::HydraulicPower(int32 Side) const
 {
+    // Electric pump A is fed from the right bus and pump B from the left.
     return (State.running[Side] && SwitchOn(Side ? TEXT("ENG HYD 2") : TEXT("ENG HYD 1"))) ||
         (BusPowered() && SwitchOn(Side ? TEXT("ELEC HYD B") : TEXT("ELEC HYD A")));
 }
 
+bool AAirliner::IsolationOpen() const
+{
+    const int32 Valve = Setting(TEXT("ISOLATION"));
+    // Automatic opens it as soon as a pack or an engine bleed is switched off.
+    return Valve==2 || (Valve==1 && (!SwitchOn(TEXT("PACK L")) || !SwitchOn(TEXT("PACK R")) ||
+        !SwitchOn(TEXT("BLEED 1")) || !SwitchOn(TEXT("BLEED 2"))));
+}
+
+bool AAirliner::DuctPressure(int32 Side) const
+{
+    // The APU and the ground air cart both feed the left duct.
+    auto Source = [this](int32 Duct)
+    {
+        const bool Engine = State.running[Duct] && SwitchOn(Duct ? TEXT("BLEED 2") : TEXT("BLEED 1"));
+        return Engine || (!Duct && ((ApuSpool>.95 && SwitchOn(TEXT("APU BLEED"))) || GroundPower()));
+    };
+    return Source(Side) || (IsolationOpen() && Source(1-Side));
+}
+
+bool AAirliner::PackRunning(int32 Side) const
+{
+    return SwitchOn(Side ? TEXT("PACK R") : TEXT("PACK L")) && DuctPressure(Side);
+}
+
+int32 AAirliner::AntiIceCount() const
+{
+    return int32(SwitchOn(TEXT("ENG ICE 1")) && State.running[0])+
+        int32(SwitchOn(TEXT("ENG ICE 2")) && State.running[1])+
+        int32(SwitchOn(TEXT("WING ICE")) && DuctPressure(0));
+}
+
+bool AAirliner::LampOn(FName Key) const
+{
+    if (!BusPowered()) return false;
+    auto Is = [&Key](const TCHAR* Name) { return Key==Name; };
+    const bool AnyGenerator = GeneratorOnline(0) || GeneratorOnline(1);
+    if (Is(TEXT("LOW PRESS A"))) return !SwitchOn(TEXT("FLT CTRL A")) || !HydraulicPower(0);
+    if (Is(TEXT("LOW PRESS B"))) return !SwitchOn(TEXT("FLT CTRL B")) || !HydraulicPower(1);
+    if (Is(TEXT("YAW DAMPER OFF"))) return !SwitchOn(TEXT("YAW DAMPER"));
+    if (Is(TEXT("CROSSFEED VALVE"))) return SwitchOn(TEXT("CROSSFEED"));
+    for (const TCHAR* Pump : {TEXT("CTR PUMP L"),TEXT("FUEL L AFT"),TEXT("FUEL L FWD"),
+        TEXT("CTR PUMP R"),TEXT("FUEL R AFT"),TEXT("FUEL R FWD")})
+        if (Key==FName(*(FString(Pump)+TEXT(" LOW"))))
+        {
+            const int32 Side = FString(Pump).Contains(TEXT(" R")) ? 1 : 0;
+            // Centre pump lights only show while the pump is selected on.
+            if (FString(Pump).StartsWith(TEXT("CTR"))) return SwitchOn(Pump) && !TransferBus(Side);
+            return !SwitchOn(Pump) || !TransferBus(Side);
+        }
+    if (Is(TEXT("BAT DISCHARGE"))) return Battery && !AnyGenerator && !ApuPower() && !GroundPower();
+    if (Is(TEXT("STBY PWR OFF"))) return !SwitchOn(TEXT("STBY PWR"));
+    if (Is(TEXT("GRD POWER AVAIL"))) return Parked;
+    if (Is(TEXT("TRANSFER BUS 1"))) return !TransferBus(0);
+    if (Is(TEXT("TRANSFER BUS 2"))) return !TransferBus(1);
+    if (Is(TEXT("GEN 1 OFF BUS"))) return !GeneratorOnline(0);
+    if (Is(TEXT("GEN 2 OFF BUS"))) return !GeneratorOnline(1);
+    if (Is(TEXT("APU GEN OFF BUS"))) return ApuSpool>.95 && !SwitchOn(TEXT("APU GEN"));
+    if (Is(TEXT("WINDOW L ON"))) return SwitchOn(TEXT("WINDOW L")) && TransferBus(0);
+    if (Is(TEXT("WINDOW R ON"))) return SwitchOn(TEXT("WINDOW R")) && TransferBus(1);
+    if (Is(TEXT("PROBE A OFF"))) return !SwitchOn(TEXT("PROBE A"));
+    if (Is(TEXT("PROBE B OFF"))) return !SwitchOn(TEXT("PROBE B"));
+    if (Is(TEXT("ENG ICE 1 VALVE"))) return SwitchOn(TEXT("ENG ICE 1")) && State.running[0];
+    if (Is(TEXT("ENG ICE 2 VALVE"))) return SwitchOn(TEXT("ENG ICE 2")) && State.running[1];
+    if (Is(TEXT("WING ICE VALVE"))) return SwitchOn(TEXT("WING ICE")) && DuctPressure(0);
+    if (Is(TEXT("ENG HYD 1 LOW"))) return !State.running[0] || !SwitchOn(TEXT("ENG HYD 1"));
+    if (Is(TEXT("ENG HYD 2 LOW"))) return !State.running[1] || !SwitchOn(TEXT("ENG HYD 2"));
+    if (Is(TEXT("ELEC HYD A LOW"))) return !SwitchOn(TEXT("ELEC HYD A"));
+    if (Is(TEXT("ELEC HYD B LOW"))) return !SwitchOn(TEXT("ELEC HYD B"));
+    if (Is(TEXT("EMER NOT ARMED"))) return Setting(TEXT("EMER LT"))!=1;
+    if (Is(TEXT("PACK L OFF"))) return !PackRunning(0);
+    if (Is(TEXT("PACK R OFF"))) return !PackRunning(1);
+    if (Is(TEXT("DUAL BLEED"))) return ApuSpool>.95 && SwitchOn(TEXT("APU BLEED")) &&
+        ((State.running[0] && SwitchOn(TEXT("BLEED 1"))) ||
+         (State.running[1] && SwitchOn(TEXT("BLEED 2")) && IsolationOpen()));
+    if (Is(TEXT("BLEED 1 OFF"))) return !SwitchOn(TEXT("BLEED 1"));
+    if (Is(TEXT("BLEED 2 OFF"))) return !SwitchOn(TEXT("BLEED 2"));
+    if (Is(TEXT("CABIN ALTITUDE"))) return CabinAltitude>10000;
+    if (Is(TEXT("AUTO FAIL"))) return Setting(TEXT("PRESS MODE"))==0 && !TransferBus(0) && !TransferBus(1);
+    if (Is(TEXT("OFF SCHED"))) return !State.onGround && State.climbFpm<-500 &&
+        (State.height-3.3)/.3048<FlightAltitude*.5 && FlightAltitude>10000 && LandAltitude<1000;
+    if (Is(TEXT("ALTN"))) return Setting(TEXT("PRESS MODE"))==1;
+    if (Is(TEXT("MANUAL"))) return Setting(TEXT("PRESS MODE"))==2;
+    if (Is(TEXT("START VALVE 1"))) return Requested[0] && !State.running[0];
+    if (Is(TEXT("START VALVE 2"))) return Requested[1] && !State.running[1];
+    return false;
+}
+
+double AAirliner::GaugeValue(FName Key) const
+{
+    const bool Power = BusPowered();
+    if (Key==TEXT("FUEL TEMP")) return Power ? FuelTemperature : -50;
+    if (Key==TEXT("APU EGT")) return Power ? ApuExhaust : 0;
+    if (Key==TEXT("CABIN TEMP")) return Power ? CabinTemperature : 0;
+    if (Key==TEXT("DUCT PRESS")) return !DuctPressure(0) && !DuctPressure(1) ? 0 :
+        State.running[0] || State.running[1] ? 30+State.n2[0]*.12 : 34;
+    if (Key==TEXT("CAB ALT")) return CabinAltitude/1000;
+    if (Key==TEXT("DIFF PRESS")) return AmbientPsi(CabinAltitude)-AmbientPsi((State.height-3.3)/.3048);
+    if (Key==TEXT("OUTFLOW VALVE")) return OutflowValve;
+    return 0;
+}
+
+FString AAirliner::WindowText(FName Key) const
+{
+    if (!BusPowered()) return FString();
+    if (Key==TEXT("FLT ALT")) return FString::Printf(TEXT("%05.0f"),FlightAltitude);
+    if (Key==TEXT("LAND ALT")) return FString::Printf(TEXT("%05.0f"),LandAltitude);
+    const bool Generating = GeneratorOnline(0) || GeneratorOnline(1) || ApuPower() || GroundPower();
+    if (Key==TEXT("DC METER"))
+    {
+        // Battery and standby read the battery; the rectifiers need an AC source.
+        const int32 Source = Setting(TEXT("DC SOURCE"));
+        if (Source>=2) return Generating ? TEXT("34 A   28 V") : TEXT("0 A    0 V");
+        const double Volts = Generating ? 27.5 : 22+Charge*.026;
+        return FString::Printf(TEXT("%d A   %.0f V"),Generating ? 2 : -8,Volts);
+    }
+    const int32 Source = Setting(TEXT("AC SOURCE"));
+    const bool Live = Source==0 ? GroundPower() : Source==1 ? ApuSpool>.95 : GeneratorOnline(Source-2);
+    return Live ? TEXT("115 V  400 HZ") : TEXT("0 V    0 HZ");
+}
+
+FString AAirliner::OverheadState(FName Key) const
+{
+    const auto* Control = FindOverhead(Key);
+    if (!Control) return FString();
+    if (Control->Kind==EOverheadKind::Value)
+        return FString::Printf(TEXT("%.0f ft   Wheel +/-"),Key==TEXT("FLT ALT") ? FlightAltitude : LandAltitude);
+    const int32 Position = Setting(Key);
+    FString Result = Position>=0 && Position<4 ? Control->Labels[Position] : TEXT("");
+    if (Result.IsEmpty()) Result = Position==1 && Key==TEXT("TEMP") ? TEXT("COOL") :
+        Position==3 && Key==TEXT("TEMP") ? TEXT("WARM") : TEXT("NEUTRAL");
+    if (Control->Kind==EOverheadKind::Knob || Control->Kind==EOverheadKind::Toggle3) Result += TEXT("   Wheel +/-");
+    if (Control->Kind==EOverheadKind::Guarded && !OpenGuards.Contains(Key)) Result += TEXT("   Guarded");
+    return Result;
+}
+
+bool AAirliner::OverheadTurns(FName Key) const
+{
+    const auto* Control = FindOverhead(Key);
+    return Control && (Control->Kind==EOverheadKind::Knob || Control->Kind==EOverheadKind::Toggle3 ||
+        Control->Kind==EOverheadKind::Value);
+}
+
 void AAirliner::ResetOverhead()
 {
-    Switches.Reset();
-    for (const TCHAR* Key : {TEXT("FLT CTRL A"),TEXT("FLT CTRL B"),TEXT("SPOILER A"),TEXT("SPOILER B"),
-        TEXT("FUEL L FWD"),TEXT("FUEL R FWD"),TEXT("FUEL L AFT"),TEXT("FUEL R AFT"),
-        TEXT("STBY PWR"),TEXT("GEN 1"),TEXT("GEN 2"),TEXT("BUS TIE"),TEXT("ENG HYD 1"),TEXT("ENG HYD 2"),
-        TEXT("PACK L"),TEXT("PACK R"),TEXT("BLEED 1"),TEXT("BLEED 2"),TEXT("PRESS AUTO"),
-        TEXT("RECIRC L"),TEXT("RECIRC R"),TEXT("POSITION"),TEXT("BEACON")})
-        Switches.Add(Key);
-    ApuSpool = CabinAltitude = 0;
+    Settings.Reset();
+    OpenGuards.Reset();
+    ApuStarted = false;
+    ApuSpool = CabinAltitude = ApuExhaust = 0;
     CabinTemperature = 21;
+    FuelTemperature = 12;
+    OutflowValve = 1;
+    FlightAltitude = 35000;
+    LandAltitude = 200;
     Frequencies[0] = Frequencies[2] = 118600;
     Frequencies[1] = Frequencies[3] = 121700;
 }
 
-void AAirliner::OperateOverhead(FName Key)
+void AAirliner::OperateOverhead(FName Key,int32 Direction)
 {
-    if (Key==TEXT("BATTERY")) Battery = !Battery;
-    else if (Key==TEXT("PANEL LT")) PanelLights = !PanelLights;
-    else if (Key==TEXT("START 1") || Key==TEXT("START 2"))
+    const auto* Control = FindOverhead(Key);
+    if (!Control) return;
+    if (Control->Kind==EOverheadKind::Value)
     {
-        const int32 I = Key==TEXT("START 1") ? 0 : 1;
-        if (State.running[I]) ClickFeedback = TEXT("Engine running");
-        else
-        {
-            const bool Open = PanelOpen;
-            ToggleEngine(I);
-            PanelOpen = Open;
-            ClickFeedback = Requested[I] ? TEXT("Starter engaged") : TEXT("Check power, idle and fuel");
-        }
+        const int32 Step = Direction ? Direction : 1;
+        if (Key==TEXT("FLT ALT")) FlightAltitude = FMath::Clamp(FlightAltitude+Step*500,0.,42000.);
+        else LandAltitude = FMath::Clamp(LandAltitude+Step*50,-1000.,14000.);
+        ClickFeedback = OverheadState(Key);
         return;
     }
-    else if (Key==TEXT("GRD PWR") && !Parked)
+    const int32 Count = Control->Positions;
+    const int32 Before = Setting(Key);
+    int32 Position = Direction ? FMath::Clamp(Before+Direction,0,Count-1) : (Before+1)%Count;
+
+    if (Control->Kind==EOverheadKind::Guarded && !OpenGuards.Contains(Key))
+    {
+        OpenGuards.Add(Key);
+        ClickFeedback = TEXT("Guard open   Click again to operate");
+        return;
+    }
+    if (Key==TEXT("START 1") || Key==TEXT("START 2"))
+    {
+        const int32 I = Key==TEXT("START 1") ? 0 : 1;
+        if (Position==0 && Before!=0)
+        {
+            // Turning to ground start engages the starter, given air and power.
+            if (State.running[I]) { ClickFeedback = TEXT("Engine running"); return; }
+            if (!DuctPressure(I))
+            {
+                ClickFeedback = TEXT("No duct pressure: APU bleed, packs off, or isolation open");
+                return;
+            }
+            if (!Requested[I])
+            {
+                const bool Open = PanelOpen;
+                ToggleEngine(I);
+                PanelOpen = Open;
+            }
+            if (!Requested[I]) { ClickFeedback = TEXT("Check power, idle and fuel"); return; }
+            SetSetting(Key,0);
+            ClickFeedback = TEXT("Starter engaged");
+            return;
+        }
+        if (Before==0 && Position!=0 && !State.running[I]) Requested[I] = false;
+    }
+    else if (Key==TEXT("GRD PWR") && Position && !Parked)
     {
         ClickFeedback = TEXT("Ground power requires a parked aircraft");
         return;
     }
-    else if (Key==TEXT("APU START") && !BusPowered())
+    else if (Key==TEXT("APU START"))
     {
-        ClickFeedback = TEXT("Battery required");
+        if (!Direction && Before==1 && ApuStarted) Position = 0;
+        if (Position==2)
+        {
+            if (!BusPowered()) { ClickFeedback = TEXT("Battery required"); return; }
+            // Spring loaded from start back to on.
+            ApuStarted = true;
+            Position = 1;
+        }
+        if (Position==0) ApuStarted = false;
+    }
+    else if (Key==TEXT("OUTFLOW"))
+    {
+        // Momentary: each operation drives the valve a step while in manual.
+        const int32 Step = Direction ? Direction : OutflowValve<.99 ? 1 : -10;
+        if (Setting(TEXT("PRESS MODE"))!=2) ClickFeedback = TEXT("Select MAN mode first");
+        else
+        {
+            OutflowValve = FMath::Clamp(OutflowValve+Step*.1,0.,1.);
+            ClickFeedback = FString::Printf(TEXT("Outflow valve %.0f%% open"),OutflowValve*100);
+        }
         return;
     }
-    else if (SwitchOn(Key)) Switches.Remove(Key);
-    else Switches.Add(Key);
-    ClickFeedback = SwitchOn(Key) ? TEXT("ON") : TEXT("OFF");
+    SetSetting(Key,Position);
+    if (Control->Kind==EOverheadKind::Guarded && Position==Control->Default) OpenGuards.Remove(Key);
+    ClickFeedback = OverheadState(Key);
 }
 
 void AAirliner::BuildOverhead(const FVehicleArt& Art)
 {
     auto* Hull = GetRootComponent();
-    const FVector Normal(-.4,0,-.916515);
     for (const auto& Control : OverheadControls)
     {
-        OverheadHandles.Add(Art.Mount(TEXT("DeckSwitch"),Hull,Control.Position));
-        OverheadLamps.Add(Art.Mount(TEXT("SwitchLamp"),Hull,Control.Position+FVector(0,-2.95,0)-Normal*.38));
+        const bool Lever = Control.Kind!=EOverheadKind::Knob && Control.Kind!=EOverheadKind::Value;
+        OverheadHandles.Add(Art.Mount(Lever ? TEXT("DeckSwitch") : Control.Kind==EOverheadKind::Knob ?
+            TEXT("DeckKnob") : TEXT("DeckValueKnob"),Hull,Control.Position));
+        OverheadGuards.Add(Control.Kind==EOverheadKind::Guarded ?
+            Art.Mount(TEXT("DeckGuard"),Hull,Control.Position) : nullptr);
     }
+    for (int32 I=0;I<UE_ARRAY_COUNT(OverheadLampNames);++I)
+        OverheadLamps.Add(Art.Mount(*FString::Printf(TEXT("Lamp%d"),I),Hull));
+    for (const auto& Gauge : OverheadGauges)
+    {
+        auto* Needle = Art.Mount(TEXT("DeckNeedle"),Hull,Gauge.Position);
+        if (Needle) Needle->SetRelativeScale3D(FVector(Gauge.Radius));
+        OverheadNeedles.Add(Needle);
+    }
+    // Text faces out of the panel with its top toward the aft edge.
+    const FRotator Facing = FRotationMatrix::MakeFromXZ(OverheadNormal,OverheadUp).Rotator();
+    for (const auto& Window : OverheadWindows)
+    {
+        auto* Text = NewObject<UTextRenderComponent>(this);
+        Text->SetupAttachment(Hull);
+        Text->SetHorizontalAlignment(EHTA_Center);
+        Text->SetVerticalAlignment(EVRTA_TextCenter);
+        const bool Meter = FString(Window.Name).EndsWith(TEXT("METER"));
+        Text->SetWorldSize(Meter ? 1.15f : 2.1f);
+        Text->SetTextRenderColor(FColor(255,190,70));
+        Text->SetRelativeLocationAndRotation(Window.Position+OverheadNormal*.1,Facing);
+        Text->RegisterComponent();
+        OverheadText.Add(Text);
+    }
+    Wipers[0] = Art.Mount(TEXT("WiperL"),Hull);
+    Wipers[1] = Art.Mount(TEXT("WiperR"),Hull);
     if (!FApp::CanEverRender()) return;
     auto Lamp = [&](FName Key,FVector Position,FLinearColor Color,float Intensity,float Radius,bool Beam=false)
     {
@@ -124,10 +384,45 @@ void AAirliner::UpdateOverhead()
     const bool Power = BusPowered();
     for (int32 I=0;I<OverheadHandles.Num();++I)
     {
-        const FName Key(OverheadControls[I].Name);
-        const bool On = SwitchOn(Key);
-        OverheadHandles[I]->SetRelativeRotation(FRotator(On ? -51 : 5,0,0));
-        OverheadLamps[I]->SetVisibility(Power && On);
+        const auto& Control = OverheadControls[I];
+        const FName Key(Control.Name);
+        if (!OverheadHandles[I]) continue;
+        if (Control.Kind==EOverheadKind::Knob)
+            OverheadHandles[I]->SetRelativeRotation(FQuat(OverheadNormal,
+                FMath::DegreesToRadians(DetentAngle(Setting(Key),Control.Positions))));
+        else if (Control.Kind==EOverheadKind::Value)
+            OverheadHandles[I]->SetRelativeRotation(FQuat(OverheadNormal,
+                (Key==TEXT("FLT ALT") ? FlightAltitude/500 : LandAltitude/50)*.35));
+        else
+        {
+            const float Along = Control.Positions==3 ? Setting(Key)*.5f : float(Setting(Key)>0);
+            OverheadHandles[I]->SetRelativeRotation(FRotator(FMath::Lerp(5.f,-51.f,Along),0,0));
+        }
+        if (OverheadGuards[I]) OverheadGuards[I]->SetRelativeRotation(
+            FQuat(FVector::RightVector,OpenGuards.Contains(Key) ? FMath::DegreesToRadians(105.f) : 0.f));
+    }
+    for (int32 I=0;I<OverheadLamps.Num();++I)
+        if (OverheadLamps[I]) OverheadLamps[I]->SetVisibility(LampOn(OverheadLampNames[I].Name));
+    for (int32 I=0;I<OverheadNeedles.Num();++I)
+    {
+        const auto& Gauge = OverheadGauges[I];
+        if (!OverheadNeedles[I]) continue;
+        const double Along = FMath::Clamp((GaugeValue(Gauge.Name)-Gauge.Low)/(Gauge.High-Gauge.Low),0.,1.);
+        OverheadNeedles[I]->SetRelativeRotation(FQuat(OverheadNormal,FMath::DegreesToRadians(-135+270*Along)));
+    }
+    for (int32 I=0;I<OverheadText.Num();++I)
+        OverheadText[I]->SetText(FText::FromString(WindowText(OverheadWindows[I].Name)));
+    for (int32 Side=0;Side<2;++Side)
+    {
+        if (!Wipers[Side]) continue;
+        const int32 Speed = Power ? Setting(Side ? TEXT("WIPER R") : TEXT("WIPER L")) : 0;
+        // Intermittent sweeps once every five seconds; low and high run continuously.
+        const double Period = Speed==1 ? 5 : Speed==2 ? 1.6 : 1;
+        const double Phase = FMath::Fmod(FlightSeconds,Period)/(Speed==1 ? 1.4 : Period);
+        const double Sweep = Speed && Phase<1 ? (1-FMath::Cos(Phase*2*UE_DOUBLE_PI))*.5*62 : 0;
+        const FVector Hub(1539,Side ? 69 : -69,145);
+        const FQuat Turn(FVector(-.45,0,.89).GetSafeNormal(),FMath::DegreesToRadians(Side ? Sweep : -Sweep));
+        Wipers[Side]->SetRelativeLocationAndRotation(Hub-Turn.RotateVector(Hub),Turn);
     }
     for (int32 I=0;I<AircraftLights.Num();++I)
     {
@@ -136,6 +431,8 @@ void AAirliner::UpdateOverhead()
         if (Key==TEXT("STROBE")) Lit &= FMath::Fmod(FlightSeconds,1.)<.08;
         if (Key==TEXT("BEACON")) Lit &= FMath::Fmod(FlightSeconds,1.3)<.24;
         if (Key==TEXT("TAXI")) Lit &= State.gear>.9;
+        // Armed emergency lighting comes on by itself when the aircraft loses power.
+        if (Key==TEXT("EMER LT")) Lit = Setting(Key)==2 || (Setting(Key)==1 && !Power);
         if (Key==TEXT("DOME LT") || Key==TEXT("CABIN LT") || Key==TEXT("EMER LT")) Lit &= Inside();
         AircraftLights[I]->SetVisibility(Lit);
     }

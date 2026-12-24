@@ -31,6 +31,7 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
     const double Radius = FMath::Max(12.,H*.022);
     double Best = Radius*Radius;
     FDeckHit Selected;
+    FVector2D Marked = FVector2D::ZeroVector;
     auto Mark = [&](EDeckControl Id,FVector Local,const FString& Name,int32 Side=0,const FString& Key=FString())
     {
         FVector2D P;
@@ -42,12 +43,7 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
             Best = D;
             Selected = {Id,Name,Key,Side};
         }
-        if (Hud && Id!=EDeckControl::Cdu)
-        {
-            const FLinearColor Ink(.03f,.85f,1.f,.9f);
-            Hud->DrawRect(FLinearColor(0,0,0,.8f),P.X-5,P.Y-5,10,10);
-            Hud->DrawRect(Ink,P.X-3,P.Y-3,6,6);
-        }
+        if (D<Radius*Radius && D<=Best) Marked = P;
     };
     for (int32 Side=0;Side<2;++Side)
     {
@@ -59,11 +55,8 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
     }
     if (FocusedCdu!=INDEX_NONE) return Selected;
     for (const auto& Control : OverheadControls)
-    {
-        const FName Key(Control.Name);
         Mark(EDeckControl::Overhead,Control.Position,
-            FString::Printf(TEXT("%s   %s"),Control.Name,SwitchOn(Key) ? TEXT("ON") : TEXT("OFF")),0,Control.Name);
-    }
+            FString::Printf(TEXT("%s   %s"),Control.Name,*OverheadState(Control.Name)),0,Control.Name);
     for (double Side : {-1.,1.})
     {
         Mark(EDeckControl::Lights,{1476,Side*53-18,75},PanelLights ? TEXT("Panel lights   ON") : TEXT("Panel lights   OFF"));
@@ -110,6 +103,17 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
     for (int I=0;I<4;++I)
         Mark(EDeckControl::Radio,{1367,Radios[I]->GetRelativeLocation().Y,69},
             FString::Printf(TEXT("COM %d   %.3f MHz   Wheel +/-   Click to swap"),I/2+1,Frequencies[I]/1000.),I);
+    // Outline only the control that a click would operate.
+    if (Hud && Selected.Id!=EDeckControl::None && Selected.Id!=EDeckControl::Cdu)
+    {
+        const FLinearColor Ink(.03f,.85f,1.f,.95f);
+        const float Half = Radius*.8, X = Marked.X, Y = Marked.Y;
+        for (float D : {-1.f,1.f})
+        {
+            Hud->DrawLine(X-Half,Y+Half*D,X+Half,Y+Half*D,Ink,2);
+            Hud->DrawLine(X+Half*D,Y-Half,X+Half*D,Y+Half,Ink,2);
+        }
+    }
     return Selected;
 }
 
@@ -118,8 +122,10 @@ void AAirliner::OperateControl(int Direction)
     // The wheel turns knobs under the cursor and zooms everywhere else.
     if (Direction)
     {
-        const auto Under = UsingCursor() && !Failed ? PickControl(nullptr).Id : EDeckControl::None;
-        if (Under!=EDeckControl::Thrust && Under!=EDeckControl::Mcp && Under!=EDeckControl::Efis &&
+        const auto Picked = UsingCursor() && !Failed ? PickControl(nullptr) : FDeckHit();
+        const auto Under = Picked.Id;
+        if (!(Under==EDeckControl::Overhead && OverheadTurns(FName(*Picked.Key))) &&
+            Under!=EDeckControl::Thrust && Under!=EDeckControl::Mcp && Under!=EDeckControl::Efis &&
             Under!=EDeckControl::Flaps && Under!=EDeckControl::Trim && Under!=EDeckControl::Radio)
         {
             ZoomView(Direction);
@@ -134,7 +140,7 @@ void AAirliner::OperateControl(int Direction)
     FeedbackUntil = GetWorld()->GetTimeSeconds()+1.3;
     if (Id==EDeckControl::Overhead)
     {
-        OperateOverhead(FName(*Hit.Key));
+        OperateOverhead(FName(*Hit.Key),Direction);
         return;
     }
     if (Id==EDeckControl::Radio)
@@ -216,7 +222,11 @@ void AAirliner::OperateControl(int Direction)
         ClickFeedback = FString::Printf(TEXT("Trim %.1f"),Controls.trim*10);
         break;
     case EDeckControl::Fire:
-        if (Hit.Side==2) Switches.Remove(TEXT("APU START"));
+        if (Hit.Side==2)
+        {
+            ApuStarted = false;
+            SetSetting(TEXT("APU START"),0);
+        }
         else
         {
             Fault[Hit.Side] = true;

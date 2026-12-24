@@ -3,8 +3,7 @@
 
 bool AAirliner::BusPowered() const
 {
-    return (Battery && Charge>0) || GeneratorOnline(0) || GeneratorOnline(1) ||
-        (SwitchOn(TEXT("APU GEN")) && ApuSpool>.95) || (SwitchOn(TEXT("GRD PWR")) && Parked);
+    return (Battery && Charge>0) || GeneratorOnline(0) || GeneratorOnline(1) || ApuPower() || GroundPower();
 }
 
 bool AAirliner::Ready() const
@@ -43,23 +42,51 @@ void AAirliner::Service()
 void AAirliner::UpdatePower()
 {
     // One simplified electrical bus. Either engine generator can support both starters.
-    const bool Generator = GeneratorOnline(0) || GeneratorOnline(1) ||
-        (SwitchOn(TEXT("APU GEN")) && ApuSpool>.95) || (SwitchOn(TEXT("GRD PWR")) && Parked);
-    ApuSpool = FMath::Clamp(ApuSpool+FlightDelta*(SwitchOn(TEXT("APU START")) && BusPowered() ? .06 : -.1),0.,1.);
-    const bool Bleed = (State.running[0] && SwitchOn(TEXT("BLEED 1"))) ||
-        (State.running[1] && SwitchOn(TEXT("BLEED 2"))) || (ApuSpool>.95 && SwitchOn(TEXT("APU BLEED")));
-    const bool Pack = Bleed && (SwitchOn(TEXT("PACK L")) || SwitchOn(TEXT("PACK R")));
+    const bool Generator = GeneratorOnline(0) || GeneratorOnline(1) || ApuPower() || GroundPower();
+    ApuSpool = FMath::Clamp(ApuSpool+FlightDelta*(ApuStarted && BusPowered() ? .06 : -.1),0.,1.);
+    // Exhaust peaks while the APU accelerates, then settles.
+    const double Exhaust = ApuStarted && ApuSpool<.95 ? 680 : ApuStarted ? 390 : State.totalAirC;
+    ApuExhaust += (Exhaust-ApuExhaust)*.25*FlightDelta;
+    FuelTemperature += (State.totalAirC-FuelTemperature)*.002*FlightDelta;
     const double Altitude = FMath::Max(0.,(State.height-3.3)/.3048);
-    const double Target = Pack && SwitchOn(TEXT("PRESS AUTO")) && !SwitchOn(TEXT("OUTFLOW")) ? Altitude*.22 : Altitude;
-    CabinAltitude += FMath::Clamp(Target-CabinAltitude,-8.,8.)*FlightDelta;
-    CabinTemperature += (Pack ? 21.-CabinTemperature : Controls.temperatureC-CabinTemperature)*.025*FlightDelta;
+    const bool Packs = PackRunning(0) || PackRunning(1);
+    if (Setting(TEXT("PRESS MODE"))!=2)
+    {
+        // Automatic schedules 8000 ft of cabin at cruise, down to the landing field.
+        const double Scheduled = Altitude*FMath::Min(1.,8000./FMath::Max(FlightAltitude,8000.));
+        const double Wanted = !BusPowered() || !Packs ? Altitude :
+            FMath::Clamp(Scheduled,FMath::Min(Altitude,LandAltitude),Altitude);
+        OutflowValve += ((State.onGround ? 1. : Wanted<Altitude ? .25 : .6)-OutflowValve)*FlightDelta;
+        CabinAltitude += FMath::Clamp(Wanted-CabinAltitude,-8.,8.)*FlightDelta;
+    }
+    else
+    {
+        // Manual: the open fraction of the valve sets how far the cabin follows outside.
+        const double Wanted = Packs ? Altitude*OutflowValve : Altitude;
+        CabinAltitude += FMath::Clamp(Wanted-CabinAltitude,-25.,25.)*FlightDelta;
+    }
+    const double Selected[] = {18,19.5,21,23,25};
+    const bool Recirculating = SwitchOn(TEXT("RECIRC L")) || SwitchOn(TEXT("RECIRC R"));
+    const double Rate = Packs ? (Setting(TEXT("PACK L"))==2 || Setting(TEXT("PACK R"))==2 ? .06 :
+        Recirculating ? .025 : .018) : .025;
+    CabinTemperature += ((Packs ? Selected[FMath::Clamp(Setting(TEXT("TEMP")),0,4)] : Controls.temperatureC)
+        -CabinTemperature)*Rate*FlightDelta;
+    // Ground start springs back once the engine is running or the start is abandoned.
+    for (int I=0; I<2; ++I)
+    {
+        const FName Knob = I ? TEXT("START 2") : TEXT("START 1");
+        if (Setting(Knob)==0 && (State.running[I] || !Requested[I])) SetSetting(Knob,1);
+    }
     const int Starters = int(Requested[0] && !State.running[0])+int(Requested[1] && !State.running[1]);
     if (Battery)
         Charge = FMath::Clamp(Charge+FlightDelta*(Generator ? .45 : -.05-.34*Starters),0.,100.);
     for (int I=0; I<2; ++I)
     {
-        const bool Fuel = I==0 ? SwitchOn(TEXT("FUEL L FWD")) || SwitchOn(TEXT("FUEL L AFT")) || SwitchOn(TEXT("CTR PUMP L")) :
-            SwitchOn(TEXT("FUEL R FWD")) || SwitchOn(TEXT("FUEL R AFT")) || SwitchOn(TEXT("CTR PUMP R"));
+        const bool Own[2] = {
+            SwitchOn(TEXT("FUEL L FWD")) || SwitchOn(TEXT("FUEL L AFT")) || SwitchOn(TEXT("CTR PUMP L")),
+            SwitchOn(TEXT("FUEL R FWD")) || SwitchOn(TEXT("FUEL R AFT")) || SwitchOn(TEXT("CTR PUMP R"))};
+        // With crossfeed open either tank's pumps supply both engines.
+        const bool Fuel = Own[I] || (SwitchOn(TEXT("CROSSFEED")) && Own[1-I]);
         if (!Fuel || State.fuelKg<=0 || Fault[I] || (!State.running[I] && !BusPowered())) Requested[I] = false;
         Controls.engineOn[I] = Requested[I];
     }
@@ -73,8 +100,8 @@ void AAirliner::DrawSystems(AHUD& Hud,float Width) const
     const float X = Width-363;
     const auto Source = GeneratorOnline(0) && GeneratorOnline(1) ? TEXT("GEN 1 + 2") :
         GeneratorOnline(0) ? TEXT("GEN 1") : GeneratorOnline(1) ? TEXT("GEN 2") :
-        SwitchOn(TEXT("APU GEN")) && ApuSpool>.95 ? TEXT("APU") :
-        SwitchOn(TEXT("GRD PWR")) && Parked ? TEXT("GROUND") : BusPowered() ? TEXT("BATTERY") : TEXT("BUS OFF");
+        ApuPower() ? TEXT("APU") :
+        GroundPower() ? TEXT("GROUND") : BusPowered() ? TEXT("BATTERY") : TEXT("BUS OFF");
     Hud.DrawRect(Background,X,107,343,PanelOpen ? 136 : 30);
     Hud.DrawText(FString::Printf(TEXT("M   B738      %s     %s"),Source,
         Fault[0] && Fault[1] ? TEXT("DUAL FAILURE") : Fault[0] ? TEXT("LEFT FAILURE") :

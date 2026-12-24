@@ -115,19 +115,45 @@ private:
     void RenderCduLeft(class UCanvas* Canvas,int32 Width,int32 Height);
     UFUNCTION()
     void RenderCduRight(class UCanvas* Canvas,int32 Width,int32 Height);
-    TSet<FName> Switches;
+    TMap<FName,int32> Settings;
+    TSet<FName> OpenGuards;
+    int32 Setting(FName Key) const;
+    void SetSetting(FName Key,int32 Position);
     bool SwitchOn(FName Key) const;
+    bool ApuPower() const;
+    bool GroundPower() const;
+    bool TransferBus(int32 Side) const;
+    bool IsolationOpen() const;
+    bool DuctPressure(int32 Side) const;
+    bool PackRunning(int32 Side) const;
+    int32 AntiIceCount() const;
+    bool LampOn(FName Key) const;
+    double GaugeValue(FName Key) const;
+    FString WindowText(FName Key) const;
+    FString OverheadState(FName Key) const;
+    bool OverheadTurns(FName Key) const;
     bool HydraulicPower(int32 Side) const;
     bool GeneratorOnline(int32 Side) const;
     void ResetOverhead();
-    void OperateOverhead(FName Key);
+    void OperateOverhead(FName Key,int32 Direction=0);
     void UpdateOverhead();
     void BuildOverhead(const class FVehicleArt& Art);
     double ApuSpool = 0, CabinAltitude = 0, CabinTemperature = 21;
+    double ApuExhaust = 0, FuelTemperature = 12, OutflowValve = 1;
+    double FlightAltitude = 35000, LandAltitude = 200;
+    bool ApuStarted = false;
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> OverheadHandles;
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> OverheadLamps;
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> OverheadGuards;
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> OverheadNeedles;
+    UPROPERTY()
+    TArray<TObjectPtr<class UTextRenderComponent>> OverheadText;
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Wipers[2];
     UPROPERTY()
     TArray<TObjectPtr<class UPointLightComponent>> AircraftLights;
     TArray<FName> AircraftLightKeys;

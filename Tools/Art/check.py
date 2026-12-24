@@ -7,11 +7,14 @@ import zlib
 folder = Path(__file__).resolve().parents[2] / 'Content' / 'Vehicles'
 for model, layers, minimum, maximum in [
     ('Skyline', {'Body','Coachwork','Wheel','MirrorCenter','MirrorLeft','MirrorRight','FrontRotor','RearRotor','FrontCaliper','RearCaliper','FrontCaliperLeft','RearCaliperLeft','Steering','Speed','Tach','Fuel','Coolant','Oil','GearLever','Handbrake','FrontLower','FrontTension','FrontUpperA','FrontUpperB','FrontTie','RearLowerA','RearLowerB','RearUpperA','RearUpperB','RearTraction','RearToe','FrontDamper','RearDamper','FrontRod','RearRod','FrontCoil','RearCoil','TopMount','FrontBarArm','RearBarArm','DropLink','HalfShaft','PedalClutch','PedalBrake','PedalThrottle','FrontKnuckle','RearKnuckle','FrontKnuckleLeft','RearKnuckleLeft'}, 450, 480),
-    ('Airliner', {'Body','Gear','Fan','Yoke','YokeClip','McpLamp','McpPointer','GearHandle','DownLocks','ThrustLevers','Windshield','DeckSwitch','SwitchLamp','FlapHandle','FuelHandle','SpoilerHandle','TrimWheelL','TrimWheelR'}, 3930, 3970)
+    ('Airliner', {'Body','Gear','Fan','Yoke','YokeClip','McpLamp','McpPointer','GearHandle','DownLocks','ThrustLevers','Windshield','DeckSwitch','DeckKnob','DeckValueKnob','DeckGuard','DeckNeedle','WiperL','WiperR','FlapHandle','FuelHandle','SpoilerHandle','TrimWheelL','TrimWheelR'}, 3930, 3970)
 ]:
     packed = (folder/(model+'.vmesh')).read_bytes()
     data = zlib.decompress(packed[4:])
     assert len(data) == struct.unpack_from('<I', packed)[0]
+    if model=='Airliner':
+        import overhead_layout
+        layers = layers | {'Lamp%d' % i for i in range(len(overhead_layout.LAMPS))}
     version, count = struct.unpack_from('<II',data)
     assert version==2
     pos = 8

@@ -205,6 +205,44 @@ public:
                 Test.TestEqual(TEXT("Recentre resets the zoom"),Jet->GetZoom(),1.f);
             }
             Test.TestTrue(TEXT("Speed brake released"),!Jet->SpoilerLatched);
+            {
+                // Every overhead control must report a state and survive being operated.
+                const auto Saved = Jet->Settings;
+                const bool SavedBattery = Jet->Battery, SavedLights = Jet->PanelLights;
+                for (const auto& Control : OverheadControls)
+                {
+                    const FName Id(Control.Name);
+                    const FString Before = Jet->OverheadState(Id)+FString::Printf(TEXT(" %f"),Jet->OutflowValve);
+                    Jet->OperateOverhead(Id);
+                    Jet->OperateOverhead(Id);
+                    Jet->OperateOverhead(Id,-1);
+                    Test.TestTrue(FString::Printf(TEXT("%s reports a state"),Control.Name),!Before.IsEmpty());
+                }
+                Jet->Settings = Saved;
+                Jet->Battery = SavedBattery;
+                Jet->PanelLights = SavedLights;
+                Jet->OpenGuards.Reset();
+                Jet->ApuStarted = false;
+                Test.TestTrue(TEXT("Guard blocks the first click"),
+                    (Jet->OperateOverhead(TEXT("BATTERY")),Jet->Battery==SavedBattery));
+                Jet->OperateOverhead(TEXT("BATTERY"));
+                Test.TestTrue(TEXT("Second click throws the guarded switch"),Jet->Battery!=SavedBattery);
+                Jet->OperateOverhead(TEXT("BATTERY"));
+                Jet->SetSetting(TEXT("GEN 1"),0);
+                Test.TestTrue(TEXT("Generator off lights its lamp"),Jet->LampOn(TEXT("GEN 1 OFF BUS")));
+                Jet->SetSetting(TEXT("GEN 1"),1);
+                Test.TestFalse(TEXT("Generator on clears its lamp"),Jet->LampOn(TEXT("GEN 1 OFF BUS")));
+                Jet->SetSetting(TEXT("PACK L"),0);
+                Jet->SetSetting(TEXT("PACK R"),0);
+                Test.TestTrue(TEXT("Packs off opens isolation and lights pack lamps"),
+                    Jet->IsolationOpen() && Jet->LampOn(TEXT("PACK L OFF")));
+                Jet->SetSetting(TEXT("PACK L"),1);
+                Jet->SetSetting(TEXT("PACK R"),1);
+                Test.TestTrue(TEXT("Running engines pressurise both ducts"),
+                    Jet->DuctPressure(0) && Jet->DuctPressure(1) && Jet->GaugeValue(TEXT("DUCT PRESS"))>20);
+                Test.TestEqual(TEXT("All annunciators mounted"),
+                    Jet->OverheadLamps.Num(),int32(UE_ARRAY_COUNT(OverheadLampNames)));
+            }
             Test.TestTrue(TEXT("Aircraft persisted"),Jet==Original.Get());
             Key(EKeys::Tab,false);
             Key(EKeys::C,true);

@@ -341,7 +341,10 @@ void AAirliner::Tick(float Seconds)
         if (SwitchOn(TEXT("YAW DAMPER")) && !State.onGround && Controls.yaw==0)
             Controls.yaw = FMath::Clamp(FRotator::NormalizeAxis(State.track-State.heading)*.015,-.15,.15);
         if (!SwitchOn(TEXT("SPOILER A")) && !SwitchOn(TEXT("SPOILER B"))) Controls.spoilers = 0;
-        if (!FlightStep(Model,&Controls,&State) || State.height<2 || (State.height<4 && FMath::Abs(State.bank)>12))
+        // Bleed air taken for anti-ice costs a little thrust.
+        FlightInput Sent = Controls;
+        Sent.throttle *= 1-.02*AntiIceCount();
+        if (!FlightStep(Model,&Sent,&State) || State.height<2 || (State.height<4 && FMath::Abs(State.bank)>12))
         {
             Failed = true;
             Parked = false;

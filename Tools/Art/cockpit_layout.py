@@ -55,33 +55,6 @@ OVERHEAD_WIDTH, OVERHEAD_LENGTH = 107., 64.
 OVERHEAD_RIGHT = (0., 1., 0.)
 OVERHEAD_UP = (-.916515, 0., .4)
 OVERHEAD_NORMAL = (-.4, 0., -.916515)
-OVERHEAD_GROUPS = (
-    ('FLIGHT CONTROLS', -42., 21., (
-        ('FLT CTRL A', 'FLT CTRL B'), ('SPOILER A', 'SPOILER B'),
-        ('YAW DAMPER', 'ALT FLAPS'), ('FUEL L FWD', 'FUEL R FWD'),
-        ('FUEL L AFT', 'FUEL R AFT'), ('CTR PUMP L', 'CTR PUMP R'))),
-    ('ELECTRICAL', -21., 21., (
-        ('BATTERY', 'STBY PWR'), ('GEN 1', 'GEN 2'), ('APU GEN', 'APU START'),
-        ('BUS TIE', 'GRD PWR'), ('PANEL LT', 'DOME LT'), ('SEAT BELTS', 'NO SMOKING'))),
-    ('HYDRAULICS', 0., 21., (
-        ('ENG HYD 1', 'ENG HYD 2'), ('ELEC HYD A', 'ELEC HYD B'),
-        ('WINDOW L', 'WINDOW R'), ('PROBE A', 'PROBE B'),
-        ('WING ICE', 'ENG ICE 1'), ('ENG ICE 2', 'WIPERS'))),
-    ('AIR SYSTEMS', 21., 21., (
-        ('PACK L', 'PACK R'), ('BLEED 1', 'BLEED 2'), ('APU BLEED', 'ISOLATION'),
-        ('RECIRC L', 'RECIRC R'), ('PRESS AUTO', 'OUTFLOW'), ('START 1', 'START 2'))),
-    ('EXTERIOR LIGHTS', 42., 21., (
-        ('LAND L', 'LAND R'), ('TAXI', 'TURN OFF'), ('POSITION', 'STROBE'),
-        ('BEACON', 'LOGO'), ('WING LT', 'WHEEL LT'), ('EMER LT', 'CABIN LT'))),
-)
-OVERHEAD_ROWS = []
-for title, center, width, rows in OVERHEAD_GROUPS:
-    for row, labels in enumerate(rows):
-        for col, name in enumerate(labels):
-            u = .5+(center+(col-.5)*width*.48)/OVERHEAD_WIDTH
-            v = .13+.151*row
-            OVERHEAD_ROWS.append((u,v,'toggle',name))
-
 # Keyed overlay positions on square 768x768 display textures, as (u, v).
 PFD_OVERLAYS = {
     'speed': (0.129, 0.458), 'alt': (0.874, 0.458),
