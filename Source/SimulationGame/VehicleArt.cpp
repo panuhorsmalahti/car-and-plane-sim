@@ -151,6 +151,9 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
             {
                 Material->SetVectorParameterValue(TEXT("Tint"),S.Tint);
                 if (!S.Grain) Material->SetScalarParameterValue(TEXT("Metal"),S.Metal);
+                // R34 leather and dash plastics have a much finer grain than the flight deck.
+                else if (S.FinishKey.StartsWith(TEXT("trim:r34"))) Material->SetScalarParameterValue(TEXT("Grain"),
+                    S.FinishKey.EndsWith(TEXT("carpet")) ? .8f : .2f);
                 Material->SetScalarParameterValue(TEXT("Rough"),S.Roughness);
                 if (S.Density>0) Material->SetScalarParameterValue(TEXT("Density"),S.Density);
                 else if (!S.Grain) Material->SetScalarParameterValue(TEXT("Glow"),S.Glow);

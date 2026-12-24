@@ -2,15 +2,17 @@
 from model import *
 
 paint.update({
-    'trim:r34dash': (.065,.062,.060,0,.62),
-    'trim:r34vinyl': (.031,.030,.029,0,.53),
+    'trim:r34dash': (.030,.029,.028,0,.60),
+    'trim:r34vinyl': (.014,.0135,.013,0,.44),
     'trim:r34carpet': (.018,.017,.017,0,.94),
     'trim:r34headliner': (.15,.145,.135,0,.85),
-    'r34plastic': (.018,.017,.016,0,.45),
+    'r34plastic': (.012,.0115,.011,0,.42),
+    'trim:r34suede': (.065,.064,.066,0,.93),
     'r34button': (.039,.038,.036,0,.52),
     'r34alloy': (.32,.30,.27,.68,.39),
     'r34needle': (.8,.014,.008,.05,.35,.2),
     'r34stitch': (.55,.012,.008,0,.6),
+    'r34piping': (.17,.012,.012,0,.75),
     'r34lcd': (.10,.13,.075,0,.55,.05),
     'tex:R34_CLUSTER': (1,1,1,0,.42,.14),
     'tex:R34_CLOTH': (1,1,1,0,.88,0),
@@ -30,6 +32,71 @@ def cloth_grid(rows, repeats=(1,1), out=None):
            for j in range(n-1) for i in range(cols-1)]
     add('tex:R34_CLOTH',[p for row in rows for p in row],faces,True,out,
         [(i/(cols-1)*repeats[0],j/(n-1)*repeats[1]) for j in range(n) for i in range(cols)])
+
+def profile(t,points):
+    for (a,y),(b,z) in zip(points,points[1:]):
+        if t<=b:
+            k=max(0,(t-a)/(b-a))
+            return y+(z-y)*k*k*(3-2*k)
+    return points[-1][1]
+
+def upholster(rows,insert,out,repeats):
+    """Split one seat surface into its smooth centre panel and dotted bolsters."""
+    n=len(rows[0])
+    for j in range(len(rows)-1):
+        for i in range(n-1):
+            quad=[rows[j][i],rows[j][i+1],rows[j+1][i+1],rows[j+1][i]]
+            uv=[((i+di)/(n-1)*repeats[0],(j+dj)/(len(rows)-1)*repeats[1]) for di,dj in ((0,0),(1,0),(1,1),(0,1))]
+            plain=insert(j/(len(rows)-1),(i+.5)/(n-1)*2-1)
+            add('trim:r34suede' if plain else 'tex:R34_CLOTH',quad,[(0,1,2,3)],True,out,None if plain else uv)
+
+def build_seat(cy):
+    """GT-R bucket: winged backrest with belt openings and a bolstered base."""
+    cols=[-1+i/20 for i in range(41)]
+    def width(t):
+        return profile(t,[(0,21),(.25,21.5),(.52,25.5),(.66,24),(.79,14.5),(.91,14),(1,10)])
+    def wing(t,u):
+        depth=profile(t,[(0,8),(.45,9.5),(.64,7),(.8,3),(1,1.5)])
+        k=min(1,max(0,(abs(u)-.52)/.34))
+        return depth*k*k*(3-2*k)-2.2*max(0,(abs(u)-.88)/.12)**2
+    def back(t,u,offset=0):
+        return V((-38.5-13*t+wing(t,u)+offset,cy+width(t)*u,45+68*t-2.5*max(0,(t-.92)/.08)*u*u))
+    ts=[j/56 for j in range(57)]
+    front=[[back(t,u) for u in cols] for t in ts]
+    upholster(front,lambda t,u:abs(u)<.5 and t<.63,X,(3,5))
+    rear=[[V((-49-12.5*t+.55*wing(t,u),cy+width(t)*u*.93,45+67*t-2.5*max(0,(t-.92)/.08)*u*u)) for u in cols] for t in ts]
+    grid('trim:r34vinyl',rear,out=-X)
+    for edge in (0,-1):
+        grid('trim:r34suede',[[a[edge],(a[edge]+b[edge])*.5+Y*(1.1 if edge else -1.1),b[edge]] for a,b in zip(front,rear)],out=Y if edge else -Y)
+    grid('trim:r34suede',[front[-1],[(a+b)*.5+Z*1.3 for a,b in zip(front[-1],rear[-1])],rear[-1]],out=Z)
+    for u in (-.82,.82):
+        line('r34piping',[back(t,u,.18) for t in ts[2:-4]],.14,6)
+    for u in (-.5,.5):
+        line('trim:r34vinyl',[back(t,u,.02) for t in ts[2:37]],.16,6)
+    for t in (.14,.27,.40,.52,.63):
+        line('trim:r34vinyl',[back(t,u,.02) for u in cols if abs(u)<=.5],.13,6)
+    # Harness openings with their satin trim.
+    for u in (-.42,.42):
+        p=back(.73,u,.25)
+        box('r34alloy',p,(1.1,8.2,4.2),1.6,(0,-.19,0))
+        box('black',p+X*.45,(.5,6.2,2.3),1.0,(0,-.19,0))
+    def base(j,u):
+        x=-42+54*j
+        k=min(1,max(0,(abs(u)-.55)/.33))
+        side=profile(j,[(0,6.5),(.55,5.5),(.9,2.2),(1,.8)])*k*k*(3-2*k)
+        z=40.6+side+1.8*sin(pi*min(1,max(0,(j-.55)/.45)))-3.2*max(0,(j-.9)/.1)**2-1.8*max(0,(abs(u)-.9)/.1)**2
+        return V((x,cy+23.5*u,z))
+    seat=[[base(j/36,u) for u in cols] for j in range(37)]
+    upholster(seat,lambda j,u:abs(u)<.52 and j<.62,Z,(3,4))
+    for edge in (0,-1):
+        grid('trim:r34suede',[[row[edge],V((row[edge].x,row[edge].y,35))] for row in seat],out=Y if edge else -Y)
+    for row,out in ((seat[0],-X),(seat[-1],X)):
+        grid('trim:r34suede',[row,[V((p.x,p.y,35)) for p in row]],out=out)
+    for u in (-.84,.84):
+        line('r34piping',[base(j/36,u)+Z*.18 for j in range(2,35)],.14,6)
+    for u in (-.52,.52):
+        line('trim:r34vinyl',[base(j/36,u)+Z*.02 for j in range(1,23)],.16,6)
+    line('trim:r34vinyl',[base(.62,u)+Z*.02 for u in cols if abs(u)<=.52],.16,6)
 
 def build_side(s):
     # Sculpted door card with upholstered insert, recessed pull and pocket.
@@ -71,29 +138,7 @@ def build_side(s):
     box('r34plastic',(-20,cy,34),(59,48,8),3)
     for y in (cy-18,cy+18):
         box('r34alloy',(-20,y,29),(61,3,2),.4)
-    box('trim:r34vinyl',(-19,cy,34.8),(59,45,6.8),3)
-    rows=[]
-    for j in range(23):
-        x=-47+59*j/22
-        rows.append([(x,cy+22*i/12,38.2+5.0*sin(pi*j/22)+5*(abs(i/12)**4)) for i in range(-12,13)])
-    cloth_grid(rows,(2,2),Z)
-    for edge in (rows[0],rows[-1]):
-        grid('trim:r34vinyl',[[V(p),V((p[0],p[1],36.8))] for p in edge],out=X if edge is rows[-1] else -X)
-    for side in (-1,1):
-        line('trim:r34vinyl',[(-44,cy+side*22,40),(-29,cy+side*23,44),(-2,cy+side*22,43),(9,cy+side*19,40)],4,14)
-        line('red',[(-43,cy+side*20,42),(-21,cy+side*19,44),(8,cy+side*17,41)],.105,5)
-    box('trim:r34vinyl',(-44,cy,74),(12,45,65),5,(0,-.17,0))
-    rows=[]
-    for j in range(31):
-        t=j/30; z=47+65*t
-        width=19+6*sin(pi*t)-6*max(0,(t-.73)/.27)
-        rows.append([(-38-12*t+4*(abs(i/12)**3),cy+width*i/12,z) for i in range(-12,13)])
-    cloth_grid(rows,(2,3),X)
-    for side in (-1,1):
-        line('trim:r34vinyl',[(-38,cy+side*18,48),(-35,cy+side*22,68),(-39,cy+side*22,85),(-48,cy+side*15,108)],3.8,14)
-        line('red',[(-34,cy+side*18,49),(-31,cy+side*20,70),(-36,cy+side*20,85),(-45,cy+side*14,107)],.12,6)
-        box('r34alloy',(-47,cy+side*10,95),(2.1,8,3.8),.9)
-        box('black',(-45.8,cy+side*10,95),(.6,6.1,2.3),.6)
+    build_seat(cy)
     disc('r34plastic',(-42,s*(36+24),42),Y,4.1,2,32)
     box('red',(-20,s*13,45),(4,3.4,4),.6)
     line('trim:r34carpet',[(-61,s*72,111),(-56,s*69,67),(-29,s*65,37)],1.35)
