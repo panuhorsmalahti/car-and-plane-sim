@@ -69,6 +69,7 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 |---|---|
 | W / S | Throttle / brake |
 | A / D | Steer left / right |
+| Esc | Release the mouse to use other windows; press Esc again or click the game to take it back |
 | Q / E | Shift down / up through R, N and gears 1–6 |
 | Space | Hold the rear handbrake |
 | Shift | Optional clutch pedal: hold to coast and rev, tap **Q/E** to preselect a gear, release to engage |

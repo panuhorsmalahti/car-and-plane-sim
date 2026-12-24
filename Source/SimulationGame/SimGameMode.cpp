@@ -28,6 +28,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "Engine/GameViewportClient.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "Materials/MaterialInterface.h"
@@ -214,7 +215,40 @@ void ASimGameMode::BeginPlay()
         InputComponent->BindKey(EKeys::F7,IE_Pressed,this,&ASimGameMode::ToggleStats);
         InputComponent->BindKey(EKeys::F6,IE_Pressed,this,&ASimGameMode::CycleWeather);
         InputComponent->BindKey(EKeys::F8,IE_Pressed,this,&ASimGameMode::TeleportToAircraft);
+        InputComponent->BindKey(EKeys::Escape,IE_Pressed,this,&ASimGameMode::ToggleMouse);
+        // The click must still reach the flight deck controls.
+        InputComponent->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&ASimGameMode::RecaptureMouse).bConsumeInput = false;
     }
+}
+
+void ASimGameMode::ToggleMouse()
+{
+    auto* PC = GetWorld()->GetFirstPlayerController();
+    if (!PC) return;
+    if (PC->bShowMouseCursor) { RecaptureMouse(); return; }
+    PC->SetShowMouseCursor(true);
+    FInputModeGameAndUI Mode;
+    Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    Mode.SetHideCursorDuringCapture(false);
+    PC->SetInputMode(Mode);
+    if (auto* Viewport = GetWorld()->GetGameViewport())
+    {
+        Viewport->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
+        Viewport->SetMouseLockMode(EMouseLockMode::DoNotLock);
+    }
+}
+
+void ASimGameMode::RecaptureMouse()
+{
+    auto* PC = GetWorld()->GetFirstPlayerController();
+    if (!PC || !PC->bShowMouseCursor) return;
+    PC->SetShowMouseCursor(false);
+    if (auto* Viewport = GetWorld()->GetGameViewport())
+    {
+        Viewport->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently);
+        Viewport->SetMouseLockMode(EMouseLockMode::LockOnCapture);
+    }
+    PC->SetInputMode(FInputModeGameOnly());
 }
 
 void ASimGameMode::TeleportToAircraft()
@@ -317,7 +351,7 @@ void ASimHUD::DrawHUD()
         const int Speed = FMath::RoundToInt(FMath::Abs(Car->Drive->GetForwardSpeed()) * 0.036f);
         const FString Label = Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
         DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,860,40);
-        DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Handbrake  Mouse Look  H Center  J HUD  C View  R Reset  F8 Go to 737  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
+        DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Handbrake  Mouse Look  H Center  J HUD  C View  R Reset  F8 Go to 737  Esc Mouse  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
         const FVector P = Car->GetActorLocation();
         // The garage is about 1 km south-west of Hangar 01; join the airport
         // parking approach from the relocated handling course via the access road.

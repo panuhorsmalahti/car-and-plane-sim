@@ -456,7 +456,7 @@ void ASkyline::Tick(float DeltaSeconds)
         {
             // Driver view free look: mouse turns the head inside the cabin.
             float DeltaX = 0.f, DeltaY = 0.f;
-            PC->GetInputMouseDelta(DeltaX,DeltaY);
+            if (!PC->bShowMouseCursor) PC->GetInputMouseDelta(DeltaX,DeltaY);
             ApplyLookInput(DeltaX,DeltaY);
             Boom->SetRelativeRotation(FRotator(DriverBasePitch+LookPitch,(float)LookYaw,0.f));
         }

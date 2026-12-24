@@ -237,7 +237,7 @@ void AAirliner::Tick(float Seconds)
     {
         // Captain-view free look: mouse turns the head inside the flight deck.
         float DeltaX = 0.f, DeltaY = 0.f;
-        PC->GetInputMouseDelta(DeltaX,DeltaY);
+        if (!PC->bShowMouseCursor) PC->GetInputMouseDelta(DeltaX,DeltaY);
         if (CursorMode)
         {
             int32 W,H;

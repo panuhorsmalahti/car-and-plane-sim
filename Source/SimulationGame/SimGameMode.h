@@ -31,6 +31,9 @@ private:
 public:
     // Testing shortcut: put the player on foot beside the 737's forward left door.
     void TeleportToAircraft();
+    // Esc hands the mouse back to Windows; Esc again or a click in the game takes it.
+    void ToggleMouse();
+    void RecaptureMouse();
 private:
     UPROPERTY()
     TObjectPtr<class UDirectionalLightComponent> Sunlight;
