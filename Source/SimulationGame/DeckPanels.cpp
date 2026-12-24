@@ -48,6 +48,7 @@ void AAirliner::ResetPanels()
     Acknowledged.Reset();
     Settings.Add(TEXT("CAPT MIC VHF1"),1);
     LastMessage.Reset();
+    WindowFog[0] = WindowFog[1] = SquelchUntil = 0;
     MessageUntil = MessageRepeat = 0;
     Silenced = HornSilenced = false;
     SquawkHigh = 020;
@@ -94,7 +95,10 @@ bool AAirliner::OperatePanel(FName Key,int32 Direction,bool Value)
     for (int32 I=0;I<4;++I)
     {
         if (Name==FString(Radios[I])+TEXT(" SWAP")) Swap(Frequencies[I*2],Frequencies[I*2+1]);
-        if (Name==FString(Radios[I])+TEXT(" TEST")) ClickFeedback = FString::Printf(TEXT("%s squelch open"),Radios[I]);
+        if (Name==FString(Radios[I])+TEXT(" TEST")) {
+            SquelchUntil = FlightSeconds+2;
+            ClickFeedback = FString::Printf(TEXT("%s squelch open"),Radios[I]);
+        }
     }
     if (Name.StartsWith(TEXT("MASTER CAUT")))
     {

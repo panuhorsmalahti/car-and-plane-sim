@@ -19,7 +19,8 @@ public:
     bool CleanCockpit() const { return Inside() && !CockpitHud && !PanelOpen; }
     bool UsingCursor() const { return Inside() && CursorMode; }
     void DrawCursor(class AHUD& Hud, float Width, float Height) const;
-    // Words heard on the selected radio.
+    // Fog on unheated windscreens, then words heard on the selected radio.
+    void DrawWindowFog(class AHUD& Hud,class UCanvas& Canvas) const;
     void DrawRadio(class AHUD& Hud, float Width) const;
     // Mouse delta in PlayerInput units; also used by automated camera checks.
     void ApplyLookInput(float DeltaX, float DeltaY);
@@ -198,6 +199,9 @@ private:
     bool AirspeedUnreliable(int32 Side) const;
     FString RadioMessage(int32 Radio) const;
     void UpdateAvionics(float Seconds);
+    // Fog or frost on each forward window, 0 clear to 1 opaque.
+    double WindowFog[2] = {}, SquelchUntil = 0, IgniterClock = 0;
+    FString Interphone() const;
     void DrawRadioAids(class UCanvas* Canvas,int32 Side,bool Primary);
     bool GearHorn() const;
     void UpdatePedestal();

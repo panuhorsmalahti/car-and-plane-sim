@@ -373,6 +373,7 @@ void ASimHUD::DrawHUD()
             Aircraft->DrawCursor(*this,Canvas->SizeX,Canvas->SizeY);
             return;
         }
+        Aircraft->DrawWindowFog(*this,*Canvas);
         Aircraft->DrawRadio(*this,Canvas->SizeX);
         if (Aircraft->CleanCockpit()) return;
     }

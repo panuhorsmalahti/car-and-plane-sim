@@ -2,6 +2,9 @@
 #include "Airliner.h"
 #include "CockpitSound.h"
 #include "SimGameMode.h"
+#include "CanvasItem.h"
+#include "RenderUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -94,10 +97,73 @@ FString AAirliner::RadioMessage(int32 Radio) const
     return FString();
 }
 
+// Crew and ground staff answer on whichever interphone channel is open.
+FString AAirliner::Interphone() const
+{
+    if (Listening(TEXT("FLT")))
+    {
+        // The first officer reads out what still needs attention.
+        TArray<FString> Items;
+        if (!SwitchOn(TEXT("YAW DAMPER"))) Items.Add(TEXT("yaw damper off"));
+        if (!SwitchOn(TEXT("WINDOW L")) || !SwitchOn(TEXT("WINDOW R"))) Items.Add(TEXT("window heat off"));
+        if (!SwitchOn(TEXT("PROBE A")) || !SwitchOn(TEXT("PROBE B"))) Items.Add(TEXT("probe heat off"));
+        if (!SwitchOn(TEXT("SEAT BELTS"))) Items.Add(TEXT("seat belt sign off"));
+        if (!SwitchOn(TEXT("POSITION"))) Items.Add(TEXT("position lights off"));
+        if (State.onGround && Controls.flaps<.01) Items.Add(TEXT("flaps up"));
+        return TEXT("First officer: ")+(Items.IsEmpty() ? FString(TEXT("checklist complete.")) :
+            FString::Join(Items,TEXT(", "))+TEXT("."));
+    }
+    if (Listening(TEXT("CAB")))
+        return FString::Printf(TEXT("Cabin crew: cabin is %.0f degrees, %s."),CabinTemperature,
+            CabinAltitude>10000 ? TEXT("oxygen masks have dropped") : SwitchOn(TEXT("SEAT BELTS")) ?
+            TEXT("secure") : TEXT("passengers are moving about"));
+    if (Listening(TEXT("PA")))
+        return State.onGround ? TEXT("PA: welcome aboard, please fasten your seat belts.") :
+            State.climbFpm<-500 ? TEXT("PA: we are descending, cabin crew prepare for landing.") :
+            TEXT("PA: this is your captain, we are airborne out of Helsinki.");
+    if (Listening(TEXT("SVC")))
+        return !Parked ? TEXT("Ground crew: no answer, you are moving.") : SwitchOn(TEXT("PARK BRAKE")) ?
+            TEXT("Ground crew: brakes set, ground power and air available.") :
+            TEXT("Ground crew: chocks in, please set the parking brake.");
+    return FString();
+}
+
+void AAirliner::DrawWindowFog(AHUD& Hud,UCanvas& Canvas) const
+{
+    auto* PC = Cast<APlayerController>(GetController());
+    if (!PC || !Inside()) return;
+    for (int32 Side=0;Side<2;++Side)
+    {
+        if (WindowFog[Side]<.02) continue;
+        const double S = Side ? 1 : -1;
+        const FVector Corners[] = {{1539,S*3,144},{1539,S*68,144},{1501,S*64,180},{1507,S*3,182}};
+        FVector2D P[4];
+        bool Visible = true;
+        for (int32 I=0;I<4;++I)
+            Visible &= PC->ProjectWorldLocationToScreen(GetActorTransform().TransformPosition(Corners[I]),P[I],true);
+        if (!Visible) continue;
+        const FLinearColor Mist(.72f,.76f,.8f,float(WindowFog[Side]*.7));
+        for (int32 Half=0;Half<2;++Half)
+        {
+            FCanvasTriangleItem Item(P[0],P[Half+1],P[Half+2],GWhiteTexture);
+            Item.SetColor(Mist);
+            Item.BlendMode = SE_BLEND_Translucent;
+            Canvas.DrawItem(Item);
+        }
+    }
+}
+
 void AAirliner::UpdateAvionics(float Seconds)
 {
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
     Raining = Game && Game->Weather.Rain>.5;
+    // Cold or wet air clouds an unheated window; heat clears it quickly.
+    const bool Damp = State.totalAirC<0 || (Game && (Game->Weather.Rain>.3 || Game->Weather.Mist>.3));
+    for (int32 I=0;I<2;++I)
+    {
+        const bool Heated = SwitchOn(I ? TEXT("WINDOW R") : TEXT("WINDOW L")) && TransferBus(I);
+        WindowFog[I] = FMath::Clamp(WindowFog[I]+Seconds*(Heated ? -.2 : Damp ? .06 : -.03),0.,1.);
+    }
     for (int32 I=0;I<2;++I)
     {
         const int32 Mode = Setting(I ? TEXT("IRS R") : TEXT("IRS L"));
@@ -114,6 +180,7 @@ void AAirliner::UpdateAvionics(float Seconds)
     FString Heard;
     for (int32 Radio=0;Radio<2 && Heard.IsEmpty();++Radio)
         if (Listening(Radio ? TEXT("VHF2") : TEXT("VHF1"))) Heard = RadioMessage(Radio);
+    if (const FString Crew = Interphone(); !Crew.IsEmpty()) Heard = Crew;
     if (Heard!=LastMessage || FlightSeconds>MessageRepeat)
     {
         LastMessage = Heard;
@@ -134,7 +201,17 @@ void AAirliner::UpdateAvionics(float Seconds)
     for (const TCHAR* Source : {TEXT("VHF1"),TEXT("VHF2"),TEXT("FLT"),TEXT("CAB"),TEXT("PA"),TEXT("SVC")})
         if (Listening(Source)) Static = .25f;
     if (!Heard.IsEmpty() && FlightSeconds<MessageUntil) Static = .8f;
+    if (FlightSeconds<SquelchUntil) Static = 1.5f;
     DeckAudio->Hiss.Store(Occupied ? Static : 0.f);
+    // The selected igniters tick while a starter is turning.
+    const bool Starting = (Requested[0] && !State.running[0]) || (Requested[1] && !State.running[1]);
+    IgniterClock += Seconds;
+    const double Spacing = Setting(TEXT("IGNITION"))==1 ? .14 : .28;
+    if (Starting && Occupied && IgniterClock>Spacing)
+    {
+        IgniterClock = 0;
+        ++DeckAudio->Clicks;
+    }
     const FStation* Ident = nullptr;
     for (int32 I=0;I<2;++I)
         if (Listening(I ? TEXT("NAV2") : TEXT("NAV1")))

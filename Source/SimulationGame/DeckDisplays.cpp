@@ -280,7 +280,8 @@ void AAirliner::DrawEnginePage(UCanvas* Canvas,bool Lower)
         const auto Color = State.running[I] ? InkGreen : InkAmber;
         D.Dial({X,199},119,Lower ? State.n2[I] : N1,110,Lower ? TEXT("N2") : TEXT("N1"),Color);
         D.Text(X,351,Fault[I] ? TEXT("FAIL") : State.running[I] ? TEXT("RUN") :
-            Requested[I] ? TEXT("START") : TEXT("OFF"),28,Color);
+            Requested[I] ? (Setting(TEXT("IGNITION"))==0 ? TEXT("START  IGN L") :
+            Setting(TEXT("IGNITION"))==2 ? TEXT("START  IGN R") : TEXT("START  IGN L+R")) : TEXT("OFF"),28,Color);
         if (!Lower)
         {
             D.Dial({X,504},108,State.exhaustC[I],1000,TEXT("EGT"),State.exhaustC[I]>920 ? InkAmber : InkWhite);

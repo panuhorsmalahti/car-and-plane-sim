@@ -208,7 +208,7 @@ In the 737 captain view, look toward a panel before right-clicking. Move the cro
   - **ILS and VOR:** NAV 110.30 is the runway 36 ILS (localiser, glideslope and DME on the flight display); 114.20 is a VOR with a bearing pointer on the map.
   - **Radio:** with VHF1 or VHF2 selected on an audio panel, tune 135.075 for weather information, 118.6 for the tower (which reacts to your transponder code and mode) or 121.7 for ground. NAV1 / NAV2 plays the station identifier in Morse.
   - **Sound:** fire bell, gear horn, caution and cabin chimes and switch clicks. **IRS** selectors sit on the aft overhead; off or realigning removes attitude and map, and alignment needs a parked aircraft (about 20 seconds).
-  - There is no icing, so window heat only lights its annunciator; an unheated probe gives an airspeed disagreement in heavy rain.
+  - Unheated forward windows fog up in rain, mist or freezing air, and an unheated probe gives an airspeed disagreement in heavy rain. FLT, CAB, PA and SVC on the audio panels reach the first officer, cabin crew, passenger address and ground crew.
 - On the glare shield, CMD starts or stops the guided circuit and CWS commands level flight. These are simulator shortcuts. Gear selection retains the ground lock.
 - Look down and right for engine start/cutoff switches, flaps, speed brake and thrust. Clicking the thrust levers selects idle. Clicking the speed brake latches it until the next click. The B key still extends it while held.
 - The cursor temporarily hides the HUD. Changing views, resetting or leaving the plane returns to mouse look.

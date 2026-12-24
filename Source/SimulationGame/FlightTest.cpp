@@ -310,6 +310,18 @@ public:
                 Test.TestTrue(TEXT("IRS realigning lights ALIGN"),Jet->LampOn(TEXT("IRS ALIGN L")) && !Jet->NavigationValid(0));
                 Jet->UpdateAvionics(30.f);
                 Test.TestTrue(TEXT("IRS aligned restores the map"),Jet->NavigationValid(0));
+                for (const TCHAR* Channel : {TEXT("FLT"),TEXT("CAB"),TEXT("PA"),TEXT("SVC")})
+                {
+                    const FName Selector(*FString::Printf(TEXT("CAPT MIC %s"),Channel));
+                    Jet->OperateOverhead(Selector);
+                    Test.TestFalse(FString::Printf(TEXT("%s interphone answers"),Channel),Jet->Interphone().IsEmpty());
+                    Jet->OperateOverhead(Selector);
+                }
+                Jet->SetSetting(TEXT("WINDOW L"),1);
+                Jet->SetSetting(TEXT("WINDOW R"),1);
+                Jet->WindowFog[0] = 1;
+                Jet->UpdateAvionics(10.f);
+                Test.TestTrue(TEXT("Window heat clears the fog"),Jet->WindowFog[0]<.01);
                 Jet->ResetOverhead();
                 Jet->Battery = SavedBattery;
                 Jet->PanelLights = SavedLights;
