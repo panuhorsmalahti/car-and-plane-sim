@@ -139,7 +139,8 @@ public:
         case 13: Shot(TEXT("CabinShifter.png"),{-14,20,100},{14,3,62},48); break;
         case 14: Shot(TEXT("CabinPedals.png"),{14,40,58},{56,34,42},80); break;
         case 15: Shot(TEXT("CabinSeats.png"),{22,-16,116},{-36,34,72},84); break;
-        case 16:
+        case 16: Shot(TEXT("CabinDoor.png"),{-8,22,108},{6,-78,56},92); break;
+        case 17:
             PC->SetViewTarget(Car);
             // Sustained load: oil climbs well after the water has settled.
             {

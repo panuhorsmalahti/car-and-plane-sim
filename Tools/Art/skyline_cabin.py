@@ -98,35 +98,61 @@ def build_seat(cy):
         line('trim:r34vinyl',[base(j/36,u)+Z*.02 for j in range(1,23)],.16,6)
     line('trim:r34vinyl',[base(.62,u)+Z*.02 for u in cols if abs(u)<=.52],.16,6)
 
-def build_side(s):
-    # Sculpted door card with upholstered insert, recessed pull and pocket.
-    box('trim:r34vinyl',(2,s*76,65),(151,7,41),3)
-    box('trim:r34vinyl',(2,s*75,42),(151,7,25),2.7)
-    line('trim:r34dash',[(-69,s*73,82),(-20,s*71,82),(35,s*71,81),(73,s*74,79)],2.3,14)
+def build_door(s):
+    """Moulded door card: top roll, tapered cloth insert, sweeping armrest, pocket and speaker."""
+    def at(x,z,d):
+        # d is how far the trim stands in from the door skin.
+        return V((x,s*(79-d),z))
+    xs=[-73+149*i/74 for i in range(75)]
+    def armrest(x):
+        return profile((x+73)/149,[(0,3),(.08,6.5),(.68,6.5),(.82,0),(1,0)])
+    def inlay(x):
+        t=(x+73)/149
+        return (profile(t,[(0,71),(.12,65.8),(.75,67),(1,70)]),
+                profile(t,[(0,74),(.14,79.5),(.8,79),(1,73)]))
     rows=[]
-    for j in range(13):
-        t=j/12
-        row=[]
-        for i in range(25):
-            u=i/24
-            row.append((-62+112*u,s*(71.2-1.6*sin(pi*t)*sin(pi*u)),61+17*t+4*u))
-        rows.append(row)
-    cloth_grid(rows,(3,1),-s*Y)
-    box('trim:r34vinyl',(-11,s*69,59),(98,10,5.4),2.3)
-    box('r34plastic',(-2,s*66,60.9),(21,6,1.5),.6)
-    box('black',(-2,s*66,61.7),(16,4,.32),.15)
-    line('r34alloy',[(-9,s*65,62),(-2,s*65,62),(5,s*65,62)],.22)
-    box('r34alloy',(51,s*70.5,73),(15,2.1,7),1.5)
-    box('black',(51,s*69,73),(12,1.1,5),.95)
-    line('r34alloy',[(46,s*68.2,72),(53,s*68.2,72),(55,s*68.1,75)],.8,12)
-    box('black',(-24,s*71,43),(48,1.8,13),2.5)
-    box('trim:r34vinyl',(-23,s*68,39),(52,5,7),2)
-    disc('r34plastic',(60,s*70.1,43),Y,9.3,2,48)
-    ring('trim:r34dash',(60,s*68.7,43),Y,8.9,.45,44)
-    for x in range(-7,8,2):
-        for z in range(-7,8,2):
-            if x*x+z*z<57: disc('black',(60+x,s*68.9,43+z),Y,.45,.16,8)
-    box('red',(-60,s*70,40),(7,1.6,3),.65)
+    for x in xs:
+        a=armrest(x)
+        rows.append([at(x,z,d) for z,d in ((29,3),(32,5.5),(44,6.5),(55,6),(58,6+a*.9),(61,7+a),(63.5,6.5+a),(65,6.5))])
+    grid('trim:r34vinyl',rows,out=-s*Y)
+    # Cloth sits slightly behind the moulding that frames it.
+    lower=[[at(x,65,6.5),at(x,inlay(x)[0],6.3)] for x in xs]
+    grid('trim:r34vinyl',lower,out=-s*Y)
+    cloth=[[at(x,inlay(x)[0]+(inlay(x)[1]-inlay(x)[0])*j/8,5.6+1.0*sin(pi*j/8)) for x in xs[4:-4]] for j in range(9)]
+    cloth_grid(cloth,(7,.7),-s*Y)
+    top=[[at(x,z,d) for z,d in ((inlay(x)[1],6.3),(81.5,9),(84.5,9.6),(87.5,8.2),(89.5,4),(90,1.5))] for x in xs]
+    grid('trim:r34vinyl',top,out=-s*Y)
+    for edge in (xs[0],xs[-1]):
+        add('trim:r34vinyl',[at(edge,29,0),at(edge,29,3),at(edge,65,6.5),at(edge,84,9),at(edge,90,1.5),at(edge,90,0)],
+            [(0,1,2,3,4,5)],out=(1 if edge>0 else -1)*X)
+    for x0,x1 in zip((-73,76),(-73,76)):
+        pass
+    for z0 in (0,1):
+        line('r34plastic',[at(x,inlay(x)[z0],6.5) for x in xs[4:-4]],.3,6)
+    # Grab handle rising from the armrest to the release.
+    line('trim:r34vinyl',[at(7,62,12),at(20,62.8,12.6),at(29,66.5,12),at(38,73,11),at(43,79,9.5),at(44,83,8)],2.1,16)
+    box('r34plastic',at(34,79.5,8.6),(14,2.2,7.4),1.4)
+    box('black',at(34,79.5,9.5),(11.4,1.2,5.2),1.1)
+    line('r34button',[at(29,79,10.4),at(37,79,10.6),at(39.5,81.5,10.4)],.8,12)
+    box('black',at(-4,61,13.9),(17,1,1.3),.5)
+    # Map pocket opening.
+    pocket=[(-8,41),(36,41),(42,45),(44,54),(-10,54),(-11,46)]
+    add('black',[at(x,z,6.75) for x,z in pocket],[tuple(range(len(pocket)))],out=-s*Y)
+    line('trim:r34vinyl',[at(x,z,7) for x,z in pocket+pocket[:1]],.9,10)
+    # Speaker grille in the front lower corner.
+    speaker=[(49,33),(68,33),(73,39),(73,52),(68,56),(55,56),(48,47)]
+    add('r34plastic',[at(x,z,6.9) for x,z in speaker],[tuple(range(len(speaker)))],out=-s*Y)
+    line('r34button',[at(x,z,7.1) for x,z in speaker+speaker[:1]],.42,8)
+    for i in range(20):
+        for j in range(20):
+            x=49+i*1.25+(j%2)*.62;z=34+j*1.1
+            if x<72 and z<55 and (x-55)+(z-47)*-.65>-5.5 and not (x>68 and (z<39 and x-68>z-33 or z>52 and x-68>56-z)):
+                disc('black',at(x,z,7.0),Y,.34,.14,8)
+    box('r34plastic',at(-58,40,6.6),(10.5,1,6.2),1.2)
+    box('red',at(-58,40,7.3),(9,.7,4.8),1.1)
+
+def build_side(s):
+    build_door(s)
     box('r34plastic',(35,s*66,61.8),(20,9,2),1)
     for x in (29,37,42):
         box('r34button',(x,s*66,63.2),(4.5,5,1.3),.45)
