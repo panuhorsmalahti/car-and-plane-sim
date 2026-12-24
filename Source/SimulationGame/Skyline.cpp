@@ -133,7 +133,7 @@ void ASkyline::BeginPlay()
     if (GetWorld()->GetAuthGameMode<ASimGameMode>()->ColdStart)
     {
         Systems.Running = false;
-        Systems.Coolant = 21;
+        Systems.Coolant = Systems.Oil = 21;
         PanelOpen = true;
     }
     Drive->SetRequiresControllerForInputs(false);
@@ -530,13 +530,14 @@ void ASkyline::Service()
     if (!PanelOpen || !Stopped() || Systems.Running || Systems.Starter>0) return;
     Systems = {};
     Systems.Running = false;
-    Systems.Coolant = 21;
+    Systems.Coolant = Systems.Oil = 21;
 }
 
 void ASkyline::ApplySystems(float Dt,float Throttle,float Brake)
 {
     const auto& Weather = GetWorld()->GetAuthGameMode<ASimGameMode>()->Weather;
-    Systems.Advance(Dt,Throttle,FMath::Abs(Drive->GetForwardSpeed())*.01f,Brake,Weather.TemperatureC(),Weather.Rain);
+    Systems.Advance(Dt,Throttle,FMath::Abs(Drive->GetForwardSpeed())*.01f,Brake,Weather.TemperatureC(),Weather.Rain,
+        Drive->GetEngineRotationSpeed());
     const float Power = Systems.Power();
     if (Power!=LastPower)
     {
@@ -565,7 +566,7 @@ void ASkyline::DrawSystems(AHUD& Hud,float Width) const
         Warn ? FLinearColor::Yellow : FLinearColor::White,X+10,115);
     if (!PanelOpen) return;
     auto Row = [&](float Y,const FString& Line) { Hud.DrawText(Line,FLinearColor::White,X+10,Y); };
-    Row(137,FString::Printf(TEXT("Coolant %.0f C     Power %.0f%%     %s"),S.Coolant,S.Power()*100,S.Leak ? TEXT("COOLANT LEAK") : TEXT("")));
+    Row(137,FString::Printf(TEXT("Water %.0f C   Oil %.0f C   Power %.0f%%  %s"),S.Coolant,S.Oil,S.Power()*100,S.Leak ? TEXT("COOLANT LEAK") : TEXT("")));
     Row(157,FString::Printf(TEXT("Brakes %.0f C     Effectiveness %.0f%%"),S.Brakes,100*S.BrakeFactor()));
     Row(177,FString::Printf(TEXT("Front right %.2f bar    Wear %.0f%%    %s"),S.Pressure,S.Wear*100,S.Puncture ? TEXT("PUNCTURE") : TEXT("")));
     Row(199,TEXT("I  Ignition     7  Puncture     8  Coolant leak"));

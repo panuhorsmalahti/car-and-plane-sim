@@ -1,0 +1,182 @@
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Skyline.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "ChaosWheeledVehicleMovementComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "InputKeyEventArgs.h"
+#include "Misc/AutomationTest.h"
+#include "UnrealClient.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCabinTest, "Simulation.Drive.Cabin",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+class FCabinSequence final : public IAutomationLatentCommand
+{
+public:
+    explicit FCabinSequence(FAutomationTestBase& InTest) : Test(InTest) {}
+    virtual bool Update() override
+    {
+        UWorld* World = GEngine->GetCurrentPlayWorld();
+        auto* PC = World ? World->GetFirstPlayerController() : nullptr;
+        if (PC && !Car) Car = Cast<ASkyline>(PC->GetPawn());
+        if (!PC || !Car)
+        {
+            Test.AddError(TEXT("Launch Entry?Drive to run the cabin test"));
+            return true;
+        }
+        auto Key = [PC](FKey Button, bool Pressed)
+        {
+            PC->InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0),
+                Button, Pressed ? IE_Pressed : IE_Released, Pressed ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
+        };
+        const double Now = World->GetTimeSeconds();
+        if (Start<0) Start = Now;
+        const double T = Now-Start;
+        const FRotator Lever = Car->GearLever->GetRelativeRotation();
+        auto Shot = [&](const TCHAR* Name, FVector Eye, FVector Look, float Fov)
+        {
+            if (!FApp::CanEverRender()) return;
+            // Cabin art coordinates sit on the road plane below the chassis origin.
+            const FVector Road(0,0,-53.2);
+            const FTransform Frame = Car->GetActorTransform();
+            const FVector From = Frame.TransformPosition(Road+Eye);
+            const FRotator Aim = (Frame.TransformPosition(Road+Look)-From).Rotation();
+            if (!Camera)
+            {
+                Camera = World->SpawnActor<ACameraActor>(From,Aim);
+                auto* Lens = Camera->GetCameraComponent();
+                Lens->bConstrainAspectRatio = false;
+                auto& Exposure = Lens->PostProcessSettings;
+                Exposure.bOverride_AutoExposureMethod = true;
+                Exposure.AutoExposureMethod = AEM_Manual;
+                Exposure.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+                Exposure.AutoExposureApplyPhysicalCameraExposure = false;
+                Exposure.bOverride_AutoExposureBias = true;
+                Exposure.AutoExposureBias = .6f;
+                Exposure.bOverride_MotionBlurAmount = true;
+                Exposure.MotionBlurAmount = 0;
+            }
+            Camera->SetActorLocationAndRotation(From,Aim);
+            Camera->GetCameraComponent()->SetFieldOfView(Fov);
+            PC->SetViewTarget(Camera);
+            Pending = Name;
+        };
+        // Screenshots are taken a moment after the camera has moved.
+        if (!Pending.IsEmpty())
+        {
+            if (++Settle<20) return false;
+            FScreenshotRequest::RequestScreenshot(Pending,false,false);
+            Pending.Empty();
+            Settle = -20;
+            return false;
+        }
+        if (Settle<0) { ++Settle; return false; }
+
+        switch (Step)
+        {
+        case 0:
+            if (T<2) return false;
+            Test.TestTrue(TEXT("First gear sits forward and left"),Lever.Pitch<-8 && Lever.Roll<-6);
+            Test.TestEqual(TEXT("Wheel centred"),Car->SteeringWheelAngle,0.f);
+            Key(EKeys::D,true);
+            break;
+        case 1:
+            if (T<3.5) return false;
+            Test.AddInfo(FString::Printf(TEXT("Full lock: wheel %.0f deg, road %.1f deg"),Car->SteeringWheelAngle,
+                Car->Drive->Wheels[1]->GetSteerAngle()));
+            Test.TestTrue(TEXT("Wheel winds past a full turn to the right"),Car->SteeringWheelAngle>360);
+            Key(EKeys::D,false);
+            Key(EKeys::A,true);
+            break;
+        case 2:
+            if (T<6) return false;
+            Test.TestTrue(TEXT("Wheel winds back the other way"),Car->SteeringWheelAngle<-360);
+            Key(EKeys::A,false);
+            break;
+        case 3:
+            if (T<7.5) return false;
+            Test.TestTrue(TEXT("Wheel returns to centre"),FMath::Abs(Car->SteeringWheelAngle)<5);
+            Key(EKeys::LeftShift,true);
+            Key(EKeys::E,true);
+            break;
+        case 4:
+            MaxClutch = FMath::Max(MaxClutch,Car->ClutchTravel);
+            MinFore = FMath::Min(MinFore,FMath::Abs(Car->LeverFore));
+            if (T<8.5) return false;
+            Key(EKeys::E,false);
+            Test.TestTrue(TEXT("Clutch pedal goes down"),MaxClutch>.99f);
+            Test.TestTrue(TEXT("Lever passes through neutral"),MinFore<.5f);
+            Test.TestTrue(TEXT("Second gear sits back"),Lever.Pitch>8);
+            Key(EKeys::LeftShift,false);
+            break;
+        case 5:
+            if (T<9.5) return false;
+            Test.TestTrue(TEXT("Clutch pedal comes back up"),Car->ClutchTravel<.01f);
+            Key(EKeys::C,true);
+            break;
+        case 6:
+            if (T<9.7) return false;
+            Key(EKeys::C,false);
+            break;
+        case 7:
+            if (T<9.9) return false;
+            Key(EKeys::C,true);
+            break;
+        case 8:
+            if (T<10.2) return false;
+            Key(EKeys::C,false);
+            break;
+        case 9:
+            if (T<13) return false;
+            Shot(TEXT("CabinDriver.png"),{-34,44,116},{34,10,66},86);
+            break;
+        case 10: Shot(TEXT("CabinPassenger.png"),{-36,-34,114},{34,8,66},86); break;
+        case 11: Shot(TEXT("CabinCluster.png"),{-4,34,97},{37,34,85},56); break;
+        case 12: Shot(TEXT("CabinStack.png"),{-8,6,90},{40,0,70},50); break;
+        case 13: Shot(TEXT("CabinShifter.png"),{-14,20,100},{14,3,62},48); break;
+        case 14: Shot(TEXT("CabinPedals.png"),{14,40,58},{56,34,42},80); break;
+        case 15:
+            PC->SetViewTarget(Car);
+            // Sustained load: oil climbs well after the water has settled.
+            {
+                FRoadSystems Engine;
+                Engine.Coolant = Engine.Oil = 21;
+                for (int32 I=0; I<600; ++I) Engine.Advance(.1f,.2f,15,0,21,0,2500);
+                const float Warm = Engine.Oil, Water = Engine.Coolant;
+                Test.TestTrue(TEXT("Cold oil lags the water"),Warm<Water-10);
+                for (int32 I=0; I<9000; ++I) Engine.Advance(.1f,1,30,0,21,0,6500);
+                Test.AddInfo(FString::Printf(TEXT("Oil: %.0f C after 1 min, %.0f C after 15 min flat out (water %.0f C)"),
+                    Warm,Engine.Oil,Engine.Coolant));
+                Test.TestTrue(TEXT("Hard running heats the oil"),Engine.Oil>110 && Engine.Oil<140);
+                FRoadSystems Cold = Engine;
+                Cold.Oil = 30;
+                Test.TestTrue(TEXT("Hot oil lowers pressure"),Engine.OilPressure(3000)<Cold.OilPressure(3000));
+                Engine.Oil = 155;
+                Test.TestTrue(TEXT("Overheated oil limits power"),Engine.Power()<1);
+            }
+            break;
+        default:
+            return T>14;
+        }
+        ++Step;
+        return false;
+    }
+private:
+    FAutomationTestBase& Test;
+    ASkyline* Car = nullptr;
+    ACameraActor* Camera = nullptr;
+    FString Pending;
+    int32 Step = 0, Settle = 0;
+    double Start = -1;
+    float MaxClutch = 0, MinFore = 1;
+};
+
+bool FCabinTest::RunTest(const FString& Parameters)
+{
+    ADD_LATENT_AUTOMATION_COMMAND(FCabinSequence(*this));
+    return true;
+}
+#endif

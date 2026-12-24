@@ -6,6 +6,9 @@ struct FRoadSystems
 {
     float Fuel = 65, Coolant = 85, Brakes = 21, Pressure = 2.3f;
     float PreviousSpeed = 0, Wear = 0, Starter = 0;
+    float Oil = 82;                                    // sump oil, Celsius
+    float Boost = -480;                                // manifold gauge pressure, mmHg
+    float Injector = 0, Exhaust = 21, Intake = 21;     // duty %, Celsius, Celsius
     bool Running = true, Leak = false, Puncture = false, Seized = false;
 
     void Ignition()
@@ -13,8 +16,23 @@ struct FRoadSystems
         if (Running || Starter>0) { Running = false; Starter = 0; }
         else if (!Seized && Fuel>0) Starter = 1.15f;
     }
-    void Advance(float Dt,float Load,float Speed,float Brake,float Ambient,float Rain)
+    void Advance(float Dt,float Load,float Speed,float Brake,float Ambient,float Rain,float RPM=900)
     {
+        const float Revs = FMath::Clamp(RPM/8000.f,0.f,1.f);
+        // Oil lags the water by minutes. Revs and load heat it through friction and
+        // piston jets; the water-cooled exchanger and airflow past the sump pull it back.
+        const float OilTarget = Running ? Coolant-1.f+24.f*Revs*Revs+32.f*Load*Revs-.14f*FMath::Min(Speed,60.f) : Ambient;
+        const float OilRate = Running ? .006f+.012f*Revs : .004f;
+        Oil += (OilTarget-Oil)*(1.f-FMath::Exp(-OilRate*Dt));
+        // Twin turbos need exhaust flow before they make boost.
+        const float Spool = FMath::Clamp((RPM-2000.f)/2200.f,0.f,1.f);
+        const float BoostTarget = !Running ? 0.f : FMath::Lerp(-485.f+250.f*Revs,660.f*Spool,Load);
+        Boost += (BoostTarget-Boost)*(1.f-FMath::Exp(-5.f*Dt));
+        Injector = Running ? FMath::Clamp(1.5f+3.f*Revs+Load*Revs*82.f,0.f,100.f) : 0.f;
+        const float ExhaustTarget = Running ? 330.f+180.f*Revs+400.f*Load*Revs : Ambient;
+        Exhaust += (ExhaustTarget-Exhaust)*(1.f-FMath::Exp(-(Running ? .35f : .02f)*Dt));
+        const float IntakeTarget = Ambient+(Running ? FMath::Max(0.f,Boost)*.04f+10.f/(1.f+Speed*.2f) : 0.f);
+        Intake += (IntakeTarget-Intake)*(1.f-FMath::Exp(-.12f*Dt));
         if (Starter>0)
         {
             Starter = FMath::Max(0.f,Starter-Dt);
@@ -42,10 +60,12 @@ struct FRoadSystems
     float OilPressure(float RPM) const
     {
         if (!Running) return 0.f;
-        const float Viscosity = FMath::Clamp(1.f+(85.f-Coolant)*.012f,.45f,1.8f);
+        const float Viscosity = FMath::Clamp(1.f+(90.f-Oil)*.010f,.45f,1.8f);
         return FMath::Clamp((.9f+RPM*.0008f)*Viscosity,0.f,7.8f);
     }
-    float Power() const { return Running ? FMath::Clamp((129-Coolant)/23,.18f,1.f) : 0; }
+    // Overheated water or oil both make the engine computer pull torque.
+    float Power() const { return Running ? FMath::Min(FMath::Clamp((129-Coolant)/23,.18f,1.f),
+        FMath::Clamp((160-Oil)/25,.3f,1.f)) : 0; }
     float BrakeFactor() const { return FMath::Clamp(1-(Brakes-360)/490,.31f,1.f); }
     float FrontRightGrip() const { return (.32f+.68f*Pressure/2.3f)*(1-.32f*Wear); }
     const TCHAR* Status() const

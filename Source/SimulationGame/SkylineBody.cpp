@@ -30,6 +30,10 @@ void ASkyline::BuildBody()
     OilNeedle = Art.Mount(TEXT("Oil"),Chassis,Road+FVector(36.3,27,83.8));
     GearLever = Art.Mount(TEXT("GearLever"),Chassis,Road+FVector(15,0,62));
     HandbrakeLever = Art.Mount(TEXT("Handbrake"),Chassis,Road+FVector(-11,9,55));
+    // Right-hand drive: clutch nearest the centre, throttle by the door.
+    for (const TPair<FName,float>& Pedal : {TPair<FName,float>(TEXT("PedalClutch"),24.f),
+        TPair<FName,float>(TEXT("PedalBrake"),35.f),TPair<FName,float>(TEXT("PedalThrottle"),46.f)})
+        Pedals.Add(Art.Mount(Pedal.Key,Chassis,Road+FVector(58,Pedal.Value,60)));
     Odometer = NewObject<UTextRenderComponent>(this);
     Odometer->SetupAttachment(Chassis);
     Odometer->SetRelativeLocationAndRotation(Road+FVector(36.49,42,83.5),FRotator(0,180,0));
@@ -81,11 +85,51 @@ void ASkyline::BuildBody()
     Suspension.Build(Art,Chassis,Hubs);
 }
 
+int32 ASkyline::SelectedGear() const
+{
+    return bClutchHeld ? ClutchGear : Drive->GetTargetGear();
+}
+
+void ASkyline::AnimateControls(float Dt)
+{
+    // The wheel follows the front road wheels through the steering rack (about 2.6
+    // turns lock to lock), so it winds at the rate the tyres actually move.
+    float Road = 0;
+    if (Drive->Wheels.Num()==4)
+        Road = (Drive->Wheels[0]->GetSteerAngle()+Drive->Wheels[1]->GetSteerAngle())*.5f;
+    SteeringWheelAngle = FMath::FInterpTo(SteeringWheelAngle,Road*14.5f,Dt,20.f);
+    // Spin about the raked column, not the car's forward axis.
+    Steering->SetRelativeRotation(FRotator(-20,0,0).Quaternion()*FRotator(0,0,SteeringWheelAngle).Quaternion());
+
+    // H pattern: 1-3-5 forward, 2-4-6 and reverse back. The lever has to return to
+    // the neutral gate before it can cross to another plane.
+    const int32 Gear = SelectedGear();
+    const float Gate = Gear>0 ? float((Gear-1)/2-1) : Gear<0 ? 2.f : 0.f;
+    const float Fore = Gear>0 ? (Gear%2 ? 1.f : -1.f) : Gear<0 ? -1.f : 0.f;
+    const bool Crossing = !FMath::IsNearlyEqual(LeverGate,Gate,.01f);
+    if (Crossing && !FMath::IsNearlyZero(LeverFore,.01f))
+        LeverFore = FMath::FInterpConstantTo(LeverFore,0,Dt,11.f);
+    else if (Crossing)
+        LeverGate = FMath::FInterpConstantTo(LeverGate,Gate,Dt,14.f);
+    else
+        LeverFore = FMath::FInterpConstantTo(LeverFore,Fore,Dt,11.f);
+    GearLever->SetRelativeRotation(FRotator(-LeverFore*12,0,LeverGate*9));
+
+    const bool Shifting = Crossing || !FMath::IsNearlyEqual(LeverFore,Fore,.05f) ||
+        Drive->GetCurrentGear()!=Drive->GetTargetGear();
+    const float Clutch = GetController() && (bClutchHeld || Shifting) ? 1.f : 0.f;
+    ClutchTravel = FMath::FInterpConstantTo(ClutchTravel,Clutch,Dt,Clutch>ClutchTravel ? 10.f : 4.5f);
+    const float Travel[] = {ClutchTravel,Drive->GetBrakeInput(),Drive->GetThrottleInput()};
+    const float Throw[] = {24.f,13.f,19.f};
+    for (int32 I=0; I<Pedals.Num() && I<3; ++I)
+        Pedals[I]->SetRelativeRotation(FRotator(Travel[I]*Throw[I],0,0));
+}
+
 void ASkyline::UpdateInstruments()
 {
     if (!Steering) return;
     UpdateMirrors();
-    Steering->SetRelativeRotation(FRotator(0,0,Drive->GetSteeringInput()*350));
+    AnimateControls(GetWorld()->GetDeltaSeconds());
     const float Rpm = Systems.Running ? Drive->GetEngineRotationSpeed() : 0.f;
     const float Speed = FMath::Abs(Drive->GetForwardSpeed())*.036f;
     Tach->SetRelativeRotation(FRotator(0,0,-138+276*FMath::Clamp(Rpm/10000.f,0.f,1.f)));
@@ -93,10 +137,6 @@ void ASkyline::UpdateInstruments()
     FuelNeedle->SetRelativeRotation(FRotator(0,0,-135+100*FMath::Clamp(Systems.Fuel/65.f,0.f,1.f)));
     CoolantNeedle->SetRelativeRotation(FRotator(0,0,145-110*FMath::Clamp((Systems.Coolant-40)/90.f,0.f,1.f)));
     OilNeedle->SetRelativeRotation(FRotator(0,0,-128-104*FMath::Clamp(Systems.OilPressure(Rpm)/8.f,0.f,1.f)));
-    const int32 Gear = Drive->GetCurrentGear();
-    const float Gate = Gear>0 ? (Gear-1)/2-1 : Gear<0 ? 2.f : 0.f;
-    const float Fore = Gear>0 ? (Gear%2 ? 10.f : -10.f) : Gear<0 ? -10.f : 0.f;
-    GearLever->SetRelativeRotation(FRotator(Fore,0,Gate*10));
     HandbrakeLever->SetRelativeRotation(FRotator(Drive->GetHandbrakeInput() ? 24.f : 0.f,0,0));
     if (GetWorld()->GetTimeSeconds()>=NextMfd)
     {
@@ -112,7 +152,7 @@ void ASkyline::RenderMfd(UCanvas* Canvas,int32 Width,int32 Height)
     if (!Canvas || !GEngine || !Drive) return;
     auto* Font = GEngine->GetSmallFont();
     if (!Font) return;
-    const FLinearColor Ink(.83f,.86f,.91f), Dim(.18f,.24f,.32f), Green(.09f,.64f,.25f);
+    const FLinearColor Ink(.83f,.86f,.91f), Green(.09f,.64f,.25f);
     auto Rect = [&](float X,float Y,float W,float H,FLinearColor Color)
     {
         FCanvasTileItem Item(FVector2D(X,Y),FVector2D(W,H),Color);
@@ -125,28 +165,32 @@ void ASkyline::RenderMfd(UCanvas* Canvas,int32 Width,int32 Height)
         Item.Scale=FVector2D(Scale,Scale);
         Canvas->DrawItem(Item);
     };
-    Rect(0,0,Width,Height,FLinearColor(.008f,.012f,.026f));
-    Text(15,7,TEXT("MULTI FUNCTION DISPLAY"),1.8f);
-    const float Speed=FMath::Abs(Drive->GetForwardSpeed())*.036f;
-    const float RPM=Systems.Running ? Drive->GetEngineRotationSpeed() : 0.f;
+    const FLinearColor Back(.006f,.008f,.020f), Frame(.42f,.46f,.56f);
+    Rect(0,0,Width,Height,Back);
     struct FRow { const TCHAR* Name; FString Value; float Fraction; };
+    const bool Live = Systems.Running;
     const FRow Rows[] = {
+        {TEXT("BOOST"),FString::Printf(TEXT("%.0fmmHg"),Systems.Boost),FMath::Max(0.f,Systems.Boost)/760},
         {TEXT("THROTTLE"),FString::Printf(TEXT("%.0f %%"),Drive->GetThrottleInput()*100),Drive->GetThrottleInput()},
-        {TEXT("OIL PRESS"),FString::Printf(TEXT("%.1f bar"),Systems.OilPressure(RPM)),Systems.OilPressure(RPM)/8.f},
-        {TEXT("W-TEMP"),FString::Printf(TEXT("%.0f C"),Systems.Coolant),Systems.Coolant/130},
-        {TEXT("FUEL"),FString::Printf(TEXT("%.1f L"),Systems.Fuel),Systems.Fuel/65},
-        {TEXT("BRAKE TEMP"),FString::Printf(TEXT("%.0f C"),Systems.Brakes),Systems.Brakes/650},
-        {TEXT("TYRE PRESS"),FString::Printf(TEXT("%.2f bar"),Systems.Pressure),Systems.Pressure/3},
-        {TEXT("SPEED"),FString::Printf(TEXT("%.0f km/h"),Speed),Speed/180}
+        {TEXT("INJECTOR"),FString::Printf(TEXT("%.1f %%"),Systems.Injector),Systems.Injector/100},
+        {TEXT("OIL-TEMP"),FString::Printf(TEXT("%.0f \u00B0C"),Systems.Oil),(Systems.Oil-50)/100},
+        {TEXT("W-TEMP"),FString::Printf(TEXT("%.0f \u00B0C"),Systems.Coolant),(Systems.Coolant-50)/80},
+        {TEXT("EXH-TEMP"),Live && Systems.Exhaust>=400 ? FString::Printf(TEXT("%.0f \u00B0C"),Systems.Exhaust)
+            : FString(TEXT("--- \u00B0C")),(Systems.Exhaust-400)/600},
+        {TEXT("INT-TEMP"),FString::Printf(TEXT("%.0f \u00B0C"),Systems.Intake),Systems.Intake/90}
     };
     for (int32 I=0;I<UE_ARRAY_COUNT(Rows);++I)
     {
-        const float Y=46+I*47;
-        Rect(10,Y,700,44,Dim);
-        Rect(12,Y+2,696,40,FLinearColor(.012f,.017f,.036f));
-        Text(19,Y+11,Rows[I].Name,1.65f);
-        Rect(254,Y+8,236,27,FLinearColor(.028f,.037f,.055f));
-        Rect(254,Y+8,236*FMath::Clamp(Rows[I].Fraction,0.f,1.f),27,Green);
-        Text(506,Y+11,Rows[I].Value,1.65f);
+        const float Y=12+I*54;
+        Rect(12,Y,696,52,Frame);
+        Rect(14,Y+2,692,48,Back);
+        for (const float X : {190.f,266.f,548.f}) Rect(X,Y,2,52,Frame);
+        Text(24,Y+11,Rows[I].Name,2.1f);
+        // Sensor pictogram: a small outline with a stem, one width per channel.
+        Rect(206,Y+18,44,3,Ink); Rect(212+I*3,Y+10,3,30,Ink); Rect(236-I*2,Y+24,12,12,Ink);
+        Rect(272,Y+10,270*FMath::Clamp(Rows[I].Fraction,0.f,1.f),32,Green);
+        float TextWidth=0, TextHeight=0;
+        Canvas->StrLen(Font,Rows[I].Value,TextWidth,TextHeight);
+        Text(696-TextWidth*2.1f,Y+11,Rows[I].Value,2.1f);
     }
 }

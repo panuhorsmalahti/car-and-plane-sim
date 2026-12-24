@@ -138,6 +138,11 @@ private:
     UPROPERTY()
     TObjectPtr<USceneComponent> HandbrakeLever;
     UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> Pedals;     // clutch, brake, throttle
+    float SteeringWheelAngle = 0, LeverGate = -1, LeverFore = 1, ClutchTravel = 0;
+    void AnimateControls(float Dt);
+    int32 SelectedGear() const;
+    UPROPERTY()
     TObjectPtr<class UCanvasRenderTarget2D> MfdImage;
     UPROPERTY()
     TObjectPtr<class UTextRenderComponent> Odometer;
@@ -149,6 +154,7 @@ private:
     double NextMfd = 0;
     friend class FDriveSequence;
     friend class FSuspensionSequence;
+    friend class FCabinSequence;
     UPROPERTY()
     TObjectPtr<class USceneCaptureComponent2D> RearView;
     UPROPERTY()

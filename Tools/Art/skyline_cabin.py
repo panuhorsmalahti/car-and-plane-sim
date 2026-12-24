@@ -10,6 +10,8 @@ paint.update({
     'r34button': (.039,.038,.036,0,.52),
     'r34alloy': (.32,.30,.27,.68,.39),
     'r34needle': (.8,.014,.008,.05,.35,.2),
+    'r34stitch': (.55,.012,.008,0,.6),
+    'r34lcd': (.10,.13,.075,0,.55,.05),
     'tex:R34_CLUSTER': (1,1,1,0,.42,.14),
     'tex:R34_CLOTH': (1,1,1,0,.88,0),
     'tex:R34_STACK': (1,1,1,0,.55,.06),
@@ -98,6 +100,9 @@ def build_side(s):
     box('r34alloy',(-47,s*69,74),(4.8,2,7),.7)
     # Footwell mat and sill.
     box('trim:r34carpet',(25,cy,32),(59,45,1.5),.6)
+    box('r34alloy',(2,cy+s*13,32.9),(4.2,9,.35),.12)
+    label('black',(2.9,cy+s*13,33.12),'GT',2.0,Y,X)
+    label('red',(.9,cy+s*13,33.12),'R',2.4,Y,X)
     line('trim:r34vinyl',[(-4,cy-22,33),(51,cy-22,33),(51,cy+22,33),(-4,cy+22,33)],.55)
     box('r34alloy',(-1,s*77,30),(103,6,1.6),.5)
     line('trim:r34headliner',[(83,s*73,90),(24,s*59,130),(-76,s*59,130),(-143,s*70,98)],2.1,12)
@@ -147,7 +152,7 @@ def build_dashboard():
         disc('r34plastic',(36.95,y,z),X,.7,.65,24)
     # Odometer window occupies bottom of speedometer.
     box('r34plastic',(37.05,42,83.5),(.7,8.8,2.45),.4)
-    box('r34alloy',(36.62,42,83.5),(.12,7.8,1.65),.23)
+    box('r34lcd',(36.62,42,83.5),(.12,7.8,1.65),.23)
     # Needle geometry is pivot-local and used for all four dials.
     for name,length in [('Tach',6.3),('Speed',6.3),('Fuel',3.65),('Coolant',3.65),('Oil',1.8)]:
         part(name)
@@ -169,34 +174,68 @@ def build_dashboard():
     vent(-8,77.5,12,8);vent(5,77.5,12,8)
     box('r34button',(42,13.3,77.5),(1.2,4,6.8),.7)
     label('red',(41.32,13.3,77.6),'!',1.7)
-    # Radio, climate controls and bezel slope into the centre console.
-    stack_up=V((.15,0,.989)).normalized()
+    # Climate panel, tape radio and CD player in the satin surround.
+    stack_up=V((.12,0,.993)).normalized()
     stack_n=-Y.cross(stack_up)
-    c=V((40,0,60))
-    slab('r34alloy',c-stack_n*1.1,Y,stack_up,(30,28,2.6),1.2)
-    texplane('tex:R34_STACK',c+stack_n*.23,Y,stack_up,27.2,25.9,out=stack_n)
-    for z in (5,2,-4,-7):
-        for y in (-9,-4,1,6):
-            slab('r34button',c+Y*y+stack_up*z+stack_n*.4,Y,stack_up,(4,1.35,.8),.24)
-    for z in (4,-5):
-        disc('r34alloy',c+stack_up*z+Y*10+stack_n*.7,stack_n,1.5,1.1,28)
+    c=V((40,0,65.6))
+    slab('r34plastic',c-stack_n*1.3,Y,stack_up,(26,18.8,2.6),1.1)
+    texplane('tex:R34_STACK',c+stack_n*.12,Y,stack_up,24,18,out=stack_n)
+    for y,z,r in ((9.3,4.9,1.65),(8.9,-1.1,1.0)):
+        p=c+Y*y+stack_up*z
+        disc('r34button',p+stack_n*.35,stack_n,r*1.18,.5,36)
+        disc('r34alloy',p+stack_n*.95,stack_n,r,1.2,36)
+        box('black',p+stack_n*1.6+stack_up*r*.55,(.1,.22,r*.7))
+    # Lower satin panel: cigarette lighter and the ashtray lid.
+    box('r34alloy',(35.5,0,56.2),(9.5,23,1.5),.7)
+    disc('r34alloy',(35.5,-7,57.1),Z,2.3,.7,40)
+    disc('black',(35.5,-7,57.55),Z,1.65,.35,32)
+    disc('r34button',(35.5,-7,57.8),Z,.8,.3,24)
+    box('r34alloy',(35.2,3.2,57.15),(7.6,12.5,.8),.35)
+    box('r34plastic',(32.1,3.2,57.62),(.55,9.5,.28),.1)
     box('r34plastic',(12,0,49),(67,26,13),4)
     box('r34alloy',(15,0,56),(28,22,2.3),1.3)
     box('black',(15,0,57.4),(15,13,1.4),2)
-    # Leather gaiter and pivot-local gear lever.
-    lathe('trim:r34vinyl',(15,0,57),Z,[(0,6.2),(1,5.6),(2.5,4.1),(3.8,4.5),(6,2.5)],40)
+    plate=[(1,-10.2),(3,-11),(27,-11),(30,-9),(30,9),(27,11),(3,11),(1,10.2),(1,-10.2)]
+    line('r34alloy',[(x,y,57.3) for x,y in plate],.75,10)
     part('GearLever')
-    line('r34alloy',[(0,0,0),(-2,0,8)],.95,12)
-    lathe('trim:r34vinyl',(-2,0,8),Z,[(-1,1.6),(0,2.2),(2.1,2.4),(3.5,1.9),(4.1,.2)],32)
-    disc('r34alloy',(-2,0,11.8),Z,1.6,.6,28)
-    label('black',(-2,0,12.14),'1 3 5',.62,Y,X)
-    label('black',(-2.8,0,12.14),'2 4 6',.62,Y,X)
+    line('r34alloy',[(0,0,0),(-2,0,8)],.85,12)
+    boot=[(-5.2,6.4),(-4.2,5.9),(-2.8,4.4),(-1.2,3.9),(.6,3.2),(2.4,2.6),(4.2,1.9),(6.2,1.45)]
+    rows=[[V((-.25*max(0,z)+r*cos(i*tau/40)*(1+.05*sin(i*tau/8+z)),r*sin(i*tau/40)*(1+.05*sin(i*tau/8+z)),z))
+           for i in range(40)] for z,r in boot]
+    grid('trim:r34vinyl',rows,True)
+    for i in range(4):
+        a=i*tau/4+tau/8
+        line('r34plastic',[V((-.25*max(0,z)+(r+.08)*cos(a),(r+.08)*sin(a),z)) for z,r in boot],.11,6)
+    disc('black',(-3.9,0,-1.2),(-1,0,.35),.55,.45,16)
+    lathe('trim:r34vinyl',(-1.5,0,6),Z,[(-.2,1.2),(0,1.55),(.9,1.55),(1.1,1.1)],28)
+    centre=V((-2,0,10.2));rx,ry,rz=2.35,2.55,2.6
+    def knob(a,b,grow=1.0):
+        # a is elevation, b is azimuth about the lever.
+        return centre+V((rx*cos(a)*cos(b),ry*cos(a)*sin(b),rz*sin(a)))*grow
+    grid('trim:r34vinyl',[[knob(-1.35+2.9*j/18,tau*i/40) for i in range(40)] for j in range(19)],True)
+    # Satin band running front to back over the top, carrying the shift pattern.
+    band=[]
+    for j in range(29):
+        t=-.75+j*(pi+1.5)/28
+        band.append([centre+V((rx*cos(t)*sqrt(1-w*w),ry*w,rz*sin(t)*sqrt(1-w*w)))*1.035
+                     for w in (-.36,-.24,-.12,0,.12,.24,.36)])
+    grid('r34alloy',band,False,out=Z)
+    top=10.2+rz*1.035+.05
+    label('black',(-1.15,0,top),'1 3 5',.55,Y,X)
+    for y in (-.55,0,.55): box('black',(-2,y,top),(.8,.07,.03))
+    box('black',(-2,0,top),(.07,1.17,.03))
+    label('black',(-2.95,.15,top),'2 4 6 R',.55,Y,X)
     part('Body')
     box('trim:r34vinyl',(-25,0,57),(32,22,6),2.4)
-    line('red',[(-38,10,59),(-25,10,59),(-11,10,59)],.14)
+    for y in (-10,10):
+        line('red',[(-39,y,59.6),(-25,y,60.1),(-10,y,59.6)],.13,6)
+    lathe('trim:r34vinyl',(-12,9,54),V((.75,0,.65)),[(-4,3.0),(-2,3.4),(1,2.4),(4,1.75),(5,1.6)],28)
     part('Handbrake')
     line('trim:r34vinyl',[(0,0,0),(15,0,1.5)],1.55,14)
-    line('red',[(2,-.8,1.5),(11,-.8,2.2)],.11)
+    for i in range(16):
+        x=3+i*.72
+        for side in (-1,1):
+            box('red',(x,side*.32,1.5*x/15+1.55),(.14,.75,.11),.03,(0,0,side*.75))
     disc('r34alloy',(15.8,0,1.5),X,.69,1.3,16)
     part('Body')
     box('r34plastic',(37,34,72),(22,13,8),3)
@@ -204,9 +243,29 @@ def build_dashboard():
         line('r34plastic',[(33,34,79),(25,34+side*17,82)],1,10)
         box('r34button',(24,34+side*16,82),(5,4,2.4),.65)
         label('white',(21.2,34+side*16,82),'AUTO' if side<0 else 'OFF',.7)
-    for y,w,h in ((22,5,11),(34,5,11),(46,4,14)):
-        box('r34alloy',(48,y,43),(2.3,w,h),.65,(0,-.22,0))
-        for z in range(40,47,2): box('black',(46.4,y,z),(.6,w-1,.38),.1)
+    for side in (-1,1):
+        root_=V((27,34+side*6.5,79));tip=V((23.5,34+side*17.5,80.5))
+        line('r34plastic',[root_,tip],.95,14)
+        axis=(tip-root_).normalized()
+        disc('r34button',tip+axis*1.6,axis,1.45,4.2,28)
+        for d in (.2,1.4,2.6):
+            ring('r34plastic',tip+axis*d,axis,1.47,.09,28)
+        label('white',tip+V((-1.55,0,0))+axis*1.6,'WIPER' if side>0 else 'LIGHT',.55)
+    build_pedals()
+
+def build_pedals():
+    for name,w,h in (('PedalClutch',6.4,6.6),('PedalBrake',7.6,6.6),('PedalThrottle',4.6,11.5)):
+        part(name)
+        line('r34plastic',[(0,0,0),(-2.5,0,-7),(-7.2,0,-16)],.85,10)
+        tilt=(0,-.42,0)
+        box('r34alloy',(-8,0,-17),(1.1,w,h),.45,tilt)
+        normal=V((-cos(.42),0,sin(.42)));up=V((sin(.42),0,cos(.42)))
+        rows=int(h/2.1);cols=int(w/1.9)
+        for i in range(rows):
+            for j in range(cols):
+                p=V((-8,0,-17))+normal*.62+up*((i-(rows-1)/2)*1.9)+Y*((j-(cols-1)/2)*1.7)
+                disc('black',p,normal,.46,.25,12)
+    part('Body')
 
 def build_cabin():
     for s in (-1,1): build_side(s)
@@ -224,29 +283,51 @@ def build_cabin():
         box('trim:r34headliner',(19,s*32,127.8),(15,43,2.4),1.1,(0,-.12,0))
     build_dashboard()
 
+def wheel_pad(outline,front,back,swell=.9):
+    """Extruded soft pad facing the driver; outline is (y,z) in the wheel plane."""
+    def spline(p0,p1,p2,p3,t):
+        return tuple(.5*(2*p1[k]+(p2[k]-p0[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t*t
+                         +(3*p1[k]-p0[k]-3*p2[k]+p3[k])*t*t*t) for k in (0,1))
+    count=len(outline)
+    outline=[spline(*(outline[(i+o)%count] for o in (-1,0,1,2)),j/5) for i in range(count) for j in range(5)]
+    cy=sum(p[0] for p in outline)/len(outline);cz=sum(p[1] for p in outline)/len(outline)
+    def ring_(x,k):
+        return [V((x,cy+(y-cy)*k,cz+(z-cz)*k)) for y,z in outline]
+    rows=[ring_(back,.88),ring_((back+front)/2,1.0),ring_(front+.5,.97),ring_(front,swell)]
+    n=len(outline)
+    for a,b in zip(rows,rows[1:]):
+        for i in range(n):
+            j=(i+1)%n
+            mid=(a[i]+a[j])*.5-V((a[i].x,cy,cz))
+            add('trim:r34vinyl',[a[i],a[j],b[j],b[i]],[(0,1,2,3)],True,mid-X*.3)
+    add('trim:r34vinyl',rows[-1],[tuple(range(n))],out=-X)
+
 def build_steering():
     part('Steering')
-    ring('trim:r34vinyl',(0,0,0),X,16.2,1.65,96)
-    for a in (0,pi,-pi/2):
-        direction=Y*cos(a)+Z*sin(a)
-        box('trim:r34vinyl',direction*10,(4.5,13,6),2.2,(a,0,0))
-    rings=[]
-    for x,scale in ((-.4,1.0),(-2.2,.96),(-4.1,.81),(-4.55,.65),(-4.65,.18)):
-        row=[]
-        for i in range(49):
-            a=tau*i/48
-            radius=1-.17*max(0,-sin(a))
-            row.append((x,8.7*scale*radius*cos(a),7.3*scale*sin(a)))
-        rings.append(row)
-    grid('trim:r34vinyl',rings,out=-X)
-    disc('trim:r34vinyl',(-4.66,0,0),X,1.6,.15,24)
-    disc('r34alloy',(-4.7,0,1.3),X,3.2,.6,48)
-    disc('r34plastic',(-5.1,0,1.3),X,2.7,.45,40)
-    label('white',(-5.35,0,2.0),'GT',1.7)
-    label('r34needle',(-5.36,0,.15),'R',2.45)
-    label('r34button',(-4.3,0,-4.25),'SRS',1.2)
-    for i in range(128):
-        a=i*tau/128
-        if abs(sin(a))<.16 or sin(a)<-.965:continue
-        box('r34needle',(-1.3,15.0*cos(a),15.0*sin(a)),(.17,.43,.13),.04,(a+.6,0,0))
+    ring('trim:r34vinyl',(0,0,0),X,16.2,1.6,128)
+    # Moulded thumb rests in the upper quarters.
+    for centre in (.42,pi-.42):
+        arc=[V((0,16.05*cos(a),16.05*sin(a))) for a in [centre-.3+.6*i/16 for i in range(17)]]
+        for i,p in enumerate(arc[:-1]):
+            line('trim:r34vinyl',[p,arc[i+1]],1.55+.38*sin(pi*(i+.5)/16),16)
+    for s_ in (-1,1):
+        wheel_pad([(s_*y,z) for y,z in [(6.5,3.4),(10,2.3),(15.4,1.7),(15.4,-3.2),(11,-3.9),(6.5,-5.6)]],-2.0,1.0)
+    wheel_pad([(-5.4,-5.5),(5.4,-5.5),(3.5,-9.5),(3.3,-15.6),(-3.3,-15.6),(-3.5,-9.5)],-2.0,.8)
+    wheel_pad([(-8.6,4.6),(-5,7.0),(0,7.6),(5,7.0),(8.6,4.6),(8.2,-.8),(6,-5.4),(3.2,-7.2),(-3.2,-7.2),(-6,-5.4),(-8.2,-.8)],
+              -4.3,-.4,.86)
+    disc('r34alloy',(-4.6,0,.6),X,3.45,.55,64)
+    disc('r34plastic',(-5.0,0,.6),X,2.75,.45,56)
+    for i in range(8):
+        a=i*tau/8+.39
+        disc('black',(-4.92,3.1*cos(a),.6+3.1*sin(a)),X,.14,.12,10)
+    label('white',(-5.3,0,1.45),'GT',1.55)
+    label('r34needle',(-5.31,0,-.45),'R',2.35)
+    label('r34button',(-2.6,0,-10.3),'SRS',1.15)
+    label('r34button',(-2.6,0,-11.7),'AIRBAG',.75)
+    # Red stitching along the inner seam of the leather rim.
+    for i in range(190):
+        a=i*tau/190
+        y,z=cos(a),sin(a)
+        if (abs(y)>.9 and -.22<z<.14) or (z<-.96):continue
+        box('r34stitch',(-.75,14.62*y,14.62*z),(.08,.34,.07),.02,(a+.9,0,0))
     part('Body')

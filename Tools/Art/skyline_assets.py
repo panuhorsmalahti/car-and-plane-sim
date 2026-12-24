@@ -1,8 +1,10 @@
-﻿"""Import the Skyline reference-based interior textures only."""
+"""Import the Skyline reference-based interior textures only."""
 from pathlib import Path
 import unreal as u
 root=Path(__file__).resolve().parents[2]
 for source in sorted((root/'Tools/Art/Textures').glob('T_R34_*.png')):
+    # The paint flake is a linear data map owned by skyline_paint.py.
+    if source.stem=='T_R34_Flake': continue
     task=u.AssetImportTask()
     task.filename=str(source)
     task.destination_path='/Game/Vehicles/Textures'
