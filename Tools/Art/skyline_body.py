@@ -5,11 +5,12 @@ from mathutils.geometry import delaunay_2d_cdt
 
 paint.update({
     'r34:paint': (.013,.112,.47,.42,.29),
-    'r34:seal': (.009,.010,.012,0,.68),
+    'r34:seal': (.012,.0125,.014,1,.55),
     'r34:mesh': (.045,.05,.058,.6,.35),
     'r34:lip': (.018,.019,.022,.14,.42),
     'r34:chrome': (.71,.73,.75,.96,.15),
     'r34:lamp': (.77,.8,.82,.6,.16,.22),
+    'r34:projector': (.10,.19,.34,.9,.04),
     'r34:lens': (.038,.056,.067,.08,.08,0,.12),
     'r34:red': (.45,.009,.012,.22,.21,.11),
     'r34:amber': (.91,.26,.004,.26,.21,.15),
@@ -58,7 +59,7 @@ def glasshouse(s):
                          for a,b,u in zip(bottom,top,steps(0,1,len(top)-1))])
         grid(m,rows,out=s*Y)
         for edge in (rows[0],rows[-1],[r[0] for r in rows],[r[-1] for r in rows]):
-            line(K,edge,.72,12)
+            line(K,edge,.52,12)
 
     # Curve the upper door glass into the A-pillar. The quarter window
     # follows the lower C-pillar instead of ending in a pointed triangle.
@@ -71,7 +72,7 @@ def glasshouse(s):
     pane('r34:window',front_base,front_top)
     pane('r34:rear',rear_base,rear_top)
     grid('r34:lip',[[front_base[0],front_top[0]],[rear_base[-1],rear_top[-1]]],out=s*Y)
-    line(K,[front_base[0],front_top[0]],.85,12)
+    line(K,[front_base[0],front_top[0]],.6,12)
     # Match the outer edge directly to the roof crown and glass margins.
     def roof_edge(x):
         t=(x+83)/110
@@ -112,7 +113,7 @@ def glasshouse(s):
             rows.append(row)
         grid('r34:window' if front else 'r34:rear',rows,out=Z)
         for edge in (rows[0],rows[-1],[r[-1] for r in rows]):
-            line(K,edge,.95,14)
+            line(K,edge,.6,14)
         if not front:
             for i in range(2,23,2):
                 line('r34:mesh',rows[i],.065,5)
@@ -164,6 +165,9 @@ def sides(s):
         y=min(88.75,flank(x,26))
         rows.append([(x,s*(y+dy),z) for dy,z in ((-1.5,26.8),(0,26),(.45,25),(.5,22),(.25,21),(-.25,20.5),(-1.6,18),(-1.8,16),(-2.8,15.2),(-9,15.2))])
     grid(P,rows,out=s*Y)
+    # Close the skirt ends where they face into the wheel wells.
+    for row,out in ((rows[0],-X),(rows[-1],X)):
+        add(P,row,[tuple(range(len(row)))],out=out)
     line(K,[point(x,26.4,.05) for x in steps(-95.65,95.65,60)],.15,8)
     # Uniform narrow shadow gaps and a body-colour perimeter on the door.
     seam=[(-54,92),(-56,88),(-56.5,65),(-53,46),(-48,31),(-44,26.7),(-38,25.9),
@@ -301,29 +305,29 @@ def headlamp(s,loop):
     line(K,edge+[edge[0]],.5,12)
     bezel=[lens(y,z,4.2) for y,z in loop]
     add('r34:lip',bezel,[tuple(range(len(loop)))],out=X)
-    for y,z,r in [(s*49,62.2,4.7),(s*62,63.5,5.8),(s*73.6,64.3,3.8)]:
+    # Inboard projector with its glass ball, outboard main reflector.
+    for y,z,r,projector in [(s*51,62.2,5.1,True),(s*67.5,64,5.7,False)]:
         c=lens(y,z,3.8)
-        # Pressed reflector facets use a wider horizontal section than the bulb.
-        facets=[]
-        for d,k in ((.1,.08),(.3,.4),(.85,.76),(1.45,.95),(1.65,1)):
-            facets.append([c+X*d+V((0,dy,dz)) for dy,dz in rounded(0,0,r*2.15*k,r*1.82*k,r*.55*k)])
-        grid('r34:chrome',facets,True)
-        if abs(y)>70:
-            disc('r34:clear',c+X*1.6,X,r*.75,.2,48)
-            continue
-        ring('r34:lamp',c+X*1.72,X,r*.78,.14,60)
-        for a in steps(0,tau,32)[:-1]:
-            v=Y*cos(a)+Z*sin(a)
-            line('r34:lamp',[c+v*r*.55+X*.45,c+v*r*.88+X*1.1],.12,6)
-        disc('r34:clear',c+X*1.35,X,r*.32,.5,40)
-        disc('r34:lamp',c+X*1.7,X,r*.12,.24,32)
+        bowl=[]
+        for d,k in ((.05,.12),(.25,.45),(.7,.76),(1.3,.94),(1.7,1)):
+            bowl.append([c+X*d+V((0,dy,dz)) for dy,dz in rounded(0,0,r*2.55*k,r*1.9*k,r*.8*k)])
+        grid('r34:chrome',bowl,True)
+        ring('r34:lip',c+X*1.75,X,r*.83,.42,64)
+        ring('r34:chrome',c+X*2.0,X,r*.66,.3,64)
+        if projector:
+            lathe('r34:projector',c+X*.7,X,[(t*r*.62,r*.64*sqrt(max(.01,1-t*t))) for t in steps(0,1,10)],56)
+        else:
+            disc('r34:clear',c+X*.9,X,r*.3,.6,40)
+            disc('r34:lip',c+X*1.6,X,r*.17,1.4,32)
+    # Small side marker at the swept outer tip.
+    disc('r34:clear',lens(s*76.5,64.5,2.4),X,2.1,.5,32)
     center=V((s*59,64))
     rows=[]
     for t in steps(.02,1,7):
         rows.append([lens(*center.lerp(V(p),t),.45+.7*t*t) for p in loop])
     grid('r34:lens',rows,True,out=X)
     add('r34:lens',rows[0],[tuple(range(len(loop)))],out=X)
-    for y in steps(69,77,13):
+    for y in steps(73,78,6):
         line('r34:clear',[lens(s*y,z,.86) for z in (60.7,64,68.3)],.052,6)
 
 def nose():
@@ -481,6 +485,14 @@ def deck():
         lip.append(V((rear_depth(y,z),y,z)))
     grid(P,[[V(p),V(p).lerp(q,.6)+Z*.45,q] for p,q in zip(rows[0],lip)],out=Z)
     for s in (-1,1):
+        shoulder=[]
+        for x in steps(-224,-150,37):
+            w=interp(x,[(-224,76),(-185,78),(-150,72)])
+            a=V((x,s*w,97))
+            b=V((x,s*flank(x,belt(x)),belt(x)))
+            shoulder.append([a,a.lerp(b,.3)+Z*.55,a.lerp(b,.7)+Z*.6,b])
+        grid(P,shoulder,out=Z)
+        line(K,[row[0]+Z*.05 for row in shoulder],.2,8)
         line(K,[V(row[18+s*15]) for row in rows],.16,8)
         # Aerofoil feet with filleted bases, tapered struts and end plates.
         box(P,(-197,s*47,98.5),(22,14,2.2),1)
