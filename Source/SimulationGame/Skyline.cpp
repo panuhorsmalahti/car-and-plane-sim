@@ -1,6 +1,7 @@
 #include "Skyline.h"
 #include "SimSettings.h"
 #include "R34Suspension.h"
+#include "HelsinkiTraffic.h"
 #include "SimGameMode.h"
 #include "SkylineSound.h"
 #include "TireScreechSound.h"
@@ -66,8 +67,6 @@ ASkyline::ASkyline()
     Drive->ChassisHeight = 136;
     Drive->bEnableCenterOfMassOverride = true;
     Drive->CenterOfMassOverride = FVector(13,0,-4);
-    Drive->DragCoefficient = 0.35f;
-    Drive->DownforceCoefficient = 0.08f;
     // Never sleep: speed passes through zero at the top of every bounce on the springs.
     Drive->SleepThreshold = 0.f;
     Drive->bReverseAsBrake = false;
@@ -561,6 +560,14 @@ void ASkyline::ApplySystems(float Dt,float Throttle)
     // A puncture loses gas; the tyre model turns that into less pressure and grip.
     CastChecked<UR34Movement>(Drive)->SetTireEnvironment(Env,
         FMath::Clamp((Systems.Pressure+1.013f)/3.313f-(Systems.Puncture ? (2.3f-Systems.Pressure)*.12f : 0.f),0.f,1.f));
+    FR34Air Air;
+    const FVector Gust = Weather.Wind(1);
+    Air.Wind = FVector(Gust.X,Gust.Y,Gust.Z);
+    Air.Density = Aero::Density(Weather.TemperatureC(),Weather.PressureHpa(),Weather.HumidityPct());
+    const auto* Traffic = GetWorld()->GetAuthGameMode<ASimGameMode>()->Traffic.Get();
+    Air.Wake = Traffic ? Traffic->Wake(GetActorLocation(),GetActorForwardVector()) : 0.f;
+    Air.Wing = FMath::RoundToInt(FSimSettings::Get().RearWing);
+    CastChecked<UR34Movement>(Drive)->SetAirEnvironment(Air);
 }
 
 void ASkyline::DrawSystems(AHUD& Hud,float Width) const
@@ -580,7 +587,7 @@ void ASkyline::DrawSystems(AHUD& Hud,float Width) const
     }
     const bool Warn = S.Leak || S.Puncture || Braking<.95f || !S.Running || S.Fuel<5;
     const float X = Width-363;
-    Hud.DrawRect(FLinearColor(.005f,.017f,.034f,.9f),X,107,343,PanelOpen ? 215 : 30);
+    Hud.DrawRect(FLinearColor(.005f,.017f,.034f,.9f),X,107,343,PanelOpen ? 235 : 30);
     Hud.DrawText(FString::Printf(TEXT("M   R34      %s     %.2f L     %s"),S.Status(),S.Fuel,
         S.Leak ? TEXT("LEAK") : S.Puncture ? TEXT("FLAT") : Braking<.95f ? TEXT("FADE") : TEXT("")),
         Warn ? FLinearColor::Yellow : FLinearColor::White,X+10,115);
@@ -599,6 +606,9 @@ void ASkyline::DrawSystems(AHUD& Hud,float Width) const
         const FR34Corner C = Movement->Corner(I);
         Row(259+I*14,FString::Printf(TEXT("%s    %+4.0f    %5.0f    %+.1f"),Names[I],C.Travel*10,C.TireLoad,C.Camber));
     }
+    const Aero::FForces Air = Movement->AeroState();
+    Row(319,FString::Printf(TEXT("Air %3.0f km/h   drag %4.0f N   down %3.0f / %3.0f N"),
+        Air.AirSpeed*3.6f,FMath::Abs(Air.X),Air.FrontDown,Air.RearDown));
 }
 
 void ASkyline::DrawTires(AHUD& Hud,float Width,float Height) const

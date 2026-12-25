@@ -4,6 +4,7 @@
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "TireModel.h"
 #include "BrakeModel.h"
+#include "AeroModel.h"
 #include "R34Suspension.generated.h"
 
 // BNR34 multilink suspension. Each corner is a sprung chassis, an unsprung hub and a
@@ -30,6 +31,15 @@ struct FR34Tire
     bool Abs = false;
 };
 
+// What the air around the car is doing, from the game thread.
+struct FR34Air
+{
+    FVector Wind = FVector::ZeroVector;  // world, m/s
+    float Density = 1.2f;                // kg/m3
+    float Wake = 0;                      // 0 clean air to 1 close behind a car
+    int32 Wing = 1;
+};
+
 struct FR34Telemetry
 {
     FCriticalSection Lock;
@@ -39,6 +49,8 @@ struct FR34Telemetry
     // Written by the game thread.
     Tire::FEnvironment Environment;
     float FrontRightLeak = 1;
+    FR34Air Air;
+    Aero::FForces Aero;
     bool ResetTires = true;
 };
 
@@ -68,6 +80,8 @@ public:
     FR34Tire TireState(int32 Wheel) const;
     Brake::FState BrakeState(int32 Wheel) const;
     void SetTireEnvironment(const Tire::FEnvironment& Environment,float FrontRightLeak);
+    void SetAirEnvironment(const FR34Air& Air);
+    Aero::FForces AeroState() const;
     // New tyres, pads and fluid at ambient temperature.
     void FitNewTires();
 

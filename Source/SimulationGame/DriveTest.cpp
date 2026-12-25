@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Skyline.h"
+#include "R34Suspension.h"
 #include "Walker.h"
 #include "SimGameMode.h"
 #include "TireScreechSound.h"
@@ -199,6 +200,11 @@ public:
         case 2:
             Test.TestEqual(TEXT("Shift to second"),Gear,2);
             Test.TestTrue(TEXT("Road speed rises"),Speed > 55);
+            {
+                const Aero::FForces Air = CastChecked<UR34Movement>(Drive)->AeroState();
+                Test.TestTrue(TEXT("Air drags and presses on the moving car"),
+                    Air.X<0 && Air.FrontDown>0 && Air.RearDown>0);
+            }
             Key(EKeys::E,false);
             Key(EKeys::W,false);
             Key(EKeys::S,true);

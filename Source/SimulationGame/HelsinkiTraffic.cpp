@@ -167,3 +167,20 @@ void AHelsinkiTraffic::Tick(float Seconds)
     Walk(FMath::Min(Seconds,.1f),Game->Weather.Rain,Obstacles);
     AdvanceCars(FMath::Min(Seconds,.1f),Game->Weather.Wetness,Obstacles);
 }
+
+float AHelsinkiTraffic::Wake(const FVector& Where,const FVector& Heading) const
+{
+    float Deepest = 0;
+    for (const FCar& Car : Cars)
+    {
+        const FVector Gap = Car.Body->GetComponentLocation()-Where;
+        if (Gap.SizeSquared()>FMath::Square(3500.)) continue;
+        const FVector Ahead = Car.Body->GetForwardVector();
+        const double Behind = FVector::DotProduct(Gap,Ahead);
+        const double Across = (Gap-Ahead*Behind).Size2D();
+        if (Behind<=0 || Across>=200 || FMath::Abs(Gap.Z)>200) continue;
+        const double Aligned = FMath::Max(0.,FVector::DotProduct(Heading,Ahead));
+        Deepest = FMath::Max(Deepest,float(FMath::Clamp((3500-Behind)/3000,0.,1.)*(1-Across/200)*Aligned));
+    }
+    return Deepest;
+}

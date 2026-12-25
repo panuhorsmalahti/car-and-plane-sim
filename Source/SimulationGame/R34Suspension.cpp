@@ -76,6 +76,35 @@ public:
         }
     }
 
+    // Replaces the engine's single drag and downforce figures.
+    virtual void ApplyAerodynamics(float Dt) override
+    {
+        if (PVehicle->Wheels.Num()!=4 || PVehicle->Suspension.Num()!=4 || !RigidHandle) return;
+        FR34Air Air;
+        {
+            FScopeLock Lock(&Telemetry->Lock);
+            Air = Telemetry->Air;
+        }
+        const FTransform& Body = VehicleState.VehicleWorldTransform;
+        const FVector Flow = Body.InverseTransformVectorNoScale(Air.Wind-VehicleState.VehicleWorldVelocity*.01f);
+        const Aero::FForces F = Aero::Forces(Flow.X,Flow.Y,Air.Density,Air.Wing,
+            (State[0].Travel+State[1].Travel)*.005f,Air.Wake);
+        const FVector Forward = VehicleState.VehicleForwardAxis, Right = VehicleState.VehicleRightAxis;
+        const FVector Up = VehicleState.VehicleUpAxis;
+        // The body handle gives the centre of mass in body space, despite the engine's "world" copy of it.
+        const FVector Centre = Body.TransformPosition(RigidHandle->CenterOfMass());
+        // Newtons to the engine's centimetre units.
+        AddForceAtPosition(Forward*(F.X*100.f),Centre+Up*10.f);
+        AddForceAtPosition(Right*(F.Y*100.f),Centre+Forward*(Aero::SideForceAhead*100.f)+Up*10.f);
+        const float ComX = RigidHandle->CenterOfMass().X;
+        const float Front = PVehicle->Suspension[0].GetLocalRestingPosition().X;
+        const float Rear = PVehicle->Suspension[2].GetLocalRestingPosition().X;
+        AddForceAtPosition(-Up*(F.FrontDown*100.f),Centre+Forward*(Front-ComX));
+        AddForceAtPosition(-Up*(F.RearDown*100.f),Centre+Forward*(Rear-ComX));
+        FScopeLock Lock(&Telemetry->Lock);
+        Telemetry->Aero = F;
+    }
+
     // Replaces the engine's friction circle with the tyre model, and integrates wheel
     // spin with the differentials in the same small steps.
     virtual void ApplyWheelFrictionForces(float Dt) override
@@ -410,4 +439,16 @@ void UR34Movement::FitNewTires()
 {
     FScopeLock Lock(&Telemetry->Lock);
     Telemetry->ResetTires = true;
+}
+
+void UR34Movement::SetAirEnvironment(const FR34Air& Air)
+{
+    FScopeLock Lock(&Telemetry->Lock);
+    Telemetry->Air = Air;
+}
+
+Aero::FForces UR34Movement::AeroState() const
+{
+    FScopeLock Lock(&Telemetry->Lock);
+    return Telemetry->Aero;
 }
