@@ -165,7 +165,11 @@ public:
         case 17: Shot(TEXT("CabinDoorDriver.png"),{-8,-20,108},{6,78,56},92); break;
         case 18: Shot(TEXT("CabinRear.png"),{-38,-20,116},{-122,6,58},94); break;
         case 19: Shot(TEXT("CabinConsole.png"),{-48,-4,104},{-4,6,54},62); break;
-        case 20:
+        // What the driver sees from the seat: ahead, across the cabin and up.
+        case 20: Shot(TEXT("CabinEye.png"),{-35,34,116},{65,30,100},90); break;
+        case 21: Shot(TEXT("CabinEyeLeft.png"),{-35,34,116},{30,-40,80},90); break;
+        case 22: Shot(TEXT("CabinRoof.png"),{-52,20,108},{30,0,126},94); break;
+        case 23:
             PC->SetViewTarget(Car);
             // Sustained load: oil climbs well after the water has settled.
             {
@@ -185,46 +189,46 @@ public:
                 Test.TestTrue(TEXT("Overheated oil limits power"),Engine.Power()<1);
             }
             break;
-        case 21:
+        case 24:
             PC->SetViewTarget(Car);
             Key(EKeys::Escape,true);
             break;
-        case 22:
+        case 25:
             Game = World->GetAuthGameMode<ASimGameMode>();
             Test.TestTrue(TEXT("Esc opens the menu and frees the mouse"),Game->Menu.Open && PC->bShowMouseCursor);
             Test.TestTrue(TEXT("The menu pauses the game"),World->IsPaused());
             Key(EKeys::Escape,false);
             break;
-        case 23: if (!Capture(TEXT("Menu_Display.png"))) return false; Key(EKeys::E,true); break;
-        case 24: Key(EKeys::E,false); break;
-        case 25:
+        case 26: if (!Capture(TEXT("Menu_Display.png"))) return false; Key(EKeys::E,true); break;
+        case 27: Key(EKeys::E,false); break;
+        case 28:
             if (!Capture(TEXT("Menu_Graphics.png"))) return false;
             // Click the Controls tab with the mouse.
             if (FApp::CanEverRender() && Game->Menu.Tabs().IsValidIndex(3)) ClickViewport(Game->Menu.Tabs()[3].GetCenter());
             else Game->Menu.Page = 3;
             break;
-        case 26:
+        case 29:
             Test.TestEqual(TEXT("Clicking a tab changes page"),Game->Menu.Page,3);
             Game->Menu.Page = 3;
             Game->Menu.Row = 1;
             Key(EKeys::Right,true);
             break;
-        case 27:
+        case 30:
             Test.TestTrue(TEXT("Right arrow changes the selected setting"),FSimSettings::Get().InvertY);
             Key(EKeys::Right,false);
             FSimSettings::Get().InvertY = false;
             // Then switch it back on by clicking its row.
             if (FApp::CanEverRender() && Game->Menu.Rows().IsValidIndex(1)) ClickViewport(Game->Menu.Rows()[1].GetCenter());
             break;
-        case 28:
+        case 31:
             if (!Capture(TEXT("Menu_Controls.png"))) return false;
             if (FApp::CanEverRender())
                 Test.TestTrue(TEXT("Clicking a row changes its setting"),FSimSettings::Get().InvertY);
             FSimSettings::Get().InvertY = false;
             Game->Menu.Page = 5; Game->Menu.Row = 0; break;
-        case 29: if (!Capture(TEXT("Menu_Keys.png"))) return false; Game->Menu.Page = 6; break;
-        case 30: Game->Menu.Row = 0; Key(EKeys::Enter,true); break;
-        case 31:
+        case 32: if (!Capture(TEXT("Menu_Keys.png"))) return false; Game->Menu.Page = 6; break;
+        case 33: Game->Menu.Row = 0; Key(EKeys::Enter,true); break;
+        case 34:
             Test.TestTrue(TEXT("Resume closes the menu"),!Game->Menu.Open && !World->IsPaused() && !PC->bShowMouseCursor);
             Key(EKeys::Enter,false);
             break;

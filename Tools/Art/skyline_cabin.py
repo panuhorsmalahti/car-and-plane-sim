@@ -6,7 +6,7 @@ paint.update({
     'trim:r34dash': (.026,.025,.024,0,.64),
     'trim:r34vinyl': (.019,.018,.017,0,.54),
     'trim:r34carpet': (.018,.017,.017,0,.94),
-    'trim:r34headliner': (.15,.145,.135,0,.85),
+    'trim:r34headliner': (.058,.056,.053,0,.9),
     'trim:r34plastic': (.016,.0155,.015,0,.50),
     'trim:r34suede': (.065,.064,.066,0,.93),
     'r34button': (.039,.038,.036,0,.52),
@@ -189,18 +189,19 @@ def build_door(s):
             if caption: label('white',at(x-.4,63.68,d-.9),caption,.8,Y,X)
     else:
         # Curved pull handle running from the release bezel down into the armrest.
-        path=[(45,79.2,.4),(44.5,75.5,1.8),(42,70,2.8),(35.5,64,2.6),(28,60.3,1.4),(20,59,-.6)]
+        path=[(44.5,79,.3),(44,75.5,2),(41.5,70,3.2),(36,64.5,2.9),(29,61,1.8),(21,59.5,.2)]
         rows=[]
         for i,(x,z,out_) in enumerate(path):
             a=path[max(i-1,0)];b=path[min(i+1,len(path)-1)]
-            along=V((b[0]-a[0],0,b[1]-a[1])).normalized()
-            across=V((-along.z,0,along.x))
-            centre=at(x,z,depth(x,z)+out_*.72)
-            thick=1.15+.5*sin(pi*i/(len(path)-1))
-            rows.append([centre+across*(2.1*cos(k*tau/20))+Y*(-s*thick*sin(k*tau/20)) for k in range(20)])
-        grid('trim:r34vinyl',rows,True)
+            dx,dz=b[0]-a[0],b[1]-a[1]
+            length=sqrt(dx*dx+dz*dz)
+            ax,az=-dz/length,dx/length
+            def point(k,lift): return at(x+ax*k,z+az*k,depth(x+ax*k,z+az*k)+lift)
+            rise=max(.15,out_)
+            rows.append([point(-3.3,-.2),point(-2.6,rise*.6),point(-1.5,rise),point(1.5,rise),point(2.6,rise*.6),point(3.3,-.2)])
+        grid('trim:r34vinyl',rows,out=-s*Y)
         for row in (rows[0],rows[-1]):
-            add('trim:r34vinyl',row,[tuple(range(len(row)))])
+            add('trim:r34vinyl',row,[tuple(range(len(row)))],out=-s*Y)
         box('trim:r34plastic',at(33,61.9,9),(7.5,5,1),.45)
         box('r34button',at(33,62.7,9),(3.6,2.7,.9),.4,(0,-.09,0))
     # Map pocket lip.
@@ -250,6 +251,8 @@ def build_side(s):
 
 def vent(y,z,w,h):
     box('trim:r34plastic',(45,y,z),(4,w,h),1.1)
+    bezel=rounded(y,z,w+1.6,h+1.6,2.4)
+    line('trim:r34dash',[(43.4,a,b) for a,b in bezel+bezel[:1]],.85,10)
     box('black',(42.7,y,z),(1,w-1.6,h-1.5),.6)
     for i in range(5):
         box('r34button',(42,y,z+(i-2)*(h-2)/5),(1,w-2,.43),.12)
@@ -273,7 +276,11 @@ def build_passenger_dash():
     door=rounded(-41,57,40,11,3)
     line('trim:r34plastic',[on(y,z,.2) for y,z in door+door[:1]],.2,6)
     box('trim:r34plastic',on(-38,60.5,.7),(1.4,9,2.4),.6)
-    vent(-67,86,8,4)
+    for i in range(7):
+        y=-67+i*1.5
+        line('r34button',[on(y,88.2,.25),on(y+1.6,89.8,.25)],.22,6)
+    outline_=rounded(-62.5,89,12.5,3.2,1)
+    line('trim:r34plastic',[on(y,z,.3) for y,z in outline_+outline_[:1]],.35,8)
 
 def build_console():
     """Tapered tunnel console with the flat satin shift surround."""
@@ -371,7 +378,7 @@ def build_dashboard():
         y=-11.1+i*5.2
         box('r34button',(36.9,y,84.6),(1,4.6,1.5),.35)
         label('white',(36.32,y,84.6),title,.7)
-    vent(63,76,9,15);vent(-65,75,12,17)
+    vent(63,76,9,15);vent(-61.5,75,11,17)
     vent(-8,77.5,12,8);vent(5,77.5,12,8)
     box('r34button',(42,13.3,77.5),(1.2,4,6.8),.7)
     box('trim:r34plastic',(41.35,13.3,77.5),(.5,2.7,2.7),1.2)
@@ -563,10 +570,20 @@ def build_cabin():
     build_rear_trim()
     from skyline_body import roof
     roof('trim:r34headliner',-1.6)
-    box('trim:r34headliner',(18,0,128),(13,15,2.5),1)
-    box('ivory',(18,0,126.6),(8,10,.5),.45)
-    for s in (-1,1):
-        box('trim:r34headliner',(19,s*32,127.8),(15,43,2.4),1.1,(0,-.12,0))
+    def ceiling(x,y):
+        t=(x+83)/110
+        return 132.8+3.2*sin(pi*t)-4.1*(y/(60+2.6*sin(pi*t)))**2-1.6
+    for side in (-1,1):
+        outline_=rounded(17.5,side*29,14,38,4.5)
+        low=[V((x,y,ceiling(x,y)-1.5)) for x,y in outline_]
+        high=[V((x,y,ceiling(x,y)+.1)) for x,y in outline_]
+        add('trim:r34headliner',low,[tuple(range(len(low)))],out=-Z)
+        grid('trim:r34headliner',[low,high],True)
+        line('trim:r34plastic',low+low[:1],.22,6)
+        line('trim:r34plastic',[(24.5,side*y,ceiling(24.5,y)-1.6) for y in (11,45)],.5,8)
+        box('trim:r34plastic',(24.5,side*47.5,ceiling(24.5,47.5)-1),(3,3.6,1.8),.6)
+    box('trim:r34plastic',(17,0,ceiling(17,0)-.8),(11,13,1.8),.8)
+    box('ivory',(17,0,ceiling(17,0)-1.8),(6.5,8.5,.5),.22)
     build_dashboard()
 
 def wheel_pad(outline,front,back,swell=.9):
