@@ -57,6 +57,10 @@ grass = texture('T_Grass', False)
 grass_n = texture('T_Grass_N', True)
 texture('T_Asphalt', False)
 texture('T_Asphalt_N', True)
+texture('T_Water', False)
+water_n = texture('T_Water_N', True)
+brick = texture('T_Brick', False)
+brick_n = texture('T_Brick_N', True)
 
 # Ground: detail, patches and field-scale variation from one texture, so no tiling shows from the air.
 mat = material('M_Ground')
@@ -171,3 +175,70 @@ for name in ('Spruce', 'Pine', 'Birch'):
     u.log(f'SCENERY {name} height {box.max.z:.1f} '
           f'slots {[str(s.get_editor_property("imported_material_slot_name")) for s in mesh.get_editor_property("static_materials")]}')
     assert assets.save_loaded_asset(mesh, False)
+
+
+def surface(name):
+    mat = material(name)
+    n = Nodes(mat)
+    world = n.make(u.MaterialExpressionWorldPosition)
+    color = n.make(u.MaterialExpressionVectorParameter, parameter_name='Color',
+                   default_value=u.LinearColor(.3, .3, .3, 1))
+    mat.set_editor_property('used_with_instanced_static_meshes', True)
+    return mat, n, world, color
+
+
+def mask(n, node, r=False, g=False, b=False):
+    return n.op(u.MaterialExpressionComponentMask, node, slot_a='', r=r, g=g, b=b, a=False)
+
+
+def constant(n, value, prop):
+    n.output(n.make(u.MaterialExpressionConstant, r=value), prop)
+
+
+def tap(n, tex, uv, kind):
+    return n.op(u.MaterialExpressionTextureSample, uv, slot_a='UVs', texture=tex, sampler_type=kind)
+
+
+# Water: two sets of ripples crossing each other, mirror-like between them.
+mat, n, world, color = surface('M_Water')
+plane = mask(n, world, r=True, g=True)
+
+
+def ripple(size, x, y):
+    uv = n.op(u.MaterialExpressionDivide, plane, const_b=size)
+    moving = n.op(u.MaterialExpressionPanner, uv, slot_a='Coordinate', speed_x=x, speed_y=y)
+    return tap(n, water_n, moving, u.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+
+
+both = n.op(u.MaterialExpressionAdd, ripple(1900., .021, .008), ripple(700., -.013, .027), out_a='RGB', out_b='RGB')
+n.output(n.op(u.MaterialExpressionNormalize, both, slot_a=''), u.MaterialProperty.MP_NORMAL)
+n.output(n.op(u.MaterialExpressionMultiply, color, const_b=.55), u.MaterialProperty.MP_BASE_COLOR)
+constant(n, .16, u.MaterialProperty.MP_ROUGHNESS)
+# Low enough that the pale horizon does not turn the lake white at eye level.
+constant(n, .03, u.MaterialProperty.MP_SPECULAR)
+mat.set_editor_property('two_sided', True)
+assert assets.save_loaded_asset(mat, False)
+
+# Brick walls, projected along whichever horizontal axis the wall runs.
+mat, n, world, color = surface('M_Brick')
+along = n.op(u.MaterialExpressionAdd, mask(n, world, r=True), mask(n, world, g=True))
+uv = n.op(u.MaterialExpressionAppendVector, along, mask(n, world, b=True))
+uv = n.op(u.MaterialExpressionDivide, uv, const_b=100.)
+face = tap(n, brick, uv, u.MaterialSamplerType.SAMPLERTYPE_MASKS)
+tone = n.make(u.MaterialExpressionLinearInterpolate, const_a=.1, const_b=1.9)
+assert graph.connect_material_expressions(face, 'R', tone, 'Alpha')
+n.output(n.op(u.MaterialExpressionMultiply, color, tone), u.MaterialProperty.MP_BASE_COLOR)
+n.output(tap(n, brick_n, uv, u.MaterialSamplerType.SAMPLERTYPE_NORMAL), u.MaterialProperty.MP_NORMAL, 'RGB')
+constant(n, .88, u.MaterialProperty.MP_ROUGHNESS)
+constant(n, .2, u.MaterialProperty.MP_SPECULAR)
+assert assets.save_loaded_asset(mat, False)
+
+# Window glass: dark, sharp sky reflection, each pane a slightly different shade.
+mat, n, world, color = surface('M_Glazing')
+cell = n.op(u.MaterialExpressionFloor, n.op(u.MaterialExpressionDivide, world,
+            n.make(u.MaterialExpressionConstant3Vector, constant=u.LinearColor(130, 130, 320, 1))), slot_a='')
+pick = n.op(u.MaterialExpressionNoise, cell, slot_a='', scale=1., levels=1, output_min=.35, output_max=1.8)
+n.output(n.op(u.MaterialExpressionMultiply, color, pick), u.MaterialProperty.MP_BASE_COLOR)
+constant(n, .05, u.MaterialProperty.MP_ROUGHNESS)
+constant(n, .75, u.MaterialProperty.MP_METALLIC)
+assert assets.save_loaded_asset(mat, False)

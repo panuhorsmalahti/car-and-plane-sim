@@ -84,6 +84,14 @@ void ASimGameMode::BuildHelsinki()
     auto* Sign = Batch({0.005f,0.064f,0.235f});
     for (auto* Foliage : {Pine,Spruce,Birch}) Foliage->SetCullDistances(600000,700000);
     for (auto* Detail : {Wood,Hull,Windows}) Detail->SetCullDistances(110000,150000);
+    // Brickwork and window glass have their own materials.
+    auto Dress = [](UInstancedStaticMeshComponent* Group,const TCHAR* Path,FLinearColor Shade)
+    {
+        if (auto* Base = LoadObject<UMaterialInterface>(nullptr,Path))
+            Group->CreateDynamicMaterialInstance(0,Base)->SetVectorParameterValue(TEXT("Color"),Shade);
+    };
+    Dress(Brick,TEXT("/Game/Environment/M_Brick.M_Brick"),{0.37f,0.103f,0.052f});
+    Dress(Windows,TEXT("/Game/Environment/M_Glazing.M_Glazing"),{0.09f,0.16f,0.22f});
     auto* Wall = Batch({0.51f,0.57f,0.61f},nullptr,true);
     auto* Rail = Batch({0.32f,0.35f,0.37f},nullptr,true);
     FRandomStream Random(202606);
@@ -448,6 +456,8 @@ void ASimGameMode::BuildHelsinki()
             Look->SetVectorParameterValue(TEXT("Color"),Palette[Finish]);
             Look->SetScalarParameterValue(TEXT("Dry"),Finish==Concrete ? 0.f : 1.f);
         }
+    if (auto* Ripples = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Water.M_Water")))
+        Terrain->CreateDynamicMaterialInstance(Water,Ripples)->SetVectorParameterValue(TEXT("Color"),Palette[Water]);
     if (auto* Wet = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Pavement.M_Pavement")))
     {
         Pavement = Terrain->CreateDynamicMaterialInstance(Asphalt,Wet);

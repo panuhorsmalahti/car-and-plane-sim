@@ -94,12 +94,20 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
         Look->SetVectorParameterValue(TEXT("Color"),FLinearColor(.15f,.155f,.16f));
         Look->SetScalarParameterValue(TEXT("Dry"),0.f);
     }
-    HB({900,0,150}, {20,1100,300}, Timber);
+    // Brick skin for the home's timber-coloured walls.
+    UMaterialInterface* Brickwork = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Brick.M_Brick"));
+    auto Skin = [&](AStaticMeshActor* Block)
+    {
+        if (!Brickwork) return;
+        Block->GetStaticMeshComponent()->CreateDynamicMaterialInstance(0,Brickwork)
+            ->SetVectorParameterValue(TEXT("Color"),Timber);
+    };
+    Skin(HB({900,0,150}, {20,1100,300}, Timber));
     for (int Sign : {-1, 1})
     {
         HB({Sign*2990.,0,55}, {20,6000,114}, Trim);
-        HB({600,Sign*540.,150}, {600,20,300}, Timber);
-        HB({300,Sign*350.,150}, {20,380,300}, Timber);
+        Skin(HB({600,Sign*540.,150}, {600,20,300}, Timber));
+        Skin(HB({300,Sign*350.,150}, {20,380,300}, Timber));
         // Keep the panel pocket inaccessible from inside.
         HB({350,Sign*350.,150}, {20,380,300}, Timber);
     }

@@ -52,3 +52,17 @@ asphalt = .5 + (noise(12) - .5) * .12 + (chips - .5) * .42 + (fine - .5) * .28
 asphalt += np.where(fine > .93, .22, 0)
 asphalt += .5 - asphalt.mean()
 save('T_Asphalt', asphalt, chips + fine * .5, 1.1)
+
+# Water: two octaves of swell, used only for its normal map.
+waves = noise(10) * .5 + noise(23) * .3 + noise(57) * .2
+save('T_Water', waves, waves, 4.)
+
+# Brickwork: eight courses of four bricks, running bond with pale mortar.
+y, x = np.mgrid[0:N, 0:N]
+course = y // (N // 8)
+shifted = (x + (course % 2) * (N // 8)) % N
+mortar = ((y % (N // 8)) < 10) | ((shifted % (N // 4)) < 10)
+each = rng.random((8, 4))[course, shifted // (N // 4)]
+brick = .5 + (each - .5) * .45 + (noise(200) - .5) * .25
+brick[mortar] = .86
+save('T_Brick', brick, np.where(mortar, 0, 1) + noise(300) * .25, 1.5)
