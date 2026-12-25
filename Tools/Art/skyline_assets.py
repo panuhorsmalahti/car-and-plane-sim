@@ -14,5 +14,5 @@ for source in sorted((root/'Tools/Art/Textures').glob('T_R34_*.png')):
     tex=u.EditorAssetLibrary.load_asset('/Game/Vehicles/Textures/'+source.stem)
     if not tex: raise RuntimeError('Import failed: '+source.name)
     tex.set_editor_property('compression_settings',u.TextureCompressionSettings.TC_BC7)
-    tex.set_editor_property('srgb',True)
+    tex.set_editor_property('srgb',not source.stem.endswith('GRAIN'))
     u.EditorAssetLibrary.save_loaded_asset(tex,False)

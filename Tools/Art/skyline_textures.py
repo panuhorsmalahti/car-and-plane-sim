@@ -139,3 +139,20 @@ for i,c in enumerate(('\u25c0\u25c0','\u25b6\u25b6')):key(2+i*2.6,-7.6,2.3,1.0,c
 key(8.4,-7.0,2.1,2.1,'PLAY\nSTOP',19)
 save(im,'STACK')
 im=Image.new('RGB',(720,400),(4,7,12));save(im,'MFD')
+# Tileable pebbled leather height, one tile covering 4 x 4 cm.
+def pebbles(size,count,seed):
+    r=np.random.default_rng(seed)
+    cell=size/count
+    points=(np.stack(np.mgrid[:count,:count],axis=-1)+r.uniform(.1,.9,(count,count,2)))*cell
+    yy,xx=np.mgrid[:size,:size]
+    nearest=np.full((2,size,size),1e9)
+    cy,cx=(yy//cell).astype(int),(xx//cell).astype(int)
+    for dy in (-1,0,1):
+        for dx in (-1,0,1):
+            p=points[(cy+dy)%count,(cx+dx)%count]
+            wrap_y=(cy+dy)//count*size; wrap_x=(cx+dx)//count*size
+            d=np.hypot(yy-p[...,0]-wrap_y,xx-p[...,1]-wrap_x)
+            nearest=np.sort(np.concatenate([nearest,d[None]]),axis=0)[:2]
+    return np.clip((nearest[1]-nearest[0])/(cell*.55),0,1)**.6
+height=.75*pebbles(512,22,5)+.25*pebbles(512,64,9)
+save(Image.fromarray(np.uint8(height*255)),'GRAIN')

@@ -3,11 +3,11 @@ from model import *
 from skyline_body import rounded
 
 paint.update({
-    'trim:r34dash': (.030,.029,.028,0,.60),
-    'trim:r34vinyl': (.014,.0135,.013,0,.44),
+    'trim:r34dash': (.026,.025,.024,0,.64),
+    'trim:r34vinyl': (.019,.018,.017,0,.54),
     'trim:r34carpet': (.018,.017,.017,0,.94),
     'trim:r34headliner': (.15,.145,.135,0,.85),
-    'r34plastic': (.012,.0115,.011,0,.42),
+    'trim:r34plastic': (.016,.0155,.015,0,.50),
     'trim:r34suede': (.065,.064,.066,0,.93),
     'r34button': (.039,.038,.036,0,.52),
     'r34alloy': (.32,.30,.27,.68,.39),
@@ -143,7 +143,7 @@ def build_door(s):
     weave=[[at(x,low(x)+(high(x)-low(x))*j/10,5.3+.9*sin(pi*j/10)) for x in xs if -73<x<57] for j in range(11)]
     cloth_grid(weave,(9,.8),-s*Y)
     for edge in (low,high):
-        line('r34plastic',[at(x,edge(x),5.45) for x in xs if -72<x<57],.2,6)
+        line('trim:r34plastic',[at(x,edge(x),5.45) for x in xs if -72<x<57],.2,6)
     for edge in (xs[0],xs[-1]):
         ring_=[at(edge,29,0)]+[at(edge,z,d) for band in section(edge) for z,d in band]+[at(edge,top(edge),0)]
         add('trim:r34vinyl',ring_,[tuple(range(len(ring_)))],out=(1 if edge>0 else -1)*X)
@@ -157,9 +157,9 @@ def build_door(s):
     lip=[at(bx+(x-bx)*.93,bz+(z-bz)*.9,depth(bx,bz)+1.7) for x,z in bezel]
     inner=[at(x,z,depth(bx,bz)+1.3) for x,z in cup]
     floor=[at(x,z,depth(x,z)+.25) for x,z in cup]
-    grid('r34plastic',[outer,lip],True,out=-s*Y)
+    grid('trim:r34plastic',[outer,lip],True,out=-s*Y)
     if len(cup)==n:
-        grid('r34plastic',[lip,inner],True,out=-s*Y)
+        grid('trim:r34plastic',[lip,inner],True,out=-s*Y)
     grid('black',[inner,floor],True)
     add('black',floor,[tuple(range(len(floor)))],out=-s*Y)
     base=depth(bx,bz)
@@ -167,12 +167,12 @@ def build_door(s):
     box('r34button',at(bx+4.6,bz+1.25,base+.9),(3.2,1.1,2),.5)
     # Grip slot moulded into the top of the armrest.
     d=5.6+5.2
-    box('r34plastic',at(7,61.45,d),(16,2.6,.55),.25)
+    box('trim:r34plastic',at(7,61.45,d),(16,2.6,.55),.25)
     box('black',at(7,61.75,d),(13.6,1.35,.3),.12)
     if driver:
         # Switch pack on the front ledge: mirror pad, fold and lock buttons, two window rockers.
         d=10.2
-        box('r34plastic',at(44,62.1,d-1.1),(27,6.4,1.1),.5)
+        box('trim:r34plastic',at(44,62.1,d-1.1),(27,6.4,1.1),.5)
         box('r34button',at(53,62.9,d-.9),(5.4,4.6,.7),.3)
         disc('black',at(53,63.45,d-.9),Z,1.55,.6,28)
         box('r34button',at(53,63.9,d-.9),(1.9,.55,.35),.12)
@@ -187,7 +187,7 @@ def build_door(s):
             if caption: label('white',at(x-.4,63.68,d-.9),caption,.8,Y,X)
     else:
         # Curved pull handle running from the release bezel down into the armrest.
-        path=[(45,79.2,.6),(44.5,75.5,2.6),(42,70,4.6),(35.5,64,6.2),(28,60.3,6.4),(20,59,5.4)]
+        path=[(45,79.2,.4),(44.5,75.5,1.8),(42,70,2.8),(35.5,64,2.6),(28,60.3,1.4),(20,59,-.6)]
         rows=[]
         for i,(x,z,out_) in enumerate(path):
             a=path[max(i-1,0)];b=path[min(i+1,len(path)-1)]
@@ -197,34 +197,36 @@ def build_door(s):
             thick=1.15+.5*sin(pi*i/(len(path)-1))
             rows.append([centre+across*(2.1*cos(k*tau/20))+Y*(-s*thick*sin(k*tau/20)) for k in range(20)])
         grid('trim:r34vinyl',rows,True)
-        box('r34plastic',at(33,61.9,9),(7.5,5,1),.45)
+        for row in (rows[0],rows[-1]):
+            add('trim:r34vinyl',row,[tuple(range(len(row)))])
+        box('trim:r34plastic',at(33,61.9,9),(7.5,5,1),.45)
         box('r34button',at(33,62.7,9),(3.6,2.7,.9),.4,(0,-.09,0))
     # Map pocket lip.
     line('trim:r34vinyl',[on(x,54,.25) for x in (9,14,30,44,50)],.55,10)
     # Round screw cap ahead of the insert.
-    disc('r34plastic',on(64,66.5,.2),Y,1.35,.5,28)
+    disc('trim:r34plastic',on(64,66.5,.2),Y,1.35,.5,28)
     # Speaker grille in the front lower corner.
     speaker=[(52,36),(68,36),(73.5,40),(74,49),(71,52.5),(55,52.5),(51,49),(50.5,40)]
-    plate('r34plastic',speaker,.18)
-    line('r34plastic',[on(x,z,.3) for x,z in speaker+speaker[:1]],.5,8)
+    plate('trim:r34plastic',speaker,.18)
+    line('trim:r34plastic',[on(x,z,.3) for x,z in speaker+speaker[:1]],.5,8)
     for i in range(34):
         for j in range(26):
             x=51.2+i*.68+(j%2)*.34;z=36.8+j*.6
             if x<73.2 and z<52 and abs(x-62.2)/11.4+abs(z-44.3)/14<1.28:
                 disc('black',on(x,z,.24),Y,.21,.08,6)
     # Red courtesy reflector low at the rear.
-    box('r34plastic',on(-41.5,37.2,.25),(12,.9,5.8),1.3)
+    box('trim:r34plastic',on(-41.5,37.2,.25),(12,.9,5.8),1.3)
     box('red',on(-41.5,37.2,.75),(10.4,.7,4.4),1.1)
 
 def build_side(s):
     build_door(s)
     # Cloth bucket seat with integral headrest and padded bolsters.
     cy=s*36
-    box('r34plastic',(-20,cy,34),(59,48,8),3)
+    box('trim:r34plastic',(-20,cy,34),(59,48,8),3)
     for y in (cy-18,cy+18):
         box('r34alloy',(-20,y,29),(61,3,2),.4)
     build_seat(cy)
-    disc('r34plastic',(-42,s*(36+24),42),Y,4.1,2,32)
+    disc('trim:r34plastic',(-42,s*(36+24),42),Y,4.1,2,32)
     box('red',(-20,s*13,45),(4,3.4,4),.6)
     line('trim:r34carpet',[(-61,s*72,111),(-56,s*69,67),(-29,s*65,37)],1.35)
     box('r34alloy',(-47,s*69,74),(4.8,2,7),.7)
@@ -238,7 +240,7 @@ def build_side(s):
     line('trim:r34headliner',[(80,s*69,87),(25,s*55.5,125.5),(-76,s*55.5,125.5),(-138,s*65,95)],1.7,12)
 
 def vent(y,z,w,h):
-    box('r34plastic',(45,y,z),(4,w,h),1.1)
+    box('trim:r34plastic',(45,y,z),(4,w,h),1.1)
     box('black',(42.7,y,z),(1,w-1.6,h-1.5),.6)
     for i in range(5):
         box('r34button',(42,y,z+(i-2)*(h-2)/5),(1,w-2,.43),.12)
@@ -257,11 +259,11 @@ def build_passenger_dash():
                 return V((x0+(x1-x0)*(z-z0)/(z1-z0)-swell(y)-lift,y,z+lift*.4))
         return V((72,y,z))
     lid=rounded(-40,85.6,34,8.4,2.4)
-    line('r34plastic',[on(y,z) for y,z in lid+lid[:1]],.16,6)
+    line('trim:r34plastic',[on(y,z) for y,z in lid+lid[:1]],.16,6)
     label('r34button',on(-32,82.8,.3),'SRS AIRBAG',1.05)
     door=rounded(-41,57,40,11,3)
-    line('r34plastic',[on(y,z,.2) for y,z in door+door[:1]],.2,6)
-    box('r34plastic',on(-38,60.5,.7),(1.4,9,2.4),.6)
+    line('trim:r34plastic',[on(y,z,.2) for y,z in door+door[:1]],.2,6)
+    box('trim:r34plastic',on(-38,60.5,.7),(1.4,9,2.4),.6)
     vent(-67,86,8,4)
 
 def build_console():
@@ -270,9 +272,9 @@ def build_console():
     rows=[]
     for x,w,top in stations:
         rows.append([V((x,y,z)) for y,z in ((-w-4,32),(-w-2,45),(-w,top-2),(-w+1.6,top),(w-1.6,top),(w,top-2),(w+2,45),(w+4,32))])
-    grid('r34plastic',rows,out=Z,smooth=False)
+    grid('trim:r34plastic',rows,out=Z,smooth=False)
     for row,out in ((rows[0],-X),(rows[-1],X)):
-        add('r34plastic',row,[tuple(range(len(row)))],out=out)
+        add('trim:r34plastic',row,[tuple(range(len(row)))],out=out)
     # Satin plate: a continuous frame around the gaiter opening.
     outer=[(-.5,-9),(2,-11),(27,-11),(31,-9.4),(31,9.4),(27,11),(2,11),(-.5,9)]
     inner=[(6,-5.5),(8,-7),(22,-7),(24,-5.5),(24,5.5),(22,7),(8,7),(6,5.5)]
@@ -282,7 +284,7 @@ def build_console():
         add('r34satin',[top[i],top[j],hole[j],hole[i]],[(0,1,2,3)],out=Z)
         add('r34satin',[top[i],top[j],top[j]-Z*1.2,top[i]-Z*1.2],[(0,1,2,3)],out=(top[i]+top[j])*.5-V((15,0,56.9)))
     box('black',(15,0,56),(18,14,.6),.2)
-    line('r34plastic',hole+hole[:1],.35,8)
+    line('trim:r34plastic',hole+hole[:1],.35,8)
     # Rubber-lined tray ahead of the armrest.
     box('r34button',(-5,0,54.9),(8,17,.6),.25)
     box('black',(-5,0,55.25),(6,14.5,.2),.08)
@@ -315,7 +317,7 @@ def build_dashboard():
     # Continuous top of the dash behind the MFD, visible through the windshield.
     grid('trim:r34dash',[[(50,y,88),(61,y,91),(76,y,91),(89,y,88)] for y in range(-19,20,2)],out=Z)
     # Flat centre surround whose cheeks turn back into the dash on each side.
-    box('r34plastic',(45.5,0,71),(5,32,44),1.6)
+    box('trim:r34plastic',(45.5,0,71),(5,32,44),1.6)
     for side in (-1,1):
         rows=[]
         for j in range(21):
@@ -324,35 +326,35 @@ def build_dashboard():
             rows.append([V((x+lean,side*y,z)) for x,y in ((42.5,13.4),(40.6,14.4),(41.2,16),(45,17.2),(52,18))])
         grid('trim:r34dash',rows,out=side*Y)
     # Brushed instrument face and binnacle hood. The silver plate sits behind red needles.
-    box('r34plastic',(49,34,86),(20,47,19),6)
+    box('trim:r34plastic',(49,34,86),(20,47,19),6)
     # A shaped face and a shallow hood with a thin edge blend into the dash pad.
     contour=[(10,80),(10,87),(15,91),(22,96),(46,96),(53,91),(58,87),(58,80)]
     points=[(37.65,y,z) for y,z in contour]
     add('tex:R34_CLUSTER',points,[tuple(range(len(points)))],out=-X,
         uvs=[((y-10)/48,(97-z)/20) for y,z in contour])
     hood=[(37.8,34+25*cos(i*pi/40),82+16*sin(i*pi/40)) for i in range(41)]
-    line('r34plastic',hood,.72,12)
+    line('trim:r34plastic',hood,.72,12)
     rows=[]
     for p in hood:
         rows.append([V(p),V((40.5,p[1],p[2]+.65)),V((47,p[1],p[2]+1.1)),
                      V((55,p[1],p[2]-max(0,p[2]-91)*.75))])
     grid('trim:r34dash',rows,out=Z)
     for y,z,r in [(15,85,4.25),(27,88.3,7.15),(42,88.3,7.15),(53.5,85,4.25)]:
-        ring('r34plastic',(37.4,y,z),X,r,.42,64)
-        disc('r34plastic',(36.95,y,z),X,.7,.65,24)
+        ring('trim:r34plastic',(37.4,y,z),X,r,.42,64)
+        disc('trim:r34plastic',(36.95,y,z),X,.7,.65,24)
     # Odometer window occupies bottom of speedometer.
-    box('r34plastic',(37.05,42,83.5),(.7,8.8,2.45),.4)
+    box('trim:r34plastic',(37.05,42,83.5),(.7,8.8,2.45),.4)
     box('r34lcd',(36.62,42,83.5),(.12,7.8,1.65),.23)
     # Needle geometry is pivot-local and used for all four dials.
     for name,length in [('Tach',6.3),('Speed',6.3),('Fuel',3.65),('Coolant',3.65),('Oil',1.8)]:
         part(name)
         line('r34needle',[(0,0,-1.05),(0,0,length*.75),(0,0,length)],.13,8)
-        disc('r34plastic',(0,0,0),X,.64,.65,24)
+        disc('trim:r34plastic',(0,0,0),X,.64,.65,24)
         part('Body')
     # MFD sits in a hood above air outlets, with factory-style screen surround.
     box('trim:r34dash',(50,-2,90),(19,29,15),5.4)
     line('trim:r34vinyl',[(37.1,-15,85),(37.1,-15,95),(37.1,-12,98),(37.1,10,98),(37.1,13,95),(37.1,13,85)],.85,12)
-    box('r34plastic',(39,-2,91),(4,26,14),1.7)
+    box('trim:r34plastic',(39,-2,91),(4,26,14),1.7)
     texplane('scr:R34_MFD',(36.85,-3.3,91),Y,Z,19.5,10.8,out=-X)
     ring('r34alloy',(36.7,9,91),X,1.67,.37,32)
     disc('r34button',(36.5,9,91),X,1.3,.7,24)
@@ -368,7 +370,7 @@ def build_dashboard():
     stack_up=V((.12,0,.993)).normalized()
     stack_n=-Y.cross(stack_up)
     c=V((40,0,65.6))
-    slab('r34plastic',c-stack_n*1.3,Y,stack_up,(26,18.8,2.6),1.1)
+    slab('trim:r34plastic',c-stack_n*1.3,Y,stack_up,(26,18.8,2.6),1.1)
     texplane('tex:R34_STACK',c+stack_n*.12,Y,stack_up,24,18,out=stack_n)
     for y,z,r in ((9.3,4.9,1.65),(8.9,-1.1,1.0)):
         p=c+Y*y+stack_up*z
@@ -381,7 +383,7 @@ def build_dashboard():
     disc('black',(35.5,-7,57.55),Z,1.65,.35,32)
     disc('r34button',(35.5,-7,57.8),Z,.8,.3,24)
     box('r34alloy',(35.2,3.2,57.15),(7.6,12.5,.8),.35)
-    box('r34plastic',(32.1,3.2,57.62),(.55,9.5,.28),.1)
+    box('trim:r34plastic',(32.1,3.2,57.62),(.55,9.5,.28),.1)
     build_console()
     part('GearLever')
     line('r34alloy',[(0,0,0),(-2,0,8)],.85,12)
@@ -391,7 +393,7 @@ def build_dashboard():
     grid('trim:r34vinyl',rows,True)
     for i in range(4):
         a=i*tau/4+tau/8
-        line('r34plastic',[V((-.25*max(0,z)+(r+.08)*cos(a),(r+.08)*sin(a),z)) for z,r in boot],.11,6)
+        line('trim:r34plastic',[V((-.25*max(0,z)+(r+.08)*cos(a),(r+.08)*sin(a),z)) for z,r in boot],.11,6)
     disc('black',(-3.9,0,-1.2),(-1,0,.35),.55,.45,16)
     lathe('trim:r34vinyl',(-1.5,0,6),Z,[(-.2,1.2),(0,1.55),(.9,1.55),(1.1,1.1)],28)
     centre=V((-2,0,10.2));rx,ry,rz=2.35,2.55,2.6
@@ -419,7 +421,7 @@ def build_dashboard():
     boot=[(-1.5,4.3,-1.4),(1.5,3.7,-.3),(4.5,2.5,.45),(7,1.7,.7)]
     rows=[[V((x,r*cos(i*tau/32)*(1+.07*sin(i*tau*5/32+x)),z+r*.8*sin(i*tau/32))) for i in range(32)] for x,r,z in boot]
     grid('trim:r34vinyl',rows,True)
-    ring('r34plastic',(7,0,.7),X,1.7,.25,32)
+    ring('trim:r34plastic',(7,0,.7),X,1.7,.25,32)
     lathe('trim:r34vinyl',(7,0,.7),V((1,0,.1)),[(0,1.3),(1,1.55),(7,1.45),(9.5,1.62),(10.2,1.3),(10.3,.1)],32)
     for i in range(12):
         x=8+i*.68
@@ -427,25 +429,25 @@ def build_dashboard():
             box('r34piping',(x,side*.3,.1*(x-7)+2.22),(.11,.62,.08),.02,(0,0,side*.75))
     disc('r34alloy',(17.6,0,1.76),V((1,0,.1)),.72,1.1,24)
     part('Body')
-    box('r34plastic',(37,34,72),(22,13,8),3)
+    box('trim:r34plastic',(37,34,72),(22,13,8),3)
     for side in (-1,1):
-        line('r34plastic',[(33,34,79),(25,34+side*17,82)],1,10)
+        line('trim:r34plastic',[(33,34,79),(25,34+side*17,82)],1,10)
         box('r34button',(24,34+side*16,82),(5,4,2.4),.65)
         label('white',(21.2,34+side*16,82),'AUTO' if side<0 else 'OFF',.7)
     for side in (-1,1):
         root_=V((27,34+side*6.5,79));tip=V((23.5,34+side*17.5,80.5))
-        line('r34plastic',[root_,tip],.95,14)
+        line('trim:r34plastic',[root_,tip],.95,14)
         axis=(tip-root_).normalized()
         disc('r34button',tip+axis*1.6,axis,1.45,4.2,28)
         for d in (.2,1.4,2.6):
-            ring('r34plastic',tip+axis*d,axis,1.47,.09,28)
+            ring('trim:r34plastic',tip+axis*d,axis,1.47,.09,28)
         label('white',tip+V((-1.55,0,0))+axis*1.6,'WIPER' if side>0 else 'LIGHT',.55)
     build_pedals()
 
 def build_pedals():
     for name,w,h in (('PedalClutch',6.4,6.6),('PedalBrake',7.6,6.6),('PedalThrottle',4.6,11.5)):
         part(name)
-        line('r34plastic',[(0,0,0),(-2.5,0,-7),(-7.2,0,-16)],.85,10)
+        line('trim:r34plastic',[(0,0,0),(-2.5,0,-7),(-7.2,0,-16)],.85,10)
         tilt=(0,-.42,0)
         box('r34alloy',(-8,0,-17),(1.1,w,h),.45,tilt)
         normal=V((-cos(.42),0,sin(.42)));up=V((sin(.42),0,cos(.42)))
@@ -557,7 +559,7 @@ def build_steering():
     wheel_pad([(-8.6,4.6),(-5,7.0),(0,7.6),(5,7.0),(8.6,4.6),(8.2,-.8),(6,-5.4),(3.2,-7.2),(-3.2,-7.2),(-6,-5.4),(-8.2,-.8)],
               -4.3,-.4,.86)
     disc('r34alloy',(-4.6,0,.6),X,3.45,.55,64)
-    disc('r34plastic',(-5.0,0,.6),X,2.75,.45,56)
+    disc('trim:r34plastic',(-5.0,0,.6),X,2.75,.45,56)
     for i in range(8):
         a=i*tau/8+.39
         disc('black',(-4.92,3.1*cos(a),.6+3.1*sin(a)),X,.14,.12,10)

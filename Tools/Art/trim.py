@@ -50,5 +50,48 @@ mix = create(u.MaterialExpressionSubtract,-210,320)
 link(rough,mix,'A')
 link(grain,mix,'B')
 output(mix,u.MaterialProperty.MP_ROUGHNESS)
+# Pebbled grain without UVs or tangents: the height map is projected along the
+# local axes and the normal is bent by its screen-space slope.
+mat.set_editor_property('tangent_space_normal',False)
+specular = create(u.MaterialExpressionScalarParameter,-590,600)
+specular.set_editor_property('parameter_name','Specular')
+specular.set_editor_property('default_value',.5)
+output(specular,u.MaterialProperty.MP_SPECULAR)
+bump = create(u.MaterialExpressionScalarParameter,-900,760)
+bump.set_editor_property('parameter_name','Bump')
+bump.set_editor_property('default_value',0.)
+texture = create(u.MaterialExpressionTextureObject,-900,900)
+texture.set_editor_property('texture',assets.load_asset('/Game/Vehicles/Textures/T_R34_GRAIN'))
+texture.set_editor_property('sampler_type',u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+local = create(u.MaterialExpressionLocalPosition,-900,1040)
+world = create(u.MaterialExpressionWorldPosition,-900,1160)
+normal = create(u.MaterialExpressionVertexNormalWS,-900,1280)
+grain_normal = create(u.MaterialExpressionCustom,-420,900)
+inputs = []
+for label in ('Grain','Local','World','Normal','Depth'):
+    pin = u.CustomInput()
+    pin.set_editor_property('input_name',label)
+    inputs.append(pin)
+grain_normal.set_editor_property('inputs',inputs)
+grain_normal.set_editor_property('output_type',u.CustomMaterialOutputType.CMOT_FLOAT3)
+grain_normal.set_editor_property('code',"""
+float3 N = normalize(Normal);
+float3 P = Local / 4.0;
+float3 w = abs(normalize(cross(ddx(Local), ddy(Local))));
+w = pow(w, 4.0);
+w /= w.x + w.y + w.z + 1e-5;
+float h = w.x * Grain.Sample(GrainSampler, P.yz).r
+        + w.y * Grain.Sample(GrainSampler, P.xz).r
+        + w.z * Grain.Sample(GrainSampler, P.xy).r;
+h *= Depth;
+float3 px = ddx(World), py = ddy(World);
+float3 r1 = cross(py, N), r2 = cross(N, px);
+float det = dot(px, r1);
+float3 slope = sign(det) * (ddx(h) * r1 + ddy(h) * r2);
+return normalize(abs(det) * N - slope);
+""")
+for source,pin in ((texture,'Grain'),(local,'Local'),(world,'World'),(normal,'Normal'),(bump,'Depth')):
+    link(source,grain_normal,pin)
+output(grain_normal,u.MaterialProperty.MP_NORMAL)
 assert assets.save_loaded_asset(mat,False)
 u.log('Vehicle material saved '+name)
