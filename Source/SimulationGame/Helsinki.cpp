@@ -147,7 +147,7 @@ void ASimGameMode::BuildHelsinki()
             if (I<Path.Num()-6)
             {
                 Part(Rail,(A+B)/2+S*N*762+FVector(0,0,48),{(B-A).Size()+110,18,94},Yaw);
-                Part(Birch,A+S*N*762+FVector(0,0,77),{18,24,80});
+                Part(Hull,A+S*N*762+FVector(0,0,77),{18,24,80});
             }
             if (I<576)
             {
@@ -244,10 +244,9 @@ void ASimGameMode::BuildHelsinki()
                 Rect(White,150000+End*167500,Runway+S*(300+I*300),3400,145,3);
             Rect(White,150000+End*140000,Runway+S*1300,5000,600,3);
         }
-        for (int I=-3; I<54; ++I)
-            Part(Birch,{I*6000.,Runway+S*2950,21},{36,36,42});
     }
     for (int I=-2; I<=52; ++I) Rect(White,I*6000.,Runway,3000,70,3);
+    RunwayDetail(Region,Root,Ground);
     for (bool Return : {false,true})
     {
         auto Route = Circuit::TaxiPath(Return);
@@ -375,7 +374,7 @@ void ASimGameMode::BuildHelsinki()
             {
                 const double Mid=0.5;
                 Part(Rail,(A+B)*Mid+S*N*762+FVector(0,0,48),{(B-A).Size()+110,18,94},Yaw);
-                Part(Birch,(A+B)*Mid+S*N*762+FVector(0,0,77),{18,24,80});
+                Part(Hull,(A+B)*Mid+S*N*762+FVector(0,0,77),{18,24,80});
                 if (I%2==1)
                 {
                     FVector Pole=A+S*N*860+T*Random.FRandRange(0.,(B-A).Size());
@@ -444,7 +443,7 @@ void ASimGameMode::BuildHelsinki()
     Part(Deck,Bay+FVector(-10600,0,1),{460,1800,22});
     for (int I=0; I<10; ++I)
         for (int S : {-1,1})
-            Part(Birch,Bay+FVector(-6600.-I*410,S*212.,36),{20,20,76});
+            Part(Hull,Bay+FVector(-6600.-I*410,S*212.,36),{20,20,76});
     for (int S : {-1,1})
     {
         const FVector Hut = Bay+FVector(-4920,S*5110.,0);
@@ -457,7 +456,7 @@ void ASimGameMode::BuildHelsinki()
             const FVector Eave = Hut+FVector(Side*579.,0,350);
             Ground.Quad(Red,Eave-FVector(0,433,0),Eave+FVector(0,433,0),
                 Eave+FVector(0,0,190),Eave+FVector(0,0,190),FVector(Side,0,0));
-            Part(Birch,Hut+FVector(Side*559.,-S*438.,171),{34,23,342});
+            Part(Hull,Hut+FVector(Side*559.,-S*438.,171),{34,23,342});
             Part(Windows,Hut+FVector(Side*324.,-S*438.,195),{252,20,135});
         }
         Part(Wood,Hut+FVector(0,-S*440.,118),{137,20,235});

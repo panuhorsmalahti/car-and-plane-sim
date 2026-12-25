@@ -55,6 +55,7 @@ class Nodes:
 
 grass = texture('T_Grass', False)
 grass_n = texture('T_Grass_N', True)
+patches = texture('T_Patches', False)
 texture('T_Asphalt', False)
 texture('T_Asphalt_N', True)
 texture('T_Water', False)
@@ -81,8 +82,8 @@ def spread(node, low, high):
 
 
 detail = spread(sample(grass, 260.), .25, 1.75)
-patch = spread(sample(grass, 4700.), .45, 1.55)
-field = sample(grass, 61000.)
+patch = spread(sample(patches, 4700.), .72, 1.28)
+field = sample(patches, 61000.)
 tone = n.op(u.MaterialExpressionMultiply, detail, patch)
 tone = n.op(u.MaterialExpressionMultiply, tone, spread(field, .25, 1.35))
 color = n.make(u.MaterialExpressionVectorParameter, parameter_name='Color',
@@ -94,7 +95,7 @@ amount = n.op(u.MaterialExpressionMultiply, amount, const_b=4.)
 amount = n.op(u.MaterialExpressionSaturate, amount, slot_a='')
 amount = n.op(u.MaterialExpressionMultiply, amount, dry)
 straw = n.op(u.MaterialExpressionMultiply, color,
-             n.make(u.MaterialExpressionConstant3Vector, constant=u.LinearColor(1.9, 1.3, .8, 1)))
+             n.make(u.MaterialExpressionConstant3Vector, constant=u.LinearColor(1.45, 1.12, .8, 1)))
 hue = n.make(u.MaterialExpressionLinearInterpolate)
 for source, slot in ((color, 'A'), (straw, 'B'), (amount, 'Alpha')):
     assert graph.connect_material_expressions(source, '', hue, slot)
@@ -119,7 +120,7 @@ for slot, (rgb, leafy) in looks.items():
     tinted = n.op(u.MaterialExpressionMultiply, color, shade)
     if not leafy:
         # Bands of darker and lighter bark up the trunk.
-        local = n.make(u.MaterialExpressionPreSkinnedPosition)
+        local = n.make(u.MaterialExpressionLocalPosition)
         band = n.op(u.MaterialExpressionNoise, n.op(u.MaterialExpressionMultiply, local,
                     n.make(u.MaterialExpressionConstant3Vector, constant=u.LinearColor(.12, .12, .55, 1))),
                     slot_a='', scale=1., levels=1, output_min=.25 if slot == 'BirchBark' else .6,
@@ -241,4 +242,25 @@ pick = n.op(u.MaterialExpressionNoise, cell, slot_a='', scale=1., levels=1, outp
 n.output(n.op(u.MaterialExpressionMultiply, color, pick), u.MaterialProperty.MP_BASE_COLOR)
 constant(n, .05, u.MaterialProperty.MP_ROUGHNESS)
 constant(n, .75, u.MaterialProperty.MP_METALLIC)
+assert assets.save_loaded_asset(mat, False)
+
+# Airfield lamps. With an Elevation set, the lamp shows white from above that angle and red from below.
+mat, n, world, color = surface('M_Lamp')
+angle = n.make(u.MaterialExpressionScalarParameter, parameter_name='Elevation', default_value=0.)
+eye = n.make(u.MaterialExpressionCameraPositionWS)
+ray = n.op(u.MaterialExpressionNormalize, n.op(u.MaterialExpressionSubtract, eye, world), slot_a='')
+up = mask(n, ray, b=True)
+custom = n.make(u.MaterialExpressionCustom)
+pins = []
+for pin in ('Tint', 'Angle', 'Up'):
+    entry = u.CustomInput()
+    entry.set_editor_property('input_name', pin)
+    pins.append(entry)
+custom.set_editor_property('inputs', pins)
+custom.set_editor_property('output_type', u.CustomMaterialOutputType.CMOT_FLOAT3)
+custom.set_editor_property('code', 'return (Angle > 0 && Up < sin(radians(Angle)) ? float3(1, .012, .004) : Tint) * 1.6;')
+for source, pin in ((color, 'Tint'), (angle, 'Angle'), (up, 'Up')):
+    assert graph.connect_material_expressions(source, '', custom, pin)
+n.output(custom, u.MaterialProperty.MP_EMISSIVE_COLOR)
+n.output(n.make(u.MaterialExpressionConstant3Vector, constant=u.LinearColor(0, 0, 0, 1)), u.MaterialProperty.MP_BASE_COLOR)
 assert assets.save_loaded_asset(mat, False)

@@ -8,6 +8,8 @@
 #include "SettingsMenu.h"
 #include "SimGameMode.generated.h"
 
+namespace VehicleMesh { struct FPanelMesh; }
+
 UCLASS()
 class ASimGameMode : public AGameModeBase
 {
@@ -66,6 +68,7 @@ private:
     TObjectPtr<UStaticMesh> TreeShape;
     void MarkCourse();
     void BuildHelsinki();
+    void RunwayDetail(AActor* Region,USceneComponent* Root,VehicleMesh::FPanelMesh& Ground);
     UPROPERTY()
     TObjectPtr<UMaterialInterface> Surface;
 

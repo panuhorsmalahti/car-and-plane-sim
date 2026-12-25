@@ -66,3 +66,8 @@ each = rng.random((8, 4))[course, shifted // (N // 4)]
 brick = .5 + (each - .5) * .45 + (noise(200) - .5) * .25
 brick[mortar] = .86
 save('T_Brick', brick, np.where(mortar, 0, 1) + noise(300) * .25, 1.5)
+
+# Soft patches without blades, for variation over tens and hundreds of metres.
+patches = noise(5) * .4 + noise(11) * .3 + noise(27) * .2 + noise(70) * .1
+patches = .5 + (patches - patches.mean()) * 1.4
+Image.fromarray((np.clip(patches, 0, 1) * 255).astype(np.uint8)).save(OUT / 'T_Patches.png')
