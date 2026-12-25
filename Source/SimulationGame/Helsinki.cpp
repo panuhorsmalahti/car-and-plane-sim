@@ -26,10 +26,14 @@ void ASimGameMode::BuildHelsinki()
     {
         auto* Group = NewObject<UInstancedStaticMeshComponent>(Region);
         Group->SetupAttachment(Root);
-        Group->SetStaticMesh(Shape ? Shape : Cube.Get());
+        // Scenery boxes are Nanite: there are hundreds of thousands of window and roof parts.
+        auto* Block_ = Shape || Solid ? nullptr : LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Environment/SM_Block.SM_Block"));
+        Group->SetStaticMesh(Shape ? Shape : Block_ ? Block_ : Cube.Get());
         Group->SetCollisionProfileName(Solid ? TEXT("BlockAllDynamic") : TEXT("NoCollision"));
         Batches.Add(Group);
-        Group->CreateDynamicMaterialInstance(0,Surface)->SetVectorParameterValue(TEXT("Color"),Shade);
+        auto* Paint = Block_ ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Paint.M_Paint")) : nullptr;
+        Group->CreateDynamicMaterialInstance(0,Paint ? Paint : Surface.Get())
+            ->SetVectorParameterValue(TEXT("Color"),Shade);
         return Group;
     };
     auto Part = [](UInstancedStaticMeshComponent* Group,FVector P,FVector Size,double Yaw=0.)
@@ -84,7 +88,8 @@ void ASimGameMode::BuildHelsinki()
     auto* Metal = Batch({0.39f,0.43f,0.46f});
     auto* Sign = Batch({0.005f,0.064f,0.235f});
     for (auto* Foliage : {Pine,Spruce,Birch}) Foliage->SetCullDistances(600000,700000);
-    for (auto* Detail : {Wood,Hull,Windows}) Detail->SetCullDistances(110000,150000);
+    for (auto* Detail : {Wood,Hull}) Detail->SetCullDistances(110000,150000);
+    Windows->SetCullDistances(400000,500000);
     // Brickwork and window glass have their own materials.
     auto Dress = [](UInstancedStaticMeshComponent* Group,const TCHAR* Path,FLinearColor Shade)
     {
@@ -102,18 +107,73 @@ void ASimGameMode::BuildHelsinki()
         auto* Kind = Deciduous ? Birch : Random.FRand()>0.5 ? Pine : Spruce;
         Part(Kind,P,{H,H,H},FMath::Fmod(H*97.,360.));
     };
+    auto* Frame = Batch({0.8f,0.8f,0.76f});
+    auto* Ochre = Batch({0.62f,0.40f,0.13f});
+    auto* Stone = Batch({0.42f,0.45f,0.46f});
+    Frame->SetCullDistances(180000,220000);
+    // Window trim is too small for its shadows to show.
+    Frame->SetCastShadow(false);
+    Windows->SetCastShadow(false);
+    // An apartment block: framed windows, balconies, entrance and a pitched or parapet roof.
     auto Block = [&](FVector P,double H,bool RedBrick)
     {
-        Part(RedBrick ? Brick : Facade,P+FVector(0,0,H/2),{2600,1880,H});
-        Part(Slate,P+FVector(0,0,H+25),{2670,1950,60});
-        Part(Metal,P+FVector(290,0,H+95),{640,460,160});
-        for (double Z=210; Z<H; Z+=320)
+        // Facade colour follows the position, so the layout stream stays as it was.
+        const int Tint = FMath::Abs(FMath::RoundToInt((P.X*7+P.Y*3)/4800.))%3;
+        auto* Skin = RedBrick ? Brick : Tint==0 ? Facade : Tint==1 ? Ochre : Stone;
+        Part(Skin,P+FVector(0,0,H/2),{2600,1880,H});
+        Part(Slate,P+FVector(0,0,30),{2616,1896,60});
+        auto Window = [&](FVector At,bool Long,double Out,double Wide)
         {
-            Part(Windows,P+FVector(0,0,Z),{2610,1550,136});
-            Part(Windows,P+FVector(0,0,Z),{2120,1890,136});
+            auto Box = [&](UInstancedStaticMeshComponent* Kind,double Along,double Proud,double Up,double W,double D,double T)
+            {
+                const FVector Offset = Long ? FVector(Along,Out*Proud,Up) : FVector(Out*Proud,Along,Up);
+                Part(Kind,At+Offset,Long ? FVector(W,D,T) : FVector(D,W,T));
+            };
+            Box(Frame,0,1,0,Wide+22,8,172);
+            Box(Windows,0,4,0,Wide,6,150);
+            Box(Frame,0,7,0,7,4,150);
+            Box(Metal,0,9,-90,Wide+34,20,8);
+        };
+        for (double Z=190; Z+110<H; Z+=320)
+        {
+            for (double S : {-1.,1.})
+            {
+                for (int I=0; I<6; ++I)
+                    Window(P+FVector(-1040.+I*416,S*940,Z),true,S,I%3==1 ? 210. : 150.);
+                for (int I=-1; I<=1; ++I) Window(P+FVector(S*1300,I*560.,Z),false,S,130);
+            }
+            if (Z<300) continue;
+            for (double X : {-624.,624.})
+            {
+                const FVector At=P+FVector(X,940,Z-105);
+                Part(Frame,At+FVector(0,68,0),{330,136,18});
+                Part(Metal,At+FVector(0,133,62),{330,6,100});
+                for (double Side : {-162.,162.}) Part(Metal,At+FVector(Side,68,62),{6,136,100});
+            }
         }
-        for (int I=-2; I<=2; ++I)
-            Part(Facade,P+FVector(0,I*315.,H/2),{2630,36,H});
+        Part(Slate,P+FVector(-208,-945,125),{190,14,250});
+        Part(Metal,P+FVector(-208,-1000,270),{320,130,14});
+        for (double X : {-1285.,1285.}) Part(Metal,P+FVector(X,-948,H/2),{14,14,H});
+        if (H<1400)
+        {
+            // Gabled roof with stepped gable ends under the two slopes.
+            for (double S : {-1.,1.})
+                Slate->AddInstance(FTransform(FRotator(0,0,S*22.8),P+FVector(0,S*500,H+225),{27.2,10.95,.18}));
+            for (int Step=0; Step<6; ++Step)
+                Part(Skin,P+FVector(0,0,H+35+Step*66),{2600,1760.-Step*310,70});
+            Part(Brick,P+FVector(620,0,H+430),{110,110,260});
+        }
+        else
+        {
+            for (double S : {-1.,1.})
+            {
+                Part(Slate,P+FVector(0,S*935,H+35),{2640,30,70});
+                Part(Slate,P+FVector(S*1305,0,H+35),{30,1900,70});
+            }
+            Part(Skin,P+FVector(-500,0,H+120),{480,420,240});
+            Part(Slate,P+FVector(-500,0,H+250),{520,460,24});
+            for (int I=0; I<3; ++I) Part(Metal,P+FVector(250+I*330.,-260.+I*260,H+55),{150,150,110});
+        }
     };
 
     // The common collision slab keeps Chaos wheels clear of seams on the bends.
@@ -190,6 +250,24 @@ void ASimGameMode::BuildHelsinki()
     Board({HomeX-1270,HomeY+29100,0},-90,TEXT("HEL   LENTOASEMA"));
     for (int I=0; I<300; ++I)
         Block({(I%20-10)*4800.,-9100.-(I/20)*4200,0},Random.RandRange(3,9)*320,I%4==0);
+    // Streets with pavements between the rows, cross streets every fifth block, and yard birches.
+    for (int Row=0; Row<=15; ++Row)
+    {
+        const double Y=-7000.-Row*4200;
+        Rect(Concrete,-2400,Y,96000,1060,.6);
+        Rect(Asphalt,-2400,Y,96000,700,1.1);
+        for (int I=0; I<80; ++I) Rect(White,-49800.+I*1200,Y,500,12,1.8);
+    }
+    for (int Column=0; Column<=4; ++Column)
+        Rect(Asphalt,-50400.+Column*24000,-38500,700,63000,1.2);
+    FRandomStream Yard(907);
+    for (int I=0; I<900; ++I)
+    {
+        const double X=(Yard.RandRange(0,19)-10)*4800.+2400+Yard.FRandRange(-550,550);
+        const double Y=-9100.-Yard.RandRange(0,14)*4200+Yard.FRandRange(-1100,1100);
+        const double H=Yard.FRandRange(600,1100);
+        Part(Yard.FRand()<.7f ? Birch : Pine,{X,Y,0},{H,H,H},Yard.FRandRange(0,360));
+    }
     Rect(Water,0,-169000,990000,190000,1);
     for (int I=-8; I<8; ++I) Rect(Concrete,I*9800.,-79400,1350,13600,3);
     const FVector Church(56000,-58400,0);
@@ -299,6 +377,8 @@ void ASimGameMode::BuildHelsinki()
     // Terminal concourse, air bridges and glazed tower.
     Part(Facade,{77700,Stand-2700,930},{92000,4900,1860});
     Part(Windows,{77700,Stand-215,1030},{92100,135,1180});
+    for (double X=31900; X<=123500; X+=400) Part(Metal,{X,Stand-143,1030},{14,14,1180});
+    for (double Z : {445.,830.,1230.,1615.}) Part(Metal,{77700,Stand-143,Z},{92100,18,26});
     Part(Slate,{77700,Stand-2700,1910},{93300,5750,165});
     Part(Sign,{77700,Stand-58,1210},{18200,200,1120});
     Text({77700,Stand+53,1210},90,820,TEXT("HELSINKI   /   HEL"));

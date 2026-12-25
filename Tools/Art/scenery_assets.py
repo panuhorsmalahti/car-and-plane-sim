@@ -264,3 +264,23 @@ for source, pin in ((color, 'Tint'), (angle, 'Angle'), (up, 'Up')):
 n.output(custom, u.MaterialProperty.MP_EMISSIVE_COLOR)
 n.output(n.make(u.MaterialExpressionConstant3Vector, constant=u.LinearColor(0, 0, 0, 1)), u.MaterialProperty.MP_BASE_COLOR)
 assert assets.save_loaded_asset(mat, False)
+
+# Building parts: a Nanite copy of the unit cube with a plain tinted finish.
+mat, n, world, color = surface('M_Paint')
+mat.set_editor_property('used_with_nanite', True)
+n.output(color, u.MaterialProperty.MP_BASE_COLOR)
+constant(n, .72, u.MaterialProperty.MP_ROUGHNESS)
+assert assets.save_loaded_asset(mat, False)
+for name in ('M_Brick', 'M_Glazing'):
+    other = assets.load_asset(f'{ROOT}/{name}')
+    other.set_editor_property('used_with_nanite', True)
+    assert assets.save_loaded_asset(other, False)
+path = f'{ROOT}/SM_Block'
+if not assets.does_asset_exist(path):
+    assert assets.duplicate_asset('/Engine/BasicShapes/Cube', path)
+block = assets.load_asset(path)
+nanite = block.get_editor_property('nanite_settings')
+nanite.set_editor_property('enabled', True)
+block.set_editor_property('nanite_settings', nanite)
+block.set_material(0, assets.load_asset(f'{ROOT}/M_Paint'))
+assert assets.save_loaded_asset(block, False)
