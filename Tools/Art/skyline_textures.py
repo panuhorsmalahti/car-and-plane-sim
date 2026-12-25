@@ -77,8 +77,8 @@ save(im,'CLUSTER')
 w=512
 y,x=np.mgrid[:w,:w]
 weave=(np.cos(x*2*np.pi/8)*np.cos(y*2*np.pi/8)+1)*5
-dots=np.maximum(0,np.cos(x*2*np.pi/16)*np.cos(y*2*np.pi/16))**3*58
-value=68+weave+dots+rng.normal(0,2,(w,w))
+dots=np.maximum(0,np.cos(x*2*np.pi/16)*np.cos(y*2*np.pi/16))**3*40
+value=60+weave+dots+rng.normal(0,2,(w,w))
 save(Image.fromarray(np.uint8(np.clip(np.stack([value,value,value+2],axis=2),0,255))),'CLOTH')
 # Centre stack face, 24 x 18 cm at 40 px/cm, matched to the dealer photo.
 scale=40

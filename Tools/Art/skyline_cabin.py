@@ -15,6 +15,7 @@ paint.update({
     'r34stitch': (.55,.012,.008,0,.6),
     'r34piping': (.17,.012,.012,0,.75),
     'r34satin': (.22,.19,.14,.62,.46),
+    'r34pedal': (.13,.125,.12,.8,.48),
     'r34key': (.62,.62,.60,.9,.28),
     'r34lcd': (.10,.13,.075,0,.55,.05),
     'tex:R34_CLUSTER': (1,1,1,0,.42,.14),
@@ -227,7 +228,14 @@ def build_side(s):
     for y in (cy-18,cy+18):
         box('r34alloy',(-20,y,29),(61,3,2),.4)
     build_seat(cy)
-    disc('trim:r34plastic',(-42,s*(36+24),42),Y,4.1,2,32)
+    shield=[(-49,35),(-48,44),(-43,48.5),(-37,47),(-31,41),(-14,38),(6,37),(9,34),(7,29.5),(-44,29.5)]
+    faces=[[V((x,s*(36+y),z)) for x,z in shield] for y in (22.6,25.2)]
+    add('trim:r34plastic',faces[1],[tuple(range(len(shield)))],out=s*Y)
+    grid('trim:r34plastic',faces,True)
+    disc('trim:r34plastic',(-41.5,s*(36+26.4),40),Y,3.3,2.6,32)
+    ring('r34button',(-41.5,s*(36+27.8),40),Y,2.3,.2,32)
+    box('black',(-22,s*(36+25.4),34.6),(11,.5,3.4),.2)
+    box('r34button',(-22,s*(36+26.3),34.6),(8,1.6,1.6),.6)
     box('red',(-20,s*13,45),(4,3.4,4),.6)
     line('trim:r34carpet',[(-61,s*72,111),(-56,s*69,67),(-29,s*65,37)],1.35)
     box('r34alloy',(-47,s*69,74),(4.8,2,7),.7)
@@ -484,13 +492,13 @@ def build_pedals():
         part(name)
         line('trim:r34plastic',[(0,0,0),(-2.5,0,-7),(-7.2,0,-16)],.85,10)
         tilt=(0,-.42,0)
-        box('r34alloy',(-8,0,-17),(1.1,w,h),.45,tilt)
-        normal=V((-cos(.42),0,sin(.42)));up=V((sin(.42),0,cos(.42)))
+        box('r34pedal',(-8,0,-17),(1.1,w,h),.45,tilt)
+        normal=V((-cos(.42),0,-sin(.42)));up=V((-sin(.42),0,cos(.42)))
         rows=int(h/2.1);cols=int(w/1.9)
         for i in range(rows):
             for j in range(cols):
-                p=V((-8,0,-17))+normal*.62+up*((i-(rows-1)/2)*1.9)+Y*((j-(cols-1)/2)*1.7)
-                disc('black',p,normal,.46,.25,12)
+                p=V((-8,0,-17))+normal*.68+up*((i-(rows-1)/2)*1.9)+Y*((j-(cols-1)/2)*1.7)
+                box('black',p,(.3,1.15,1.15),.12,tilt)
     part('Body')
 
 def build_rear_seat():
@@ -504,7 +512,7 @@ def build_rear_seat():
         return profile(t,[(0,44),(.45,45),(.7,57),(1,55)])
     def back(t,u,lift=0):
         y=width(t)*u
-        pad=2.6*max(0,min(1,(t-.72)/.08))*(1 if 11<abs(y)<33 else 0)
+        pad=2.6*max(0,min(1,(t-.72)/.08))*max(0,min(1,(abs(y)-9)/4,(35-abs(y))/4))
         return V((-110-19*t+hump(y,6,13,3.2)+side(y,34,42,4)+pad+lift,y,45+48*t))
     def base(j,u,lift=0):
         y=44*u
