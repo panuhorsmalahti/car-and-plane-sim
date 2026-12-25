@@ -161,6 +161,12 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
                     // Depth in cm of the moulded leather pebble.
                     Material->SetScalarParameterValue(TEXT("Bump"),Carpet ? .08f : Cloth ? .012f : .028f);
                 }
+                if (S.FinishKey==TEXT("trim:sidewall") || S.FinishKey==TEXT("trim:cockpit"))
+                {
+                    Material->SetScalarParameterValue(TEXT("Grain"),.18f);
+                    Material->SetScalarParameterValue(TEXT("Bump"),.02f);
+                    Material->SetScalarParameterValue(TEXT("Specular"),.3f);
+                }
                 if (S.FinishKey==TEXT("trim:sheepskin"))
                 {
                     // Curly pile: a deep, matte grain.

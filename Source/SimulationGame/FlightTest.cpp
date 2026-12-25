@@ -62,7 +62,7 @@ public:
             }
             return false;
         }
-        if (Stage==4 && FApp::CanEverRender() && PedestalStage<11)
+        if (Stage==4 && FApp::CanEverRender() && PedestalStage<13)
         {
             if (PedestalStage++==0) Jet->ApplyLookInput(145.f,-135.f);
             else if (PedestalStage==2) FScreenshotRequest::RequestScreenshot(TEXT("FlightDeckPedestal.png"),false,false);
@@ -90,6 +90,16 @@ public:
             else if (PedestalStage==10) FScreenshotRequest::RequestScreenshot(TEXT("FlightDisplays.png"),false,false);
             else if (PedestalStage==11)
             {
+                // Look up at the roof lining.
+                Jet->Camera->SetRelativeLocation({1345,0,150});
+                Jet->RecenterLook();
+                Jet->ApplyLookInput(0.f,230.f);
+                Jet->Camera->SetFieldOfView(104);
+            }
+            else if (PedestalStage==12) FScreenshotRequest::RequestScreenshot(TEXT("FlightRoof.png"),false,false);
+            else if (PedestalStage==13)
+            {
+                Jet->Camera->SetFieldOfView(56);
                 Jet->Camera->SetRelativeLocation(SeatEye);
                 Jet->RecenterLook();
                 Jet->ApplyLookInput(145.f,-135.f);

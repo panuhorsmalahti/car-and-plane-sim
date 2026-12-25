@@ -711,6 +711,64 @@ def fleece(centre, across, side, up, half, steps_u=104, steps_v=72):
     grid('trim:sheepskin', rows, True)
 
 
+def build_linings():
+    """Roof and sidewall furnishings seen in the wide flight deck photographs."""
+    def outline(cx, cy, w, h, z, mat='ck_darkmetal', r=.22):
+        pts = [(cx-h/2, cy-w/2+2), (cx-h/2+2, cy-w/2), (cx+h/2-2, cy-w/2), (cx+h/2, cy-w/2+2),
+               (cx+h/2, cy+w/2-2), (cx+h/2-2, cy+w/2), (cx-h/2+2, cy+w/2), (cx-h/2, cy+w/2-2)]
+        line(mat, [(x, y, z) for x, y in pts + pts[:1]], r, 6)
+    ceiling = 191.3
+    for s in (-1, 1):
+        # Loudspeaker grille in a raised trim ring.
+        centre = V((1415.0, s*60.0, ceiling))
+        disc('ck_black', centre, Z, 8.0, .5, 40)
+        ring('trim:sidewall', centre - Z*.4, Z, 8.6, 1.0, 40)
+        for i in range(-6, 7):
+            for j in range(-6, 7):
+                if i*i + j*j <= 36:
+                    disc('ck_metal', centre + V((i*1.15, j*1.15, -.32)), Z, .26, .12, 6)
+        # Roof access panel seams and their quarter-turn fasteners.
+        outline(1345.0, s*45.0, 56.0, 54.0, ceiling-.1)
+        for x in (1322.0, 1368.0):
+            for y in (22.0, 68.0):
+                disc('ck_metal', (x, s*y, ceiling-.2), Z, .9, .4, 12)
+        # Grab handle below the windshield header.
+        line('trim:rubber', [(1492, s*44, 184), (1490, s*44, 178), (1490, s*58, 178), (1492, s*58, 184)], .95, 10)
+    # Escape rope stowage on the first officer's side.
+    wbox('trim:sidewall', (1392.0, 62.0, ceiling-.4), (24, 20, 1.4), .6)
+    outline(1392.0, 62.0, 20.0, 24.0, ceiling-1.2)
+    for k, words in enumerate(('EMERGENCY', 'ESCAPE', 'ROPE')):
+        label('ck_red', (1387.0 + k*4.2, 62.0, ceiling-1.25), words, 2.8, Y, -X)
+    wbox('ck_black', (1401.0, 62.0, ceiling-1.3), (3, 9, .8), .3)
+    # Flood lamp in the middle of the lining.
+    disc('ck_darkmetal', (1400.0, 0.0, ceiling-.3), Z, 4.6, 1.2, 32)
+    disc('ivory', (1400.0, 0.0, ceiling-1.1), Z, 3.3, .6, 32)
+    for s in (-1, 1):
+        # Crew oxygen mask stowage, aft of the side console.
+        face = -s*Y
+        right = -s*X
+        wbox('trim:cockpit', (1338.0, s*86.0, 92.0), (27, 7, 30), 2.2)
+        for dz in (-8.5, 8.5):
+            line('ck_black', [(1327, s*82.3, 92+dz), (1349, s*82.3, 92+dz)], .28, 6)
+        for dx in (-11.0, 11.0):
+            line('ck_black', [(1338+dx, s*82.3, 83.5), (1338+dx, s*82.3, 100.5)], .28, 6)
+        label('white', (1338.0, s*82.2, 103.0), 'CREW OXYGEN', 1.7, right, Z)
+        label('white', (1338.0, s*82.2, 80.5), 'PRESS TO TEST AND RESET', 1.05, right, Z)
+        line('ck_red', [(1331, s*81.8, 94), (1345, s*81.8, 94)], .9, 8)
+        # Lining panel seams along the sidewall.
+        for x in (1312.0, 1356.0, 1500.0):
+            line('ck_darkmetal', [(x, s*88.8, 36), (x, s*88.8, 131)], .24, 6)
+    # Halon extinguisher in its bracket behind the first officer.
+    disc('ck_red', (1302.0, 80.0, 62.0), Z, 6.2, 30, 32)
+    disc('ck_red', (1302.0, 80.0, 78.0), Z, 3.2, 4, 24)
+    disc('ck_black', (1302.0, 80.0, 82.0), Z, 1.8, 5, 16)
+    line('ck_black', [(1302, 80, 84), (1309, 80, 85.5)], 1.1, 8)
+    line('ck_black', [(1302, 80, 82), (1297, 78, 76), (1296, 77, 60)], .7, 8)
+    for z in (54.0, 70.0):
+        ring('ck_metal', (1302.0, 80.0, z), Z, 6.5, .6, 32)
+    label('white', (1302.0, 73.7, 63.0), 'HALON', 2.4, -X, Z)
+
+
 def build_shell():
     # Window frames, pillars, roof and side walls.
     for s in (-1, 1):
@@ -810,6 +868,7 @@ def build_shell():
         obox('trim:glareshield', (1458.0, s * 98.0, 133.0), X, Z, (76.0, 16.0, 8.0), 2.2)
     # Floor covering under the pedestal and seats.
     obox('trim:carpet', (1392.0, 0.0, 31.0), X, Y, (216.0, 176.0, 3.0), .8)
+    build_linings()
     # Crew seats: low cushions, backs and headrests kept clear of the eye point.
     for s in (-1, 1):
         sy = s * 55.0
