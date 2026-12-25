@@ -4,7 +4,7 @@ Coordinates match the airliner generator: X forward, Y right, Z up, centimetres.
 The flight deck spans roughly X 1280..1560 with the instrument panel face at
 X = 1492, the mode control panel on the glare shield and the pedestal below.
 """
-from math import radians, sin, cos, tau, sqrt
+from math import radians, sin, cos, tau, sqrt, pi
 from model import *
 import cockpit_layout as L
 import overhead_layout as O
@@ -15,7 +15,7 @@ paint.update({
     'trim:sidewall': (.150, .168, .185, 0., .68),
     'trim:carpet': (.011, .019, .038, 0., .95),
     'trim:seat': (.026, .043, .076, 0., .9),
-    'trim:sheepskin': (.30, .31, .31, 0., 1.),
+    'trim:sheepskin': (.31, .31, .32, 0., 1.),
     'trim:rubber': (.008, .009, .011, 0., .82),
     'ck_black': (.006, .0075, .0095, .12, .32),
     'ck_darkmetal': (.042, .048, .057, .70, .37),
@@ -681,6 +681,26 @@ def build_yoke():
 
 
 # ----------------------------------------------------------- interior shell
+def fleece(centre, across, side, up, half, steps_u=104, steps_v=72):
+    """Rounded sheepskin pad with a tufted pile."""
+    centre, across, side, up = V(centre), V(across).normalized(), V(side).normalized(), V(up).normalized()
+    def shape(c): return (abs(c)**.42) * (1 if c >= 0 else -1)
+    rows = []
+    for j in range(steps_v+1):
+        lat = -pi/2 + pi*j/steps_v
+        ring_ = []
+        for i in range(steps_u):
+            lon = tau*i/steps_u
+            local = V((shape(cos(lat))*shape(cos(lon))*half[0], shape(cos(lat))*shape(sin(lon))*half[1], shape(sin(lat))*half[2]))
+            p = centre + across*local.x + side*local.y + up*local.z
+            tuft = (sin(p.x*1.9 + 2.1*sin(p.y*1.3)) * sin(p.y*2.3 + 1.7*sin(p.z*1.1)) * sin(p.z*2.1 + p.x*.7)
+                    + .6*sin(p.x*4.1 + p.z*2.9) * sin(p.y*3.7 - p.x*1.7))
+            out = (p - centre).normalized()
+            ring_.append(p + out*(.95*tuft))
+        rows.append(ring_)
+    grid('trim:sheepskin', rows, True)
+
+
 def build_shell():
     # Window frames, pillars, roof and side walls.
     for s in (-1, 1):
@@ -787,12 +807,27 @@ def build_shell():
         back_up = unit((-0.20, 0.0, 1.0))
         obox('trim:seat', (1293.0, sy, 95.0), RGT, back_up, (50.0, 73.0, 15.0), 5.0)
         obox('trim:seat', (1287.0, sy, 139.0), RGT, back_up, (31.0, 25.0, 13.5), 5.0)
-        # Sheepskin covers over the cushion, lumbar panel and side bolsters.
-        obox('trim:sheepskin', (1334.0, sy, 62.0), X, Y, (56.0, 45.0, 4.0), 2.0)
+        # Fleece covers over the cushion, backrest, bolsters and headrest.
+        fleece((1334.0, sy, 62.0), X, Y, Z, (29.0, 24.0, 3.6))
         face = V((1293.0, sy, 95.0)) + unit((1.0, 0.0, .2))*8.2
-        obox('trim:sheepskin', face, RGT, back_up, (42.0, 66.0, 3.0), 1.5)
+        normal = RGT.cross(back_up)
+        if normal.x < 0: normal = -normal
+        fleece(face, normal, RGT, back_up, (3.4, 23.0, 34.0))
         for bolster in (-1, 1):
-            obox('trim:sheepskin', face + Y*bolster*19 + X*1.6, RGT, back_up, (8.0, 62.0, 4.0), 2.0)
+            fleece(face + Y*bolster*21 + normal*2.2, normal, RGT, back_up, (4.2, 5.4, 31.0))
+        fleece((1294.5, sy, 139.0), normal, RGT, back_up, (3.6, 13.0, 13.0))
+        # Shoulder and lap straps with their buckle.
+        for side in (-1, 1):
+            strap = [face + back_up*31 + Y*side*9 + normal*4.6, face + back_up*6 + Y*side*7 + normal*5.2,
+                     V((1308.0, sy + side*4, 67.5)), V((1330.0, sy + side*2, 66.6))]
+            line('trim:glareshield', strap, 1.25, 8)
+        disc('ck_metal', (1331.0, sy, 67.4), Z, 3.1, 1.6, 24)
+        disc('red', (1331.0, sy, 68.4), Z, 1.2, .5, 20)
+        # Placard on the aisle side of the backrest.
+        card = face + Y*(-s)*27.6 + back_up*8
+        obox('paper', card, normal, back_up, (7.0, 22.0, .5), .2)
+        for row_, words in enumerate(('BACK REST MUST BE IN', 'NORMAL FLIGHT POSITION', 'WHEN SEAT IS', 'MOVING OUTBOARD')):
+            label('red', card + Y*(-s)*.35 + back_up*(6-row_*4), words, .46, normal if s < 0 else -normal, back_up)
         for side in (-1, 1):
             ay = sy + side * 27.0
             obox('trim:cockpit', (1340.0, ay, 73.0), X, UPV, (45.0, 6.0, 5.0), 2.0)
