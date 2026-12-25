@@ -16,7 +16,7 @@ struct FSimSettings
     void Save() const;
     // Pushes the values that live in engine globals and the sound generators.
     void Apply() const;
-    // High rather than Epic lighting, upscaled from a lower resolution: far faster, much the same look.
+    // Epic except shadows and anti-aliasing at High, at native resolution. Lower render scales stay a choice in the settings.
     static void UsePerformanceGraphics(class UGameUserSettings& User);
     // Moves settings saved before the performance defaults over to them, once.
     static void UpgradeGraphics();

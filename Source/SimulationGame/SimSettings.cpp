@@ -2,6 +2,7 @@
 #include "Engine/Engine.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Misc/App.h"
+#include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "CockpitSound.h"
 #include "SkylineSound.h"
@@ -65,22 +66,24 @@ void FSimSettings::Apply() const
 void FSimSettings::UsePerformanceGraphics(UGameUserSettings& User)
 {
     User.SetOverallScalabilityLevel(3);
-    User.SetGlobalIlluminationQuality(2);
+    // Measured: these two levels cost the most for what they add. The rest stay at Epic.
     User.SetShadowQuality(2);
-    User.SetReflectionQuality(2);
-    User.SetResolutionScaleValueEx(75);
+    User.SetAntiAliasingQuality(2);
+    User.SetResolutionScaleValueEx(100);
 }
 
 void FSimSettings::UpgradeGraphics()
 {
-    if (GIsAutomationTesting || !FApp::CanEverRender() || !GEngine) return;
+    // Test runs start the game before their test is flagged as running, so look at the command line too.
+    if (GIsAutomationTesting || FCString::Strifind(FCommandLine::Get(),TEXT("Automation "))
+        || !FApp::CanEverRender() || !GEngine) return;
     int32 Version = 0;
     GConfig->GetInt(SettingsSection,TEXT("GraphicsVersion"),Version,GGameUserSettingsIni);
     auto* User = GEngine->GetGameUserSettings();
-    if (Version>=1 || !User) return;
+    if (Version>=3 || !User) return;
     UsePerformanceGraphics(*User);
     User->ApplyNonResolutionSettings();
     User->SaveSettings();
-    GConfig->SetInt(SettingsSection,TEXT("GraphicsVersion"),1,GGameUserSettingsIni);
+    GConfig->SetInt(SettingsSection,TEXT("GraphicsVersion"),3,GGameUserSettingsIni);
     GConfig->Flush(false,GGameUserSettingsIni);
 }
