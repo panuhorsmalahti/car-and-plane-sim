@@ -27,6 +27,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/PointLight.h"
 #include "Engine/SkyLight.h"
+#include "Engine/PostProcessVolume.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
@@ -79,8 +80,20 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     {
         return Box(Center + FVector(HX, HY, 0), Size, Color);
     };
-    HB({0,0,-12}, {6000,6000,20}, {0.14f,0.33f,0.09f});
-    HB({0,0,-5}, {2000,1100,10}, {0.32f,0.32f,0.32f});
+    auto* Lawn = HB({0,0,-12}, {6000,6000,20}, {0.082f,0.185f,0.046f});
+    if (auto* Soil = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Ground.M_Ground")))
+    {
+        auto* Look = Lawn->GetStaticMeshComponent()->CreateDynamicMaterialInstance(0,Soil);
+        Look->SetVectorParameterValue(TEXT("Color"),FLinearColor(.082f,.185f,.046f));
+        Look->SetScalarParameterValue(TEXT("Dry"),0.f);
+    }
+    auto* Yard = HB({0,0,-5}, {2000,1100,10}, {0.15f,0.155f,0.16f});
+    if (auto* Soil = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Ground.M_Ground")))
+    {
+        auto* Look = Yard->GetStaticMeshComponent()->CreateDynamicMaterialInstance(0,Soil);
+        Look->SetVectorParameterValue(TEXT("Color"),FLinearColor(.15f,.155f,.16f));
+        Look->SetScalarParameterValue(TEXT("Dry"),0.f);
+    }
     HB({900,0,150}, {20,1100,300}, Timber);
     for (int Sign : {-1, 1})
     {
@@ -97,7 +110,9 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     auto* Sun = World->SpawnActor<ADirectionalLight>(FVector(0,0,900), FRotator(-45,25,0));
     Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
     Sunlight = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
-    Sunlight->SetIntensity(6.f);
+    Sunlight->SetIntensity(7.f);
+    // Soft-edged contact shadows under cars, gear and grass-level detail.
+    Sunlight->ContactShadowLength = .03f;
     Sunlight->SetAtmosphereSunLight(true);
     auto* Sky = NewObject<USkyAtmosphereComponent>(Sun);
     Sky->RegisterComponent();
@@ -105,9 +120,25 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     // Capture the summer sky once, above the roof, to light surfaces in shade.
     Ambient = World->SpawnActor<ASkyLight>(FVector(0,0,600), FRotator::ZeroRotator)->GetLightComponent();
     Ambient->SetMobility(EComponentMobility::Movable);
-    Ambient->SetIntensity(8.f);
-    Ambient->SetLightColor(FLinearColor(1.f, 0.78f, 0.55f));
+    Ambient->SetIntensity(3.5f);
+    Ambient->SetLightColor(FLinearColor(1.f, 0.86f, 0.68f));
     Ambient->RecaptureSky();
+    // One grade for every camera: a little more contrast and colour than the flat default.
+    auto* Grade = World->SpawnActor<APostProcessVolume>();
+    Grade->bUnbound = true;
+    auto& Look = Grade->Settings;
+    Look.bOverride_ColorContrast = true;
+    Look.ColorContrast = FVector4(1.08,1.08,1.08,1);
+    Look.bOverride_ColorSaturation = true;
+    Look.ColorSaturation = FVector4(.95,.95,.95,1);
+    Look.bOverride_FilmToe = true;
+    Look.FilmToe = .6f;
+    Look.bOverride_BloomIntensity = true;
+    Look.BloomIntensity = .45f;
+    Look.bOverride_VignetteIntensity = true;
+    Look.VignetteIntensity = .25f;
+    Look.bOverride_AmbientOcclusionIntensity = true;
+    Look.AmbientOcclusionIntensity = .7f;
     Haze = World->SpawnActor<AExponentialHeightFog>()->GetComponent();
     Haze->SetMobility(EComponentMobility::Movable);
     Haze->SetFogDensity(0);
@@ -343,7 +374,7 @@ void ASimGameMode::Tick(float Seconds)
         Clouds->SetLayerBottomAltitude(2.4f-1.6f*Cover);
         Clouds->SetLayerHeight(.65f+2.f*Cover);
     }
-    Sunlight->SetIntensity(6.f-5.3f*Cover);
+    Sunlight->SetIntensity(7.f-6.2f*Cover);
     Ambient->SetLightColor(FMath::Lerp(FLinearColor(1,.78f,.55f),FLinearColor(.5f,.64f,.83f),Cover));
     Haze->SetFogHeightFalloff(.05f+Weather.Mist*.65f);
     Haze->SetFogDensity(.032f*Weather.Rain+.16f*Weather.Mist);

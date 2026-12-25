@@ -49,7 +49,7 @@ bool FLakeRoad::NearRoad(FVector Location,double Radius) const
 }
 
 // Only decorative detail streams. The road surface, collision, skyline and parked vehicles stay loaded.
-void FLakeRoad::Stream(AActor* Owner,UStaticMesh* Cube,UStaticMesh* Cone,UMaterialInterface* Material,
+void FLakeRoad::Stream(AActor* Owner,UStaticMesh* Cube,UStaticMesh* Tree,UMaterialInterface* Material,
     FVector Eye,double Seconds)
 {
     const FVector Velocity = (Eye-LastEye)/FMath::Max(.001,Seconds);
@@ -89,7 +89,10 @@ void FLakeRoad::Stream(AActor* Owner,UStaticMesh* Cube,UStaticMesh* Cone,UMateri
             Group->CreateDynamicMaterialInstance(0,Material)->SetVectorParameterValue(TEXT("Color"),Tint);
             return Group;
         };
-        auto* Trees = Batch(Cone,{.025f,.115f,.047f});
+        auto* Trees = NewObject<UInstancedStaticMeshComponent>(Owner);
+        Trees->SetupAttachment(Owner->GetRootComponent());
+        Trees->SetStaticMesh(Tree);
+        Trees->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         auto* Posts = Batch(Cube,{.83f,.83f,.74f});
         for (int J=I*ChunkSize; J<FMath::Min(Path.Num()-1,(I+1)*ChunkSize); ++J)
         {
@@ -104,7 +107,7 @@ void FLakeRoad::Stream(AActor* Owner,UStaticMesh* Cube,UStaticMesh* Cone,UMateri
                 {
                     const FVector P = Path[J]+S*N*Random.FRandRange(1320,6100)+T*Random.FRandRange(-430,430);
                     const double H = Random.FRandRange(4,17);
-                    Trees->AddInstance(FTransform(FQuat::Identity,P+FVector(0,0,H*50),{H*.46,H*.46,H}));
+                    Trees->AddInstance(FTransform(FRotator(0,H*97,0),P,{H,H,H}));
                 }
             }
         }

@@ -136,7 +136,7 @@ void AAirliner::BuildJet()
             Fill->SetRelativeLocation({1370,Y,146});
             Fill->SetMobility(EComponentMobility::Movable);
             Fill->SetIntensityUnits(ELightUnits::Candelas);
-            Fill->SetIntensity(2.1f);
+            Fill->SetIntensity(2.9f);
             Fill->SetLightColor(FLinearColor(.86f,.91f,1.f));
             Fill->SetAttenuationRadius(230.f);
             Fill->SetSourceRadius(30.f);

@@ -8,6 +8,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Misc/AutomationTest.h"
+#include "UnrealClient.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSceneBenchmark,"Simulation.Helsinki.Benchmark",
     EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
@@ -41,6 +42,14 @@ public:
         if (Now-Start>=3 && Last-Start>=3) Frames.Add((Now-Last)*1000);
         Last = Now;
         if (Now-Start<9 || Frames.IsEmpty()) return false;
+        if (!Shot)
+        {
+            // A still of each view for checking the look, taken after the timing window.
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Scene%s.png"),Names[Scene]),false,false);
+            Shot = true;
+            return false;
+        }
+        Shot = false;
         double Total = 0;
         for (double Ms : Frames) Total += Ms;
         Frames.Sort();
@@ -54,6 +63,7 @@ private:
     TArray<double> Frames;
     uint64 InitialWork = 0;
     int32 Scene = 0;
+    bool Shot = false;
     double Start = 0, Last = 0;
 };
 

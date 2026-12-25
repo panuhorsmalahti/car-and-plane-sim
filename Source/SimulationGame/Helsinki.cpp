@@ -60,13 +60,21 @@ void ASimGameMode::BuildHelsinki()
     for (int I=-20; I<20; ++I)
         for (int J=-20; J<20; ++J)
             Rect(Grass,I*100000.+50000,J*100000.+50000,100000,100000,-3);
-    auto* Cone = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cone.Cone"));
-    auto* Sphere = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-    TreeShape = Cone;
-    auto* Pine = Batch({0.024f,0.098f,0.049f},Cone);
-    auto* Spruce = Batch({0.055f,0.18f,0.058f},Cone);
-    auto* Leaves = Batch({0.16f,0.32f,0.047f},Sphere);
-    auto* Birch = Batch({0.76f,0.74f,0.63f});
+    // Trees are one metre tall meshes carrying their own materials (Tools/Art/trees.py).
+    auto Species = [&](const TCHAR* Path)
+    {
+        auto* Group = NewObject<UInstancedStaticMeshComponent>(Region);
+        Group->SetupAttachment(Root);
+        Group->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,Path));
+        Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Batches.Add(Group);
+        return Group;
+    };
+    auto* Pine = Species(TEXT("/Game/Environment/SM_Pine.SM_Pine"));
+    auto* Spruce = Species(TEXT("/Game/Environment/SM_Spruce.SM_Spruce"));
+    auto* Birch = Species(TEXT("/Game/Environment/SM_Birch.SM_Birch"));
+    TreeShape = Spruce->GetStaticMesh();
+    auto* Hull = Batch({0.76f,0.74f,0.63f});
     auto* Wood = Batch({0.11f,0.065f,0.032f});
     auto* Slate = Batch({0.033f,0.052f,0.069f});
     auto* Facade = Batch({0.78f,0.74f,0.61f});
@@ -74,23 +82,16 @@ void ASimGameMode::BuildHelsinki()
     auto* Windows = Batch({0.031f,0.104f,0.159f});
     auto* Metal = Batch({0.39f,0.43f,0.46f});
     auto* Sign = Batch({0.005f,0.064f,0.235f});
-    for (auto* Foliage : {Pine,Spruce,Leaves}) Foliage->SetCullDistances(260000,320000);
-    for (auto* Detail : {Wood,Birch,Windows}) Detail->SetCullDistances(110000,150000);
+    for (auto* Foliage : {Pine,Spruce,Birch}) Foliage->SetCullDistances(600000,700000);
+    for (auto* Detail : {Wood,Hull,Windows}) Detail->SetCullDistances(110000,150000);
     auto* Wall = Batch({0.51f,0.57f,0.61f},nullptr,true);
     auto* Rail = Batch({0.32f,0.35f,0.37f},nullptr,true);
     FRandomStream Random(202606);
     auto Tree = [&](FVector P,bool Deciduous)
     {
         double H = Random.FRandRange(780,1740);
-        Part(Deciduous ? Birch : Wood,P+FVector(0,0,H*0.2),{32,32,H*0.46});
-        if (Deciduous)
-            Part(Leaves,P+FVector(0,0,H*0.65),{H*0.54,H*0.54,H*0.82});
-        else
-        {
-            auto* Crown = Random.FRand()>0.5 ? Pine : Spruce;
-            Part(Crown,P+FVector(0,0,H*0.49),{H*0.42,H*0.42,H*0.70});
-            Part(Crown,P+FVector(0,0,H*0.70),{H*0.32,H*0.32,H*0.64});
-        }
+        auto* Kind = Deciduous ? Birch : Random.FRand()>0.5 ? Pine : Spruce;
+        Part(Kind,P,{H,H,H},FMath::Fmod(H*97.,360.));
     };
     auto Block = [&](FVector P,double H,bool RedBrick)
     {
@@ -185,7 +186,8 @@ void ASimGameMode::BuildHelsinki()
     const FVector Church(56000,-58400,0);
     Part(Facade,Church+FVector(0,0,1510),{5200,3450,3020});
     Part(Facade,Church+FVector(0,0,1510),{3140,5200,3020});
-    auto* Dome = Batch({0.025f,0.146f,0.12f},Sphere);
+    auto* Dome = Batch({0.025f,0.146f,0.12f},
+        LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
     for (int I=-2; I<=2; ++I)
     {
         FVector P = Church+FVector(I==0 ? 0. : I<0 ? -1650. : 1650.,I==0 ? 0. : I%2 ? 1650. : -1650.,3020);
@@ -428,7 +430,7 @@ void ASimGameMode::BuildHelsinki()
             FVector(Random.FRandRange(-64700,-21900),Random.FRandRange(-20900,20900),0));
         const double Heading = I==0 ? 80 : I*40;
         Part(Wood,Sail+FVector(0,0,51),{670,208,102},Heading);
-        Part(Birch,Sail+FVector(0,0,100),{670,213,24},Heading);
+        Part(Hull,Sail+FVector(0,0,100),{670,213,24},Heading);
         Part(Windows,Sail+FVector(0,0,143),{195,159,68},Heading);
         Part(Metal,Sail+FVector(0,0,540),{14,14,1040});
         const FVector Bottom=Sail+FVector(0,0,158), Top=Bottom+FVector(0,0,866);
@@ -439,6 +441,13 @@ void ASimGameMode::BuildHelsinki()
     // Build the instance buffers once, including collision for the rails and walls.
     for (auto* Group : Batches) Group->RegisterComponent();
     auto* Terrain = Ground.Attach(Root,FVector::ZeroVector,Surface);
+    if (auto* Soil = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Ground.M_Ground")))
+        for (EPaint Finish : {Grass,Meadow,Field,Concrete})
+        {
+            auto* Look = Terrain->CreateDynamicMaterialInstance(Finish,Soil);
+            Look->SetVectorParameterValue(TEXT("Color"),Palette[Finish]);
+            Look->SetScalarParameterValue(TEXT("Dry"),Finish==Concrete ? 0.f : 1.f);
+        }
     if (auto* Wet = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Pavement.M_Pavement")))
     {
         Pavement = Terrain->CreateDynamicMaterialInstance(Asphalt,Wet);

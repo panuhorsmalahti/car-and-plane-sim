@@ -26,7 +26,7 @@ struct FLakeRoad
         return Velocity.Size()>120000 ? Eye : Eye+(Velocity*2).GetClampedToMaxSize(100000);
     }
     void Layout();
-    void Stream(AActor* Owner,UStaticMesh* Cube,UStaticMesh* Cone,UMaterialInterface* Material,
+    void Stream(AActor* Owner,UStaticMesh* Cube,UStaticMesh* Tree,UMaterialInterface* Material,
         FVector Eye,double Seconds);
     bool NearRoad(FVector Location,double Radius) const;
 };
