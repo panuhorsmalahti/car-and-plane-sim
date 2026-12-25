@@ -155,6 +155,9 @@ public:
         if (PVehicle->HasTransmission() && PVehicle->HasEngine())
             Gearing = PVehicle->GetTransmission().GetGearRatio(PVehicle->GetTransmission().GetCurrentGear());
         const float Inertia = 1.3f+.20f*Gearing*Gearing*.25f;
+        // In neutral the engine is off the wheels, though the solver still asks for engine braking.
+        if (Gearing==0)
+            for (float& Braking : Engine) Braking = 0;
 
         const int32 Steps = FMath::Clamp(FMath::CeilToInt(Dt/.001f),1,100);
         const float Step = Dt/Steps;

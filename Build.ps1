@@ -65,6 +65,7 @@ if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.R34' '/Engine/Maps/En
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Suspension' '/Engine/Maps/Entry?Drive' 'SuspensionTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Tires' '/Engine/Maps/Entry?Drive' 'TireTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Aero' '/Engine/Maps/Entry?Drive' 'AeroTest' }
+if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Coast' '/Engine/Maps/Entry?Drive' 'CoastTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Brakes' '/Engine/Maps/Entry?Drive' 'BrakeTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Cabin' '/Engine/Maps/Entry?Drive' 'CabinTest' }
 if ($TestFlight) { Invoke-SimulationCheck 'Simulation.Flight.B738' '/Engine/Maps/Entry?Fly' 'FlightTest' }

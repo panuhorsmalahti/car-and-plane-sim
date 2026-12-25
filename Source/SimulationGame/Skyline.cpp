@@ -57,6 +57,8 @@ ASkyline::ASkyline()
     Chassis->SetCollisionProfileName(TEXT("Vehicle"));
     Chassis->SetSimulatePhysics(true);
     Chassis->SetUseCCD(true);
+    // The default damping drags like a second, imaginary atmosphere. Air resistance is modelled.
+    Chassis->SetLinearDamping(0.f);
     // The physics island must not sleep part way through a suspension oscillation either.
     Chassis->BodyInstance.SleepFamily = ESleepFamily::Custom;
     Chassis->BodyInstance.CustomSleepThresholdMultiplier = 0.f;
