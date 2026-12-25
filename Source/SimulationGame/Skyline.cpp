@@ -223,7 +223,7 @@ void ASkyline::UpdateSkidMarks()
         const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Delta.Y,Delta.X));
         const FVector Center = (Trail.LastPoint+Point)*.5f+FVector(0,0,1.65f);
         const FVector Scale((Distance+2.f)/100.f,23.f/100.f,.0018f);
-        PlaceSkidMark(FTransform(FRotator(0.f,(float)Yaw,0.f),Center,Scale));
+        PlaceSkidMark(FTransform(FRotator(FMath::RadiansToDegrees(FMath::Atan2(Delta.Z,Distance)),Yaw,0.),Center,Scale));
         Trail.LastPoint = Point;
     }
 }
@@ -434,7 +434,26 @@ void ASkyline::StepOut(FVector Location,FRotator Facing)
     PC->Possess(Driver);
     PC->SetControlRotation(Facing);
 }
-void ASkyline::ResetCar() { UGameplayStatics::OpenLevel(this,TEXT("/Engine/Maps/Entry"),true,TEXT("Drive")); }
+void ASkyline::ResetCar()
+{
+    // On the circuit, go back to the nearest piece of road instead of reloading the world.
+    const auto& Track = GetWorld()->GetAuthGameMode<ASimGameMode>()->Track;
+    if (Track.Contains(GetActorLocation())) PlaceAt(Track.Pose(Track.Locate(GetActorLocation()).S,0,62));
+    else UGameplayStatics::OpenLevel(this,TEXT("/Engine/Maps/Entry"),true,TEXT("Drive"));
+}
+
+void ASkyline::PlaceAt(const FTransform& Pose)
+{
+    ReleaseClutch();
+    auto* Chassis = CastChecked<UBoxComponent>(GetRootComponent());
+    SetActorLocationAndRotation(Pose.GetLocation(),Pose.GetRotation(),false,nullptr,ETeleportType::TeleportPhysics);
+    Chassis->SetPhysicsLinearVelocity(FVector::ZeroVector);
+    Chassis->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+    Drive->ResetVehicleState();
+    Drive->SetTargetGear(1,true);
+    Chassis->WakeAllRigidBodies();
+    for (auto& Trail : SkidTrails) Trail.bActive = false;
+}
 
 void ASkyline::Tick(float DeltaSeconds)
 {
@@ -487,6 +506,7 @@ void ASkyline::Tick(float DeltaSeconds)
     }
     UpdateScreech(DeltaSeconds);
     UpdateSkidMarks();
+    if (GetController()) GetWorld()->GetAuthGameMode<ASimGameMode>()->Track.Time(GetActorLocation(),GetWorld()->GetTimeSeconds());
     DistanceKm += FMath::Abs(Drive->GetForwardSpeed())*DeltaSeconds/100000.f;
     UpdateInstruments();
     for (int32 I=0; I<Wheels.Num() && I<Drive->Wheels.Num(); ++I)

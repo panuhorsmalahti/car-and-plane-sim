@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "SummerWeather.h"
 #include "LakeRoad.h"
+#include "RaceTrack.h"
 #include "SettingsMenu.h"
 #include "SimGameMode.generated.h"
 
@@ -17,6 +18,7 @@ class ASimGameMode : public AGameModeBase
 public:
     ASimGameMode();
     FLakeRoad Lake;
+    FRaceTrack Track;
     FSummerWeather Weather;
     bool ShowStats = false;
     bool ColdStart = false;
@@ -34,6 +36,8 @@ private:
 public:
     // Testing shortcut: put the player on foot beside the 737's forward left door.
     void TeleportToAircraft();
+    // Put the driver and the car on the grid at the Ahvenisto circuit.
+    void TeleportToTrack();
     // Esc opens the settings menu, which pauses the game and frees the mouse.
     void ToggleMenu();
     FSettingsMenu Menu;
@@ -68,6 +72,7 @@ private:
     TObjectPtr<UStaticMesh> TreeShape;
     void MarkCourse();
     void BuildHelsinki();
+    void DressTerrain(class UProceduralMeshComponent* Terrain);
     void RunwayDetail(AActor* Region,USceneComponent* Root,VehicleMesh::FPanelMesh& Ground);
     UPROPERTY()
     TObjectPtr<UMaterialInterface> Surface;

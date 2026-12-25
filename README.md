@@ -93,6 +93,7 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 | C | Cycle chase, hood, driver and front three-quarter views |
 | R | Reset the session and restart at the grid |
 | F8 | Testing shortcut: leave the car or walk straight to the 737's boarding door |
+| F9 | Put the car on the grid at the Ahvenisto circuit, with you in it (from the car or on foot) |
 | Tab | Enter beside a door or exit while stopped |
 
 For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. Use **W** to back up. The clutch is assisted and remains automatic unless you hold **Shift**. With the clutch held, the gearbox opens into neutral so the engine can rev freely and a gear can be preselected; releasing **Shift** drops the clutch into that gear. The gearbox rejects shifts that would over-rev the engine or engage the opposite direction at speed. Hard braking, wheelspin, handbrake slides and sideways skids trigger procedural tire squeal and leave persistent black skid marks on the road (the newest 1,600 trail segments are kept).
@@ -173,6 +174,26 @@ One offscreen Windows run per build on 22 December 2026 compared the same views 
 | Lake | n/a | 99.2 | n/a | 10.55 | 3.6 |
 
 The separate lake drive averaged 92.1 FPS with 11.40 ms p95 before the screenshot request. The HUD showed a short 29 FPS interval at capture. Twelve of 54 lake sections were resident by the pier. The test samples both lanes for clearance, physically drives the approach, then uses test placements to verify unloading, reloading and vehicle persistence.
+
+## Ahvenisto race circuit
+
+A full-size copy of Finland's Ahvenisto circuit lies just south of the airport apron. Press **F9** to go to the grid, or drive: leave the main road at the blue **AHVENISTO** signs and follow the access road into the paddock. It crosses the lap, as it does at the real circuit.
+
+- **Layout:** OpenStreetMap centreline at 1:1 and true north, driven clockwise. The model measures 2,797 m along the centreline; the published length is 2,840 m.
+- **Height:** the National Land Survey's 2 m elevation model, unscaled. The lap spans 32.0 m, the same as the published figure, with gradients up to 14%. The survey shows bare ground, so the bridge where the lap crosses itself is interpolated from the road on both sides.
+- **Estimated:** track width where no edge is mapped (10 m, 13 m by the pits), camber, kerbs, barriers, brake markers, the paddock buildings' height and the exact start line, which is placed beside the mapped pit shelter.
+- **Timing:** the clock starts when you cross the line. The panel shows the current, last and best lap, the gap to your best lap in this session and a map. Leaving the road with the whole car marks the lap TRACK LIMITS and it cannot become the best. The best lap is saved with the settings.
+- **R** puts the car back on the nearest piece of road instead of reloading the world.
+
+| Command | Purpose |
+|---|---|
+| `.\SimulationGame.exe --track` | Start on the grid. |
+| `./Build.ps1 -TestTrack` | Check length, heights, road surface and clearance along the lap and access road, then drive a timed lap and try R and F9. |
+| `.\SimulationGame.exe --test-track` | The same with rendering; saves Track*.png in `Saved/Screenshots/WindowsEditor`. |
+
+`python Tools/Track/ahvenisto.py` rebuilds `Content/Tracks/Ahvenisto.track` from the source extracts beside it.
+
+Layout data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. The extract in `Tools/Track/ahvenisto_osm.json` stays under that licence. Contains data from the National Land Survey of Finland Elevation model 2 m, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Published circuit figures: [Wikipedia](https://en.wikipedia.org/wiki/Ahvenisto_Race_Circuit), [Racing Circuits](https://racingcircuits.info/europe/finland/ahvenisto.html).
 
 ## Helsinki traffic
 

@@ -18,6 +18,7 @@ void ASimGameMode::BuildHelsinki()
     auto* Region = World->SpawnActor<AActor>();
     RegionActor = Region;
     Lake.Layout();
+    Track.Load();
     auto* Root = NewObject<USceneComponent>(Region);
     Region->SetRootComponent(Root);
     Root->RegisterComponent();
@@ -105,6 +106,7 @@ void ASimGameMode::BuildHelsinki()
     {
         double H = Random.FRandRange(780,1740);
         auto* Kind = Deciduous ? Birch : Random.FRand()>0.5 ? Pine : Spruce;
+        if (Track.Occupies(P)) return;
         Part(Kind,P,{H,H,H},FMath::Fmod(H*97.,360.));
     };
     auto* Frame = Batch({0.8f,0.8f,0.76f});
@@ -203,8 +205,10 @@ void ASimGameMode::BuildHelsinki()
         Strip(White,A,A+(B-A)*0.43,14,2);
         for (double S : {-1.,1.})
         {
-            Strip(White,A+S*N*528-T*22,B+S*N*528+T*22,16,2);
-            if (I<Path.Num()-6)
+            // The circuit's access road opens the east side.
+            const bool Turning = S>0 && Track.Ready() && I>=565 && I<=569;
+            if (!Turning) Strip(White,A+S*N*528-T*22,B+S*N*528+T*22,16,2);
+            if (I<Path.Num()-6 && !Turning)
             {
                 Part(Rail,(A+B)/2+S*N*762+FVector(0,0,48),{(B-A).Size()+110,18,94},Yaw);
                 Part(Hull,A+S*N*762+FVector(0,0,77),{18,24,80});
@@ -228,6 +232,11 @@ void ASimGameMode::BuildHelsinki()
             Board(A-N*1110,Yaw+180,I==280 ? TEXT("VANTAA / VANDA") : I==560 ? TEXT("HEL   >   HANGAR 01") : TEXT("HEL   LENTOASEMA"));
             Board(A+N*1110,Yaw,TEXT("HELSINKI / HELSINGFORS"));
         }
+    }
+    if (Track.Ready())
+    {
+        Board({-32400,594600,0},-90,TEXT("AHVENISTO   >"));
+        Board({-32400,602400,0},90,TEXT("<   AHVENISTO"));
     }
     // A timber home on the relocated garage lot, harbour blocks and a white
     // cathedral skyline. (The old waterfront skyline remains as the Helsinki backdrop.)
@@ -559,6 +568,14 @@ void ASimGameMode::BuildHelsinki()
     // Build the instance buffers once, including collision for the rails and walls.
     for (auto* Group : Batches) Group->RegisterComponent();
     auto* Terrain = Ground.Attach(Root,FVector::ZeroVector,Surface);
+    DressTerrain(Terrain);
+    if (auto* Circuit_ = Track.Build(Region,Cube,Surface,{Pine->GetStaticMesh(),Spruce->GetStaticMesh(),Birch->GetStaticMesh()},Density))
+        DressTerrain(Circuit_);
+}
+
+void ASimGameMode::DressTerrain(UProceduralMeshComponent* Terrain)
+{
+    using namespace VehicleMesh;
     if (auto* Soil = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Ground.M_Ground")))
         for (EPaint Finish : {Grass,Meadow,Field,Concrete})
         {
@@ -570,7 +587,9 @@ void ASimGameMode::BuildHelsinki()
         Terrain->CreateDynamicMaterialInstance(Water,Ripples)->SetVectorParameterValue(TEXT("Color"),Palette[Water]);
     if (auto* Wet = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Pavement.M_Pavement")))
     {
-        Pavement = Terrain->CreateDynamicMaterialInstance(Asphalt,Wet);
+        // Both terrains share one instance, so rain wets them together.
+        if (Pavement) Terrain->SetMaterial(Asphalt,Pavement);
+        else Pavement = Terrain->CreateDynamicMaterialInstance(Asphalt,Wet);
         Pavement->SetVectorParameterValue(TEXT("Color"),Palette[Asphalt]);
     }
 }

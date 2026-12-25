@@ -226,6 +226,12 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
         DrivewayStart = World->SpawnActor<APlayerStart>(FVector(FLakeRoad::JunctionX+12500,FLakeRoad::Y-240,95),
             FRotator(0,180,0));
     }
+    else if (UGameplayStatics::HasOption(Options,TEXT("Track")) && Track.Ready())
+    {
+        DefaultPawnClass = ASkyline::StaticClass();
+        const FTransform Grid = Track.Pose(-8,-310,75);
+        DrivewayStart = World->SpawnActor<APlayerStart>(Grid.GetLocation(),FRotator(0,Grid.Rotator().Yaw,0));
+    }
     else if (UGameplayStatics::HasOption(Options,TEXT("Drive")))
     {
         DefaultPawnClass = ASkyline::StaticClass();
@@ -258,6 +264,7 @@ void ASimGameMode::BeginPlay()
         InputComponent->BindKey(EKeys::F7,IE_Pressed,this,&ASimGameMode::ToggleStats);
         InputComponent->BindKey(EKeys::F6,IE_Pressed,this,&ASimGameMode::CycleWeather);
         InputComponent->BindKey(EKeys::F8,IE_Pressed,this,&ASimGameMode::TeleportToAircraft);
+        InputComponent->BindKey(EKeys::F9,IE_Pressed,this,&ASimGameMode::TeleportToTrack);
         BindMenuKeys();
     }
     FSimSettings::Get().Load();
@@ -366,6 +373,23 @@ void ASimGameMode::TeleportToAircraft()
     }
 }
 
+void ASimGameMode::TeleportToTrack()
+{
+    auto* PC = GetWorld()->GetFirstPlayerController();
+    if (!PC || !Track.Ready()) return;
+    auto* Walker = Cast<AWalker>(PC->GetPawn());
+    auto* Car = Cast<ASkyline>(PC->GetPawn());
+    // From the flight deck, leave the aircraft first.
+    if (!Car && !Walker) return;
+    if (!Car)
+        for (TActorIterator<ASkyline> It(GetWorld()); It; ++It) { Car = *It; break; }
+    if (!Car) return;
+    Car->PlaceAt(Track.Pose(-8,-310,62));
+    if (!Walker) return;
+    Walker->SetActorLocation(Car->GetActorTransform().TransformPosition({0,150,45}),false,nullptr,ETeleportType::TeleportPhysics);
+    Car->Enter(*Walker);
+}
+
 void ASimGameMode::Tick(float Seconds)
 {
     Super::Tick(Seconds);
@@ -469,8 +493,8 @@ void ASimHUD::DrawHUD()
         const FString Label = Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
         if (Preferences.ControlHints)
         {
-            DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,860,40);
-            DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Handbrake  Mouse Look  H Center  J HUD  C View  R Reset  F8 Go to 737  Esc Settings  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
+            DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,890,40);
+            DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Handbrake  Mouse Look  H Center  J HUD  C View  R Reset  F8 737  F9 Track  Esc Settings  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
         }
         const FVector P = Car->GetActorLocation();
         // The garage is about 1 km south-west of Hangar 01; join the airport
@@ -487,6 +511,12 @@ void ASimHUD::DrawHUD()
         }
         else if (P.Y>Helsinki::HomeY+27000 && FMath::Abs(P.X-Helsinki::HomeX)<3000)
             Route = TEXT("JUNCTION    /    Left to lake loop     Right to airport");
+        auto* Venue = GetWorld()->GetAuthGameMode<ASimGameMode>();
+        if (Venue && Venue->Track.Contains(P))
+        {
+            Route = TEXT("AHVENISTO    /    2.8 km clockwise    /    R puts the car back on the road");
+            Venue->Track.DrawLaps(*this,P);
+        }
         DrawRect(FLinearColor(0,0.06f,0.12f,0.9f),20,66,465,32);
         DrawText(Route,FLinearColor::White,30,74);
         const float X0 = Canvas->SizeX - 332;
@@ -507,8 +537,8 @@ void ASimHUD::DrawHUD()
     DrawRect(Target ? FLinearColor::Yellow : FLinearColor::White, X-2, Y-2, 4, 4);
     DrawRect(FLinearColor(0,0,0,0.75f), 16, 16, 700, 42);
     DrawText(TEXT("WASD  Run     Shift  Walk     Ctrl  Crouch     Space  Jump     Mouse  Look     E  Use     Tab  Board vehicle"), FLinearColor::White, 28, 28, nullptr, 1.15f);
-    DrawRect(FLinearColor(0,0,0,0.75f), 16, 62, 170, 26);
-    DrawText(TEXT("F8  Jump to the 737"), FLinearColor::White, 28, 66);
+    DrawRect(FLinearColor(0,0,0,0.75f), 16, 62, 330, 26);
+    DrawText(TEXT("F8  Jump to the 737     F9  Race track"), FLinearColor::White, 28, 66);
     if (Target)
     {
         DrawRect(FLinearColor(0,0,0,0.8f), X-100, Y+20, 200, 36);

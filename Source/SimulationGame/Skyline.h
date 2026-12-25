@@ -60,6 +60,8 @@ public:
     bool CanEnter(const AWalker& Walker) const;
     void Enter(AWalker& Walker);
     FString ExitPrompt() const;
+    // Set the car down at rest, in first gear.
+    void PlaceAt(const FTransform& Pose);
     // Leave the seat and reappear on foot, parking the car where it is.
     void StepOut(FVector Location,FRotator Facing);
 

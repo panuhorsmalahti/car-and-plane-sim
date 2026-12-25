@@ -1,0 +1,55 @@
+#pragma once
+#include "CoreMinimal.h"
+
+class UProceduralMeshComponent;
+class UStaticMesh;
+
+// The Ahvenisto circuit, one to one, from Content/Tracks/Ahvenisto.track (Tools/Track/ahvenisto.py).
+struct FRaceTrack
+{
+    struct FPlace
+    {
+        double S = 0;        // metres from the start line, in the direction of the lap
+        double Lateral = 0;  // centimetres right of the centreline
+        double Half = 0;     // half the road width there
+        double Away = 1e9;   // centimetres from the centreline
+    };
+    TArray<FVector> Path;    // roughly one metre apart; the last point joins the first
+    TArray<double> Half;
+    int32 Bridge = 0, Underpass = 0;
+
+    bool Load();
+    bool Ready() const { return Path.Num()>0; }
+    // Visible surfaces, one section per VehicleMesh::EPaint. Collision is a separate hidden mesh.
+    UProceduralMeshComponent* Build(AActor* Owner,UStaticMesh* Cube,UMaterialInterface* Surface,
+        const TArray<UStaticMesh*>& Species,double Density);
+    FPlace Locate(FVector Position) const;
+    FTransform Pose(double S,double Lateral,double Height) const;
+    bool Contains(FVector Position) const;
+    // Ground the airport's own trees must leave free, including the access road.
+    bool Occupies(FVector Position) const;
+
+    // Lap timing. The line, three checkpoints in order and the road edge all have to be respected.
+    bool Running = false, Clean = true;
+    int32 Laps = 0;
+    double Last = 0, Best = 0, Current = 0;
+    bool LastClean = false, HasDelta = false;
+    double Delta = 0;
+    void Time(FVector Position,double Now);
+    void DrawLaps(class AHUD& Hud,FVector Car) const;
+    static FString Clock(double Seconds);
+
+private:
+    struct FSurface { int32 Paint = 0; bool Solid = false; TArray<FVector> Points, Normals; TArray<int32> Indices; };
+    struct FBox { int32 Kind = 0; FTransform Where; };
+    struct FTree { int32 Kind = 0; FTransform Where; };
+    struct FSign { FVector At; double Yaw = 0, Height = 0; FString Text; };
+    TArray<FSurface> Surfaces;
+    TArray<FBox> Boxes;
+    TArray<FTree> Trees;
+    TArray<FSign> Signs;
+    FBox2D Bounds = FBox2D(ForceInit);
+    TArray<float> Trace, BestTrace;
+    int32 Checkpoint = 0, Traced = 0;
+    double LapStart = 0, LastS = -1, LastTime = 0;
+};
