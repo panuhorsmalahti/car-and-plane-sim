@@ -1,5 +1,7 @@
 #include "SimSettings.h"
 #include "Engine/Engine.h"
+#include "GameFramework/GameUserSettings.h"
+#include "Misc/App.h"
 #include "Misc/ConfigCacheIni.h"
 #include "CockpitSound.h"
 #include "SkylineSound.h"
@@ -58,4 +60,27 @@ void FSimSettings::Apply() const
     UTurbofanSound::Volume.Store(Master*Jet);
     UCockpitSound::Volume.Store(Master);
     if (GEngine) GEngine->DisplayGamma = Gamma;
+}
+
+void FSimSettings::UsePerformanceGraphics(UGameUserSettings& User)
+{
+    User.SetOverallScalabilityLevel(3);
+    User.SetGlobalIlluminationQuality(2);
+    User.SetShadowQuality(2);
+    User.SetReflectionQuality(2);
+    User.SetResolutionScaleValueEx(75);
+}
+
+void FSimSettings::UpgradeGraphics()
+{
+    if (GIsAutomationTesting || !FApp::CanEverRender() || !GEngine) return;
+    int32 Version = 0;
+    GConfig->GetInt(SettingsSection,TEXT("GraphicsVersion"),Version,GGameUserSettingsIni);
+    auto* User = GEngine->GetGameUserSettings();
+    if (Version>=1 || !User) return;
+    UsePerformanceGraphics(*User);
+    User->ApplyNonResolutionSettings();
+    User->SaveSettings();
+    GConfig->SetInt(SettingsSection,TEXT("GraphicsVersion"),1,GGameUserSettingsIni);
+    GConfig->Flush(false,GGameUserSettingsIni);
 }

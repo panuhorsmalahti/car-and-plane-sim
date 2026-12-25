@@ -262,8 +262,7 @@ void FSettingsMenu::Build(ASimGameMode& Game)
         {
             FSimSettings::Get() = FSimSettings();
             Keep();
-            User()->SetOverallScalabilityLevel(3);
-            User()->SetResolutionScaleValueEx(100);
+            FSimSettings::UsePerformanceGraphics(*User());
             User()->SetVSyncEnabled(false);
             User()->SetFrameRateLimit(0);
             Commit();

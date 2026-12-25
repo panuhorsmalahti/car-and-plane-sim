@@ -38,6 +38,17 @@ void ASkyline::BuildMirrors(const FVehicleArt& Art,FVector Road)
         Capture->bCaptureOnMovement = false;
         Capture->bAlwaysPersistRenderingState = true;
         Capture->bUseCustomProjectionMatrix = true;
+        // A mirror is a few hundred pixels wide. Leave out what cannot be told apart at that size,
+        // since each capture otherwise costs much of a full frame.
+        Capture->ShowFlags.SetLumenGlobalIllumination(false);
+        Capture->ShowFlags.SetLumenReflections(false);
+        Capture->ShowFlags.SetContactShadows(false);
+        Capture->ShowFlags.SetVolumetricFog(false);
+        Capture->ShowFlags.SetBloom(false);
+        Capture->ShowFlags.SetLensFlares(false);
+        Capture->ShowFlags.SetMotionBlur(false);
+        Capture->LODDistanceFactor = 2.f;
+        Capture->MaxViewDistanceOverride = 150000.f;
         Capture->bOverride_CustomNearClippingPlane = true;
         Capture->RegisterComponent();
         for (const auto& Pair : Materials)
@@ -103,24 +114,37 @@ void ASkyline::UpdateMirrors()
     if (!PC || !PC->PlayerCameraManager) return;
     const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
     const double Now = GetWorld()->GetTimeSeconds();
+    // Never more than one capture in a frame, and none for glass that is not on screen.
+    auto Seen = [&](int32 Index) { return Now-MirrorSurfaces[Index]->GetLastRenderTimeOnScreen()<.25; };
     if (GetController() && Inside())
     {
-        if (Now>=NextMirror)
+        if (Now>=NextMirror && Seen(0))
         {
             CaptureMirror(0,Eye);
-            NextMirror = Now+1./25.;
+            NextMirror = Now+1./20.;
         }
-        if (Now>=NextSideMirror)
+        else if (Now>=NextSideMirror)
         {
-            CaptureMirror(NextSide+1,Eye);
-            NextSide = 1-NextSide;
-            NextSideMirror = Now+1./24.;
+            if (!Seen(NextSide+1)) NextSide = 1-NextSide;
+            if (Seen(NextSide+1))
+            {
+                CaptureMirror(NextSide+1,Eye);
+                NextSide = 1-NextSide;
+                NextSideMirror = Now+1./20.;
+            }
         }
     }
     else if (FVector::DistSquared(Eye,GetActorLocation())<FMath::Square(900.) && Now>=NextExteriorCapture)
     {
-        CaptureMirror(NextExteriorMirror,Eye);
-        NextExteriorMirror = (NextExteriorMirror+1)%3;
-        NextExteriorCapture = Now+1./24.;
+        // From outside the glass is small, so a slow refresh is enough.
+        for (int32 Try=0; Try<3; ++Try)
+        {
+            const int32 Index = NextExteriorMirror;
+            NextExteriorMirror = (NextExteriorMirror+1)%3;
+            if (!Seen(Index)) continue;
+            CaptureMirror(Index,Eye);
+            NextExteriorCapture = Now+1./8.;
+            break;
+        }
     }
 }

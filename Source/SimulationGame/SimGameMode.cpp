@@ -262,6 +262,7 @@ void ASimGameMode::BeginPlay()
     }
     FSimSettings::Get().Load();
     FSimSettings::Get().Apply();
+    FSimSettings::UpgradeGraphics();
 }
 
 void ASimGameMode::BindMenuKeys()

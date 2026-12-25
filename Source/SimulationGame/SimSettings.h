@@ -16,6 +16,10 @@ struct FSimSettings
     void Save() const;
     // Pushes the values that live in engine globals and the sound generators.
     void Apply() const;
+    // High rather than Epic lighting, upscaled from a lower resolution: far faster, much the same look.
+    static void UsePerformanceGraphics(class UGameUserSettings& User);
+    // Moves settings saved before the performance defaults over to them, once.
+    static void UpgradeGraphics();
 
 private:
     template<typename VisitorType> static void Visit(FSimSettings& Settings,VisitorType&& Visitor);
