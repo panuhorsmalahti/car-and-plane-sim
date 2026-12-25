@@ -23,6 +23,11 @@ paint.update({
     'tex:R34_STACK': (1,1,1,0,.55,.06),
     'scr:R34_MFD': (1,1,1,0,.12,1.3,0),
 })
+# The cabin is lit mostly by blue sky, so lean its dyes warm to read as neutral
+# black and graphite, as they do in the photographs.
+for name in [n for n in paint if n.startswith('trim:r34')]+['tex:R34_CLOTH']:
+    r,g,b,*rest=paint[name]
+    paint[name]=(r*1.14,g,b*.84,*rest)
 
 def slab(m,center,right,up,size,r):
     rgt,upp=V(right).normalized(),V(up).normalized()
