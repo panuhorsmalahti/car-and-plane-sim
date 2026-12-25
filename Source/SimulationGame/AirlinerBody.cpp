@@ -105,7 +105,7 @@ void AAirliner::BuildJet()
     for (double Side : {-1.,1.})
     {
         FuelHandles.Add(Art.Mount(TEXT("FuelHandle"),Hull,{1439,Side*4.6,66.55}));
-        TrimWheels.Add(Art.Mount(Side<0 ? TEXT("TrimWheelL") : TEXT("TrimWheelR"),Hull,{1421,Side*11.4,66.5}));
+        TrimWheels.Add(Art.Mount(Side<0 ? TEXT("TrimWheelL") : TEXT("TrimWheelR"),Hull,{1421,Side*11.4,58}));
     }
     DownLocks = Art.Mount(TEXT("DownLocks"),Hull,{1491,19,106});
     ThrustLevers = Art.Mount(TEXT("ThrustLevers"),Hull,{1421,0,66});
@@ -133,10 +133,10 @@ void AAirliner::BuildJet()
         {
             auto* Fill = NewObject<UPointLightComponent>(this);
             Fill->SetupAttachment(Hull);
-            Fill->SetRelativeLocation({1408,Y,172});
+            Fill->SetRelativeLocation({1370,Y,146});
             Fill->SetMobility(EComponentMobility::Movable);
             Fill->SetIntensityUnits(ELightUnits::Candelas);
-            Fill->SetIntensity(1.6f);
+            Fill->SetIntensity(2.1f);
             Fill->SetLightColor(FLinearColor(.86f,.91f,1.f));
             Fill->SetAttenuationRadius(230.f);
             Fill->SetSourceRadius(30.f);

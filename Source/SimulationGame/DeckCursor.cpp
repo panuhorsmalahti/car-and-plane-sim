@@ -115,11 +115,11 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
     Mark(EDeckControl::Gear,{1483,19,Controls.gear>.5 ? 77. : 99.},Controls.gear>.5 ? TEXT("Gear   DOWN") : TEXT("Gear   UP"));
     Mark(EDeckControl::Flaps,FlapHandle->GetRelativeTransform().TransformPosition({-2,0,12}),FString::Printf(TEXT("Flaps   %.0f%%   Click to cycle"),Controls.flaps*100));
     Mark(EDeckControl::Spoiler,SpoilerHandle->GetRelativeTransform().TransformPosition({-2,0,12}),SpoilerLatched ? TEXT("Speed brake   Extended") : TEXT("Speed brake   Retracted"));
-    Mark(EDeckControl::Thrust,ThrustLevers->GetRelativeTransform().TransformPosition(FVector(-4,0,14)),
+    Mark(EDeckControl::Thrust,ThrustLevers->GetRelativeTransform().TransformPosition(FVector(-6,0,23)),
         FString::Printf(TEXT("Thrust   %.0f%%   Wheel +/-   Click for idle"),Controls.throttle*100));
     for (int I=0; I<2; ++I)
     {
-        Mark(EDeckControl::Trim,TrimWheels[I]->GetRelativeLocation(),FString::Printf(TEXT("Trim %.1f   Wheel +/-"),Controls.trim*10));
+        Mark(EDeckControl::Trim,TrimWheels[I]->GetRelativeLocation()+FVector(0,0,13.6),FString::Printf(TEXT("Trim %.1f   Wheel +/-"),Controls.trim*10));
         Mark(EDeckControl::Fire,{1384,I ? 10. : -10.,68},I ? TEXT("Engine 2 fire cutoff") : TEXT("Engine 1 fire cutoff"),I);
         const TCHAR* Mode = Fault[I] ? TEXT("FAILED") : !Requested[I] ? TEXT("OFF") :
             State.running[I] ? TEXT("RUN") : TEXT("START");

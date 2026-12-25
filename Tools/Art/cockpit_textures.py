@@ -555,7 +555,7 @@ def make_standby():
 # --------------------------------------------------------------------------- MCP
 def make_mcp():
     W, H = 2048, 384
-    img = noisy_background(W, H, (102, 102, 101), amp=3.0, coarse=2.5, seed=21, streaks=1.2)
+    img = noisy_background(W, H, (70, 73, 76), amp=2.0, coarse=2.5, seed=21, streaks=.5)
     d = ImageDraw.Draw(img)
     white = (236, 240, 240, 255)
     grey = (194, 200, 204, 255)

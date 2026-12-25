@@ -22,6 +22,7 @@ paint.update({
     'ck_metal': (.115, .13, .145, .82, .34),
     'ck_steel': (.30, .33, .36, .9, .27),
     'ck_ridge': (.42, .39, .32, .12, .43),
+    'ck_grip': (.36, .37, .36, 0., .5),
     'ck_btn': (.060, .068, .078, .18, .44),
     'ck_amber': (.72, .28, .022, .15, .33, 1.15),
     'ck_green': (.022, .58, .16, 0., .34, .70),
@@ -44,8 +45,8 @@ for _side in ('L', 'R'):
     paint['scr:PFD_' + _side] = paint['scr:PFD']
 for _name, _rough, _glow in [('PANEL', .60, 0.), ('STBY_ADI', .22, .16), ('STBY_ASI', .30, .10),
                              ('STBY_ALT', .30, .10), ('CLOCK', .28, .12), ('MCP', .52, 0.),
-                             ('OVERHEAD', .55, .55),
-                             ('PEDESTAL', .56, 0.), ('OVERHEAD_LIT', .4, 1.6), ('IRS', .55, .5), ('IRS_LIT', .4, 1.6), ('GLAREL', .55, .35), ('GLAREL_LIT', .4, 1.6), ('GLARER', .55, .35), ('GLARER_LIT', .4, 1.6), ('QUAD', .55, .35), ('QUAD_LIT', .4, 1.6), ('AFT', .55, .35), ('AFT_LIT', .4, 1.6), ('CDU_KEYS', .48, 0.)]:
+                             ('OVERHEAD', .68, .06),
+                             ('PEDESTAL', .56, 0.), ('OVERHEAD_LIT', .4, 1.6), ('IRS', .62, .06), ('IRS_LIT', .4, 1.6), ('GLAREL', .62, .06), ('GLAREL_LIT', .4, 1.6), ('GLARER', .62, .06), ('GLARER_LIT', .4, 1.6), ('QUAD', .62, .06), ('QUAD_LIT', .4, 1.6), ('AFT', .62, .06), ('AFT_LIT', .4, 1.6), ('CDU_KEYS', .48, 0.)]:
     paint['tex:' + _name] = (1., 1., 1., 0., _rough, _glow, 0.)
 
 FWD = X
@@ -508,28 +509,30 @@ def build_pedestal():
         line('ck_steel', [fbase, fbase + V((-1.2, 0, 2.0))], .32, 6)
         line('ck_black', [fbase + V((-1.2, 0, 2.0)), fbase + V((-1.6, 0, 3.8))], .62, 8)
         line('ck_red', [fbase + V((-1.55, 0, 3.5)), fbase + V((-1.7, 0, 4.3))], .22, 6)
-        # Main thrust levers, shafts, reverse handles and white knobs.
+        # Tall thrust levers with the wide grey A/T disengage grips and reverser levers.
         part('ThrustLevers')
         y = s*3.1
-        line('ck_metal', [(0, y, 0), (-4, y, 14)], 1.48, 12)
-        line('ivory', [(-1, y, 5), (-4, y, 14)], 1.68, 16)
-        disc('ivory', (-4, y, 14), Y, 2.1, 6, 32)
-        disc('ck_black', (-4, s*6.2, 14), Y, 1.3, .46, 16)
-        label('ck_black', (-6.14, y, 14), '1' if s<0 else '2', 1.58)
-        line('ck_metal', [(-3, y, 10), (1, y, 15)], .82)
-        wbox('ivory', (1, y, 15.4), (2.4, 5.45, 2.2), .72)
+        line('ck_metal', [(0, y, 0), (-3.5, y, 12), (-6, y, 20)], 1.25, 12)
+        wbox('ck_grip', (-6, y, 21.5), (3.6, 4.6, 4.4), 1.4)
+        wbox('ck_grip', (-6.2, y, 25), (4.6, 5.9, 3.4), 1.3)
+        disc('ck_black', (-6, s*5.75, 21.5), Y, .95, .5, 20)
+        label('ck_black', (-8.54, y, 25.9), '1' if s<0 else '2', 1.7)
+        label('ck_black', (-8.54, y, 24.5), 'A/T', .8)
+        label('ck_black', (-8.54, y, 23.6), 'DISENGAGE', .62)
+        line('ck_metal', [(-2, y, 9), (1.2, y, 17), (.6, y, 24)], .62)
+        wbox('ck_grip', (.4, y, 25), (2.2, 4.4, 2.2), .9)
         part('Body')
-    # Segmented cylindrical housing, with separate throttle tracks.
-    for y, width, finish in ((0, 3.2, 'ck_ridge'), (-3.1, 3, 'trim:rubber'),
-                              (3.1, 3, 'trim:rubber'), (-7, 4.8, 'ck_ridge'), (7, 4.8, 'ck_ridge')):
-        disc(finish, (qx, y, 56.5), Y, 15 if abs(y)!=3.1 else 14.45, width, 64)
+    # Grey quadrant housing with a dark gate for each lever.
+    for y, width, radius, finish in ((0, 3.2, 14.7, 'trim:cockpit'), (-3.1, 3, 14.45, 'ck_black'),
+                                     (3.1, 3, 14.45, 'ck_black'), (-7, 4.8, 15, 'trim:cockpit'), (7, 4.8, 15, 'trim:cockpit')):
+        disc(finish, (qx, y, 56.5), Y, radius, width, 64)
     for side in (-1, 1):
-        for dy in (4.72, 9.3):
-            ring('ck_metal', (qx, side*dy, 56.5), Y, 15, .16, 64)
+        ring('ck_metal', (qx, side*4.72, 56.5), Y, 15, .16, 64)
+        # Lever position index along the outer cheeks.
         for i in range(-5, 6):
             a = i*.125
             pos = V((qx+15.03*sin(a), side*7, 56.5+15.03*cos(a)))
-            line('ck_black', [pos-Y, pos+Y], .089, 5)
+            line('white', [pos-Y, pos+Y], .07, 5)
         for y in (14, 23):
             for x in (1402, 1418, 1431, 1452):
                 fastener(C + fwd*(x-C.x) + Y*side*y + N*.15, N)
@@ -556,17 +559,24 @@ def build_pedestal():
         label('ck_black', top+Z*1.24, title, 1.17, Y, X)
         disc('ck_metal', top+Y*side*3, Y, .61, .38, 12)
     part('Body')
-    # Stabiliser trim wheels flanking the throttle quadrant.
+    # Stabiliser trim wheels: large black wheels with a white index stripe.
     for s in (-1, 1):
         part('TrimWheelL' if s<0 else 'TrimWheelR')
         pos = V((0,0,0))
-        disc('trim:rubber', pos, Y, 8.1, 2.6, 44)
-        disc('ck_metal', pos + V((0, s * 1.36, 0)), Y, 2.5, .5, 24)
-        ring('ck_black', pos + V((0, s * 1.32, 0)), Y, 7.3, .28, 40)
-        for i in range(18):
-            a = i * tau / 18
-            P = pos + V((8.25 * cos(a), s * 1.36, 8.25 * sin(a)))
-            box('white', P, (.43, .12, 1.35), 0, (0, -a + .6, 0))
+        disc('ck_black', pos, Y, 13.6, 3.0, 64)
+        disc('ck_black', pos + V((0, s * 1.56, 0)), Y, 11.4, .3, 48)
+        ring('ck_black', pos + V((0, s * 1.6, 0)), Y, 11.6, .5, 48)
+        disc('ck_metal', pos + V((0, s * 1.8, 0)), Y, 2.2, .6, 24)
+        for i in range(48):
+            a = i * tau / 48
+            P = pos + V((13.62 * cos(a), 0, 13.62 * sin(a)))
+            box('ck_black', P, (.55, 3.05, .55), .12, (0, -a, 0))
+        for i in range(9):
+            a = pi/2 - .42 + i * .105
+            for r in (13.95,):
+                box('white', pos + V((r * cos(a), 0, r * sin(a))), (.22, 3.15, 1.55), 0, (0, -a, 0))
+            P = pos + V((12.4 * cos(a), s * 1.74, 12.4 * sin(a)))
+            box('white', P, (2.1, .12, 1.35), 0, (0, -a, 0))
     part('Body')
     # Fire switches and radio tuning panel behind the thrust levers.
     for y, name in ((-10,'1'), (0,'APU'), (10,'2')):
@@ -601,7 +611,7 @@ def build_yoke_columns():
         for z in (44, 68, 80):
             ring('ck_metal', (1465, cy, z), Z, 4.5, .28, 28)
         disc('ck_black', (1465, cy, 89), X, 5, 11)
-        disc('ck_metal', (1462, cy, 89), X, 2.8, 17)
+        disc('ck_metal', (1464.8, cy, 89), X, 2.8, 11.4)
         # Main instrument light dimmers and map light.
         wbox('trim:cockpit', (1485, cy, 75), (14, 50, 14), 1.1)
         for dy, title in zip((-18,-9,0,9,18), ('MAIN PANEL','BACKGROUND','AFDS','INBD DU','OUTBD DU')):
@@ -659,10 +669,10 @@ def build_yoke():
 
     # Captain's clipped checklist sheet and yellow clip (separate movable layer).
     part('YokeClip')
-    obox('ck_btn', (-3.55, 0, -2.1), Y, Z, (10, 17, .55), .26)
+    obox('paper', (-3.55, 0, -2.1), Y, Z, (10, 17, .55), .26)
     for i, title in enumerate(('BEFORE TAKEOFF', 'FLAPS    SET', 'TRIM    SET', 'AFTER TAKEOFF',
                                'GEAR     UP', 'FLAPS    UP', 'LANDING', 'GEAR    DOWN', 'FLAPS    SET')):
-        label('white', (-3.86, 0, 2.4-i*1.04), title, .84)
+        label('ck_black', (-3.86, 0, 2.4-i*1.04), title, .84)
     # Spring clip across the top edge and clamping knob at the bottom.
     obox('ck_steel', (-3.82, 0.0, 5.15), RGT, UPV, (5.8, 1.55, .5), .22)
     obox('ck_darkmetal', (-3.92, 0.0, 4.6), RGT, UPV, (3.4, 1.5, .42), .18)

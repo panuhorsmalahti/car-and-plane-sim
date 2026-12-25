@@ -10,7 +10,7 @@ import cockpit_layout as L
 PANELS = []
 
 
-def panel(key, centre, up, width, length, printed=True, right=(0., 1., 0.), base=(99, 106, 116)):
+def panel(key, centre, up, width, length, printed=True, right=(0., 1., 0.), base=(82, 88, 95)):
     # The face normal points toward the reader.
     r, u = right, up
     normal = (r[2]*u[1]-r[1]*u[2], r[0]*u[2]-r[2]*u[0], r[1]*u[0]-r[0]*u[1])
