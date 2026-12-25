@@ -251,7 +251,7 @@ The R34 wheel model follows the photographed factory six-spoke titanium-finish a
 
 The rendered test checks the wheelbase and tracks and captures `R34BodyFront.png`, `R34BodyRear.png`, `R34BodyProfile.png` and `R34BodyNose.png`. It also captures `R34Wheel.png`, `R34Tread.png` and `R34RearWheel.png` at wheel height and verifies the four separate steering/suspension and spinning pivots.
 
-`./Build.ps1 -TestDrive` also checks the steering wheel, gear lever, pedals and oil temperature, and captures `Cabin*.png` views. The cabin is hand-built from the reference photos, so shapes, leather grain, stitching and labels are approximations.
+`./Build.ps1 -TestDrive` also checks the steering wheel, gear lever, pedals and oil temperature, and captures `Cabin*.png` views. The cabin is hand-built from the reference photos, so shapes, leather grain, stitching and labels are approximations. The door cards, console and switches follow the photos part by part: the driver and passenger doors differ, and the trim has a projected leather grain (`M_Trim`, texture `T_R34_GRAIN`). The controls added for appearance, such as the window switches, hazard switch and door handles, do not operate.
 
 Run `SimulationGame.exe --test-drive` for the rendered driving and cabin checks, including fuel and coolant gauge tracking and odometer distance. The test saves R34Cabin.png and R34CabinConsole.png in `Saved/Screenshots/WindowsEditor`.
 
