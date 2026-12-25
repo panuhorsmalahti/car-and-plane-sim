@@ -129,7 +129,7 @@ def shrink(loop,by):
     k=[1-2*by/(b-a) for a,b in zip(lo,hi)]
     return [(c.x+(p[0]-c.x)*k[0],c.y+(p[1]-c.y)*k[1]) for p in loop]
 
-def sheet(mat,outline,holes,off,du=1.9,dz=1.25):
+def sheet(mat,outline,holes,off,du=1.9,dz=1.25,skin=skin):
     """Triangulate a cut-out region of the skin."""
     loops=[divide(outline)]+[divide(h) for h in holes]
     points,edges=[],[]
@@ -163,17 +163,17 @@ def sheet(mat,outline,holes,off,du=1.9,dz=1.25):
     add(mat,verts,kept,True)
     return loops
 
-def recess(loop,off,depth,mat=P):
+def recess(loop,off,depth,mat=P,skin=skin,inward=-X):
     """Fold the edge of an opening back into the car."""
     lip=[skin(u,z,off(u,z)) for u,z in loop]
     middle=sum(lip,V((0,0,0)))/len(lip)
     rows=[]
     for p in lip:
-        rows.append([p+(middle-p)*k-X*d for k,d in ((0,0),(.012,.35),(.018,1.),(.03,depth*.5),(.04,depth))])
+        rows.append([p+(middle-p)*k+inward*d for k,d in ((0,0),(.012,.35),(.018,1.),(.03,depth*.5),(.04,depth))])
     rows.append(rows[0])
     grid(mat,rows)
 
-def edge(loop,off,r=.22,mat=K):
+def edge(loop,off,r=.22,mat=K,skin=skin):
     pts=[skin(u,z,off(u,z)) for u,z in loop]
     line(mat,pts+[pts[0]],r,8)
 

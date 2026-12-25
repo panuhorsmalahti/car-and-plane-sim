@@ -1,9 +1,8 @@
 """BNR34 V-spec exterior, in road-local centimeters. X forward, Y right.
 
-The bonnet, bumper and lamps are in skyline_front.py."""
+The nose is in skyline_front.py and the tail in skyline_rear.py."""
 from model import *
 from math import exp
-from mathutils.geometry import delaunay_2d_cdt
 
 paint.update({
     'r34:paint': (.013,.112,.47,.42,.29),
@@ -114,6 +113,12 @@ def glasshouse(s):
         inside=side(x,z)
         belt_rows.append([inside,inside.lerp(outer,.5)+Z*.3,outer])
     grid(P,belt_rows,out=Z)
+    # Close the foot of the C pillar down to the shoulder.
+    foot=[]
+    for t in steps(0,1,20):
+        p=side(-101,95.3).lerp(V((-150,s*72,97)),t)
+        foot.append([p+s*Y*.4,side(p.x,belt(p.x))-Z*.2])
+    grid(P,foot,out=s*Y)
     # Narrow black ceramic margins around the curved windscreen.
     for front in (True,False):
         rows=[]
@@ -159,7 +164,7 @@ def sides(s):
     def point(x,z,offset=0):
         return V((x,s*(flank(x,z)+offset),z))
     # Contour-conforming strips follow each tire instead of covering it.
-    for l,r in [(-224,-170.85),(-95.65,95.65)]:
+    for l,r in [(-95.65,95.65)]:
         rows=[]
         for x in steps(l,r,max(12,int((r-l)/2))):
             h=belt(x)
@@ -200,7 +205,6 @@ def sides(s):
         pts.append(point(*coords[-1],.1))
         line(K,pts,.20,10)
     seam_line(seam)
-    seam_line([(-210,96),(-212,89),(-212,65),(-212,59),(-210,57),(-171,54)])
     # Recessed handle with a key barrel and painted pull.
     c=point(-34,80)
     for w,h,depth,m in ((20,6,.22,K),(18.8,5.4,.42,'r34:lip'),(17.2,4.0,1.06,P)):
@@ -227,161 +231,9 @@ def inside(p,loop):
     return sum((a[1]>y)!=(b[1]>y) and x<a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1])
                for a,b in zip(loop,loop[1:]+loop[:1]))%2
 
-def face(outline,holes,depth,direction):
-    # Constrained triangulation lets the apertures follow the curved bumper
-    # without intersecting the lens or leaving a painted surface behind it.
-    points=[]
-    edges=[]
-    for loop in [outline]+holes:
-        start=len(points)
-        points.extend(loop)
-        edges.extend((start+i,start+(i+1)%len(loop)) for i in range(len(loop)))
-    for y in steps(-88,88,84):
-        for z in steps(14,97,46):
-            if inside((y,z),outline) and not any(inside((y,z),hole) for hole in holes):
-                points.append((y,z))
-    coords,_,faces,*_=delaunay_2d_cdt([V(p) for p in points],edges,[],0,.001)
-    verts=[(depth(y,z),y,z) for y,z in coords]
-    triangles=[]
-    for tri in faces:
-        p=sum((coords[i] for i in tri),V((0,0)))/3
-        if inside(p,outline) and not any(inside(p,hole) for hole in holes):
-            triangles.append(tri)
-    add(P,verts,triangles,True,out=direction*X)
-    for hole in holes:
-        lip=[V((depth(y,z),y,z)) for y,z in hole]
-        grid(P,[[p,p-X*direction*.55,p-X*direction*2.8,p-X*direction*5] for p in lip],True)
-        line(K,[p-X*direction*2.5 for p in lip+[lip[0]]],.3,8)
-
-def rear_depth(y,z):
-    x=-238+3.1*(y/80)**2+7.5*max(0,(abs(y)-74)/15.25)**2
-    x+=3.2*max(0,(z-56)/41)**2
-    x+=1.8*max(0,min(1,(z-49)/6))*max(0,min(1,(65-z)/5))
-    x+=2.5*max(0,min(1,(25-z)/7))
-    return x
-
-def tail():
-    from skyline_front import emblem
-    outline=[(y,18) for y in steps(-81,81,44)]
-    outline.extend([(88,23),(89,39),(88,55),(85,74),(80,90),(74,96)])
-    outline.extend([(y,97) for y in steps(70,-70,40)])
-    outline.extend([(-74,96),(-80,90),(-85,74),(-88,55),(-89,39),(-88,23)])
-    # The fascia meets the quarter panels flush instead of standing proud of them.
-    outline=[(max(-flank(-224,z)-.6,min(flank(-224,z)+.6,y)),z) for y,z in outline]
-    holes=[rounded(0,37,42,18,2),rounded(-29,42,17.5,7.5,1.3),rounded(29,42,17.5,7.5,1.3)]
-    for s in (-1,1):
-        for y,z,r in ((70,78,10.8),(48.5,75.2,8.1)):
-            holes.append([(s*y+r*cos(a),z+r*sin(a)) for a in steps(0,tau,64)[:-1]])
-    face(outline,holes,rear_depth,-1)
-    for s in (-1,1):
-        for y,z,r in ((70,78,10.8),(48.5,75.2,8.1)):
-            c=V((rear_depth(y,z)+1.2,s*y,z))
-            disc(K,c+X*2.8,X,r,2.1,64)
-            ring('r34:chrome',c+X*.38,X,r-.48,.26,64)
-            lathe('r34:red',c,X,[(1.2,r-.7),(.1,r-.7),(-.4,r-1.1),(-.65,r*.75),(-.85,r*.42),(-.87,.1)],72)
-            ring('r34:red',c-X*.46,X,r*.78,.24,64)
-            disc('r34:amber' if y<60 else 'r34:red',c-X*.95,X,r*.46,.52,48)
-            for i in range(32):
-                a=tau*i/32
-                v=Y*cos(a)+Z*sin(a)
-                line('r34:red',[c+v*r*.52-X*.83,c+v*r*.71-X*.68],.09,6)
-        # Surround and trunk joint, with the stepped lower valance.
-        edge=[(s*y,z) for y,z in ((38,62),(38,70),(40,82),(47,87),(59,92),(63,96))]
-        line(K,[V((rear_depth(y,z)-.12,y,z)) for y,z in edge],.22,10)
-        rows=[]
-        for z in steps(18,96,44):
-            y=min(flank(-224,z)+.6,interp(z,[(18,81),(23,88),(39,89),(55,88),(74,85),(90,80),(96,74)]))
-            p=V((rear_depth(y,z),s*y,z))
-            q=V((-224,s*flank(-224,max(22,z)),z))
-            rows.append([p,p.lerp(q,.35)+Y*s*.85,p.lerp(q,.65)+Y*s*.62,q])
-        grid(P,rows,out=s*Y)
-        grid(P,[[V((-224,s*flank(-224,22),22)),rows[0][-1]],[V((-170.85,s*flank(-170.85,25),25)),V((-170.85,s*flank(-170.85,25),18))]],out=s*Y)
-        box('r34:lip',(-235.6,s*29,42),(2.2,18,8),1)
-        box('r34:clear' if s>0 else 'r34:red',(-236.8,s*29,42),(1.4,16.5,6.6),.66)
-        for y in steps(-7,7,18):
-            line('r34:mesh',[(-237.6,s*29+y,z) for z in (39.5,44.5)],.06,5)
-    line(K,[V((rear_depth(y,62)+.12,y,62)) for y in steps(-82,82,72)],.19,10)
-    line(K,[V((rear_depth(y,54)+.17,y,54)) for y in steps(-85,85,72)],.16,10)
-    emblem(-237.5,31,67,-1,1.15)
-    ring('r34:chrome',(-236.8,0,74),X,3.6,.46,48)
-    box('r34:chrome',(-237.1,0,74),(.7,9,2.3),.3)
-    label(K,(-237.52,0,74),'NISSAN',1.68,Y)
-    disc('r34:chrome',(-236.8,29,76),X,1.7,1,32)
-    disc(K,(-237.4,29,76),X,.92,.3,24)
-    for i,letter in enumerate('SKYLINE'):
-        y=9.8*(i-3)
-        label('r34:chrome',(rear_depth(y,58)-.18,y,58),letter,4.5,Y)
-    box('r34:red',(-235.8,0,90),(1.9,22,3.5),.82)
-    box('r34:lip',(-235,0,37),(3,41,17),1.2)
-    box('ivory',(-237,0,37),(1,39,12),.45)
-    box('ocean',(-237.54,-18,37),(.1,3,11.5))
-    label('black',(-237.65,0,37),'HEL-034',7.4,Y)
-    for y in (-14,14):
-        disc('r34:chrome',(-237.7,y,41.5),X,.42,.18,16)
-    # Lower valance and recessed rear diffuser.
-    rows=[]
-    for y in steps(-81,81,48):
-        x=rear_depth(y,18)
-        rows.append([(x,y,18),(x+.7,y,16.9),(x+1.7,y,15.8),(x+3.6,y,15.5),(x+13,y,15.5)])
-    grid(P,rows,out=-X)
-    # Sculpted lower corner extensions wrap into the diffuser.
-    for s in (-1,1):
-        skirt=[]
-        for y in steps(55,81,16):
-            x=rear_depth(y,18)
-            skirt.append([(x+3,s*y,15.7),(x+3,s*y,14.4),(x+4,s*y,13.8),(x+14,s*y,13.8)])
-        grid(P,skirt,out=-X)
-    box('r34:lip',(-219,0,16),(31,151,5.8),1.9)
-    for y in (-38,-18,18,38):
-        box('r34:lip',(-225,y,15),(22,1.3,4),.62)
-    for y in (-52,-42):
-        lathe('r34:chrome',(-231,y,22),X,[(-6.3,4),(-6.3,4.45),(-5.8,4.7),(7,4.7)],48)
-        disc(K,(-236,y,22),X,4.1,.65,48)
-
-def deck():
-    rows=[]
-    for x in steps(-224,-150,22):
-        w=interp(x,[(-224,76),(-185,78),(-150,72)])
-        rows.append([(x,w*u,97+1.3*(1-u*u)) for u in steps(-1,1,36)])
-    grid(P,rows,out=Z)
-    # The trunk lid radiuses down into the rear fascia.
-    lip=[]
-    for _,y,_ in rows[0]:
-        z=97-max(0,abs(y)-70)*.45
-        lip.append(V((rear_depth(y,z),y,z)))
-    grid(P,[[V(p),V(p).lerp(q,.6)+Z*.45,q] for p,q in zip(rows[0],lip)],out=Z)
-    for s in (-1,1):
-        shoulder=[]
-        for x in steps(-224,-150,37):
-            w=interp(x,[(-224,76),(-185,78),(-150,72)])
-            a=V((x,s*w,97))
-            b=V((x,s*flank(x,belt(x)),belt(x)))
-            shoulder.append([a,a.lerp(b,.3)+Z*.55,a.lerp(b,.7)+Z*.6,b])
-        grid(P,shoulder,out=Z)
-        line(K,[row[0]+Z*.05 for row in shoulder],.2,8)
-        line(K,[V(row[18+s*15]) for row in rows],.16,8)
-        # Aerofoil feet with filleted bases, tapered struts and end plates.
-        box(P,(-197,s*47,98.5),(22,14,2.2),1)
-        strut=[]
-        for z,w,d,x in ((99,10,19,-197),(101,6,16,-198),(109,4,13,-201),(112,4,11,-203)):
-            strut.append([(x+dx,s*47+dy,z) for dx,dy in rounded(0,0,d,w,1.8)])
-        grid(P,strut,True)
-        end=[(-219,117),(-218,114),(-213,111),(-200,110),(-195,111),(-193,114),(-194,116),(-211,118)]
-        for y in (76.8,78.5):
-            add(P,[(x,s*y,z) for x,z in end],[tuple(range(len(end)))],out=s*Y)
-        grid(P,[[(x,s*y,z) for x,z in end] for y in (76.8,78.5)],True)
-        line(P,[(x,s*78.5,z) for x,z in end+[end[0]]],.45,12)
-        disc('r34:chrome',(-213,s*79,115),Y,.75,.3,20)
-    blade=[]
-    for y in steps(-77,77,38):
-        blade.append([(x,y,z+.9*(y/77)**2) for x,z in [(-216,114.3),(-209,112.6),(-201,112.1),(-194,113.1),
-            (-193.5,114.2),(-200,115.1),(-206,115.3),(-215,114.9),(-216,114.3)]])
-    grid(P,blade,out=Z)
-    line('r34:lip',[row[0] for row in blade],.5,10)
-    line(K,[V((x,y,98.5)) for x,y in [(-150,-68),(-150,0),(-150,68)]],.25,10)
-
 def build_body():
     from skyline_front import bonnet, nose
+    from skyline_rear import tail, deck
     part('Coachwork')
     roof(P)
     for s in (-1,1):
