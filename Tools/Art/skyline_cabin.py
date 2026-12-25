@@ -14,7 +14,8 @@ paint.update({
     'r34needle': (.8,.014,.008,.05,.35,.2),
     'r34stitch': (.55,.012,.008,0,.6),
     'r34piping': (.17,.012,.012,0,.75),
-    'r34satin': (.20,.185,.16,.6,.46),
+    'r34satin': (.22,.19,.14,.62,.46),
+    'r34key': (.62,.62,.60,.9,.28),
     'r34lcd': (.10,.13,.075,0,.55,.05),
     'tex:R34_CLUSTER': (1,1,1,0,.42,.14),
     'tex:R34_CLOTH': (1,1,1,0,.88,0),
@@ -276,11 +277,11 @@ def build_console():
     for row,out in ((rows[0],-X),(rows[-1],X)):
         add('trim:r34plastic',row,[tuple(range(len(row)))],out=out)
     # Satin plate: a continuous frame around the gaiter opening.
-    outer=[(-.5,-9),(2,-11),(27,-11),(31,-9.4),(31,9.4),(27,11),(2,11),(-.5,9)]
-    inner=[(6,-5.5),(8,-7),(22,-7),(24,-5.5),(24,5.5),(22,7),(8,7),(6,5.5)]
+    outer=rounded(15.25,0,31.5,22,3.2)
+    inner=rounded(15,0,18.4,14,2.6)
     top=[V((x,y,56.9)) for x,y in outer];hole=[V((x,y,56.9)) for x,y in inner]
-    for i in range(8):
-        j=(i+1)%8
+    for i in range(len(top)):
+        j=(i+1)%len(top)
         add('r34satin',[top[i],top[j],hole[j],hole[i]],[(0,1,2,3)],out=Z)
         add('r34satin',[top[i],top[j],top[j]-Z*1.2,top[i]-Z*1.2],[(0,1,2,3)],out=(top[i]+top[j])*.5-V((15,0,56.9)))
     box('black',(15,0,56),(18,14,.6),.2)
@@ -365,7 +366,32 @@ def build_dashboard():
     vent(63,76,9,15);vent(-65,75,12,17)
     vent(-8,77.5,12,8);vent(5,77.5,12,8)
     box('r34button',(42,13.3,77.5),(1.2,4,6.8),.7)
-    label('red',(41.32,13.3,77.6),'!',1.7)
+    box('trim:r34plastic',(41.35,13.3,77.5),(.5,2.7,2.7),1.2)
+    triangle=[(41.02,13.3,78.3),(41.02,14.05,77.05),(41.02,12.55,77.05),(41.02,13.3,78.3)]
+    line('r34needle',triangle,.13,6)
+    for z in (75.0,80.1):
+        for y in (12.2,13.3,14.4):
+            disc('black',(41.35,y,z),X,.2,.12,10)
+    # Multifunction display extras: TV button and the legends by the dial.
+    disc('r34button',(36.6,7.9,94.4),X,.55,.6,20)
+    label('white',(36.25,7.9,94.4),'TV',.42)
+    label('white',(36.7,10.3,94.3),'PUSH',.5)
+    label('white',(36.7,10.3,93.5),'ENTER/RESET',.42)
+    label('white',(36.7,9,96.4),'REV.',.5)
+    # Ignition barrel right of the column, with its key and ring.
+    disc('trim:r34plastic',(31,42.5,72.5),X,2.1,3,32)
+    ring('r34alloy',(29.4,42.5,72.5),X,1.15,.22,32)
+    box('r34key',(28.4,42.5,72.5),(2,.28,.9),.1)
+    box('trim:r34plastic',(27,42.5,72.3),(1.2,1.1,2.6),.5)
+    ring('r34key',(26.6,42.5,69.9),X,1.05,.09,32)
+    # Switch bank under the right-hand vent: headlamp leveller and blanking plates.
+    box('trim:r34plastic',(43,61,66.5),(3,19,4.6),1)
+    for y in (54.6,59.2):
+        box('r34button',(41.3,y,66.5),(.6,3.9,2.6),.25)
+    disc('r34button',(40.9,67,66.5),X,1.35,.9,28)
+    box('white',(40.4,67,67.3),(.05,.14,.7))
+    for i,title in enumerate('0123'):
+        label('white',(41.45,64.3+i*.0,68.1-i*1.05),title,.55)
     # Climate panel, tape radio and CD player in the satin surround.
     stack_up=V((.12,0,.993)).normalized()
     stack_n=-Y.cross(stack_up)
@@ -378,12 +404,16 @@ def build_dashboard():
         disc('r34alloy',p+stack_n*.95,stack_n,r,1.2,36)
         box('black',p+stack_n*1.6+stack_up*r*.55,(.1,.22,r*.7))
     # Lower satin panel: cigarette lighter and the ashtray lid.
-    box('r34alloy',(35.5,0,56.2),(9.5,23,1.5),.7)
-    disc('r34alloy',(35.5,-7,57.1),Z,2.3,.7,40)
-    disc('black',(35.5,-7,57.55),Z,1.65,.35,32)
-    disc('r34button',(35.5,-7,57.8),Z,.8,.3,24)
-    box('r34alloy',(35.2,3.2,57.15),(7.6,12.5,.8),.35)
-    box('trim:r34plastic',(32.1,3.2,57.62),(.55,9.5,.28),.1)
+    box('r34satin',(35.5,0,56.2),(9.5,23,1.5),.7)
+    ring('r34satin',(35.5,-7,57.0),Z,2.45,.42,40)
+    disc('black',(35.5,-7,57.05),Z,2.1,.2,40)
+    disc('trim:r34plastic',(35.5,-7,57.6),Z,1.3,1.1,32)
+    ring('r34alloy',(35.5,-7,58.15),Z,.95,.12,32)
+    lid=rounded(35.3,3.4,7.4,12.8,.9)
+    line('black',[(x,y,57.0) for x,y in lid+lid[:1]],.16,6)
+    box('r34satin',(35.3,3.4,57.3),(6.9,12.3,.8),.35)
+    box('r34satin',(32.5,3.4,57.95),(1,11.4,.7),.3)
+    box('black',(33.25,3.4,57.72),(.3,10.8,.06))
     build_console()
     part('GearLever')
     line('r34alloy',[(0,0,0),(-2,0,8)],.85,12)
@@ -396,23 +426,28 @@ def build_dashboard():
         line('trim:r34plastic',[V((-.25*max(0,z)+(r+.08)*cos(a),(r+.08)*sin(a),z)) for z,r in boot],.11,6)
     disc('black',(-3.9,0,-1.2),(-1,0,.35),.55,.45,16)
     lathe('trim:r34vinyl',(-1.5,0,6),Z,[(-.2,1.2),(0,1.55),(.9,1.55),(1.1,1.1)],28)
-    centre=V((-2,0,10.2));rx,ry,rz=2.35,2.55,2.6
-    def knob(a,b,grow=1.0):
-        # a is elevation, b is azimuth about the lever.
-        return centre+V((rx*cos(a)*cos(b),ry*cos(a)*sin(b),rz*sin(a)))*grow
-    grid('trim:r34vinyl',[[knob(-1.35+2.9*j/18,tau*i/40) for i in range(40)] for j in range(19)],True)
-    # Satin band running front to back over the top, carrying the shift pattern.
-    band=[]
-    for j in range(29):
-        t=-.75+j*(pi+1.5)/28
-        band.append([centre+V((rx*cos(t)*sqrt(1-w*w),ry*w,rz*sin(t)*sqrt(1-w*w)))*1.035
-                     for w in (-.36,-.24,-.12,0,.12,.24,.36)])
-    grid('r34alloy',band,False,out=Z)
-    top=10.2+rz*1.035+.05
-    label('black',(-1.15,0,top),'1 3 5',.55,Y,X)
-    for y in (-.55,0,.55): box('black',(-2,y,top),(.8,.07,.03))
-    box('black',(-2,0,top),(.07,1.17,.03))
-    label('black',(-2.95,.15,top),'2 4 6 R',.55,Y,X)
+    centre=V((-2,0,10.6))
+    shape=[(-3.4,1.25),(-2.6,1.45),(-1.4,1.78),(0,2.08),(1.4,2.3),(2.5,2.25),(3.2,1.85),(3.65,1.15),(3.85,.02)]
+    def radius(h): return profile((h+3.4)/7.25,[((a+3.4)/7.25,r) for a,r in shape])
+    heights=[-3.4+7.25*j/36 for j in range(37)]
+    grid('trim:r34vinyl',[[centre+V((radius(h)*cos(i*tau/40),radius(h)*sin(i*tau/40),h)) for i in range(40)]
+                          for h in heights],True)
+    def skin(side,y,h,lift=.06):
+        r=radius(h)+lift
+        return centre+V((side*sqrt(max(0,r*r-y*y)),y,h))
+    widths=[-1+i/6 for i in range(13)]
+    def half(h): return min(1.05,radius(h)*.62)
+    band=[[skin(1,w*half(h),h) for w in widths] for h in heights[6:]]
+    band+=[[skin(-1,w*half(h),h) for w in widths] for h in reversed(heights[5:])]
+    grid('r34alloy',band,False)
+    top=14.6
+    plate=[(-3.05,-.95),(-.95,-.95),(-.95,.95),(-3.05,.95)]
+    add('r34alloy',[(x,y,top-.08) for x,y in plate],[(0,1,2,3)],out=Z)
+    label('black',(-1.3,0,top),'1 3 5',.5,Y,X)
+    for y in (-.5,0,.5): box('black',(-2,y,top),(.72,.07,.02))
+    box('black',(-2,0,top),(.07,1.07,.02))
+    label('black',(-2.7,.12,top),'2 4 6 R',.5,Y,X)
+    label('black',skin(-1,0,-.9,.1),'GT-R',.55)
     part('Body')
     build_armrest()
     lathe('trim:r34vinyl',(-12,9,54),V((.75,0,.65)),[(-4,3.0),(-2,3.4),(1,2.4),(4,1.75),(5,1.6)],28)
