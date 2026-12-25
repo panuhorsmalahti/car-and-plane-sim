@@ -101,66 +101,123 @@ def build_seat(cy):
     line('trim:r34vinyl',[base(.62,u)+Z*.02 for u in cols if abs(u)<=.52],.16,6)
 
 def build_door(s):
-    """Moulded door card: top roll, tapered cloth insert, sweeping armrest, pocket and speaker."""
+    """Door card moulded after the factory trim; the driver and passenger cards differ."""
+    driver=s>0
     def at(x,z,d):
         # d is how far the trim stands in from the door skin.
         return V((x,s*(79-d),z))
-    xs=[-73+149*i/74 for i in range(75)]
-    def armrest(x):
-        return profile((x+73)/149,[(0,3),(.08,6.5),(.68,6.5),(.82,0),(1,0)])
-    def inlay(x):
-        t=(x+73)/149
-        return (profile(t,[(0,71),(.12,65.8),(.75,67),(1,70)]),
-                profile(t,[(0,74),(.14,79.5),(.8,79),(1,73)]))
-    rows=[]
-    for x in xs:
-        a=armrest(x)
-        rows.append([at(x,z,d) for z,d in ((29,3),(32,5.5),(44,6.5),(55,6),(58,6+a*.9),(61,7+a),(63.5,6.5+a),(65,6.5))])
-    grid('trim:r34vinyl',rows,out=-s*Y)
-    # Cloth sits slightly behind the moulding that frames it.
-    lower=[[at(x,65,6.5),at(x,inlay(x)[0],6.3)] for x in xs]
-    grid('trim:r34vinyl',lower,out=-s*Y)
-    cloth=[[at(x,inlay(x)[0]+(inlay(x)[1]-inlay(x)[0])*j/8,5.6+1.0*sin(pi*j/8)) for x in xs[4:-4]] for j in range(9)]
-    cloth_grid(cloth,(7,.7),-s*Y)
-    top=[[at(x,z,d) for z,d in ((inlay(x)[1],6.3),(81.5,9),(84.5,9.6),(87.5,8.2),(89.5,4),(90,1.5))] for x in xs]
-    grid('trim:r34vinyl',top,out=-s*Y)
+    def span(x,a,b,soft):
+        # 1 inside [a,b], easing to 0 over soft centimetres outside it.
+        k=min(1,max(0,min(x-a+soft,b+soft-x)/soft))
+        return k*k*(3-2*k)
+    def curve(x,points):
+        return profile((x+73)/149,[((a+73)/149,v) for a,v in points])
+    def top(x): return curve(x,[(-73,90),(30,89.5),(60,87),(76,84)])
+    def low(x): return curve(x,[(-73,63),(-68,60.5),(-64,59.5),(-36,60),(-10,61.5),(22,62),(53,62),(58,64),(76,64)])
+    def high(x): return curve(x,[(-73,63),(-70,69),(-66,74),(-60,75.6),(-36,74.8),(-10,73.2),(22,70.8),(45,67.5),(53,66),(57,64.05),(76,64)])
+    pad_end=30 if driver else 22
+    def section(x):
+        """(z,depth) control points from the sill up, grouped into bands of one finish."""
+        pocket=span(x,11,48,3)
+        pad=span(x,-64,pad_end,5)
+        ledge=span(x,pad_end,61,4)*(1-pad)
+        arm=max(pad,ledge*(.82 if driver else .45))
+        bottom=[(29,3),(31,5.6),(34,6.4),(40.5,6.2),(42,6.1-5*pocket),(47,6-4.8*pocket),
+                (52.5,5.8-4.4*pocket),(54,5.6+.9*pocket*(1-arm))]
+        rest=[(54,5.6+.9*pocket*(1-arm)),(54.8,5.6+4.4*arm),(56.2,5.6+6.2*pad+4*ledge*driver),
+              (59.2,5.6+6.6*arm),(61.2,5.6+5.8*arm),(61.8,5.4+2.6*arm),(low(x),5.3)]
+        h=high(x);t=top(x)
+        upper=[(h,5.4),(h+.5,6.6),(h+2,7.6),(max(h+3,80.5),9),(max(h+3.6,t-4.5),9.6),(t-1.8,8.2),(t-.4,4),(t,1.5)]
+        return bottom,rest,upper
+    def depth(x,z):
+        pts=[p for band in section(x) for p in band]
+        for (z0,d0),(z1,d1) in zip(pts,pts[1:]):
+            if z0<=z<=z1 and z1>z0: return d0+(d1-d0)*(z-z0)/(z1-z0)
+        return 6
+    def on(x,z,lift=0): return at(x,z,depth(x,z)+lift)
+    xs=sorted(set([-73+149*i/170 for i in range(171)]))
+    columns=[section(x) for x in xs]
+    for band in range(3):
+        grid('trim:r34vinyl',[[at(x,z,d) for z,d in column[band]] for x,column in zip(xs,columns)],out=-s*Y)
+    # The woven insert, slightly crowned inside its moulding.
+    weave=[[at(x,low(x)+(high(x)-low(x))*j/10,5.3+.9*sin(pi*j/10)) for x in xs if -73<x<57] for j in range(11)]
+    cloth_grid(weave,(9,.8),-s*Y)
+    for edge in (low,high):
+        line('r34plastic',[at(x,edge(x),5.45) for x in xs if -72<x<57],.2,6)
     for edge in (xs[0],xs[-1]):
-        add('trim:r34vinyl',[at(edge,29,0),at(edge,29,3),at(edge,65,6.5),at(edge,84,9),at(edge,90,1.5),at(edge,90,0)],
-            [(0,1,2,3,4,5)],out=(1 if edge>0 else -1)*X)
-    for x0,x1 in zip((-73,76),(-73,76)):
-        pass
-    for z0 in (0,1):
-        line('r34plastic',[at(x,inlay(x)[z0],6.5) for x in xs[4:-4]],.3,6)
-    # Grab handle rising from the armrest to the release.
-    line('trim:r34vinyl',[at(7,62,12),at(20,62.8,12.6),at(29,66.5,12),at(38,73,11),at(43,79,9.5),at(44,83,8)],2.1,16)
-    box('r34plastic',at(34,79.5,8.6),(14,2.2,7.4),1.4)
-    box('black',at(34,79.5,9.5),(11.4,1.2,5.2),1.1)
-    line('r34button',[at(29,79,10.4),at(37,79,10.6),at(39.5,81.5,10.4)],.8,12)
-    box('black',at(-4,61,13.9),(17,1,1.3),.5)
-    # Map pocket opening.
-    pocket=[(-8,41),(36,41),(42,45),(44,54),(-10,54),(-11,46)]
-    add('black',[at(x,z,6.75) for x,z in pocket],[tuple(range(len(pocket)))],out=-s*Y)
-    line('trim:r34vinyl',[at(x,z,7) for x,z in pocket+pocket[:1]],.9,10)
+        ring_=[at(edge,29,0)]+[at(edge,z,d) for band in section(edge) for z,d in band]+[at(edge,top(edge),0)]
+        add('trim:r34vinyl',ring_,[tuple(range(len(ring_)))],out=(1 if edge>0 else -1)*X)
+    def plate(finish,outline,lift):
+        add(finish,[on(x,z,lift) for x,z in outline],[tuple(range(len(outline)))],out=-s*Y)
+    # Release handle: a bezel standing proud, its dark cup and the lever with its lock tab.
+    bx,bz=36,74.6
+    bezel=rounded(bx,bz,18,7.8,2.6);cup=rounded(bx,bz,14.6,5.4,1.8)
+    n=len(bezel)
+    outer=[at(x,z,depth(x,z)+.1) for x,z in bezel]
+    lip=[at(bx+(x-bx)*.93,bz+(z-bz)*.9,depth(bx,bz)+1.7) for x,z in bezel]
+    inner=[at(x,z,depth(bx,bz)+1.3) for x,z in cup]
+    floor=[at(x,z,depth(x,z)+.25) for x,z in cup]
+    grid('r34plastic',[outer,lip],True,out=-s*Y)
+    if len(cup)==n:
+        grid('r34plastic',[lip,inner],True,out=-s*Y)
+    grid('black',[inner,floor],True)
+    add('black',floor,[tuple(range(len(floor)))],out=-s*Y)
+    base=depth(bx,bz)
+    line('r34button',[at(bx-6,bz-.9,base+.6),at(bx-3.5,bz-1.1,base+1.55),at(bx+3,bz-1.1,base+1.55),at(bx+5.6,bz-.6,base+.7)],.85,14)
+    box('r34button',at(bx+4.6,bz+1.25,base+.9),(3.2,1.1,2),.5)
+    # Grip slot moulded into the top of the armrest.
+    d=5.6+5.2
+    box('r34plastic',at(7,61.45,d),(16,2.6,.55),.25)
+    box('black',at(7,61.75,d),(13.6,1.35,.3),.12)
+    if driver:
+        # Switch pack on the front ledge: mirror pad, fold and lock buttons, two window rockers.
+        d=10.2
+        box('r34plastic',at(44,62.1,d-1.1),(27,6.4,1.1),.5)
+        box('r34button',at(53,62.9,d-.9),(5.4,4.6,.7),.3)
+        disc('black',at(53,63.45,d-.9),Z,1.55,.6,28)
+        box('r34button',at(53,63.9,d-.9),(1.9,.55,.35),.12)
+        box('r34button',at(53,63.9,d-.9),(.55,1.9,.35),.12)
+        for y_,caption in ((d+.4,'\u25c0\u25b6'),(d-2.2,'LOCK')):
+            box('r34button',at(47,62.95,y_),(2.8,2,.8),.35)
+            label('white',at(47,63.42,y_),caption,.48,Y,X)
+        for x,caption in ((40.5,'AUTO'),(35,'')):
+            box('black',at(x,62.7,d-.9),(4.8,4.6,.45),.18)
+            box('r34button',at(x,63.15,d-.9),(3.9,3.6,.9),.45,(0,-.09,0))
+            box('r34alloy',at(x+1.75,63.45,d-.9),(.35,3,.45),.15)
+            if caption: label('white',at(x-.4,63.68,d-.9),caption,.8,Y,X)
+    else:
+        # Curved pull handle running from the release bezel down into the armrest.
+        path=[(45,79.2,.6),(44.5,75.5,2.6),(42,70,4.6),(35.5,64,6.2),(28,60.3,6.4),(20,59,5.4)]
+        rows=[]
+        for i,(x,z,out_) in enumerate(path):
+            a=path[max(i-1,0)];b=path[min(i+1,len(path)-1)]
+            along=V((b[0]-a[0],0,b[1]-a[1])).normalized()
+            across=V((-along.z,0,along.x))
+            centre=at(x,z,depth(x,z)+out_*.72)
+            thick=1.15+.5*sin(pi*i/(len(path)-1))
+            rows.append([centre+across*(2.1*cos(k*tau/20))+Y*(-s*thick*sin(k*tau/20)) for k in range(20)])
+        grid('trim:r34vinyl',rows,True)
+        box('r34plastic',at(33,61.9,9),(7.5,5,1),.45)
+        box('r34button',at(33,62.7,9),(3.6,2.7,.9),.4,(0,-.09,0))
+    # Map pocket lip.
+    line('trim:r34vinyl',[on(x,54,.25) for x in (9,14,30,44,50)],.55,10)
+    # Round screw cap ahead of the insert.
+    disc('r34plastic',on(64,66.5,.2),Y,1.35,.5,28)
     # Speaker grille in the front lower corner.
-    speaker=[(49,33),(68,33),(73,39),(73,52),(68,56),(55,56),(48,47)]
-    add('r34plastic',[at(x,z,6.9) for x,z in speaker],[tuple(range(len(speaker)))],out=-s*Y)
-    line('r34button',[at(x,z,7.1) for x,z in speaker+speaker[:1]],.42,8)
-    for i in range(20):
-        for j in range(20):
-            x=49+i*1.25+(j%2)*.62;z=34+j*1.1
-            if x<72 and z<55 and (x-55)+(z-47)*-.65>-5.5 and not (x>68 and (z<39 and x-68>z-33 or z>52 and x-68>56-z)):
-                disc('black',at(x,z,7.0),Y,.34,.14,8)
-    box('r34plastic',at(-58,40,6.6),(10.5,1,6.2),1.2)
-    box('red',at(-58,40,7.3),(9,.7,4.8),1.1)
+    speaker=[(52,36),(68,36),(73.5,40),(74,49),(71,52.5),(55,52.5),(51,49),(50.5,40)]
+    plate('r34plastic',speaker,.18)
+    line('r34plastic',[on(x,z,.3) for x,z in speaker+speaker[:1]],.5,8)
+    for i in range(34):
+        for j in range(26):
+            x=51.2+i*.68+(j%2)*.34;z=36.8+j*.6
+            if x<73.2 and z<52 and abs(x-62.2)/11.4+abs(z-44.3)/14<1.28:
+                disc('black',on(x,z,.24),Y,.21,.08,6)
+    # Red courtesy reflector low at the rear.
+    box('r34plastic',on(-41.5,37.2,.25),(12,.9,5.8),1.3)
+    box('red',on(-41.5,37.2,.75),(10.4,.7,4.4),1.1)
 
 def build_side(s):
     build_door(s)
-    box('r34plastic',(35,s*66,61.8),(20,9,2),1)
-    for x in (29,37,42):
-        box('r34button',(x,s*66,63.2),(4.5,5,1.3),.45)
-    if s>0:
-        disc('r34button',(47,s*66,63),Z,2.1,1,22)
-        box('r34alloy',(35,s*66,63.95),(2.4,.4,.15))
     # Cloth bucket seat with integral headrest and padded bolsters.
     cy=s*36
     box('r34plastic',(-20,cy,34),(59,48,8),3)
