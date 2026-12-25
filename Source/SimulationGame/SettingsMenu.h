@@ -5,7 +5,7 @@ class AHUD;
 class UCanvas;
 class ASimGameMode;
 
-// Canvas-drawn pause menu, driven by the keyboard or the mouse.
+// Canvas-drawn options menu, driven by the keyboard or the mouse.
 struct FSettingsMenu
 {
     struct FItem

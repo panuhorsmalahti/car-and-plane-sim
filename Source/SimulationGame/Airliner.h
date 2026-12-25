@@ -36,6 +36,8 @@ public:
     void DrawSystems(class AHUD& Hud,float Width) const;
     void Instruments(class AHUD& Hud, float ScreenHeight) const;
     const FlightState& Readings() const { return State; }
+    // Names of the amber annunciators that light the master caution.
+    FString Cautions() const;
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void Tick(float Seconds) override;

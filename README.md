@@ -31,16 +31,28 @@ This is a synthetic summer front over the whole map. Timings and grip coefficien
 
 In the 737 flight deck the **scroll wheel** zooms the view up to 4x, except over a knob or lever it turns. **H** resets it.
 
+## Main menu
+
+Press **Esc** to pause and open the main menu. Use the arrows or WASD and **Enter**, or the mouse. **Esc** steps back and finally resumes the game.
+
+- **New game** offers two fresh starts. Both rebuild the world, so the current session is left behind.
+  - **Race:** in the Skyline on the Ahvenisto grid, just behind the start line.
+  - **Fly:** in the captain's seat of the 737 on runway 36, engines running, take-off flaps and overhead switches set. Hold **W** for thrust and **Down** to rotate at about 145 knots.
+- **Options** opens the settings below.
+- **Quit** closes the game.
+
+`./Build.ps1 -TestMenu` or `.\SimulationGame.exe --test-menu` walks through the menu, launches a race and flies a take-off. The rendered run saves Menu_*.png in `Saved/Screenshots/WindowsEditor`.
+
 ## Settings menu
 
-Press **Esc** to pause and open the menu. Use the arrows or WASD to select and change, **Q / E** to switch pages, or the mouse.
+Open it with **Options** in the main menu. Use the arrows or WASD to select and change, **Q / E** to switch pages, or the mouse.
 
 - **Display:** window mode, resolution, vertical sync, frame rate limit and gamma.
 - **Graphics:** quality preset, render scale, each quality group and live car mirrors.
 - **Audio:** master, car engine, tyre and jet volume.
 - **Controls:** mouse sensitivity, inverted Y and field of view for each camera.
 - **Game:** HUD, control hints, speed units, weather and frame rate display.
-- **Keys** lists the bindings. **System** resumes, restores defaults or quits.
+- **Keys** lists the bindings. **System** restores defaults or returns to the main menu.
 
 Settings are saved between sessions. Automated test runs never save them.
 
@@ -84,7 +96,7 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 |---|---|
 | W / S | Throttle / brake |
 | A / D | Steer left / right |
-| Esc | Open or close the settings menu. It pauses the game and frees the mouse for other windows |
+| Esc | Open or close the main menu. It pauses the game and frees the mouse for other windows |
 | Q / E | Shift down / up through R, N and gears 1–6 |
 | Space | Hold the rear handbrake |
 | Shift | Optional clutch pedal: hold to coast and rev, tap **Q/E** to preselect a gear, release to engage |

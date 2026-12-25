@@ -254,10 +254,12 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     Keys.Items.Add(Info(TEXT("Get in or out"),TEXT("Tab")));
     Keys.Items.Add(Info(TEXT("737: flaps, gear, circuit"),TEXT("F,  G,  T")));
     Keys.Items.Add(Info(TEXT("737: cockpit cursor"),TEXT("Right click,  left click,  wheel zooms")));
-    Keys.Items.Add(Info(TEXT("Restart,  weather,  go to 737"),TEXT("R,  F6,  F8")));
+    Keys.Items.Add(Info(TEXT("Restart,  weather"),TEXT("R,  F6")));
+
+    Keys.Items.Add(Info(TEXT("Go to the 737,  the race track"),TEXT("F8,  F9")));
 
     FPage& System = Pages.Add_GetRef({TEXT("System")});
-    System.Items.Add({TEXT("Resume"),nullptr,nullptr,
+    System.Items.Add({TEXT("Back to main menu"),nullptr,nullptr,
         [Mode] { if (Mode.IsValid()) Mode->ToggleMenu(); }});
     System.Items.Add({TEXT("Restore default settings"),nullptr,nullptr,
         []
@@ -268,11 +270,6 @@ void FSettingsMenu::Build(ASimGameMode& Game)
             User()->SetVSyncEnabled(false);
             User()->SetFrameRateLimit(0);
             Commit();
-        }});
-    System.Items.Add({TEXT("Quit to desktop"),nullptr,nullptr,
-        [Mode]
-        {
-            if (Mode.IsValid()) UKismetSystemLibrary::QuitGame(Mode.Get(),nullptr,EQuitPreference::Quit,false);
         }});
 }
 
@@ -296,7 +293,7 @@ void FSettingsMenu::Adjust(int32 Direction)
 
 void FSettingsMenu::Activate()
 {
-    // Resume closes the menu, so copy the action before running it.
+    // Going back closes this menu, so copy the action before running it.
     if (!Pages[Page].Items.IsValidIndex(Row)) return;
     const FItem Item = Pages[Page].Items[Row];
     if (Item.Action) Item.Action();
@@ -453,7 +450,7 @@ void FSettingsMenu::Draw(AHUD& Hud,UCanvas& Canvas,float Width,float Height)
     // Key hints along the bottom.
     Rect(0,Height-64*U,Width,64*U,Colour(0,0,0,150));
     const TCHAR* Hints[][2] = { {TEXT("\u2191 \u2193"),TEXT("Select")}, {TEXT("\u2190 \u2192"),TEXT("Change")},
-        {TEXT("Q  E"),TEXT("Page")}, {TEXT("ENTER"),TEXT("Confirm")}, {TEXT("ESC"),TEXT("Resume")} };
+        {TEXT("Q  E"),TEXT("Page")}, {TEXT("ENTER"),TEXT("Confirm")}, {TEXT("ESC"),TEXT("Back")} };
     float X = Left;
     for (const auto& Hint : Hints)
     {

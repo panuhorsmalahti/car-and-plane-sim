@@ -390,6 +390,12 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
         Light->SetAttenuationRadius(Radius);
         Light->SetCastShadows(false);
         Light->SetVisibility(false);
+        // Shadowless beams shine through the hull. Keep the landing lights narrow enough to pass below the flight deck.
+        if (auto* Spot = Cast<USpotLightComponent>(Light); Spot && Key.ToString().StartsWith(TEXT("LAND")))
+        {
+            Spot->SetInnerConeAngle(7);
+            Spot->SetOuterConeAngle(14);
+        }
         Light->RegisterComponent();
         AircraftLights.Add(Light);
         AircraftLightKeys.Add(Key);

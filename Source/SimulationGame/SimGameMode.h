@@ -6,6 +6,7 @@
 #include "SummerWeather.h"
 #include "LakeRoad.h"
 #include "RaceTrack.h"
+#include "MainMenu.h"
 #include "SettingsMenu.h"
 #include "SimGameMode.generated.h"
 
@@ -22,6 +23,8 @@ public:
     FSummerWeather Weather;
     bool ShowStats = false;
     bool ColdStart = false;
+    // Start the 737 set up for departure, seen from the captain's seat.
+    bool Depart = false;
     UPROPERTY()
     TObjectPtr<class AHelsinkiTraffic> Traffic;
     virtual void Tick(float Seconds) override;
@@ -38,8 +41,12 @@ public:
     void TeleportToAircraft();
     // Put the driver and the car on the grid at the Ahvenisto circuit.
     void TeleportToTrack();
-    // Esc opens the settings menu, which pauses the game and frees the mouse.
+    // Esc opens the main menu, which pauses the game and frees the mouse. Inside, it steps back.
     void ToggleMenu();
+    void OpenOptions();
+    // Shows the loading screen, then builds a fresh world with these start options.
+    void StartGame(const FString& Options);
+    FMainMenu Front;
     FSettingsMenu Menu;
 private:
     UPROPERTY()
@@ -55,13 +62,14 @@ private:
     void ToggleStats() { ShowStats = !ShowStats; }
     void SetMouseFree(bool Free);
     void BindMenuKeys();
-    void MenuUp() { if (Menu.Open) Menu.MoveRow(-1); }
-    void MenuDown() { if (Menu.Open) Menu.MoveRow(1); }
-    void MenuLeft() { if (Menu.Open) Menu.Adjust(-1); }
-    void MenuRight() { if (Menu.Open) Menu.Adjust(1); }
+    void MenuUp() { if (Front.Active()) Front.Move(-1); else if (Menu.Open) Menu.MoveRow(-1); }
+    void MenuDown() { if (Front.Active()) Front.Move(1); else if (Menu.Open) Menu.MoveRow(1); }
+    // The two starts stand side by side; the main items do not.
+    void MenuLeft() { if (Front.Screen==FMainMenu::EScreen::NewGame) Front.Move(-1); else if (Menu.Open) Menu.Adjust(-1); }
+    void MenuRight() { if (Front.Screen==FMainMenu::EScreen::NewGame) Front.Move(1); else if (Menu.Open) Menu.Adjust(1); }
     void MenuPrevious() { if (Menu.Open) Menu.MovePage(-1); }
     void MenuNext() { if (Menu.Open) Menu.MovePage(1); }
-    void MenuActivate() { if (Menu.Open) Menu.Activate(); }
+    void MenuActivate() { if (Front.Active()) Front.Activate(); else if (Menu.Open) Menu.Activate(); }
     void MenuClick();
     void ApplyViewSettings();
     TWeakObjectPtr<APawn> ViewedPawn;

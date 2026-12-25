@@ -101,7 +101,17 @@ void AAirliner::RestartJet()
     SetActorLocationAndRotation(Start,FRotator::ZeroRotator);
     Wheels->SetVisibility(true,true);
     Wheels->SetRelativeLocation(FVector::ZeroVector);
-    View = 2;
+    const bool Depart = !Cold && GetWorld()->GetAuthGameMode<ASimGameMode>()->Depart;
+    if (Depart)
+    {
+        // Before-take-off flow: flaps, dampers, heat, both hydraulic pumps, lights, signs and rejected take-off braking.
+        Controls.flaps = .25;
+        for (const TCHAR* Switch : {TEXT("YAW DAMPER"),TEXT("PROBE A"),TEXT("PROBE B"),TEXT("WINDOW L"),TEXT("WINDOW R"),
+            TEXT("ELEC HYD A"),TEXT("ELEC HYD B"),TEXT("SEAT BELTS"),TEXT("STROBE"),TEXT("LAND L"),TEXT("LAND R"),TEXT("TAXI")})
+            SetSetting(Switch,1);
+        SetSetting(TEXT("AUTOBRAKE"),0);
+    }
+    View = Depart ? 0 : 2;
     ChangeView();
 }
 

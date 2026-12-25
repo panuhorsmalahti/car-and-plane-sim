@@ -120,7 +120,8 @@ internal static class Launcher
             bool benchmark = args.Length == 1 && args[0] == "--benchmark";
             bool lakeTest = args.Length == 1 && args[0] == "--test-lake";
             bool trackTest = args.Length == 1 && args[0] == "--test-track";
-            bool test = trackTest || lakeTest || benchmark || trafficTest || worldTest || flightTest || driveTest || (args.Length == 1 && args[0] == "--test");
+            bool menuTest = args.Length == 1 && args[0] == "--test-menu";
+            bool test = menuTest || trackTest || lakeTest || benchmark || trafficTest || worldTest || flightTest || driveTest || (args.Length == 1 && args[0] == "--test");
             bool drive = driveTest || (args.Length == 1 && args[0] == "--drive");
             bool crossing = args.Length == 1 && args[0] == "--traffic";
             string options = crossing ? " /Engine/Maps/Entry?Traffic" : airport ? " /Engine/Maps/Entry?Airport" : fly ? " /Engine/Maps/Entry?Fly" : drive ? " /Engine/Maps/Entry?Drive" : "";
@@ -133,7 +134,7 @@ internal static class Launcher
             if (test)
                 options += " -RenderOffscreen -unattended -nosplash -NoP4" +
                     " -ExecCmds=\"Automation RunTests Simulation." +
-                    (trackTest ? "Track.Ahvenisto" : lakeTest ? "Helsinki.Lake" : benchmark ? "Helsinki.Benchmark" : trafficTest ? "Helsinki.Traffic" : worldTest ? "Helsinki.RoundTrip" : flightTest ? "Flight.B738" : driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
+                    (menuTest ? "Menu.NewGame" : trackTest ? "Track.Ahvenisto" : lakeTest ? "Helsinki.Lake" : benchmark ? "Helsinki.Benchmark" : trafficTest ? "Helsinki.Traffic" : worldTest ? "Helsinki.RoundTrip" : flightTest ? "Flight.B738" : driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
                     " -TestExit=\"Automation Test Queue Empty\" -log=LauncherTest.log";
             string ready = Path.Combine(folder, @"Saved\Ready-" + Process.GetCurrentProcess().Id + ".flag");
             if (!test)

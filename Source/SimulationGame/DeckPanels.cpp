@@ -134,6 +134,15 @@ bool AAirliner::OperatePanel(FName Key,int32 Direction,bool Value)
     return true;
 }
 
+FString AAirliner::Cautions() const
+{
+    TArray<FString> Lit;
+    for (const auto& Group : CautionGroups())
+        for (const FName Lamp : Group.Lamps)
+            if (LampOn(Lamp) && !Acknowledged.Contains(Lamp)) Lit.Add(Lamp.ToString());
+    return FString::Join(Lit,TEXT(", "));
+}
+
 bool AAirliner::PanelLamp(FName Key,bool& Lit) const
 {
     const FString Name = Key.ToString();

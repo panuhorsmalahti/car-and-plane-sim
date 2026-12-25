@@ -195,9 +195,10 @@ public:
             break;
         case 25:
             Game = World->GetAuthGameMode<ASimGameMode>();
-            Test.TestTrue(TEXT("Esc opens the menu and frees the mouse"),Game->Menu.Open && PC->bShowMouseCursor);
+            Test.TestTrue(TEXT("Esc opens the menu and frees the mouse"),Game->Front.Active() && PC->bShowMouseCursor);
             Test.TestTrue(TEXT("The menu pauses the game"),World->IsPaused());
             Key(EKeys::Escape,false);
+            Game->OpenOptions();
             break;
         case 26: if (!Capture(TEXT("Menu_Display.png"))) return false; Key(EKeys::E,true); break;
         case 27: Key(EKeys::E,false); break;
@@ -229,8 +230,10 @@ public:
         case 32: if (!Capture(TEXT("Menu_Keys.png"))) return false; Game->Menu.Page = 6; break;
         case 33: Game->Menu.Row = 0; Key(EKeys::Enter,true); break;
         case 34:
-            Test.TestTrue(TEXT("Resume closes the menu"),!Game->Menu.Open && !World->IsPaused() && !PC->bShowMouseCursor);
+            Test.TestTrue(TEXT("Back returns to the main menu"),!Game->Menu.Open && Game->Front.Active() && World->IsPaused());
             Key(EKeys::Enter,false);
+            Game->ToggleMenu();
+            Test.TestTrue(TEXT("Leaving the menu resumes the game"),!Game->Front.Open() && !World->IsPaused() && !PC->bShowMouseCursor);
             break;
         default:
             return T>14;

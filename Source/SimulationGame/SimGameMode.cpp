@@ -55,6 +55,7 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 {
     Super::InitGame(MapName, Options, ErrorMessage);
     ColdStart = UGameplayStatics::HasOption(Options,TEXT("Cold"));
+    Depart = UGameplayStatics::HasOption(Options,TEXT("Depart"));
     UWorld* World = GetWorld();
     if (!MapName.EndsWith(TEXT("Entry"))) return;
 
@@ -266,6 +267,8 @@ void ASimGameMode::BeginPlay()
         InputComponent->BindKey(EKeys::F8,IE_Pressed,this,&ASimGameMode::TeleportToAircraft);
         InputComponent->BindKey(EKeys::F9,IE_Pressed,this,&ASimGameMode::TeleportToTrack);
         BindMenuKeys();
+        if (auto* Car = Cast<ASkyline>(PC->GetPawn()); Car && Track.Contains(Car->GetActorLocation()))
+            Car->PlaceAt(Track.Pose(-8,-310,62));
     }
     FSimSettings::Get().Load();
     FSimSettings::Get().Apply();
@@ -298,18 +301,51 @@ void ASimGameMode::BindMenuKeys()
 
 void ASimGameMode::ToggleMenu()
 {
-    Menu.Open = !Menu.Open;
+    using EScreen = FMainMenu::EScreen;
+    if (Front.Screen==EScreen::Loading) return;
+    if (Front.Screen==EScreen::NewGame || Front.Screen==EScreen::Options)
+    {
+        Menu.Open = false;
+        Front.Show(*this,EScreen::Main);
+        return;
+    }
+    const bool Open = !Front.Open();
+    Front.Show(*this,Open ? EScreen::Main : EScreen::Closed);
     bViewStale = true;
-    if (Menu.Open) Menu.Build(*this);
-    SetMouseFree(Menu.Open);
-    UGameplayStatics::SetGamePaused(this,Menu.Open);
+    SetMouseFree(Open);
+    UGameplayStatics::SetGamePaused(this,Open);
+}
+
+void ASimGameMode::OpenOptions()
+{
+    Front.Show(*this,FMainMenu::EScreen::Options);
+    Menu.Build(*this);
+    Menu.Page = Menu.Row = 0;
+    Menu.Open = true;
+}
+
+void ASimGameMode::StartGame(const FString& Options)
+{
+    if (Front.Screen==FMainMenu::EScreen::Loading) return;
+    Front.Show(*this,FMainMenu::EScreen::Loading);
+    // The viewport outlives this world, so hand the mouse back to the game now.
+    SetMouseFree(false);
+    UGameplayStatics::SetGamePaused(this,false);
+    // Loading blocks the game. Leave time to draw the screen that stays up meanwhile.
+    FTimerHandle Timer;
+    GetWorldTimerManager().SetTimer(Timer,FTimerDelegate::CreateWeakLambda(this,[this,Options]
+    {
+        UGameplayStatics::OpenLevel(this,TEXT("/Engine/Maps/Entry"),true,Options);
+    }),.15f,false);
 }
 
 void ASimGameMode::MenuClick()
 {
     float X,Y;
     auto* PC = GetWorld()->GetFirstPlayerController();
-    if (Menu.Open && PC && PC->GetMousePosition(X,Y)) Menu.Click({X,Y});
+    if (!PC || !PC->GetMousePosition(X,Y)) return;
+    if (Front.Active()) Front.Click(*this,{X,Y});
+    else if (Menu.Open) Menu.Click({X,Y});
 }
 
 void ASimGameMode::SetMouseFree(bool Free)
@@ -423,6 +459,17 @@ void ASimHUD::DrawHUD()
         FFileHelper::SaveStringToFile(TEXT("ready"),*Ready);
     const FSimSettings& Preferences = FSimSettings::Get();
     auto* Mode = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    if (Mode && Mode->Front.Open() && !Mode->Menu.Open)
+    {
+        float X,Y;
+        if (PlayerOwner->GetMousePosition(X,Y) && FVector2D(X,Y)!=MenuPointer)
+        {
+            MenuPointer = {X,Y};
+            Mode->Front.Hover(MenuPointer);
+        }
+        Mode->Front.Draw(*this,*Canvas,Mode->Track,Canvas->SizeX,Canvas->SizeY);
+        return;
+    }
     if (Mode && Mode->Menu.Open)
     {
         float X,Y;
@@ -494,7 +541,7 @@ void ASimHUD::DrawHUD()
         if (Preferences.ControlHints)
         {
             DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,890,40);
-            DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Handbrake  Mouse Look  H Center  J HUD  C View  R Reset  F8 737  F9 Track  Esc Settings  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
+            DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Handbrake  Mouse Look  H Center  J HUD  C View  R Reset  F8 737  F9 Track  Esc Menu  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
         }
         const FVector P = Car->GetActorLocation();
         // The garage is about 1 km south-west of Hangar 01; join the airport

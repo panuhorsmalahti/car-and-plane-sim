@@ -446,7 +446,18 @@ void ASkyline::PlaceAt(const FTransform& Pose)
 {
     ReleaseClutch();
     auto* Chassis = CastChecked<UBoxComponent>(GetRootComponent());
-    SetActorLocationAndRotation(Pose.GetLocation(),Pose.GetRotation(),false,nullptr,ETeleportType::TeleportPhysics);
+    FVector Location = Pose.GetLocation();
+    FQuat Lie = Pose.GetRotation();
+    // Stand on the wheels along the slope. Dropped cars land with spinning wheels if the throttle is already down.
+    FHitResult Ground;
+    if (GetWorld()->LineTraceSingleByChannel(Ground,Location+FVector(0,0,60),Location-FVector(0,0,200),ECC_WorldDynamic,
+        FCollisionQueryParams(SCENE_QUERY_STAT(PlaceCar),false,this)))
+    {
+        constexpr double RideHeight = 54;
+        Location = Ground.ImpactPoint+RideHeight*Ground.ImpactNormal;
+        Lie = FRotationMatrix::MakeFromZX(Ground.ImpactNormal,Pose.GetUnitAxis(EAxis::X)).ToQuat();
+    }
+    SetActorLocationAndRotation(Location,Lie,false,nullptr,ETeleportType::TeleportPhysics);
     Chassis->SetPhysicsLinearVelocity(FVector::ZeroVector);
     Chassis->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
     Drive->ResetVehicleState();
