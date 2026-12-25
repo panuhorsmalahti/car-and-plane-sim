@@ -5,6 +5,7 @@
 #include "UseTarget.h"
 #include "Circuit.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "GameFramework/GameUserSettings.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
@@ -321,6 +322,36 @@ void ASimGameMode::BuildHelsinki()
         if (!Lake.NearRoad({X,Y,0},1200)) Tree({X,Y,0},I%6==0);
     }
 
+    // Southern Finland is mostly forest: stands of spruce, pine and birch between the fields.
+    // A separate stream leaves the rest of the layout where it was.
+    FRandomStream Woods(737800);
+    // Settings > Graphics > Foliage thins the forests from the next start.
+    const int Foliage = FMath::Clamp(UGameUserSettings::GetGameUserSettings()->GetFoliageQuality(),0,3);
+    const double Density = Foliage==0 ? .12 : Foliage==1 ? .3 : Foliage==2 ? .6 : 1.;
+    const FVector Lakes[] = {{44500,398000,0},{-295000,245000,0},{372000,330000,0},{-520000,515000,0},{512000,753000,0}};
+    for (int Stand_=0; Stand_<1700; ++Stand_)
+    {
+        const FVector Centre(Woods.FRandRange(-900000,900000),Woods.FRandRange(8000,965000),0);
+        const double Across = Woods.FRandRange(7000,25000);
+        // Clear of the road corridor, the airport, the home course and every lake.
+        if (FMath::Abs(Centre.X)<80000+Across) continue;
+        if (Centre.X>-220000 && Centre.X<460000 && FMath::Abs(Centre.Y-Runway)<90000+Across) continue;
+        if (FMath::Abs(Centre.X-HomeX)<65000 && Centre.Y>HomeY-30000 && Centre.Y<HomeY+60000) continue;
+        bool Wet = Lake.NearRoad(Centre,Across+2500);
+        for (const FVector& Water_ : Lakes)
+            Wet |= FMath::Square((Centre.X-Water_.X)/(52000+Across))+FMath::Square((Centre.Y-Water_.Y)/(76000+Across))<1;
+        if (Wet) continue;
+        const int Count = FMath::RoundToInt(FMath::Square(Across/1000.)*.9*Density);
+        const int Main = Woods.RandRange(0,2);
+        for (int I=0; I<Count; ++I)
+        {
+            const double Angle = Woods.FRandRange(0,2*UE_DOUBLE_PI), Far = Across*FMath::Sqrt(Woods.FRand());
+            const double H = Woods.FRandRange(900,1900);
+            auto* Kinds = Woods.FRand()<.6f ? (Main==0 ? Pine : Main==1 ? Spruce : Birch) : Spruce;
+            Part(Kinds,Centre+FVector(Far*FMath::Cos(Angle),Far*FMath::Sin(Angle)*.7,0),{H,H,H},Woods.FRandRange(0,360));
+        }
+    }
+
     // Short access road (about 1 km from the garage) joining the relocated
     // handling course to the airport parking approach and Hangar 01.
     const FVector Connector[] = {
@@ -453,7 +484,7 @@ void ASimGameMode::BuildHelsinki()
         for (EPaint Finish : {Grass,Meadow,Field,Concrete})
         {
             auto* Look = Terrain->CreateDynamicMaterialInstance(Finish,Soil);
-            Look->SetVectorParameterValue(TEXT("Color"),Palette[Finish]);
+            Look->SetVectorParameterValue(TEXT("Color"),Palette[Finish]*(Finish==Concrete ? 1.f : .72f));
             Look->SetScalarParameterValue(TEXT("Dry"),Finish==Concrete ? 0.f : 1.f);
         }
     if (auto* Ripples = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Water.M_Water")))

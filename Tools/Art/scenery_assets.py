@@ -84,7 +84,7 @@ detail = spread(sample(grass, 260.), .25, 1.75)
 patch = spread(sample(grass, 4700.), .45, 1.55)
 field = sample(grass, 61000.)
 tone = n.op(u.MaterialExpressionMultiply, detail, patch)
-tone = n.op(u.MaterialExpressionMultiply, tone, spread(field, .35, 1.65))
+tone = n.op(u.MaterialExpressionMultiply, tone, spread(field, .25, 1.35))
 color = n.make(u.MaterialExpressionVectorParameter, parameter_name='Color',
                default_value=u.LinearColor(.08, .18, .045, 1))
 # Drier, yellower ground where the large pattern is bright.
