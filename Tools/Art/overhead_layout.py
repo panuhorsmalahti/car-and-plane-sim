@@ -10,7 +10,7 @@ import cockpit_layout as L
 PANELS = []
 
 
-def panel(key, centre, up, width, length, printed=True, right=(0., 1., 0.), base=(82, 88, 95)):
+def panel(key, centre, up, width, length, printed=True, right=(0., 1., 0.), base=(89, 88, 87)):
     # The face normal points toward the reader.
     r, u = right, up
     normal = (r[2]*u[1]-r[1]*u[2], r[0]*u[2]-r[2]*u[0], r[1]*u[0]-r[0]*u[1])
@@ -23,7 +23,7 @@ panel('OVERHEAD', L.OVERHEAD_CENTER, L.OVERHEAD_UP, 107., 64.)
 panel('IRS', tuple(c + u*43. for c, u in zip(L.OVERHEAD_CENTER, L.OVERHEAD_UP)), L.OVERHEAD_UP, 34., 17.)
 for side, key in ((-1, 'GLAREL'), (1, 'GLARER')):
     centre = tuple(c + n*1.15 for c, n in zip((L.MCP_CENTER[0], side*75., L.MCP_CENTER[2]), L.MCP_NORMAL))
-    panel(key, centre, L.MCP_UP, 22., 7.3, base=(47, 52, 59))
+    panel(key, centre, L.MCP_UP, 22., 7.3, base=(54, 53, 52))
 # The knobs on the main instrument panel sit on its existing printed face.
 panel('MAIN', (1491.9, 0., 87.), (0., 0., 1.), 200., 70., printed=False)
 slope = radians(3.4)

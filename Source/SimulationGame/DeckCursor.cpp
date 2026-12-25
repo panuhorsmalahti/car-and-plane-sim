@@ -123,7 +123,7 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
         Mark(EDeckControl::Fire,{1384,I ? 10. : -10.,68},I ? TEXT("Engine 2 fire cutoff") : TEXT("Engine 1 fire cutoff"),I);
         const TCHAR* Mode = Fault[I] ? TEXT("FAILED") : !Requested[I] ? TEXT("OFF") :
             State.running[I] ? TEXT("RUN") : TEXT("START");
-        Mark(I ? EDeckControl::RightEngine : EDeckControl::LeftEngine,{1437.4,I ? 4.6 : -4.6,70.5},
+        Mark(I ? EDeckControl::RightEngine : EDeckControl::LeftEngine,{1409.5,I ? 2.8 : -2.8,73.4},
             FString::Printf(TEXT("Engine %d   %s   Click to start or cut"),I+1,Mode));
     }
     Mark(EDeckControl::Fire,{1384,0,68},TEXT("APU fire cutoff"),2);

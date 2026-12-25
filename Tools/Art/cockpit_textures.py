@@ -555,7 +555,7 @@ def make_standby():
 # --------------------------------------------------------------------------- MCP
 def make_mcp():
     W, H = 2048, 384
-    img = noisy_background(W, H, (70, 73, 76), amp=2.0, coarse=2.5, seed=21, streaks=.5)
+    img = noisy_background(W, H, (75, 73, 70), amp=2.0, coarse=2.5, seed=21, streaks=.5)
     d = ImageDraw.Draw(img)
     white = (236, 240, 240, 255)
     grey = (194, 200, 204, 255)
@@ -700,7 +700,7 @@ def make_cdu():
 
     # CDU keypad face.
     W = H = 768
-    img = noisy_background(W, H, (86, 92, 100), amp=1.8, coarse=2.0, seed=31)
+    img = noisy_background(W, H, (93, 92, 91), amp=1.8, coarse=2.0, seed=31)
     d = ImageDraw.Draw(img)
     left_rows = [
         ['INIT REF', 'RTE', 'CLB', 'CRZ', 'DES'],
@@ -757,7 +757,7 @@ def make_cdu():
 # ------------------------------------------------------------------- panel face
 def make_panel():
     W, H = 2560, 896
-    base = noisy_background(W, H, (107, 108, 108), amp=3.6, coarse=1.5, seed=5, streaks=1.4)
+    base = noisy_background(W, H, (111, 108, 102), amp=3.6, coarse=1.5, seed=5, streaks=1.4)
     d = ImageDraw.Draw(base)
     white = (220, 224, 224, 255)
     grey = (172, 179, 184, 255)
@@ -923,7 +923,7 @@ def make_switch_panel(panel):
     def text(d, x, y, value, size, fill=(236, 238, 238), anchor='mm'):
         label(d, px(x, y), value, size*S, fill, 'arialbd.ttf', anchor)
 
-    img = noisy_background(W, H, (38, 41, 46), amp=1.8, coarse=2.0, seed=71)
+    img = noisy_background(W, H, (43, 42, 41), amp=1.8, coarse=2.0, seed=71)
     d = ImageDraw.Draw(img)
     for n, (title, x, y, w, h, _) in enumerate(m for m in O.MODULES if m[5] == key):
         plate = noisy_background(int(w*S), int(h*S), panel['base'], amp=2.4, coarse=2.6, seed=80+n, streaks=.8)
@@ -1012,7 +1012,7 @@ def make_switch_panel(panel):
 # --------------------------------------------------------------------- pedestal
 def make_pedestal():
     W, H = 768, 1024
-    img = noisy_background(W, H, (62, 68, 76), amp=2.2, coarse=2.8, seed=63, streaks=1.2)
+    img = noisy_background(W, H, (71, 69, 69), amp=2.2, coarse=2.8, seed=63, streaks=1.2)
     d = ImageDraw.Draw(img)
     white = (212, 217, 220, 255)
     grey = (158, 165, 171, 255)

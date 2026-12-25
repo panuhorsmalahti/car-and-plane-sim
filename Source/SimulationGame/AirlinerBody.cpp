@@ -104,7 +104,7 @@ void AAirliner::BuildJet()
     SpoilerHandle = Art.Mount(TEXT("SpoilerHandle"),Hull,{1438.46,-16.86,65.04});
     for (double Side : {-1.,1.})
     {
-        FuelHandles.Add(Art.Mount(TEXT("FuelHandle"),Hull,{1439,Side*4.6,66.55}));
+        FuelHandles.Add(Art.Mount(TEXT("FuelHandle"),Hull,{1408,Side*2.8,66.6}));
         TrimWheels.Add(Art.Mount(Side<0 ? TEXT("TrimWheelL") : TEXT("TrimWheelR"),Hull,{1421,Side*11.4,58}));
     }
     DownLocks = Art.Mount(TEXT("DownLocks"),Hull,{1491,19,106});

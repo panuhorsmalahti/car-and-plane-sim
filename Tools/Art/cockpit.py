@@ -36,6 +36,11 @@ paint.update({
     'visor_purple': (.16, .065, .24, 0., .16, 0., .43),
 })
 
+for _name in ('trim:cockpit', 'trim:sidewall', 'trim:carpet', 'trim:seat', 'trim:glareshield',
+              'ck_black', 'ck_darkmetal', 'ck_metal', 'ck_btn'):
+    _r, _g, _b, *_rest = paint[_name]
+    paint[_name] = (_r*1.14, _g, _b*.80, *_rest)
+
 # Textured display glass (scr:) and printed/illuminated decals (tex:).
 # Values: tint RGB, metal, roughness, emissive gain/glow, glazing density.
 for _name, _gain in {'PFD': 2.8, 'ND': 2.8, 'EICAS': 2.8, 'AUX': 2.8, 'CDUL': 2.2, 'CDUR': 2.2, 'STBY_ADI': 2.8, 'STBY_ASI': 2.5, 'STBY_ALT': 2.5, 'CLOCK': 2.5}.items():
@@ -501,14 +506,14 @@ def build_pedestal():
     for s in (-1, 1):
         # Lever gates and quadrant housing.
         wbox('ck_black', (qx, s * 3.1, qz + .18), (45.0, 1.6, .7), .25)
-        # Fuel control switches behind the thrust levers.
-        fbase = V((1439.0, s * 4.6, qz + .55))
-        disc('ck_metal', fbase, Z, 1.2, .55, 16)
+        # Engine start levers on their own plate, aft of the thrust levers.
+        disc('ck_metal', (1408.0, s*2.8, 66.4), Z, 1.35, .7, 16)
         part('FuelHandle')
-        fbase = V((0,0,0))
-        line('ck_steel', [fbase, fbase + V((-1.2, 0, 2.0))], .32, 6)
-        line('ck_black', [fbase + V((-1.2, 0, 2.0)), fbase + V((-1.6, 0, 3.8))], .62, 8)
-        line('ck_red', [fbase + V((-1.55, 0, 3.5)), fbase + V((-1.7, 0, 4.3))], .22, 6)
+        line('ck_steel', [(0, 0, 0), (.7, 0, 3.6)], .42, 8)
+        line('ck_black', [(.7, 0, 3.6), (1.2, 0, 5.6)], .7, 10)
+        wbox('ck_grip', (1.45, 0, 6.8), (1.5, 2.9, 2.6), .55)
+        label('ck_black', (.66, 0, 6.8), '1' if s<0 else '2', 1.5)
+        part('Body')
         # Tall thrust levers with the wide grey A/T disengage grips and reverser levers.
         part('ThrustLevers')
         y = s*3.1
@@ -522,6 +527,11 @@ def build_pedestal():
         line('ck_metal', [(-2, y, 9), (1.2, y, 17), (.6, y, 24)], .62)
         wbox('ck_grip', (.4, y, 25), (2.2, 4.4, 2.2), .9)
         part('Body')
+    wbox('ck_black', (1408.6, 0, 65.4), (10.5, 11.5, 1.6), .4)
+    for s in (-1, 1):
+        wbox('trim:rubber', (1408.6, s*2.8, 66.15), (8.6, .9, .18), .05)
+    label('white', (1412.6, 0, 66.3), 'IDLE', 1.15, Y, X)
+    label('white', (1404.6, 0, 66.3), 'CUTOFF', 1.15, Y, X)
     # Grey quadrant housing with a dark gate for each lever.
     for y, width, radius, finish in ((0, 3.2, 14.7, 'trim:cockpit'), (-3.1, 3, 14.45, 'ck_black'),
                                      (3.1, 3, 14.45, 'ck_black'), (-7, 4.8, 15, 'trim:cockpit'), (7, 4.8, 15, 'trim:cockpit')):
