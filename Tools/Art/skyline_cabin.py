@@ -250,6 +250,11 @@ def build_side(s):
     box('r34alloy',(2,cy+s*13,32.9),(4.2,9,.35),.12)
     label('black',(2.9,cy+s*13,33.12),'GT',2.0,Y,X)
     label('red',(.9,cy+s*13,33.12),'R',2.4,Y,X)
+    for i in range(17):
+        for j in range(14):
+            x=-1+i*3.1;y=cy-19.5+j*3+(i%2)*1.5
+            if x<7 and abs(y-(cy+s*13))<6: continue
+            box('black',(x,y,33.28),(1.15,1.15,.08),0,(0,0,pi/4))
     line('trim:r34vinyl',[(-4,cy-22,33),(51,cy-22,33),(51,cy+22,33),(-4,cy+22,33)],.55)
     box('r34alloy',(-1,s*77,30),(103,6,1.6),.5)
     line('trim:r34headliner',[(80,s*69,87),(25,s*55.5,125.5),(-76,s*55.5,125.5),(-138,s*65,95)],1.7,12)
@@ -363,6 +368,8 @@ def build_dashboard():
     for y,z,r in [(15,85,4.25),(27,88.3,7.15),(42,88.3,7.15),(53.5,85,4.25)]:
         ring('trim:r34plastic',(37.4,y,z),X,r,.42,64)
         disc('trim:r34plastic',(36.95,y,z),X,.7,.65,24)
+    disc('trim:r34plastic',(36.7,49.6,83.4),X,.34,1.9,20)
+    disc('r34button',(35.6,49.6,83.4),X,.52,.7,24)
     # Odometer window occupies bottom of speedometer.
     box('trim:r34plastic',(37.05,42,83.5),(.7,8.8,2.45),.4)
     box('r34lcd',(36.62,42,83.5),(.12,7.8,1.65),.23)
@@ -399,11 +406,11 @@ def build_dashboard():
     label('white',(36.7,10.3,93.5),'ENTER/RESET',.42)
     label('white',(36.7,9,96.4),'REV.',.5)
     # Ignition barrel right of the column, with its key and ring.
-    disc('trim:r34plastic',(31,42.5,72.5),X,2.1,3,32)
-    ring('r34alloy',(29.4,42.5,72.5),X,1.15,.22,32)
-    box('r34key',(28.4,42.5,72.5),(2,.28,.9),.1)
-    box('trim:r34plastic',(27,42.5,72.3),(1.2,1.1,2.6),.5)
-    ring('r34key',(26.6,42.5,69.9),X,1.05,.09,32)
+    disc('trim:r34plastic',(31,43,72.5),X,2.1,3,32)
+    ring('r34alloy',(29.4,43,72.5),X,1.15,.22,32)
+    box('r34key',(28.4,43,72.5),(2,.28,.9),.1)
+    box('trim:r34plastic',(27,43,72.3),(1.2,1.1,2.6),.5)
+    ring('r34key',(26.6,43,69.9),X,1.05,.09,32)
     # Switch bank under the right-hand vent: headlamp leveller and blanking plates.
     box('trim:r34plastic',(43,61,66.5),(3,19,4.6),1)
     for y in (54.6,59.2):
@@ -485,18 +492,27 @@ def build_dashboard():
     disc('r34alloy',(17.6,0,1.76),V((1,0,.1)),.72,1.1,24)
     part('Body')
     box('trim:r34plastic',(37,34,72),(22,13,8),3)
-    for side in (-1,1):
-        line('trim:r34plastic',[(33,34,79),(25,34+side*17,82)],1,10)
-        box('r34button',(24,34+side*16,82),(5,4,2.4),.65)
-        label('white',(21.2,34+side*16,82),'AUTO' if side<0 else 'OFF',.7)
-    for side in (-1,1):
-        root_=V((27,34+side*6.5,79));tip=V((23.5,34+side*17.5,80.5))
-        line('trim:r34plastic',[root_,tip],.95,14)
-        axis=(tip-root_).normalized()
-        disc('r34button',tip+axis*1.6,axis,1.45,4.2,28)
-        for d in (.2,1.4,2.6):
-            ring('trim:r34plastic',tip+axis*d,axis,1.47,.09,28)
-        label('white',tip+V((-1.55,0,0))+axis*1.6,'WIPER' if side>0 else 'LIGHT',.55)
+    shroud=[(20,3.6,3.4,77),(21,5.6,5.0,76.8),(25,7.4,6.2,76),(31,8,6.4,74.4),(40,7.6,6,72.5)]
+    rows=[]
+    for x,ry,rz,z in shroud:
+        ring_=[]
+        for i in range(40):
+            c,q=cos(i*tau/40),sin(i*tau/40)
+            # Squared-off oval, as the two moulded halves are.
+            ring_.append(V((x,34+ry*abs(c)**.7*(1 if c>0 else -1),z+rz*abs(q)**.7*(1 if q>0 else -1))))
+        rows.append(ring_)
+    grid('trim:r34plastic',rows,True)
+    add('trim:r34plastic',rows[0],[tuple(range(40))],out=-X)
+    line('black',[(x,34+ry+.05,z) for x,ry,rz,z in shroud[1:]],.12,6)
+    for side,title,mode in ((-1,'WIPER','MIST  OFF  INT  LO  HI'),(1,'LIGHT','OFF  \u2600  AUTO')):
+        start=V((25,34+side*6.5,78));end=V((23,34+side*15,80.4))
+        axis=(end-start).normalized()
+        lathe('trim:r34plastic',start,axis,[(0,1.7),(2,1.15),((end-start).length,1.25)],24)
+        lathe('r34button',end,axis,[(0,1.25),(.5,1.75),(5.6,1.62),(6.1,1.2),(6.15,.02)],32)
+        for d in (1.0,4.4):
+            ring('black',end+axis*d,axis,1.72,.07,32)
+        label('white',end+axis*2.7+V((-1.76,0,.2)),title,.48)
+        label('white',end+axis*2.7+V((-1.6,0,-.65)),mode,.24)
     build_pedals()
 
 def build_pedals():
