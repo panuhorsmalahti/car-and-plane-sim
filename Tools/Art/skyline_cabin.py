@@ -49,6 +49,33 @@ def profile(t,points):
             return y+(z-y)*k*k*(3-2*k)
     return points[-1][1]
 
+def webbing(path,width=4.8):
+    """Flat seat belt along a path, with faint woven edges."""
+    pts=[V(p) for p in path]
+    across=[]
+    for i,p in enumerate(pts):
+        along=(pts[min(i+1,len(pts)-1)]-pts[max(i-1,0)]).normalized()
+        side=Y-along*along.y
+        across.append(side.normalized()*width*.5)
+    grid('black',[[p-a,p+a] for p,a in zip(pts,across)],smooth=False)
+    for k in (-.72,.72):
+        line('trim:r34plastic',[p+a*k+X*.08 for p,a in zip(pts,across)],.09,6)
+
+def tongue(p):
+    box('r34alloy',V(p)+X*.45,(.5,3.6,4.6),.22)
+    box('black',V(p)+X*.75,(.15,2,1.5),.05)
+
+def curve_through(points,steps_=8):
+    """Closed Catmull-Rom outline through the given points."""
+    out=[]; n=len(points)
+    for i in range(n):
+        p0,p1,p2,p3=(points[(i+o)%n] for o in (-1,0,1,2))
+        for j in range(steps_):
+            t=j/steps_
+            out.append(tuple(.5*(2*p1[k]+(p2[k]-p0[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t*t
+                                 +(3*p1[k]-p0[k]-3*p2[k]+p3[k])*t*t*t) for k in (0,1)))
+    return out
+
 def upholster(rows,insert,out,repeats):
     """Split one seat surface into its smooth centre panel and dotted bolsters."""
     n=len(rows[0])
@@ -84,11 +111,15 @@ def build_seat(cy):
         line('trim:r34vinyl',[back(t,u,.02) for t in ts[2:37]],.16,6)
     for t in (.14,.27,.40,.52,.63):
         line('trim:r34vinyl',[back(t,u,.02) for u in cols if abs(u)<=.5],.13,6)
-    # Harness openings with their satin trim.
+    # Harness openings: flush ovals with a satin surround.
     for u in (-.42,.42):
-        p=back(.73,u,.25)
-        box('r34alloy',p,(1.1,8.2,4.2),1.6,(0,-.19,0))
-        box('black',p+X*.45,(.5,6.2,2.3),1.0,(0,-.19,0))
+        def lie(dy,dz,lift):
+            t=.73+dz/68
+            return back(t,u+dy/width(t),lift)
+        rim=rounded(0,0,8.4,4,1.9);hole=rounded(0,0,6,1.9,.9)
+        outer=[lie(y,z,.3) for y,z in rim];inner=[lie(y,z,.55) for y,z in hole]
+        grid('r34satin',[outer,inner],True,out=X)
+        add('black',[lie(y,z,.45) for y,z in hole],[tuple(range(len(hole)))],out=X)
     def base(j,u):
         x=-42+54*j
         k=min(1,max(0,(abs(u)-.55)/.33))
@@ -243,7 +274,8 @@ def build_side(s):
     box('black',(-22,s*(36+25.4),34.6),(11,.5,3.4),.2)
     box('r34button',(-22,s*(36+26.3),34.6),(8,1.6,1.6),.6)
     box('red',(-20,s*13,45),(4,3.4,4),.6)
-    line('trim:r34carpet',[(-61,s*72,111),(-56,s*69,67),(-29,s*65,37)],1.35)
+    webbing([(-61,s*71.5,111),(-58.5,s*70,89),(-56,s*68.5,67),(-43,s*66.5,52),(-29,s*65,37)])
+    tongue((-56.4,s*68.4,70))
     box('r34alloy',(-47,s*69,74),(4.8,2,7),.7)
     # Footwell mat and sill.
     box('trim:r34carpet',(25,cy,32),(59,45,1.5),.6)
@@ -564,10 +596,15 @@ def build_rear_seat():
         line('r34piping',[back(t,sign*9.5/width(t),.15) for t in ts],.13,6)
         line('r34piping',[base(j/24,sign*9.5/44,.15) for j in range(25)],.13,6)
         # Outer belts with their tongues, and the buckle stalks beside the hump.
-        belt=[V((-126.5,sign*48,93)),V((-111,sign*41,70)),V((-100,sign*39,49.5))]
-        for offset in (-1.6,-.8,0,.8,1.6):
-            line('black',[v+Y*offset for v in belt],.48,6)
-        box('r34alloy',belt[1]+X*1.2,(1,3.4,5),.45)
+        belt=[]
+        for i in range(13):
+            t=1-.9*i/12
+            y=sign*(47-8*i/12)
+            p=back(t,y/width(t))
+            belt.append(V((p.x+.9,y,p.z)))
+        webbing(belt)
+        tongue(belt[6])
+        box('trim:r34plastic',belt[0]+X*.6,(2,6,2.6),.8)
         box('black',(-101,sign*12,46),(5,3.6,4),.7)
         box('red',(-101,sign*12,48.2),(2.6,2.4,.8),.3)
 
@@ -579,10 +616,10 @@ def build_rear_trim():
         xs=[-150+80*i/20 for i in range(21)]
         grid('trim:r34vinyl',[[V((x,s*y,z)) for x in xs] for y,z in ((60,48),(65,62),(67,78),(68,88))]
              +[[V((x,s*69,top(x))) for x in xs],[V((x,s*75,top(x)+.5)) for x in xs]],out=-s*Y)
-        insert=[(-131,69),(-126,82),(-96,85),(-86,78),(-92,68),(-118,66)]
+        insert=curve_through([(-131,70),(-124,81),(-108,85),(-93,83),(-87,77),(-94,69),(-112,66),(-124,66)])
         add('tex:R34_CLOTH',[(x,s*65.4,z) for x,z in insert],[tuple(range(len(insert)))],out=-s*Y,
             uvs=[((x+131)/15,(z-66)/15) for x,z in insert])
-        line('trim:r34vinyl',[(x,s*65.6,z) for x,z in insert+insert[:1]],1.1,10)
+        line('trim:r34vinyl',[(x,s*65.6,z) for x,z in insert+insert[:1]],0.55,10)
 
 def build_cabin():
     for s in (-1,1): build_side(s)
