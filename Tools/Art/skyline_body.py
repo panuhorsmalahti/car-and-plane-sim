@@ -1,4 +1,6 @@
-"""BNR34 V-spec exterior, in road-local centimeters. X forward, Y right."""
+"""BNR34 V-spec exterior, in road-local centimeters. X forward, Y right.
+
+The bonnet, bumper and lamps are in skyline_front.py."""
 from model import *
 from math import exp
 from mathutils.geometry import delaunay_2d_cdt
@@ -6,7 +8,9 @@ from mathutils.geometry import delaunay_2d_cdt
 paint.update({
     'r34:paint': (.013,.112,.47,.42,.29),
     'r34:seal': (.012,.0125,.014,1,.55),
-    'r34:mesh': (.045,.05,.058,.6,.35),
+    'r34:mesh': (.13,.14,.15,.3,.4),
+    # Polished, but bright enough to read inside the dark grille opening.
+    'r34:badge': (.62,.64,.66,.3,.22),
     'r34:lip': (.018,.019,.022,.14,.42),
     'r34:chrome': (.71,.73,.75,.96,.15),
     'r34:lamp': (.77,.8,.82,.6,.16,.22),
@@ -155,7 +159,7 @@ def sides(s):
     def point(x,z,offset=0):
         return V((x,s*(flank(x,z)+offset),z))
     # Contour-conforming strips follow each tire instead of covering it.
-    for l,r in [(-224,-170.85),(-95.65,95.65),(170.85,199)]:
+    for l,r in [(-224,-170.85),(-95.65,95.65)]:
         rows=[]
         for x in steps(l,r,max(12,int((r-l)/2))):
             h=belt(x)
@@ -197,7 +201,6 @@ def sides(s):
         line(K,pts,.20,10)
     seam_line(seam)
     seam_line([(-210,96),(-212,89),(-212,65),(-212,59),(-210,57),(-171,54)])
-    seam_line([(171,58),(196,58),(199,58)])
     # Recessed handle with a key barrel and painted pull.
     c=point(-34,80)
     for w,h,depth,m in ((20,6,.22,K),(18.8,5.4,.42,'r34:lip'),(17.2,4.0,1.06,P)):
@@ -218,41 +221,6 @@ def sides(s):
     box('r34:chrome',c,(4.4,.6,4.6),.26)
     box('r34:red',c+s*Y*.4,(3.7,.3,3.9),.12)
     label('white',c+s*Y*.62,'GT',2.2,s*X)
-
-def bonnet():
-    # The hood and front wings meet along the falling headlight shoulder.
-    stations=[(88,76,88),(107,76,86.5),(130,75,84),(151,74,81.6),(170,74,79),
-              (187,74,76),(201,74,73),(211,74,71)]
-    rows=[]
-    for x,w,z in stations:
-        rows.append([(x,w*u,z+2.9*(1-u*u)+1.2*exp(-((abs(u)-.65)/.105)**2)) for u in steps(-1,1,64)])
-    grid(P,rows,out=Z)
-    # Fold the front edge down into the upper grille surround.
-    nose_edge=[]
-    for _,y,_ in rows[-1]:
-        z=74-3.2*(y/76)**2
-        nose_edge.append(V((front_depth(y,z),y,z)))
-    grid(P,[[V(p),V(p).lerp(q,.55)+Z*.25,q] for p,q in zip(rows[-1],nose_edge)],out=Z)
-    line(K,[V(p)+Z*.05 for p in rows[-1]],.21,10)
-    for s in (-1,1):
-        wing=[]
-        seam=[]
-        for x,w,z in stations:
-            edge=V((x,s*w,z))
-            side=V((x,s*flank(x,belt(x)),belt(x)))
-            seam.append(edge)
-            wing.append([edge,edge.lerp(side,.3)+Z*.65,edge.lerp(side,.64)+Z*.9,side])
-        grid(P,wing,out=Z)
-        line(K,seam,.21,10)
-        line(K,[V((88,s*76,88)),V((88,s*68,90)),V((88,0,91))],.3,10)
-        # Recessed washer nozzle and wiper assembly.
-        box(K,(102,s*31,90.3),(2.3,3.6,.8),.32)
-        pivot=V((86,s*49,90))
-        disc(K,pivot,Z,1.55,1.1)
-        tip=V((85,s*17,91))
-        line('r34:lip',[pivot,V((83,s*34,91.4)),tip],.48,10)
-        line(K,[V((84,s*45,91)),tip,V((85,s*3,91.2))],.35,10)
-    grid('r34:lip',[[V((x,y,87.6+2.3*(1-(y/76)**2))) for y in steps(-76,76,40)] for x in (80,88)],out=Z)
 
 def inside(p,loop):
     x,y=p
@@ -285,126 +253,6 @@ def face(outline,holes,depth,direction):
         grid(P,[[p,p-X*direction*.55,p-X*direction*2.8,p-X*direction*5] for p in lip],True)
         line(K,[p-X*direction*2.5 for p in lip+[lip[0]]],.3,8)
 
-def front_depth(y,z):
-    a=abs(y)
-    x=222-3.5*(a/75)**2-7.5*max(0,(a-72)/17.25)**2
-    x-=2.2*max(0,(z-50)/24)**2
-    x-=.8*exp(-((z-54)/2.3)**2)
-    x-=1.1*exp(-((z-40)/5.5)**2)*min(1,a/35)
-    x-=1.5*max(0,(20-z)/4)**2
-    return x
-
-def grille(y,z,w,h,depth):
-    box(K,(depth-.8,y,z),(1,w+2.6,h+1.6),.46)
-    # Expanded metal screen, clipped to the opening.
-    for sign in (-1,1):
-        for k in steps(-w/2-h,w/2+h,int((w+2*h)/2.3)):
-            low=max(-h/2,-w/2-k)
-            high=min(h/2,w/2-k)
-            if high>low:
-                line('r34:mesh',[(depth,y+sign*(k+t),z+t) for t in (low,high)],.095,5)
-
-def emblem(x,y,z,sign,scale):
-    right=-Y*sign
-    for m,dx in (('r34:chrome',0),('r34:red',.18)):
-        label(m,V((x+dx*sign,y,z-1.6*scale)),'R',5.3*scale,right)
-    label('r34:chrome',(x,y,z+1.65*scale),'GT',3.3*scale,right)
-    for dz in (-.15,.15):
-        line('r34:chrome',[V((x,y,z+dz*scale))+right*t*scale for t in (-1.9,1.9)],.1,8)
-
-def headlamp(s,loop):
-    # Smoked surround, twin faceted reflectors and prismatic outer turn lens.
-    def lens(y,z,dx):
-        return V((front_depth(y,z)-dx,y,z))
-    edge=[lens(y,z,1.3) for y,z in loop]
-    line(K,edge+[edge[0]],.5,12)
-    bezel=[lens(y,z,4.2) for y,z in loop]
-    add('r34:lip',bezel,[tuple(range(len(loop)))],out=X)
-    # Inboard projector with its glass ball, outboard main reflector.
-    for y,z,r,projector in [(s*51,62.2,5.1,True),(s*67.5,64,5.7,False)]:
-        c=lens(y,z,3.8)
-        bowl=[]
-        for d,k in ((.05,.12),(.25,.45),(.7,.76),(1.3,.94),(1.7,1)):
-            bowl.append([c+X*d+V((0,dy,dz)) for dy,dz in rounded(0,0,r*2.55*k,r*1.9*k,r*.8*k)])
-        grid('r34:chrome',bowl,True)
-        ring('r34:lip',c+X*1.75,X,r*.83,.42,64)
-        ring('r34:chrome',c+X*2.0,X,r*.66,.3,64)
-        if projector:
-            lathe('r34:projector',c+X*.7,X,[(t*r*.62,r*.64*sqrt(max(.01,1-t*t))) for t in steps(0,1,10)],56)
-        else:
-            disc('r34:clear',c+X*.9,X,r*.3,.6,40)
-            disc('r34:lip',c+X*1.6,X,r*.17,1.4,32)
-    # Small side marker at the swept outer tip.
-    disc('r34:clear',lens(s*76.5,64.5,2.4),X,2.1,.5,32)
-    center=V((s*59,64))
-    rows=[]
-    for t in steps(.02,1,7):
-        rows.append([lens(*center.lerp(V(p),t),.45+.7*t*t) for p in loop])
-    grid('r34:lens',rows,True,out=X)
-    add('r34:lens',rows[0],[tuple(range(len(loop)))],out=X)
-    for y in steps(73,78,6):
-        line('r34:clear',[lens(s*y,z,.86) for z in (60.7,64,68.3)],.052,6)
-
-def nose():
-    outline=[(y,16) for y in steps(-83,83,56)]
-    outline.extend([(86,19),(87,26),(88,39),(88.5,51),(88,57),(85,64),(81,69)])
-    outline.extend([(y,74-3.2*(y/76)**2) for y in steps(76,-76,48)])
-    outline.extend([(-81,69),(-85,64),(-88,57),(-88.5,51),(-88,39),(-87,26),(-86,19)])
-    holes=[rounded(0,59,69,10.8,2),rounded(0,33,73,21,3)]
-    lamps=[]
-    for s in (-1,1):
-        loop=[(s*y,z) for y,z in [(40,57),(40.2,61),(41.8,65),(45,66.8),(69,70.1),(75,69.9),
-            (78,68.3),(80,65),(80,61),(78,59),(74,58),(51,56.5),(42,56.2)]]
-        lamps.append(loop)
-        holes.extend([loop,rounded(s*60,46.6,12.7,7.3,1.45),rounded(s*59,30.8,30,9,2.7),
-                      rounded(s*59,20.7,29,4.5,1.5)])
-    face(outline,holes,front_depth,1)
-    grille(0,59,68,10.3,215)
-    grille(0,33,72,20.3,214)
-    for z in steps(23.5,42.5,15):
-        line('r34:mesh',[(214.5,y,z) for y in (-35,35)],.17,6)
-    emblem(219,0,59,1,1.2)
-    for s,loop in zip((-1,1),lamps):
-        headlamp(s,loop)
-        grille(59*s,30.8,29,8.7,213)
-        grille(59*s,20.7,28,4.3,212)
-        c=V((front_depth(60,46.6)-1.9,s*60,46.6))
-        box('r34:amber',c,(1.8,12.5,7.2),.85)
-        for y in steps(-5.4,5.4,18):
-            line('r34:clear',[c+V((.95,y,z)) for z in (-2.8,2.8)],.068,6)
-        # Wrap the bumper into the wheel opening, including its stepped lower lip.
-        corner=[(16,83),(19,86),(26,87),(39,88),(51,88.5),(57,88),(64,85),(69,81)]
-        rows=[]
-        for z in steps(16,69,44):
-            y=interp(z,corner)
-            edge=V((front_depth(y,z),s*y,z))
-            side=V((199,s*flank(199,max(23,z)),z))
-            rows.append([edge,edge.lerp(side,.18)+s*Y*.65,edge.lerp(side,.5)+s*Y*.72,side])
-        grid(P,rows,out=s*Y)
-        line(K,[V((front_depth(y,58),s*y,58)) for y in steps(81,87.6,12)]+[V((199,s*flank(199,58),58))],.2,8)
-        # Fill the upper corner above the lens and return the lip under the car.
-        wing=[V((x,s*flank(x,belt(x)),belt(x))) for x in steps(199,211,12)]
-        grid(P,[[p,p.lerp(q,.5)+Z*.3,q] for p,q in zip(wing,[
-            rows[-1][-1].lerp(rows[-1][0],u) for u in steps(0,1,12)])],out=Z)
-        # Close the short shoulder between the rounded lamp and upper fascia.
-        shoulder=[V((x,s*74,71)) for x in steps(211,front_depth(74,71),12)]
-        grid(P,[[p,p.lerp(q,.5)+Z*.4,q] for p,q in zip(shoulder,[
-            wing[-1].lerp(rows[-1][0],u) for u in steps(0,1,12)])],out=Z)
-        grid('r34:lip',[[p,p-Z*3,p-Z*3-s*Y*8] for p in rows[0]],out=s*Y)
-        grid(P,[[V((199,s*flank(199,23),23)),rows[0][-1]],[V((170.85,s*flank(170.85,25),25)),V((170.85,s*flank(170.85,25),16))]],out=s*Y)
-    # Carbon splitter follows the bumper plan and sits at the clearance datum.
-    rows=[]
-    for y in steps(-83,83,86):
-        x=front_depth(y,16)
-        rows.append([(x-8,y,17),(x,y,16.3),(x+.5,y,15.4),(x+.3,y,13.4),(x-.4,y,13),(x-25,y,13)])
-    grid('r34:lip',rows,out=X)
-    box('r34:lip',(217,0,39),(3,47,14),.75)
-    box('ivory',(218.85,0,39),(.8,44,12),.37)
-    box('ocean',(219.3,20,39),(.1,3.5,11.4))
-    label('black',(219.4,0,39),'HEL-034',8,-Y)
-    for y in (-15,15):
-        disc('r34:chrome',(219.45,y,43.6),X,.38,.2,16)
-
 def rear_depth(y,z):
     x=-238+3.1*(y/80)**2+7.5*max(0,(abs(y)-74)/15.25)**2
     x+=3.2*max(0,(z-56)/41)**2
@@ -413,6 +261,7 @@ def rear_depth(y,z):
     return x
 
 def tail():
+    from skyline_front import emblem
     outline=[(y,18) for y in steps(-81,81,44)]
     outline.extend([(88,23),(89,39),(88,55),(85,74),(80,90),(74,96)])
     outline.extend([(y,97) for y in steps(70,-70,40)])
@@ -453,7 +302,7 @@ def tail():
             line('r34:mesh',[(-237.6,s*29+y,z) for z in (39.5,44.5)],.06,5)
     line(K,[V((rear_depth(y,62)+.12,y,62)) for y in steps(-82,82,72)],.19,10)
     line(K,[V((rear_depth(y,54)+.17,y,54)) for y in steps(-85,85,72)],.16,10)
-    emblem(-237.6,31,67,-1,1.35)
+    emblem(-237.5,31,67,-1,1.15)
     ring('r34:chrome',(-236.8,0,74),X,3.6,.46,48)
     box('r34:chrome',(-237.1,0,74),(.7,9,2.3),.3)
     label(K,(-237.52,0,74),'NISSAN',1.68,Y)
@@ -532,6 +381,7 @@ def deck():
     line(K,[V((x,y,98.5)) for x,y in [(-150,-68),(-150,0),(-150,68)]],.25,10)
 
 def build_body():
+    from skyline_front import bonnet, nose
     part('Coachwork')
     roof(P)
     for s in (-1,1):
