@@ -55,6 +55,22 @@ public:
             bool Round = true;
             for (int32 I=0; I<Game->Track.Path.Num(); I+=25) Round &= Map.Covers(FWorldMap::Asphalt,FVector2D(Game->Track.Path[I]));
             Test.TestTrue(TEXT("The whole circuit"),Round);
+            // Tyre marks ask the same map what is hard ground.
+            Test.TestTrue(TEXT("Handling course and garage yard are paved"),Map.Paved({HomeX,HomeY+20000}) && Map.Paved({HomeX,HomeY}));
+            Test.TestFalse(TEXT("The lawn is not paved"),Map.Paved({HomeX+2000,HomeY+2000}));
+            int32 Kerbs = 0, Verges = 0, Sides = 0;
+            for (int32 I=0; I<Game->Track.Path.Num(); I+=5)
+                for (double Side : {-1.,1.})
+                {
+                    const FVector Along = (Game->Track.Path[(I+1)%Game->Track.Path.Num()]-Game->Track.Path[I]).GetSafeNormal2D();
+                    const FVector2D Out = FVector2D(-Along.Y,Along.X)*Side;
+                    const FVector2D Edge = FVector2D(Game->Track.Path[I])+Out*Game->Track.Half[I];
+                    ++Sides;
+                    Kerbs += Map.Paved(Edge+Out*50);
+                    Verges += !Map.Paved(Edge+Out*250);
+                }
+            Test.AddInfo(FString::Printf(TEXT("Circuit: of %d edge points %d have a kerb or paving, %d have grass 2.5 m out"),Sides,Kerbs,Verges));
+            Test.TestTrue(TEXT("Kerbs are paved and verges are not"),Kerbs>Sides*.15 && Verges>Sides*.7);
             FWorldMap::FView View;
             View.Centre = {5000,-3000}; View.Scale = 40; View.Yaw = 37;
             View.Screen = FBox2D(FVector2D(100,50),FVector2D(900,650));

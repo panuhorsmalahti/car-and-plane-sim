@@ -199,6 +199,10 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     auto* Approach = HB({-420,4275,-10},{1000,7450,20},Asphalt);
     auto* Course = HB({0,20000,-10},{80000,24000,20},Asphalt);
     MarkCourse();
+    // Garage yard, access road and handling course.
+    Map.AddPaving({HX,HY},{2000,1100});
+    Map.AddPaving({HX-420,HY+4275},{1000,7450});
+    Map.AddPaving({HX,HY+20000},{80000,24000});
     for (double Sign : {-1.,1.})
     {
         HB({-420+Sign*510,5500,45},{20,5000,90},Trim);

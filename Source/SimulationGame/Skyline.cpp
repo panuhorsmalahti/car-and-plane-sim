@@ -216,6 +216,9 @@ void ASkyline::PlaceSkidMark(const FTransform& Transform)
 void ASkyline::UpdateSkidMarks()
 {
     if (!SkidMarks || Drive->GetNumWheels()<4) return;
+    // Rubber only stays on hard ground, not on grass or in fields.
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    auto Paved = [Game](const FVector& P) { return !Game || Game->Map.Paved(FVector2D(P)); };
     const float Speed = FMath::Abs(Drive->GetForwardSpeed());
     const float BrakeAssist = Drive->GetBrakeInput()*FMath::Clamp((Speed-450.f)/1200.f,0.f,1.f)*240.f;
     for (int32 I=0; I<4; ++I)
@@ -231,6 +234,7 @@ void ASkyline::UpdateSkidMarks()
         const FVector Point = Wheel.ContactPoint;
         if (!Trail.bActive)
         {
+            if (!Paved(Point)) continue;
             Trail.LastPoint = Point;
             Trail.bActive = true;
             continue;
@@ -238,6 +242,11 @@ void ASkyline::UpdateSkidMarks()
         const FVector Delta = Point-Trail.LastPoint;
         const float Distance = Delta.Size2D();
         if (Distance < 7.f) continue;
+        if (!Paved(Point))
+        {
+            Trail.bActive = false;
+            continue;
+        }
         if (Distance > 350.f)
         {
             Trail.LastPoint = Point;

@@ -72,6 +72,7 @@ if ($TestDamage) { Invoke-SimulationCheck 'Simulation.Damage' '/Engine/Maps/Entr
 if ($TestMenu) { Invoke-SimulationCheck 'Simulation.Menu.NewGame' '/Engine/Maps/Entry' 'MenuTest' }
 if ($TestTrack) { Invoke-SimulationCheck 'Simulation.Track.Ahvenisto' '/Engine/Maps/Entry?Track' 'TrackTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.R34' '/Engine/Maps/Entry?Drive' 'DriveTest' }
+if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Marks' '/Engine/Maps/Entry?Drive' 'MarksTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Suspension' '/Engine/Maps/Entry?Drive' 'SuspensionTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Tires' '/Engine/Maps/Entry?Drive' 'TireTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Aero' '/Engine/Maps/Entry?Drive' 'AeroTest' }

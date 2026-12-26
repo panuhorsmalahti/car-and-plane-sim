@@ -79,12 +79,13 @@ void FWorldMap::AddTerrain(const UProceduralMeshComponent& Mesh,const FRaceTrack
 {
     using namespace VehicleMesh;
     const TPair<EPaint,ELayer> Kinds[] = {{EPaint::Field,Field},{EPaint::Meadow,Meadow},{EPaint::Water,Water},
-        {EPaint::Concrete,Concrete},{EPaint::Asphalt,Asphalt},{EPaint::White,Paint}};
+        {EPaint::Concrete,Concrete},{EPaint::Asphalt,Asphalt},{EPaint::White,Paint},{EPaint::Red,Paint}};
     constexpr double Patch = 400;
     for (const auto& Kind : Kinds)
     {
         const FProcMeshSection* Section = const_cast<UProceduralMeshComponent&>(Mesh).GetProcMeshSection(Kind.Key);
-        if (!Section) continue;
+        // Red is kerbs on the circuit and only details elsewhere.
+        if (!Section || (Kind.Key==EPaint::Red && !Circuit)) continue;
         TMap<int32,TArray<int32>> Rows;
         for (int32 I=0; I+2<Section->ProcIndexBuffer.Num(); I+=3)
         {
@@ -176,6 +177,13 @@ void FWorldMap::AddBuilding(FVector2D Centre,FVector2D Size)
     const FVector2D X(Size.X/2,0), Y(0,Size.Y/2);
     Add(Building,Centre-X-Y,Centre+X-Y,Centre+X+Y);
     Add(Building,Centre-X-Y,Centre+X+Y,Centre-X+Y);
+}
+
+void FWorldMap::AddPaving(FVector2D Centre,FVector2D Size)
+{
+    const FVector2D X(Size.X/2,0), Y(0,Size.Y/2);
+    Add(Asphalt,Centre-X-Y,Centre+X-Y,Centre+X+Y);
+    Add(Asphalt,Centre-X-Y,Centre+X+Y,Centre-X+Y);
 }
 
 void FWorldMap::AddForest(FVector2D Centre,FVector2D Radius)

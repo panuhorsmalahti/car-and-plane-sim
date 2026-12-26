@@ -33,8 +33,11 @@ public:
     void AddBuilding(FVector2D Centre,FVector2D Size);
     void AddForest(FVector2D Centre,FVector2D Radius);
     void AddRoad(const TArray<FVector>& Path,double Width,bool Loop=false);
+    void AddPaving(FVector2D Centre,FVector2D Size);
     int32 Count(ELayer Layer) const { return Shapes[Layer].Num()/3; }
     bool Covers(ELayer Layer,FVector2D Ground) const;
+    // Asphalt, concrete and painted kerbs: hard enough to take a tyre mark.
+    bool Paved(FVector2D Ground) const { return Covers(Asphalt,Ground) || Covers(Concrete,Ground) || Covers(Paint,Ground); }
 
     bool Open = false;
     FView Big, Small;
