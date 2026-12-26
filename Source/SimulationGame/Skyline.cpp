@@ -260,6 +260,30 @@ void ASkyline::UpdateSkidMarks()
     }
 }
 
+void ASkyline::UpdateMotorSound(float Load)
+{
+    const bool Driven = GetController() || Rival;
+    // The driver lifts while a gear goes in, which is when the recirculation valve is heard.
+    const bool Shifting = Driven && !bClutchHeld && Drive->GetCurrentGear()!=Drive->GetTargetGear();
+    MotorSound->TargetLoad.Store(Shifting ? 0.f : Load);
+    MotorSound->TargetRPM.Store(Driven ? FMath::Clamp(Drive->GetEngineRotationSpeed(),900.f,8000.f) : 900.f);
+    MotorSound->Running.Store(Systems.Running);
+    MotorSound->Cranking.Store(Systems.Starter>0);
+    MotorSound->Broken.Store(Systems.Broken);
+    const auto* PC = UGameplayStatics::GetPlayerController(this,0);
+    if (!PC || !PC->PlayerCameraManager) return;
+    const FVector To = PC->PlayerCameraManager->GetCameraLocation()-GetActorLocation();
+    const float Metres = To.Size()/100;
+    const bool Own = PC->GetPawn()==this;
+    const auto* Other = Own ? nullptr : Cast<ASkyline>(PC->GetPawn());
+    MotorSound->Cabin.Store(Own && ViewIndex==2 ? 1.f : 0.f);
+    MotorSound->Shut.Store(Other && Other->ViewIndex==2 ? 1.f : 0.f);
+    MotorSound->Behind.Store(Own && ViewIndex==1 ? 0.f : .5f-.5f*FVector::DotProduct(To.GetSafeNormal(),GetActorForwardVector()));
+    MotorSound->Distance.Store(Own && ViewIndex==2 ? 0.f : Metres);
+    const float Fade = 1/(1+FMath::Max(0.f,Metres-7)/6)*FMath::Clamp((500-Metres)/200,0.f,1.f);
+    MotorSound->TargetGain.Store(Own ? 1.f : Rival ? .7f*Fade : Fade);
+}
+
 void ASkyline::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
@@ -393,7 +417,6 @@ void ASkyline::Enter(AWalker& Walker)
     Walker.SetActorHiddenInGame(true);
     Walker.AttachToActor(this,FAttachmentTransformRules::SnapToTargetNotIncludingScale);
     PC->Possess(this);
-    MotorSound->TargetGain.Store(1.f);
     Drive->SetHandbrakeInput(false);
     BlockedUntil = 0;
 }
@@ -531,13 +554,11 @@ void ASkyline::Tick(float DeltaSeconds)
         float Near = 1;
         if (const auto* Listener = PC ? nullptr : UGameplayStatics::GetPlayerPawn(this,0))
             Near = .8f/(1.f+FMath::Square(GetDistanceTo(Listener)/900.f));
-        MotorSound->TargetGain.Store(Systems.Running ? Near : 0.f);
         auto* Chassis = CastChecked<UBoxComponent>(GetRootComponent());
         if ((Throttle > 0 || bClutchHeld || Drive->GetTargetGear()!=Drive->GetCurrentGear()) &&
             !Chassis->IsAnyRigidBodyAwake()) Chassis->WakeAllRigidBodies();
         Drive->SetThrottleInput(Throttle);
-        MotorSound->TargetLoad.Store(Throttle);
-        MotorSound->TargetRPM.Store(FMath::Clamp(Drive->GetEngineRotationSpeed(),900.f,8000.f));
+        UpdateMotorSound(Throttle);
         Drive->SetBrakeInput(Brake);
         Drive->SetSteeringInput(Pilot.On || !PC ? Pilot.Steer : PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A)
             + PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX));
@@ -557,12 +578,11 @@ void ASkyline::Tick(float DeltaSeconds)
         if (bClutchHeld) ReleaseClutch();
         ApplySystems(DeltaSeconds,0);
         Drive->SetHandbrakeInput(true);
-        MotorSound->TargetRPM.Store(900.f);
+        UpdateMotorSound(0);
         float Attenuation = 0.f;
         if (const auto* Listener = UGameplayStatics::GetPlayerPawn(this,0))
         {
             const float Distance = GetDistanceTo(Listener);
-            MotorSound->TargetGain.Store(Systems.Running ? 1.f/(1.f+FMath::Square(Distance/250.f)) : 0.f);
             Attenuation = 1.f/(1.f+FMath::Square(Distance/350.f));
         }
         if (ScreechSound) ScreechSound->TargetGain.Store(Attenuation);

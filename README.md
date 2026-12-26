@@ -73,6 +73,16 @@ The numbers are estimates for a road car, not crash test data. The collision sha
 
 `./Build.ps1 -TestDamage` or `.\SimulationGame.exe --test-damage` runs eleven crashes and a hard landing. The rendered run saves `Damage*.png`. `Tools/Art/damage_materials.py` rebuilds the car paint, trim and glass materials together with their damaged look; run it instead of `materials.py` and `skyline_paint.py`.
 
+## Engine sound
+
+The car's sound is computed from what the engine is doing, with no recordings. `EngineSynth.h` sends one exhaust pulse per cylinder down the front or rear manifold in the RB26DETT's firing order (1-5-3-6-2-4), through that side's turbo and the shared exhaust and silencer. Intake, valve gear and starter are separate layers.
+
+- **Turbos.** Two shafts spool up under load with a faint whistle and a rush of air. Lifting off or changing gear releases the boost with a short hiss.
+- **Revs.** The fuel cut stutters at 8,000 rpm. Lifting off after a hard pull can crackle a little. A damaged engine misses beats.
+- **Listener.** The cabin muffles the exhaust and booms on low notes. From outside, the exhaust dominates behind the car and the intake and turbos in front of it. Sound takes time to arrive, so passing cars drop in pitch.
+
+It is tuned by measurement and estimates, not against a recording of a real car. **Options > Audio > Car engine** sets the volume. `./Build.ps1 -TestDrive` includes the sound checks.
+
 ## World map
 
 A radar in the top right corner shows the roads, runway, water, fields, forests and buildings around you, with traffic, aircraft, race rivals and your parked vehicles. It turns with you, and covers more ground as you go faster or higher.
