@@ -20,7 +20,7 @@ void ASkyline::BuildMirrors(const FVehicleArt& Art,FVector Road)
             Definition.Rotation,&Materials);
         Surface->SetCastShadow(false);
         MirrorSurfaces.Add(Surface);
-        if (!FApp::CanEverRender()) continue;
+        if (!FApp::CanEverRender() || Rival) continue;
 
         auto* Image = NewObject<UTextureRenderTarget2D>(this);
         Image->ClearColor = FLinearColor(.025f,.028f,.03f);

@@ -10,6 +10,7 @@ struct FSimSettings
     float DriverFov = 92, ChaseFov = 78, WalkFov = 90, CockpitFov = 94;
     bool Hud = true, ControlHints = true, Mph = false, Mirrors = true;
     float Gamma = 2.2f;
+    float RaceLaps = 3;
     float RearWing = 1;  // R34 wing angle step, 0 to 3
 
     static FSimSettings& Get();

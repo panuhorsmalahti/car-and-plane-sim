@@ -37,6 +37,8 @@ struct FRaceTrack
     double Delta = 0;
     void Time(FVector Position,double Now);
     void DrawLaps(class AHUD& Hud,FVector Car) const;
+    // North-up outline of the lap with a coloured dot for every car.
+    void DrawMap(class AHUD& Hud,float X,float Y,float Wide,float Tall,const TArray<TPair<FVector,FLinearColor>>& Cars) const;
     static FString Clock(double Seconds);
 
 private:

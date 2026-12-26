@@ -1,4 +1,5 @@
 #include "Skyline.h"
+#include "Race.h"
 #include "SimSettings.h"
 #include "R34Suspension.h"
 #include "HelsinkiTraffic.h"
@@ -148,6 +149,13 @@ void ASkyline::BeginPlay()
     UGameplayStatics::SpawnSoundAttached(ScreechSound,GetRootComponent(),NAME_None,
         FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
     BuildSkidMarks();
+}
+
+void ASkyline::EndPlay(const EEndPlayReason::Type Reason)
+{
+    // The marks lie in the world, so an opponent has to take its own away.
+    if (Rival && SkidMarkActor) SkidMarkActor->Destroy();
+    Super::EndPlay(Reason);
 }
 
 void ASkyline::BuildSkidMarks()
@@ -340,7 +348,7 @@ bool ASkyline::Stopped() const
 
 bool ASkyline::CanEnter(const AWalker& Walker) const
 {
-    if (GetController() || !Stopped() || GetActorUpVector().Z < 0.8) return false;
+    if (Rival || GetController() || !Stopped() || GetActorUpVector().Z < 0.8) return false;
     const FVector Position = Walker.GetActorLocation();
     const FVector Local = GetActorTransform().InverseTransformPosition(Position);
     const FVector Door = GetActorTransform().TransformPosition({0,Local.Y>0 ? 89. : -89.,30});
@@ -437,8 +445,10 @@ void ASkyline::StepOut(FVector Location,FRotator Facing)
 void ASkyline::ResetCar()
 {
     // On the circuit, go back to the nearest piece of road instead of reloading the world.
-    const auto& Track = GetWorld()->GetAuthGameMode<ASimGameMode>()->Track;
-    if (Track.Contains(GetActorLocation())) PlaceAt(Track.Pose(Track.Locate(GetActorLocation()).S,0,62));
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    const auto& Track = Game->Track;
+    if (Game->Race && Game->Race->Holds(this)) { if (!Held) PlaceAt(Game->Race->Rejoin(this)); }
+    else if (Track.Contains(GetActorLocation())) PlaceAt(Track.Pose(Track.Locate(GetActorLocation()).S,0,62));
     else UGameplayStatics::OpenLevel(this,TEXT("/Engine/Maps/Entry"),true,TEXT("Drive"));
 }
 
@@ -450,7 +460,8 @@ void ASkyline::PlaceAt(const FTransform& Pose)
     FQuat Lie = Pose.GetRotation();
     // Stand on the wheels along the slope. Dropped cars land with spinning wheels if the throttle is already down.
     FHitResult Ground;
-    if (GetWorld()->LineTraceSingleByChannel(Ground,Location+FVector(0,0,60),Location-FVector(0,0,200),ECC_WorldDynamic,
+    if (GetWorld()->LineTraceSingleByObjectType(Ground,Location+FVector(0,0,60),Location-FVector(0,0,200),
+        FCollisionObjectQueryParams(ECC_TO_BITFIELD(ECC_WorldStatic)|ECC_TO_BITFIELD(ECC_WorldDynamic)),
         FCollisionQueryParams(SCENE_QUERY_STAT(PlaceCar),false,this)))
     {
         constexpr double RideHeight = 54;
@@ -469,17 +480,20 @@ void ASkyline::PlaceAt(const FTransform& Pose)
 void ASkyline::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (auto* PC = Cast<APlayerController>(GetController()))
+    if (auto* PC = Cast<APlayerController>(GetController()); PC || Rival)
     {
         auto Axis = [PC](FKey Key, FKey Analog)
         {
-            return PC->IsInputKeyDown(Key) ? 1.f : PC->GetInputAnalogKeyState(Analog);
+            return !PC ? 0.f : PC->IsInputKeyDown(Key) ? 1.f : PC->GetInputAnalogKeyState(Analog);
         };
-        const float Pedal = Axis(EKeys::W,EKeys::Gamepad_RightTriggerAxis);
-        const float Brake = Axis(EKeys::S,EKeys::Gamepad_LeftTriggerAxis);
+        const float Pedal = Held ? 0.f : Pilot.On ? Pilot.Throttle : Axis(EKeys::W,EKeys::Gamepad_RightTriggerAxis);
+        const float Brake = Held ? 1.f : Pilot.On ? Pilot.Brake : Axis(EKeys::S,EKeys::Gamepad_LeftTriggerAxis);
         ApplySystems(DeltaSeconds,Pedal);
         const float Throttle = Systems.Running ? Pedal : 0.f;
-        MotorSound->TargetGain.Store(Systems.Running ? 1.f : 0.f);
+        float Near = 1;
+        if (const auto* Listener = PC ? nullptr : UGameplayStatics::GetPlayerPawn(this,0))
+            Near = .8f/(1.f+FMath::Square(GetDistanceTo(Listener)/900.f));
+        MotorSound->TargetGain.Store(Systems.Running ? Near : 0.f);
         auto* Chassis = CastChecked<UBoxComponent>(GetRootComponent());
         if ((Throttle > 0 || bClutchHeld || Drive->GetTargetGear()!=Drive->GetCurrentGear()) &&
             !Chassis->IsAnyRigidBodyAwake()) Chassis->WakeAllRigidBodies();
@@ -487,10 +501,10 @@ void ASkyline::Tick(float DeltaSeconds)
         MotorSound->TargetLoad.Store(Throttle);
         MotorSound->TargetRPM.Store(FMath::Clamp(Drive->GetEngineRotationSpeed(),900.f,8000.f));
         Drive->SetBrakeInput(Brake);
-        Drive->SetSteeringInput(PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A)
+        Drive->SetSteeringInput(Pilot.On || !PC ? Pilot.Steer : PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A)
             + PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX));
-        Drive->SetHandbrakeInput(PC->IsInputKeyDown(EKeys::SpaceBar));
-        if (ViewIndex==2)
+        Drive->SetHandbrakeInput(Held || (PC && PC->IsInputKeyDown(EKeys::SpaceBar)));
+        if (PC && ViewIndex==2)
         {
             // Driver view free look: mouse turns the head inside the cabin.
             float DeltaX = 0.f, DeltaY = 0.f;
@@ -498,7 +512,7 @@ void ASkyline::Tick(float DeltaSeconds)
             ApplyLookInput(DeltaX,DeltaY);
             Boom->SetRelativeRotation(FRotator(DriverBasePitch+LookPitch,(float)LookYaw,0.f));
         }
-        if (ScreechSound) ScreechSound->TargetGain.Store(1.f);
+        if (ScreechSound) ScreechSound->TargetGain.Store(Near);
     }
     else
     {
@@ -599,6 +613,7 @@ void ASkyline::ApplySystems(float Dt,float Throttle)
     Air.Density = Aero::Density(Weather.TemperatureC(),Weather.PressureHpa(),Weather.HumidityPct());
     const auto* Traffic = GetWorld()->GetAuthGameMode<ASimGameMode>()->Traffic.Get();
     Air.Wake = Traffic ? Traffic->Wake(GetActorLocation(),GetActorForwardVector()) : 0.f;
+    if (const auto* Race = GetWorld()->GetAuthGameMode<ASimGameMode>()->Race.Get()) Air.Wake = FMath::Max(Air.Wake,Race->Wake(this));
     Air.Wing = FMath::RoundToInt(FSimSettings::Get().RearWing);
     CastChecked<UR34Movement>(Drive)->SetAirEnvironment(Air);
 }

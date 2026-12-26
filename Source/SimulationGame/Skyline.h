@@ -61,6 +61,15 @@ public:
     void Enter(AWalker& Walker);
     FString ExitPrompt() const;
     // Set the car down at rest, in first gear.
+    // A computer driver's inputs, used instead of the keys while On.
+    struct FPilot { bool On = false; float Throttle = 0, Brake = 0, Steer = 0; };
+    FPilot Pilot;
+    // Waiting for the start: brakes on, throttle ignored.
+    bool Held = false;
+    // Opponents use a lighter model without working mirrors, and nobody can get in. Set before BeginPlay.
+    bool Rival = false;
+    FLinearColor Paint = FLinearColor(0,0,0,0);   // clear keeps Bayside Blue
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void PlaceAt(const FTransform& Pose);
     // Leave the seat and reappear on foot, parking the car where it is.
     void StepOut(FVector Location,FRotator Facing);
@@ -117,6 +126,7 @@ private:
     TArray<TObjectPtr<USceneComponent>> WheelUprights;
     void BuildBody();
     FR34SuspensionRig Suspension;
+    void BuildOpponent(FVector Road);
     void BuildMirrors(const class FVehicleArt& Art, FVector Road);
     bool CaptureMirror(int32 Index,const FVector& Eye);
     void UpdateMirrors();

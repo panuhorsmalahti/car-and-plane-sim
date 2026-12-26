@@ -228,6 +228,8 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     Controls.Items.Add(Degrees(TEXT("Field of view: flight deck"),&FSimSettings::CockpitFov));
 
     FPage& Play = Pages.Add_GetRef({TEXT("Game")});
+    Play.Items.Add(Slider(TEXT("Race length (next race)"),&FSimSettings::RaceLaps,1,10,1,
+        [](float V) { return V==1 ? FString(TEXT("1 lap")) : FString::Printf(TEXT("%.0f laps"),V); }));
     Play.Items.Add(Slider(TEXT("R34 rear wing angle"),&FSimSettings::RearWing,0,3,1,
         [](float V) { return FString::Printf(TEXT("%.0f of 3"),V); }));
     Play.Items.Add(Toggle(TEXT("On-screen HUD"),&FSimSettings::Hud));

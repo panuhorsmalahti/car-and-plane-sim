@@ -8,20 +8,26 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "CanvasItem.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 void ASkyline::BuildBody()
 {
     FVehicleArt Art;
-    if (!ensureMsgf(Art.Read(TEXT("Skyline")),TEXT("Failed to load Skyline.vmesh"))) return;
+    if (!ensureMsgf(Art.Read(Rival ? TEXT("SkylineRival") : TEXT("Skyline")),TEXT("Failed to load the Skyline model"))) return;
     auto* Chassis = GetRootComponent();
     // Design ride height: hub at -22, tire squashed by its static deflection.
     const FVector Road(0,0,-22-(32.66f-R34Suspension::StaticTireDeflection));
     TArray<TPair<FName,UMaterialInstanceDynamic*>> Materials;
-    Art.Mount(TEXT("Coachwork"),Chassis,Road);
+    Art.Mount(TEXT("Coachwork"),Chassis,Road,FRotator::ZeroRotator,&Materials);
     Art.Mount(TEXT("Body"),Chassis,Road,FRotator::ZeroRotator,&Materials);
+    if (Paint.A>0)
+        for (const auto& Pair : Materials)
+            if (Pair.Key==FName(TEXT("r34:paint"))) Pair.Value->SetVectorParameterValue(TEXT("Tint"),Paint);
+    if (Rival) BuildOpponent(Road);
     Steering = Art.Mount(TEXT("Steering"),Chassis,Road+FVector(17,34,78));
     Tach = Art.Mount(TEXT("Tach"),Chassis,Road+FVector(36.8,27,88.3));
     Speedometer = Art.Mount(TEXT("Speed"),Chassis,Road+FVector(36.8,42,88.3));
@@ -43,7 +49,7 @@ void ASkyline::BuildBody()
     Odometer->SetWorldSize(1.35f);
     Odometer->SetText(FText::FromString(TEXT("000000")));
     Odometer->RegisterComponent();
-    if (FApp::CanEverRender())
+    if (FApp::CanEverRender() && !Rival)
     {
         MfdImage = UCanvasRenderTarget2D::CreateCanvasRenderTarget2D(this,UCanvasRenderTarget2D::StaticClass(),720,400);
         for (const auto& Pair : Materials)
@@ -83,6 +89,26 @@ void ASkyline::BuildBody()
     const FVector Hubs[4] = {Drive->WheelSetups[0].AdditionalOffset,Drive->WheelSetups[1].AdditionalOffset,
         Drive->WheelSetups[2].AdditionalOffset,Drive->WheelSetups[3].AdditionalOffset};
     Suspension.Build(Art,Chassis,Hubs);
+}
+
+void ASkyline::BuildOpponent(FVector Road)
+{
+    // A helmet and shoulders behind the wheel.
+    auto Shape = [&](FVector At,FVector Size,FLinearColor Ink)
+    {
+        auto* Part = NewObject<UStaticMeshComponent>(this);
+        Part->SetupAttachment(GetRootComponent());
+        Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+        Part->SetRelativeLocation(Road+At);
+        Part->SetRelativeScale3D(Size/100);
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->RegisterComponent();
+        if (auto* Finish = Part->CreateDynamicMaterialInstance(0,LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))) Finish->SetVectorParameterValue(TEXT("Color"),Ink);
+    };
+    Shape({-42,34,111},{27,24,27},FLinearColor(.75f,.76f,.78f));
+    Shape({-31,34,112},{12,20,9},FLinearColor(.01f,.01f,.012f));
+    Shape({-44,34,82},{28,46,48},FLinearColor(.03f,.032f,.04f));
 }
 
 int32 ASkyline::SelectedGear() const

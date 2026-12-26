@@ -330,21 +330,30 @@ void FRaceTrack::DrawLaps(AHUD& Hud,FVector Car) const
     Hud.DrawText(Running ? Clock(FMath::Max(Current,.001)) : TEXT("Cross the line to start"),FLinearColor::White,X+12,Y+27,nullptr,Running ? 1.9f : 1.1f);
     Hud.DrawText(TEXT("Last  ")+Clock(Last),Last>0 && !LastClean ? Bad : FLinearColor::White,X+12,Y+62);
     Hud.DrawText(TEXT("Best  ")+Clock(Best),FLinearColor::White,X+12,Y+81);
-    // North-up map of the lap.
-    const float MapY = Y+110, Wide = 250, Tall = 196, Pad = 14;
-    Hud.DrawRect(FLinearColor(0,.01f,.03f,.7f),X,MapY,Wide,Tall);
+    DrawMap(Hud,X,Y+110,250,196,{{Car,FLinearColor(1,.35f,.05f)}});
+}
+
+void FRaceTrack::DrawMap(AHUD& Hud,float X,float Y,float Wide,float Tall,const TArray<TPair<FVector,FLinearColor>>& Cars) const
+{
+    const float Pad = 14;
+    Hud.DrawRect(FLinearColor(0,.01f,.03f,.7f),X,Y,Wide,Tall);
     const FVector2D Size = Bounds.GetSize();
     const double Scale = FMath::Min((Wide-2*Pad)/Size.Y,(Tall-2*Pad)/Size.X);
     auto Spot = [&](FVector P)
     {
-        return FVector2D(X+Wide/2+(P.Y-Bounds.GetCenter().Y)*Scale,MapY+Tall/2-(P.X-Bounds.GetCenter().X)*Scale);
+        return FVector2D(X+Wide/2+(P.Y-Bounds.GetCenter().Y)*Scale,Y+Tall/2-(P.X-Bounds.GetCenter().X)*Scale);
     };
     for (int32 I=0; I<Path.Num(); I+=10)
     {
         const FVector2D A = Spot(Path[I]), B = Spot(Path[(I+10)<Path.Num() ? I+10 : 0]);
         Hud.DrawLine(A.X,A.Y,B.X,B.Y,FLinearColor(.75f,.8f,.85f),2.5f);
     }
-    const FVector2D Line = Spot(Path[0]), Dot = Spot(Car);
+    const FVector2D Line = Spot(Path[0]);
     Hud.DrawRect(FLinearColor::White,Line.X-5,Line.Y-1,10,3);
-    Hud.DrawRect(FLinearColor(1,.35f,.05f),Dot.X-4,Dot.Y-4,8,8);
+    for (const auto& Car : Cars)
+    {
+        const FVector2D Dot = Spot(Car.Key);
+        Hud.DrawRect(FLinearColor::Black,Dot.X-5,Dot.Y-5,10,10);
+        Hud.DrawRect(Car.Value,Dot.X-4,Dot.Y-4,8,8);
+    }
 }

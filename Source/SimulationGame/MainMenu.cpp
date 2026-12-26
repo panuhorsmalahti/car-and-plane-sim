@@ -32,7 +32,7 @@ void FMainMenu::Show(ASimGameMode& Game,EScreen Next)
     }
     else if (Next==EScreen::NewGame)
     {
-        Add(TEXT("Race"),TEXT("Nissan Skyline R34 on the Ahvenisto grid"),[](ASimGameMode& G) { G.StartGame(TEXT("Track")); });
+        Add(TEXT("Race"),TEXT("Skyline R34 against four rivals at Ahvenisto"),[](ASimGameMode& G) { G.StartGame(TEXT("Track?Race")); });
         Add(TEXT("Fly"),TEXT("Boeing 737-800 lined up, engines running"),[](ASimGameMode& G) { G.StartGame(TEXT("Fly?Depart")); });
     }
 }

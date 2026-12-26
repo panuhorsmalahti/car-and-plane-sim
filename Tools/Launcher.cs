@@ -130,11 +130,14 @@ internal static class Launcher
             if (args.Length == 1 && args[0] == "--cold") options = " /Engine/Maps/Entry?Cold";
             if (lakeTest || args.Length == 1 && args[0] == "--lake") options = " /Engine/Maps/Entry?Lake";
             if (trackTest || args.Length == 1 && args[0] == "--track") options = " /Engine/Maps/Entry?Track";
+            bool raceTest = args.Length == 1 && args[0] == "--test-race";
+            if (raceTest || args.Length == 1 && args[0] == "--race") options = " /Engine/Maps/Entry?Track?Race";
+            test |= raceTest;
             options += " -game -windowed -ResX=1280 -ResY=720";
             if (test)
                 options += " -RenderOffscreen -unattended -nosplash -NoP4" +
                     " -ExecCmds=\"Automation RunTests Simulation." +
-                    (menuTest ? "Menu.NewGame" : trackTest ? "Track.Ahvenisto" : lakeTest ? "Helsinki.Lake" : benchmark ? "Helsinki.Benchmark" : trafficTest ? "Helsinki.Traffic" : worldTest ? "Helsinki.RoundTrip" : flightTest ? "Flight.B738" : driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
+                    (raceTest ? "Race.Ahvenisto" : menuTest ? "Menu.NewGame" : trackTest ? "Track.Ahvenisto" : lakeTest ? "Helsinki.Lake" : benchmark ? "Helsinki.Benchmark" : trafficTest ? "Helsinki.Traffic" : worldTest ? "Helsinki.RoundTrip" : flightTest ? "Flight.B738" : driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
                     " -TestExit=\"Automation Test Queue Empty\" -log=LauncherTest.log";
             string ready = Path.Combine(folder, @"Saved\Ready-" + Process.GetCurrentProcess().Id + ".flag");
             if (!test)

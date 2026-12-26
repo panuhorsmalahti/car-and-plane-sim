@@ -1,4 +1,5 @@
 #include "SimGameMode.h"
+#include "Race.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "HelsinkiTraffic.h"
@@ -55,6 +56,7 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 {
     Super::InitGame(MapName, Options, ErrorMessage);
     ColdStart = UGameplayStatics::HasOption(Options,TEXT("Cold"));
+    RaceStart = UGameplayStatics::HasOption(Options,TEXT("Race"));
     Depart = UGameplayStatics::HasOption(Options,TEXT("Depart"));
     UWorld* World = GetWorld();
     if (!MapName.EndsWith(TEXT("Entry"))) return;
@@ -268,7 +270,10 @@ void ASimGameMode::BeginPlay()
         InputComponent->BindKey(EKeys::F9,IE_Pressed,this,&ASimGameMode::TeleportToTrack);
         BindMenuKeys();
         if (auto* Car = Cast<ASkyline>(PC->GetPawn()); Car && Track.Contains(Car->GetActorLocation()))
-            Car->PlaceAt(Track.Pose(-8,-310,62));
+        {
+            if (RaceStart) StartRace(*Car);
+            else Car->PlaceAt(Track.Pose(-8,-310,62));
+        }
     }
     FSimSettings::Get().Load();
     FSimSettings::Get().Apply();
@@ -438,8 +443,26 @@ void ASimGameMode::Tick(float Seconds)
             Lake.Stream(RegionActor,Cube,TreeShape,Surface,Player->GetActorLocation(),Seconds);
     Weather.Advance(Seconds);
     const float Cover = FMath::Min(1.f,Weather.Rain+.7f*Weather.Mist);
+void ASimGameMode::StartRace(ASkyline& Car)
+{
+    if (Race) Race->End();
+    Race = GetWorld()->SpawnActor<ARace>();
+    if (Race && !Race->Begin(Car)) Race->End();
+}
+
+void ASimGameMode::HideResults()
+{
+    if (Race && Race->Phase==ARace::EPhase::Over) Race->ShowResults = !Race->ShowResults;
+}
+
     if (Clouds)
     {
+    // During a race this starts it over.
+    if (Race)
+    {
+        if (auto* Racer = Race->Entrants[0].Car.Get()) StartRace(*Racer);
+        return;
+    }
         Clouds->SetLayerBottomAltitude(2.4f-1.6f*Cover);
         Clouds->SetLayerHeight(.65f+2.f*Cover);
     }
@@ -482,6 +505,12 @@ void ASimHUD::DrawHUD()
             Mode->Menu.Drag({X,Y},PlayerOwner->IsInputKeyDown(EKeys::LeftMouseButton));
         Mode->Menu.Draw(*this,*Canvas,Canvas->SizeX,Canvas->SizeY);
         return;
+    }
+    const auto* Racing = Mode ? Mode->Race.Get() : nullptr;
+    if (Racing)
+    {
+        if (Preferences.Hud) Racing->DrawPanel(*this);
+        Racing->DrawBanners(*this,*Canvas);
     }
     if (const auto* Car = Cast<ASkyline>(PlayerOwner->GetPawn()); Car && Car->CleanCabin()) return;
     if (const auto* Aircraft = Cast<AAirliner>(PlayerOwner->GetPawn()))
@@ -562,7 +591,8 @@ void ASimHUD::DrawHUD()
         if (Venue && Venue->Track.Contains(P))
         {
             Route = TEXT("AHVENISTO    /    2.8 km clockwise    /    R puts the car back on the road");
-            Venue->Track.DrawLaps(*this,P);
+            // The lap panel stays behind with the road.
+            if (!Venue->Race && Venue->Track.Locate(P).Away<4000) Venue->Track.DrawLaps(*this,P);
         }
         DrawRect(FLinearColor(0,0.06f,0.12f,0.9f),20,66,465,32);
         DrawText(Route,FLinearColor::White,30,74);

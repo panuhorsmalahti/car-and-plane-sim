@@ -42,6 +42,10 @@ public:
     // Put the driver and the car on the grid at the Ahvenisto circuit.
     void TeleportToTrack();
     // Esc opens the main menu, which pauses the game and frees the mouse. Inside, it steps back.
+    // Line up against the computer drivers. The race ends itself when the player leaves.
+    void StartRace(class ASkyline& Car);
+    UPROPERTY()
+    TObjectPtr<class ARace> Race;
     void ToggleMenu();
     void OpenOptions();
     // Shows the loading screen, then builds a fresh world with these start options.
@@ -69,7 +73,9 @@ private:
     void MenuRight() { if (Front.Screen==FMainMenu::EScreen::NewGame) Front.Move(1); else if (Menu.Open) Menu.Adjust(1); }
     void MenuPrevious() { if (Menu.Open) Menu.MovePage(-1); }
     void MenuNext() { if (Menu.Open) Menu.MovePage(1); }
-    void MenuActivate() { if (Front.Active()) Front.Activate(); else if (Menu.Open) Menu.Activate(); }
+    void MenuActivate() { if (Front.Active()) Front.Activate(); else if (Menu.Open) Menu.Activate(); else HideResults(); }
+    void HideResults();
+    bool RaceStart = false;
     void MenuClick();
     void ApplyViewSettings();
     TWeakObjectPtr<APawn> ViewedPawn;

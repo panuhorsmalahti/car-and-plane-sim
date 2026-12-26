@@ -36,7 +36,7 @@ In the 737 flight deck the **scroll wheel** zooms the view up to 4x, except over
 Press **Esc** to pause and open the main menu. Use the arrows or WASD and **Enter**, or the mouse. **Esc** steps back and finally resumes the game.
 
 - **New game** offers two fresh starts. Both rebuild the world, so the current session is left behind.
-  - **Race:** in the Skyline on the Ahvenisto grid, just behind the start line.
+  - **Race:** three laps of Ahvenisto in the Skyline [against four rivals](#race), starting from the back of the grid.
   - **Fly:** in the captain's seat of the 737 on runway 36, engines running, take-off flaps and overhead switches set. Hold **W** for thrust and **Down** to rotate at about 145 knots.
 - **Options** opens the settings below.
 - **Quit** closes the game.
@@ -105,7 +105,7 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 | C | Cycle chase, hood, driver and front three-quarter views |
 | R | Reset the session and restart at the grid |
 | F8 | Testing shortcut: leave the car or walk straight to the 737's boarding door |
-| F9 | Put the car on the grid at the Ahvenisto circuit, with you in it (from the car or on foot) |
+| F9 | Put the car on the grid at the Ahvenisto circuit, with you in it (from the car or on foot). During a race, start it again |
 | Tab | Enter beside a door or exit while stopped |
 
 For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. Use **W** to back up. The clutch is assisted and remains automatic unless you hold **Shift**. With the clutch held, the gearbox opens into neutral so the engine can rev freely and a gear can be preselected; releasing **Shift** drops the clutch into that gear. The gearbox rejects shifts that would over-rev the engine or engage the opposite direction at speed. Hard braking, wheelspin, handbrake slides and sideways skids trigger procedural tire squeal and leave persistent black skid marks on the road (the newest 1,600 trail segments are kept).
@@ -206,6 +206,25 @@ A full-size copy of Finland's Ahvenisto circuit lies just south of the airport a
 `python Tools/Track/ahvenisto.py` rebuilds `Content/Tracks/Ahvenisto.track` from the source extracts beside it.
 
 Layout data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. The extract in `Tools/Track/ahvenisto_osm.json` stays under that licence. Contains data from the National Land Survey of Finland Elevation model 2 m, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Published circuit figures: [Wikipedia](https://en.wikipedia.org/wiki/Ahvenisto_Race_Circuit), [Racing Circuits](https://racingcircuits.info/europe/finland/ahvenisto.html).
+
+## Race
+
+**New game > Race** lines you up behind four computer drivers in red, yellow, white and green Skylines. Hold the throttle whenever you like: the cars are released when the five red lights go out.
+
+- **Rivals** drive the same simulated car as you, through the same throttle, brake, steering and gears. Each plans its own pace round a computed racing line, follows, overtakes and leaves room alongside, and slows for rain or worn brakes by the grip it feels. Skill differs between them. In the dry they lap in about 1:50 to 2:00. Marshals put a stranded car back on the road after four seconds.
+- **Collisions** are physical between all cars. Slipstreaming works too.
+- **Display:** position, lap, current, last and best lap, the running order with gaps, and a map with every car. Cutting across the infield does not count.
+- **Finish:** the winner, everyone's race time, gap and best lap, and your own laps. **Enter** hides the result, **F9** races again (it also restarts a race in progress).
+- **Leaving:** drive out on the access road, get out of the car or jump to the 737, and the rivals, times and positions disappear.
+- **Length:** three laps; change it under **Options > Game > Race length** for the next race.
+
+| Command | Purpose |
+|---|---|
+| `.\SimulationGame.exe --race` | Go straight to the grid. |
+| `./Build.ps1 -TestRace` | Drive a full three-lap race with the computer in every car at four times speed, then check timing, results, a collision and leaving. |
+| `.\SimulationGame.exe --test-race` | One rendered lap at normal speed; saves Race*.png in `Saved/Screenshots/WindowsEditor`. |
+
+The rivals use `SkylineRival.vmesh`, a copy of the car at a tenth of its triangles. Rebuild it with `Tools/Art/skyline_rival.py` in Blender after changing the Skyline.
 
 ## Helsinki traffic
 
@@ -341,6 +360,7 @@ python Tools/Art/skyline_paint_texture.py
   "$PWD\SimulationGame.uproject" -run=pythonscript -script="$PWD\Tools\Art\skyline_paint.py" `
   -unattended -nullrhi -nosplash -nopause -NoP4
 & $Blender --background --factory-startup --python-exit-code 1 --python Tools/Art/skyline.py
+& $Blender --background --factory-startup --python-exit-code 1 --python Tools/Art/skyline_rival.py
 & $Blender --background --factory-startup --python-exit-code 1 --python Tools/Art/airliner.py
 python Tools/Art/check.py
 ```

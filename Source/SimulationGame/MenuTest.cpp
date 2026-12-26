@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Airliner.h"
+#include "Race.h"
 #include "SimGameMode.h"
 #include "Skyline.h"
 #include "Engine/Engine.h"
@@ -82,33 +83,38 @@ public:
             if (!Test.TestNotNull(TEXT("Race puts the player in the car"),Car)) return true;
             const auto Place = Game->Track.Locate(Car->GetActorLocation());
             const double Before = Game->Track.Path.Num()-Place.S;
-            Test.TestTrue(TEXT("Just behind the start line"),Before>2 && Before<15 && Place.Away<Place.Half);
+            Test.TestTrue(TEXT("On the grid behind the start line"),Before>2 && Before<45 && Place.Away<Place.Half);
             Test.TestTrue(TEXT("Race is running with the mouse captured"),!World->IsPaused() && !PC->bShowMouseCursor && !Game->Front.Open());
             Heading = Car->GetActorRotation().Yaw;
+            Test.TestTrue(TEXT("Four rivals line up"),Game->Race && Game->Race->Entrants.Num()==5);
             Hold(EKeys::W,true);
-            Next = Now+4;
             break;
         }
         case 13:
-            Test.TestTrue(TEXT("The car drives off over the line"),Game->Track.Running);
+            // Throttle down all through the countdown.
+            if (Game->Race && Game->Race->Phase==ARace::EPhase::Lights && Now<Deadline) { --Stage; Next = Now; return false; }
+            Next = Now+3;
+            break;
+        case 14:
+            Test.TestTrue(TEXT("The car drives off when the lights go out"),Car && Car->GetVelocity().Size()>900);
             Test.TestTrue(TEXT("Full throttle from the first moment goes straight"),
                 Car && FMath::Abs(FRotator::NormalizeAxis(Car->GetActorRotation().Yaw-Heading))<8);
             Picture(TEXT("Menu_Race.png"));
             break;
-        case 14: Hold(EKeys::W,false); Tap(EKeys::Escape); break;
-        case 15: Tap(EKeys::Enter); break;
-        case 16:
+        case 15: Hold(EKeys::W,false); Tap(EKeys::Escape); break;
+        case 16: Tap(EKeys::Enter); break;
+        case 17:
             Old = World;
             Deadline = Now+90;
             if (FApp::CanEverRender()) Click(*Game,1);
             else { Tap(EKeys::Right); Tap(EKeys::Enter); }
             break;
-        case 17:
+        case 18:
             if (Pending(World,Jet!=nullptr,Now)) return false;
             if (!Test.TestNotNull(TEXT("Fly puts the player in the 737"),Jet)) return true;
             Next = Now+8;
             break;
-        case 18:
+        case 19:
         {
             const auto& S = Jet->Readings();
             Test.TestTrue(TEXT("Seated in the flight deck"),Jet->Inside());
@@ -119,7 +125,7 @@ public:
             Picture(TEXT("Menu_Fly.png"));
             break;
         }
-        case 19: Hold(EKeys::W,true); Next = Now+3; Deadline = Now+90; break;
+        case 20: Hold(EKeys::W,true); Next = Now+3; Deadline = Now+90; break;
         default:
         {
             // Nothing but throttle and rotation should be needed.
