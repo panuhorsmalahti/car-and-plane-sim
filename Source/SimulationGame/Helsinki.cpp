@@ -429,6 +429,7 @@ void ASimGameMode::BuildHelsinki()
         for (const FVector& Water_ : Lakes)
             Wet |= FMath::Square((Centre.X-Water_.X)/(52000+Across))+FMath::Square((Centre.Y-Water_.Y)/(76000+Across))<1;
         if (Wet) continue;
+        Map.AddForest(FVector2D(Centre),FVector2D(Across,Across*.7));
         const int Count = FMath::RoundToInt(FMath::Square(Across/1000.)*.9*Density);
         const int Main = Woods.RandRange(0,2);
         for (int I=0; I<Count; ++I)
@@ -567,10 +568,20 @@ void ASimGameMode::BuildHelsinki()
     }
     // Build the instance buffers once, including collision for the rails and walls.
     for (auto* Group : Batches) Group->RegisterComponent();
+    for (auto* Group : {Wall,Facade,Brick,Ochre,Stone}) Map.AddBuildings(*Group);
+    Map.AddBuilding({0,Stand},{6500,5300});
+    Map.AddRoad(Path,1260);
+    Map.AddRoad(Lake.Path,1030);
+    Map.AddRoad(TArray<FVector>(Connector,UE_ARRAY_COUNT(Connector)),1260);
     auto* Terrain = Ground.Attach(Root,FVector::ZeroVector,Surface);
     DressTerrain(Terrain);
+    Map.AddTerrain(*Terrain);
     if (auto* Circuit_ = Track.Build(Region,Cube,Surface,{Pine->GetStaticMesh(),Spruce->GetStaticMesh(),Birch->GetStaticMesh()},Density))
+    {
         DressTerrain(Circuit_);
+        Map.AddTerrain(*Circuit_,&Track);
+        Map.AddRoad(Track.Path,1100,true);
+    }
 }
 
 void ASimGameMode::DressTerrain(UProceduralMeshComponent* Terrain)

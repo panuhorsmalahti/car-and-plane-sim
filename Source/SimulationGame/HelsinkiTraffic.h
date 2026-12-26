@@ -18,6 +18,7 @@ public:
     uint64 UpdateCount() const { return RoadUpdates; }
     int32 CarCount() const { return Cars.Num(); }
     FVector CarPosition(int32 Index) const;
+    TArray<FTransform> FlightPlaces() const;
     // How deep a car at this place and heading sits in the slipstream of traffic, 0 to 1.
     float Wake(const FVector& Where,const FVector& Heading) const;
 

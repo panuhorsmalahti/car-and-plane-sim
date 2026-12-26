@@ -16,6 +16,7 @@ public:
     AAirliner();
     static const FVector Start;
     bool Inside() const { return View==1; }
+    bool ShowsSystems() const { return PanelOpen; }
     bool CleanCockpit() const { return Inside() && !CockpitHud && !PanelOpen; }
     bool UsingCursor() const { return Inside() && CursorMode; }
     void DrawCursor(class AHUD& Hud, float Width, float Height) const;

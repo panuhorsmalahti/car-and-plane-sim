@@ -290,6 +290,7 @@ void ASimGameMode::BindMenuKeys()
         Binding.bConsumeInput = false;
     };
     Bind(EKeys::Escape,&ASimGameMode::ToggleMenu);
+    Bind(EKeys::N,&ASimGameMode::ToggleMap);
     Bind(EKeys::Up,&ASimGameMode::MenuUp);
     Bind(EKeys::W,&ASimGameMode::MenuUp);
     Bind(EKeys::Down,&ASimGameMode::MenuDown);
@@ -304,9 +305,37 @@ void ASimGameMode::BindMenuKeys()
     Bind(EKeys::LeftMouseButton,&ASimGameMode::MenuClick);
 }
 
+void ASimGameMode::ToggleMap()
+{
+    auto* PC = GetWorld()->GetFirstPlayerController();
+    if (!PC || Front.Open()) return;
+    Map.Open = !Map.Open;
+    Map.Follow = true;
+    if (!MapInput)
+    {
+        MapInput = NewObject<UInputComponent>(this,TEXT("MapInput"));
+        MapInput->RegisterComponent();
+        MapInput->BindKey(EKeys::MouseScrollUp,IE_Pressed,this,&ASimGameMode::MapCloser);
+        MapInput->BindKey(EKeys::MouseScrollDown,IE_Pressed,this,&ASimGameMode::MapFarther);
+        MapInput->BindKey(EKeys::RightMouseButton,IE_Pressed,this,&ASimGameMode::MapFollow);
+        MapInput->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&ASimGameMode::MapGrab);
+    }
+    if (Map.Open) PC->PushInputComponent(MapInput);
+    else PC->PopInputComponent(MapInput);
+    SetMouseFree(Map.Open);
+}
+
+void ASimGameMode::MapZoom(double Steps)
+{
+    float X,Y;
+    auto* PC = GetWorld()->GetFirstPlayerController();
+    Map.Zoom(Steps,PC && PC->GetMousePosition(X,Y) && Map.Big.Screen.IsInside(FVector2D(X,Y)) ? FVector2D(X,Y) : Map.Big.Screen.GetCenter());
+}
+
 void ASimGameMode::ToggleMenu()
 {
     using EScreen = FMainMenu::EScreen;
+    if (Map.Open) { ToggleMap(); return; }
     if (Front.Screen==EScreen::Loading) return;
     if (Front.Screen==EScreen::NewGame || Front.Screen==EScreen::Options)
     {
@@ -414,8 +443,26 @@ void ASimGameMode::TeleportToAircraft()
     }
 }
 
+void ASimGameMode::StartRace(ASkyline& Car)
+{
+    if (Race) Race->End();
+    Race = GetWorld()->SpawnActor<ARace>();
+    if (Race && !Race->Begin(Car)) Race->End();
+}
+
+void ASimGameMode::HideResults()
+{
+    if (Race && Race->Phase==ARace::EPhase::Over) Race->ShowResults = !Race->ShowResults;
+}
+
 void ASimGameMode::TeleportToTrack()
 {
+    // During a race this starts it over.
+    if (Race)
+    {
+        if (auto* Racer = Race->Entrants[0].Car.Get()) StartRace(*Racer);
+        return;
+    }
     auto* PC = GetWorld()->GetFirstPlayerController();
     if (!PC || !Track.Ready()) return;
     auto* Walker = Cast<AWalker>(PC->GetPawn());
@@ -443,26 +490,8 @@ void ASimGameMode::Tick(float Seconds)
             Lake.Stream(RegionActor,Cube,TreeShape,Surface,Player->GetActorLocation(),Seconds);
     Weather.Advance(Seconds);
     const float Cover = FMath::Min(1.f,Weather.Rain+.7f*Weather.Mist);
-void ASimGameMode::StartRace(ASkyline& Car)
-{
-    if (Race) Race->End();
-    Race = GetWorld()->SpawnActor<ARace>();
-    if (Race && !Race->Begin(Car)) Race->End();
-}
-
-void ASimGameMode::HideResults()
-{
-    if (Race && Race->Phase==ARace::EPhase::Over) Race->ShowResults = !Race->ShowResults;
-}
-
     if (Clouds)
     {
-    // During a race this starts it over.
-    if (Race)
-    {
-        if (auto* Racer = Race->Entrants[0].Car.Get()) StartRace(*Racer);
-        return;
-    }
         Clouds->SetLayerBottomAltitude(2.4f-1.6f*Cover);
         Clouds->SetLayerHeight(.65f+2.f*Cover);
     }
@@ -506,6 +535,17 @@ void ASimHUD::DrawHUD()
         Mode->Menu.Draw(*this,*Canvas,Canvas->SizeX,Canvas->SizeY);
         return;
     }
+    if (Mode && Mode->Map.Open)
+    {
+        float X = -1, Y = -1;
+        const bool Pointing = PlayerOwner->GetMousePosition(X,Y);
+        Mode->Map.DrawFull(*this,*Canvas,*Mode,{X,Y},Pointing && PlayerOwner->IsInputKeyDown(EKeys::LeftMouseButton));
+        return;
+    }
+    const auto* Aloft = Cast<AAirliner>(PlayerOwner->GetPawn());
+    const auto* Driven = Cast<ASkyline>(PlayerOwner->GetPawn());
+    if (Mode && Preferences.Hud && Preferences.Radar && !(Aloft && Aloft->UsingCursor()))
+        Mode->Map.DrawRadar(*this,*Canvas,*Mode,(Aloft && Aloft->CleanCockpit()) || (Driven && Driven->CleanCabin()));
     const auto* Racing = Mode ? Mode->Race.Get() : nullptr;
     if (Racing)
     {
@@ -570,7 +610,7 @@ void ASimHUD::DrawHUD()
         if (Preferences.ControlHints)
         {
             DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,890,40);
-            DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Handbrake  Mouse Look  H Center  J HUD  C View  R Reset  F8 737  F9 Track  Esc Menu  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
+            DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Brake  Mouse Look  H Center  J HUD  C View  R Reset  F8 737  F9 Track  N Map  Esc Menu  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
         }
         const FVector P = Car->GetActorLocation();
         // The garage is about 1 km south-west of Hangar 01; join the airport
@@ -615,7 +655,7 @@ void ASimHUD::DrawHUD()
     DrawRect(FLinearColor(0,0,0,0.75f), 16, 16, 700, 42);
     DrawText(TEXT("WASD  Run     Shift  Walk     Ctrl  Crouch     Space  Jump     Mouse  Look     E  Use     Tab  Board vehicle"), FLinearColor::White, 28, 28, nullptr, 1.15f);
     DrawRect(FLinearColor(0,0,0,0.75f), 16, 62, 330, 26);
-    DrawText(TEXT("F8  Jump to the 737     F9  Race track"), FLinearColor::White, 28, 66);
+    DrawText(TEXT("F8  Jump to the 737     F9  Race track     N  Map"), FLinearColor::White, 28, 66);
     if (Target)
     {
         DrawRect(FLinearColor(0,0,0,0.8f), X-100, Y+20, 200, 36);

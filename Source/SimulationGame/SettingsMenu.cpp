@@ -233,6 +233,7 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     Play.Items.Add(Slider(TEXT("R34 rear wing angle"),&FSimSettings::RearWing,0,3,1,
         [](float V) { return FString::Printf(TEXT("%.0f of 3"),V); }));
     Play.Items.Add(Toggle(TEXT("On-screen HUD"),&FSimSettings::Hud));
+    Play.Items.Add(Toggle(TEXT("Radar"),&FSimSettings::Radar));
     Play.Items.Add(Toggle(TEXT("Control hints"),&FSimSettings::ControlHints));
     Play.Items.Add({TEXT("Car speed units"),
         [] { return FString(FSimSettings::Get().Mph ? TEXT("mph") : TEXT("km/h")); },
@@ -252,6 +253,7 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     Keys.Items.Add(Info(TEXT("Car: gears"),TEXT("Q / E,  Shift clutch")));
     Keys.Items.Add(Info(TEXT("Car: ignition, service, panel"),TEXT("I,  P,  M")));
     Keys.Items.Add(Info(TEXT("Camera"),TEXT("C view,  H centre,  J cabin HUD")));
+    Keys.Items.Add(Info(TEXT("World map"),TEXT("N,  wheel zooms,  drag moves")));
     Keys.Items.Add(Info(TEXT("On foot"),TEXT("WASD,  Shift walk,  Ctrl crouch,  E use")));
     Keys.Items.Add(Info(TEXT("Get in or out"),TEXT("Tab")));
     Keys.Items.Add(Info(TEXT("737: flaps, gear, circuit"),TEXT("F,  G,  T")));

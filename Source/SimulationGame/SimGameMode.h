@@ -8,6 +8,7 @@
 #include "RaceTrack.h"
 #include "MainMenu.h"
 #include "SettingsMenu.h"
+#include "WorldMap.h"
 #include "SimGameMode.generated.h"
 
 namespace VehicleMesh { struct FPanelMesh; }
@@ -41,18 +42,29 @@ public:
     void TeleportToAircraft();
     // Put the driver and the car on the grid at the Ahvenisto circuit.
     void TeleportToTrack();
-    // Esc opens the main menu, which pauses the game and frees the mouse. Inside, it steps back.
     // Line up against the computer drivers. The race ends itself when the player leaves.
     void StartRace(class ASkyline& Car);
     UPROPERTY()
     TObjectPtr<class ARace> Race;
+    // Esc opens the main menu, which pauses the game and frees the mouse. Inside, it steps back.
     void ToggleMenu();
     void OpenOptions();
     // Shows the loading screen, then builds a fresh world with these start options.
     void StartGame(const FString& Options);
+    // N opens the map over the running game and frees the mouse for it.
+    void ToggleMap();
+    FWorldMap Map;
     FMainMenu Front;
     FSettingsMenu Menu;
 private:
+    // Takes the mouse from the vehicles while the map is open.
+    UPROPERTY()
+    TObjectPtr<class UInputComponent> MapInput;
+    void MapZoom(double Steps);
+    void MapCloser() { MapZoom(1); }
+    void MapFarther() { MapZoom(-1); }
+    void MapFollow() { Map.Follow = true; }
+    void MapGrab() {}
     UPROPERTY()
     TObjectPtr<class UDirectionalLightComponent> Sunlight;
     UPROPERTY()

@@ -46,6 +46,7 @@ public:
     // Live tyre temperatures, pressures, wear and grip.
     void DrawTires(class AHUD& Hud,float Width,float Height) const;
     bool Inside() const { return ViewIndex==2; }
+    bool ShowsSystems() const { return PanelOpen; }
     bool CleanCabin() const { return Inside() && !CabinHud && !PanelOpen; }
     bool IsClutchHeld() const { return bClutchHeld; }
     float ScreechLevel() const { return TireScreechLevel; }
@@ -60,7 +61,6 @@ public:
     bool CanEnter(const AWalker& Walker) const;
     void Enter(AWalker& Walker);
     FString ExitPrompt() const;
-    // Set the car down at rest, in first gear.
     // A computer driver's inputs, used instead of the keys while On.
     struct FPilot { bool On = false; float Throttle = 0, Brake = 0, Steer = 0; };
     FPilot Pilot;
@@ -70,6 +70,7 @@ public:
     bool Rival = false;
     FLinearColor Paint = FLinearColor(0,0,0,0);   // clear keeps Bayside Blue
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    // Set the car down at rest, in first gear.
     void PlaceAt(const FTransform& Pose);
     // Leave the seat and reappear on foot, parking the car where it is.
     void StepOut(FVector Location,FRotator Facing);
@@ -125,8 +126,8 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> WheelUprights;
     void BuildBody();
-    FR34SuspensionRig Suspension;
     void BuildOpponent(FVector Road);
+    FR34SuspensionRig Suspension;
     void BuildMirrors(const class FVehicleArt& Art, FVector Road);
     bool CaptureMirror(int32 Index,const FVector& Eye);
     void UpdateMirrors();

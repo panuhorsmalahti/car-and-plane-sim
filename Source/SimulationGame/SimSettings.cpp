@@ -26,7 +26,7 @@ template<typename VisitorType> void FSimSettings::Visit(FSimSettings& S,VisitorT
     V(TEXT("Sensitivity"),S.Sensitivity); V(TEXT("InvertY"),S.InvertY);
     V(TEXT("DriverFov"),S.DriverFov); V(TEXT("ChaseFov"),S.ChaseFov);
     V(TEXT("WalkFov"),S.WalkFov); V(TEXT("CockpitFov"),S.CockpitFov);
-    V(TEXT("Hud"),S.Hud); V(TEXT("ControlHints"),S.ControlHints); V(TEXT("Mph"),S.Mph);
+    V(TEXT("Hud"),S.Hud); V(TEXT("Radar"),S.Radar); V(TEXT("ControlHints"),S.ControlHints); V(TEXT("Mph"),S.Mph);
     V(TEXT("Mirrors"),S.Mirrors); V(TEXT("Gamma"),S.Gamma);
     V(TEXT("RearWing"),S.RearWing); V(TEXT("RaceLaps"),S.RaceLaps);
 }

@@ -112,6 +112,13 @@ FVector AHelsinkiTraffic::CarPosition(int32 Index) const
     return Cars[Index].Body->GetComponentLocation();
 }
 
+TArray<FTransform> AHelsinkiTraffic::FlightPlaces() const
+{
+    TArray<FTransform> Places;
+    for (const FFlight& Flight : Flights) if (Flight.Root) Places.Add(Flight.Root->GetComponentTransform());
+    return Places;
+}
+
 void AHelsinkiTraffic::AdvanceCars(double FrameTime,double Wetness,const TArray<FVector>& Obstacles)
 {
     // Cars never pass. The next index is the leader even across the route seam.

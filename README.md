@@ -43,6 +43,14 @@ Press **Esc** to pause and open the main menu. Use the arrows or WASD and **Ente
 
 `./Build.ps1 -TestMenu` or `.\SimulationGame.exe --test-menu` walks through the menu, launches a race and flies a take-off. The rendered run saves Menu_*.png in `Saved/Screenshots/WindowsEditor`.
 
+## World map
+
+A radar in the top right corner shows the roads, runway, water, fields, forests and buildings around you, with traffic, aircraft, race rivals and your parked vehicles. It turns with you, and covers more ground as you go faster or higher.
+
+Press **N** for the world map, which fills most of the screen while the car or aircraft keeps running. The wheel zooms at the pointer, dragging moves the map, a right click follows you again, and **N** or **Esc** closes it.
+
+Both are drawn from the geometry the world is built from. **Options > Game > Radar** hides the radar. `./Build.ps1 -TestMap` or `.\SimulationGame.exe --test-map` checks them; the rendered run saves Map*.png in `Saved/Screenshots/WindowsEditor`.
+
 ## Settings menu
 
 Open it with **Options** in the main menu. Use the arrows or WASD to select and change, **Q / E** to switch pages, or the mouse.
@@ -105,6 +113,7 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 | C | Cycle chase, hood, driver and front three-quarter views |
 | R | Reset the session and restart at the grid |
 | F8 | Testing shortcut: leave the car or walk straight to the 737's boarding door |
+| N | World map: wheel zooms, drag moves, right click follows |
 | F9 | Put the car on the grid at the Ahvenisto circuit, with you in it (from the car or on foot). During a race, start it again |
 | Tab | Enter beside a door or exit while stopped |
 
