@@ -91,6 +91,8 @@ public:
     void Strike(double Speed,double Sliding,const FVector& Point,const FVector& Normal,bool Ground,double Closing);
     // Shock through a wheel that ran out of suspension travel, N s.
     void Shock(int32 Wheel,float Impulse);
+    // Revs forced past the red line by the wheels. It costs power but never stops the engine.
+    void OverRev(float Dt,float Rpm);
     void Advance(float Dt,float Speed,bool Running,float Coolant);
     // Everything as new.
     void Repair();

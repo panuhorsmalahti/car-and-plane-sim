@@ -101,6 +101,9 @@ private:
     FVector LastVelocity = FVector::ZeroVector, NowVelocity = FVector::ZeroVector, LastSpin = FVector::ZeroVector;   // m/s, rad/s
     TArray<FContact> Contacts;
     static constexpr float Bounce = .1f;
+    void WorkClutch(float Dt,float Throttle);
+    float RoadRevs = 0, FreeRevs = 900;
+    int32 LastGear = 0;
     double Settled = 0;   // world time from which suspension shocks count
     void ApplyDamage(float Dt);
     void ApplySystems(float Dt,float Throttle);

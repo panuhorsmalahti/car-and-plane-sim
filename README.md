@@ -53,6 +53,22 @@ Hitting something bends the car, and it drives like it. The player's car and the
 
 A small plan of the car beside the tyre panel shows what is hurt. With the systems panel open (**M**) it also lists the faults. **P** repairs everything when stopped with the engine off. **R** repairs the car too, except during a race, where the marshals only get it running again. Every race starts with a sound car. **Options > Game > Crash damage** chooses Full, Bodywork only or Off.
 
+Careless driving does damage too. Letting the clutch up in too low a gear over-revs the engine and costs power. Slipping the clutch heats it; past about 260 C it passes less torque and past 330 C the lining burns away. The systems panel shows its temperature and grip.
+
+**Compared with Live for Speed**, going by the [LFS Manual](https://en.lfsmanual.net/wiki/Car_Damage) and not by driving the two side by side:
+
+| Damage | Live for Speed | Here |
+|---|---|---|
+| Body | Deforms, visual only | Deforms, with scraped paint, broken glass and lamps and parts that come off |
+| Aerodynamics | Not affected | More drag, less downforce, wing can be lost |
+| Suspension | Arm lengths change camber and toe; dampers can fail | Camber and toe bend, springs and dampers weaken, a wheel can lose its drive |
+| Engine | Over-revving costs power, never fatal | Over-revving costs power; crashes can also stop it |
+| Cooling | Oil cooler damage not enabled | Radiator and intercooler |
+| Clutch | Overheats and burns out | Overheats and burns out |
+| Tyres | Flat spots, wear, blowouts | Flat spots, wear, punctures |
+| Display | Bars per suspension arm | Plan of the car and a list of faults, no bar per arm |
+| Repair | In a timed pit stop | At once, when stopped |
+
 The numbers are estimates for a road car, not crash test data. The collision shape stays the same size as the body crumples, so a wrecked nose stops a little short of the wall. The engine bay behind torn panels is not modelled.
 
 `./Build.ps1 -TestDamage` or `.\SimulationGame.exe --test-damage` runs eleven crashes and a hard landing. The rendered run saves `Damage*.png`. `Tools/Art/damage_materials.py` rebuilds the car paint, trim and glass materials together with their damaged look; run it instead of `materials.py` and `skyline_paint.py`.

@@ -11,6 +11,7 @@ struct FRoadSystems
     float Injector = 0, Exhaust = 21, Intake = 21;     // duty %, Celsius, Celsius
     // Crash damage: how fast coolant escapes (1 is the open hose of Leak), the intercooler and the engine itself.
     float Holed = 0, Cooler = 0, Broken = 0;
+    float Clutch = 90, Burnt = 0;                      // plate temperature, Celsius, and share of its lining gone
     bool Running = true, Leak = false, Puncture = false, Seized = false;
 
     void Ignition()
@@ -53,6 +54,19 @@ struct FRoadSystems
 
         if (Puncture) Pressure = FMath::Max(.25f,Pressure-Dt*.18f);
     }
+    // The plate slips while the engine turns faster than the gearbox: pulling away, holding the car
+    // on the brakes against the throttle, or letting the pedal up on the wrong revs. Slip is heat.
+    // Joules arriving all at once come in as Jolt.
+    void SlipClutch(float Dt,float Torque,float SlipRadians,float Jolt)
+    {
+        constexpr float Capacity = 3000;   // J per degree of plate and flywheel face
+        Clutch += (FMath::Abs(Torque*SlipRadians)*Dt+Jolt)/Capacity;
+        Clutch += (90-Clutch)*(1-FMath::Exp(-Dt/45));
+        Clutch = FMath::Min(Clutch,700.f);
+        if (Clutch>330) Burnt = FMath::Min(1.f,Burnt+Dt*(Clutch-330)*.00035f);
+    }
+    // Share of the engine's torque that gets through. A hot plate fades, a burnt one stays weak.
+    float ClutchGrip() const { return FMath::Clamp(1.f-(Clutch-260)/320,.35f,1.f)*(1.f-.8f*Burnt); }
     // Approximate pressure regulator and hot-oil viscosity response, in bar.
     float OilPressure(float RPM) const
     {

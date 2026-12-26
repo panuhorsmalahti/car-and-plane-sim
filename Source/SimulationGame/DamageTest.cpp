@@ -48,6 +48,17 @@ bool FCrushTest::RunTest(const FString&)
         Last = Now;
     }
     TestTrue(TEXT("Metal is squeezed, never turned inside out"),Ordered);
+
+    // A brisk start warms the clutch; holding the car on its brakes at full throttle burns it.
+    FRoadSystems Start, Held;
+    for (int32 I=0; I<200; ++I) Start.SlipClutch(.01f,235,200*(1-I/200.f),0);
+    for (int32 I=0; I<4000; ++I) Held.SlipClutch(.01f,235,330,0);
+    AddInfo(FString::Printf(TEXT("Clutch: %.0f C after a start, %.0f C with %.0f%% of the lining gone after 40 s held"),Start.Clutch,Held.Clutch,Held.Burnt*100));
+    TestTrue(TEXT("A start does no harm"),Start.ClutchGrip()>=1 && Start.Burnt==0);
+    TestTrue(TEXT("Abuse burns the clutch"),Held.ClutchGrip()<.5f && Held.Burnt>.1f);
+    const float Worn = Held.Burnt;
+    for (int32 I=0; I<30000; ++I) Held.SlipClutch(.01f,0,0,0);
+    TestTrue(TEXT("It cools but stays worn"),Held.Clutch<100 && Held.Burnt>=Worn && Held.ClutchGrip()<1);
     return true;
 }
 
@@ -107,6 +118,7 @@ public:
         case 1:
         {
             // Hands off at 80 km/h: how far does the healthy car wander?
+            Car->Drive->SetTargetGear(0,true);
             Chassis->SetPhysicsLinearVelocity(FVector(2222,0,0));
             From = Car->GetActorLocation();
             Next = Now+2;
@@ -232,6 +244,7 @@ public:
             return false;
         }
         case 9:
+            Car->Drive->SetTargetGear(0,true);
             Chassis->SetPhysicsLinearVelocity(FVector(2222,0,0));
             From = Car->GetActorLocation();
             Next = Now+2;
@@ -267,8 +280,29 @@ public:
             Stage = 3;
             return false;
         default:
+            if (Stage==7)
+            {
+                Car->Repair();
+                Test.TestTrue(TEXT("Nothing is left after the last repair"),!D.Any());
+                // Let the clutch up in first at 140 km/h.
+                Car->PlaceAt(FTransform(FRotator::ZeroRotator,Base));
+                Chassis->SetPhysicsLinearVelocity(FVector(3889,0,0));
+                Car->PressClutch();
+                Car->ClutchGear = 1;
+                Next = Now+.3;
+                Stage = 12;
+                return false;
+            }
+            if (Stage==12)
+            {
+                Car->ReleaseClutch();
+                Next = Now+1.5;
+                Stage = 13;
+                return false;
+            }
+            Test.AddInfo(FString::Printf(TEXT("First gear at 140 km/h afterwards: engine damage %.2f, power %.2f, clutch %.0f C"),D.Engine,Car->Systems.Power(),Car->Systems.Clutch));
+            Test.TestTrue(TEXT("Over-revving costs power but is not fatal"),D.Engine>.03f && D.Engine<=.6f && Car->Systems.Running);
             Car->Repair();
-            Test.TestTrue(TEXT("Nothing is left after the last repair"),!D.Any());
             return true;
         }
     }

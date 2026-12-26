@@ -514,6 +514,14 @@ void UCarDamage::Shock(int32 Wheel,float Impulse)
     Blows = FMath::Max(Blows,1);
 }
 
+void UCarDamage::OverRev(float Dt,float Rpm)
+{
+    const float Over = (Rpm-8300)/1000;
+    if (Over<=0 || Engine>=.6f) return;
+    Engine = FMath::Min(.6f,Engine+Dt*(.02f+.09f*Over*Over));
+    if (Engine>.01f) Blows = FMath::Max(Blows,1);
+}
+
 void UCarDamage::Shed(ELoose Part,const FVector& Velocity)
 {
     if (Lost[Part]) return;

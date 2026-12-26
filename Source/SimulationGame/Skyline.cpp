@@ -633,6 +633,8 @@ void ASkyline::PatchUp()
     Systems.Leak = Systems.Puncture = Systems.Seized = false;
     Systems.Pressure = 2.3f;
     Systems.Coolant = FMath::Min(Systems.Coolant,88.f);
+    Systems.Clutch = 90;
+    Systems.Burnt = 0;
     Systems.Running = Systems.Fuel>0;
 }
 
@@ -716,13 +718,35 @@ void ASkyline::ApplyDamage(float Dt)
     Systems.Broken = Full ? Damage->Engine : 0.f;
 }
 
+void ASkyline::WorkClutch(float Dt,float Throttle)
+{
+    const int32 Gear = Drive->GetCurrentGear();
+    const float Turn = FMath::Abs(Drive->GetForwardSpeed()*Drive->TransmissionSetup.GetGearRatio(Gear))/32.66f;
+    RoadRevs = Gear ? Turn*30/PI : 0;
+    const bool Full = FSimSettings::Get().Damage>1.5f;
+    if (!Full) { Systems.Clutch = 90; Systems.Burnt = 0; LastGear = Gear; return; }
+    float Slip = 0, Jolt = 0;
+    if (Gear && Systems.Running)
+    {
+        // The plate has to bring the engine to the gearbox's speed when a gear goes in.
+        if (!LastGear) Jolt = .5f*.32f*FMath::Square((FreeRevs-RoadRevs)*PI/30);
+        // Below pulling away revs the engine runs ahead of the wheels.
+        Slip = FMath::Max(0.f,900+2300*Throttle-RoadRevs)*PI/30*Throttle;
+        Damage->OverRev(Dt,RoadRevs);
+    }
+    else if (!Gear) FreeRevs = Drive->GetEngineRotationSpeed();
+    Systems.SlipClutch(Dt,Drive->EngineSetup.MaxTorque*.6f*Throttle,Slip,Jolt);
+    LastGear = Gear;
+}
+
 void ASkyline::ApplySystems(float Dt,float Throttle)
 {
     ApplyDamage(Dt);
+    WorkClutch(Dt,Throttle);
     const auto& Weather = GetWorld()->GetAuthGameMode<ASimGameMode>()->Weather;
     Systems.Advance(Dt,Throttle,FMath::Abs(Drive->GetForwardSpeed())*.01f,Weather.TemperatureC(),
         Drive->GetEngineRotationSpeed());
-    const float Power = Systems.Power();
+    const float Power = Systems.Power()*Systems.ClutchGrip();
     if (Power!=LastPower)
     {
         Drive->SetMaxEngineTorque(Drive->EngineSetup.MaxTorque*Power);
@@ -764,17 +788,18 @@ void ASkyline::DrawSystems(AHUD& Hud,float Width) const
         Pad = FMath::Min(Pad,B.Pad);
     }
     const bool Hurt = Damage->Mechanical() && FSimSettings::Get().Damage>1.5f;
-    const bool Warn = Hurt || S.Leak || S.Puncture || Braking<.95f || !S.Running || S.Fuel<5;
+    const bool Hot = S.ClutchGrip()<.97f;
+    const bool Warn = Hurt || Hot || S.Leak || S.Puncture || Braking<.95f || !S.Running || S.Fuel<5;
     const float X = Width-363;
     Hud.DrawRect(FLinearColor(.005f,.017f,.034f,.9f),X,107,343,PanelOpen ? 235+(Hurt ? 20+Damage->Faults().Num()*15 : 0) : 30);
     Hud.DrawText(FString::Printf(TEXT("M   R34      %s     %.2f L     %s"),S.Status(),S.Fuel,
-        S.Leak ? TEXT("LEAK") : S.Puncture ? TEXT("FLAT") : Hurt ? TEXT("DAMAGE") : Braking<.95f ? TEXT("FADE") : TEXT("")),
+        S.Leak ? TEXT("LEAK") : S.Puncture ? TEXT("FLAT") : Hot ? TEXT("CLUTCH") : Hurt ? TEXT("DAMAGE") : Braking<.95f ? TEXT("FADE") : TEXT("")),
         Warn ? FLinearColor::Yellow : FLinearColor::White,X+10,115);
     if (!PanelOpen) return;
     auto Row = [&](float Y,const FString& Line) { Hud.DrawText(Line,FLinearColor::White,X+10,Y); };
     Row(137,FString::Printf(TEXT("Water %.0f C   Oil %.0f C   Power %.0f%%  %s"),S.Coolant,S.Oil,S.Power()*100,S.Leak ? TEXT("COOLANT LEAK") : TEXT("")));
     Row(157,FString::Printf(TEXT("Discs %.0f C   Fluid %.0f C   Pads %.1f mm"),Disc,Fluid,Pad));
-    Row(177,FString::Printf(TEXT("Road %.0f C     %s"),RoadTemperature,
+    Row(177,FString::Printf(TEXT("Road %.0f C   Clutch %.0f C, %.0f%%   %s"),RoadTemperature,S.Clutch,S.ClutchGrip()*100,
         S.Puncture ? TEXT("FRONT RIGHT PUNCTURE") : TEXT("")));
     Row(199,TEXT("I  Ignition     7  Puncture     8  Coolant leak"));
     Row(219,TEXT("P  Repair and refuel when stopped, engine off"));
