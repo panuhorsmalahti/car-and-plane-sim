@@ -84,11 +84,15 @@ public:
         {
             FScopeLock Lock(&Telemetry->Lock);
             Air = Telemetry->Air;
+            Hurt = Telemetry->Damage;
         }
         const FTransform& Body = VehicleState.VehicleWorldTransform;
         const FVector Flow = Body.InverseTransformVectorNoScale(Air.Wind-VehicleState.VehicleWorldVelocity*.01f);
-        const Aero::FForces F = Aero::Forces(Flow.X,Flow.Y,Air.Density,Air.Wing,
+        Aero::FForces F = Aero::Forces(Flow.X,Flow.Y,Air.Density,Air.Wing,
             (State[0].Travel+State[1].Travel)*.005f,Air.Wake);
+        F.X *= Hurt.Drag;
+        F.FrontDown *= Hurt.Front;
+        F.RearDown *= Hurt.Rear;
         const FVector Forward = VehicleState.VehicleForwardAxis, Right = VehicleState.VehicleRightAxis;
         const FVector Up = VehicleState.VehicleUpAxis;
         // The body handle gives the centre of mass in body space, despite the engine's "world" copy of it.
@@ -123,7 +127,7 @@ public:
                 Telemetry->ResetTires = false;
             }
         }
-        Tires[1].Leak = Leak;
+        for (int32 I=0; I<4; ++I) Tires[I].Leak = FMath::Min(I==1 ? Leak : 1.f,Hurt.Gas[I]);
         const float CornerMass = RigidHandle->M()*.25f;
 
         float Vx[4], Vy[4], Load[4], Omega[4], Drive = 0, Pedal[4], Engine[4], Radius[4];
@@ -177,6 +181,8 @@ public:
             const float Coupling = FMath::Clamp(140.f*(Omega[2]-Omega[3]),-Lock,Lock);
             Torque[2] -= Coupling;
             Torque[3] += Coupling;
+            // A torn half shaft turns nothing.
+            for (int32 I=0; I<4; ++I) if (Hurt.Broken[I]) Torque[I] = 0;
 
             for (int32 I=0; I<4; ++I)
             {
@@ -198,7 +204,7 @@ public:
                 Omega[I] += (Torque[I]-Force.X*Radius[I])*Step/Wheel;
                 // Brakes and rolling drag oppose rotation and can stop it, never reverse it.
                 Work[I] += Stop*FMath::Abs(Omega[I]);
-                const float Drag = (Stop+Engine[I]+Rolling)*Step/Wheel;
+                const float Drag = (Stop+Engine[I]+Rolling+Hurt.Rub[I])*Step/Wheel;
                 Omega[I] = FMath::Abs(Omega[I])<=Drag ? 0.f : Omega[I]-FMath::Sign(Omega[I])*Drag;
                 if (Down[I])
                 {
@@ -311,17 +317,19 @@ public:
 
         const int32 Steps = FMath::Clamp(FMath::CeilToInt(Dt/.0005f),1,200);
         const float Step = Dt/Steps;
-        float Body[4]{}, Load[4]{}, Strut[4]{};
+        float Body[4]{}, Load[4]{}, Strut[4]{}, Blow[4]{};
         for (int32 N=1; N<=Steps; ++N)
         {
             float Force[4];
             for (int32 I=0; I<4; ++I)
             {
                 const bool Front = I<2;
+                const float Limp = 1.f-.8f*Hurt.Weak[I];
                 const float Sprung = (Static[I]+HubMass*9.81f)/9.81f;
                 // Anti-roll bar couples the two ends of an axle.
                 const float Bar = (Front ? 24000.f : 14000.f)*(Hub[I]-Hub[I^1]);
-                Force[I] = ElasticForce(Front,Hub[I],Static[I])+DamperForce(Front,Speed[I],Sprung)+Bar;
+                // A bent strut sags on its spring and hardly damps.
+                Force[I] = ElasticForce(Front,Hub[I],Static[I]*(1.f-.22f*Hurt.Weak[I]))+DamperForce(Front,Speed[I],Sprung)*Limp+Bar*Limp;
             }
             for (int32 I=0; I<4; ++I)
             {
@@ -344,6 +352,8 @@ public:
                     Hub[I] = Limit;
                     Speed[I] = 0;
                 }
+                // What the arms and mounts have to take beyond their working load.
+                Blow[I] += FMath::Max(0.f,Force[I]+Stop-Overload)*Step;
                 Body[I] += Force[I]+HubMass*9.81f+Link[I]+Stop;
                 Load[I] += Tyre;
                 Strut[I] += Force[I];
@@ -365,8 +375,8 @@ public:
             C.Spring = Strut[I]/Steps;
             C.TireLoad = Load[I]/Steps;
             C.Contact = C.TireLoad>1.f;
-            C.Camber = Camber(Front,C.Travel);
-            C.Toe = Toe(Front,C.Travel);
+            C.Camber = Camber(Front,C.Travel)+Hurt.Camber[I];
+            C.Toe = Toe(Front,C.Travel)+Hurt.Toe[I];
             Out[I] = C;
 
             // Chaos derives wheel pose from this length; keep it in step with the hub.
@@ -390,13 +400,18 @@ public:
             }
         }
         FScopeLock Lock(&Telemetry->Lock);
-        for (int32 I=0; I<4; ++I) Telemetry->Corners[I] = Out[I];
+        for (int32 I=0; I<4; ++I)
+        {
+            Telemetry->Corners[I] = Out[I];
+            Telemetry->Shock[I] += Blow[I];
+        }
     }
 
 private:
     TSharedRef<FR34Telemetry,ESPMode::ThreadSafe> Telemetry;
     FR34Corner State[4];
     Tire::FState Tires[4];
+    FR34Damage Hurt;
     float AbsPressure[4] = {1,1,1,1}, SlipRatios[4]{}, SlipAngles[4]{}, DriveFront = 0;
     Brake::FState Discs[4];
     float PedalAmount = 0, HandbrakeAmount = 0;
@@ -405,7 +420,11 @@ private:
 };
 }
 
-UR34Movement::UR34Movement(const FObjectInitializer& Init) : Super(Init) {}
+UR34Movement::UR34Movement(const FObjectInitializer& Init) : Super(Init)
+{
+    // Torn off bodywork is not a road.
+    WheelTraceCollisionResponses.PhysicsBody = ECR_Ignore;
+}
 
 TUniquePtr<Chaos::FSimpleWheeledVehicle> UR34Movement::CreatePhysicsVehicle()
 {
@@ -442,6 +461,21 @@ void UR34Movement::FitNewTires()
 {
     FScopeLock Lock(&Telemetry->Lock);
     Telemetry->ResetTires = true;
+}
+
+void UR34Movement::SetDamage(const FR34Damage& Damage)
+{
+    FScopeLock Lock(&Telemetry->Lock);
+    Telemetry->Damage = Damage;
+}
+
+float UR34Movement::TakeShock(int32 Wheel)
+{
+    FScopeLock Lock(&Telemetry->Lock);
+    float& Shock = Telemetry->Shock[FMath::Clamp(Wheel,0,3)];
+    const float Sum = Shock;
+    Shock = 0;
+    return Sum;
 }
 
 void UR34Movement::SetAirEnvironment(const FR34Air& Air)

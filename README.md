@@ -43,6 +43,20 @@ Press **Esc** to pause and open the main menu. Use the arrows or WASD and **Ente
 
 `./Build.ps1 -TestMenu` or `.\SimulationGame.exe --test-menu` walks through the menu, launches a race and flies a take-off. The rendered run saves Menu_*.png in `Saved/Screenshots/WindowsEditor`.
 
+## Crash damage
+
+Hitting something bends the car, and it drives like it. The player's car and the race rivals share the same model:
+
+- **Bodywork.** Each blow presses the shape of the obstacle into the body: a wall flattens the nose, a pole leaves a deep notch. The depth follows the speed lost at the contact and how much of the car met it. Panels fold, paint scrapes off, lamps go dark, the windscreen cracks and side and rear glass shatters. Mirrors and the rear wing can come off.
+- **Handling.** Blows near a wheel bend its toe and camber, push the hub back and weaken the spring and damper, so the car pulls to one side and the steering wheel sits off centre. Bodywork can rub on a tyre and a hard hit can make it lose air. The worst hits break the suspension and that wheel's drive. Heavy landings bend the arms too.
+- **Performance.** A crushed nose adds drag and loses front downforce, and a lost wing takes the rear downforce with it. A holed radiator steams and the engine overheats, a damaged intercooler costs boost, and a hit that reaches the engine costs power or stops it.
+
+A small plan of the car beside the tyre panel shows what is hurt. With the systems panel open (**M**) it also lists the faults. **P** repairs everything when stopped with the engine off. **R** repairs the car too, except during a race, where the marshals only get it running again. Every race starts with a sound car. **Options > Game > Crash damage** chooses Full, Bodywork only or Off.
+
+The numbers are estimates for a road car, not crash test data. The collision shape stays the same size as the body crumples, so a wrecked nose stops a little short of the wall. The engine bay behind torn panels is not modelled.
+
+`./Build.ps1 -TestDamage` or `.\SimulationGame.exe --test-damage` runs eleven crashes and a hard landing. The rendered run saves `Damage*.png`. `Tools/Art/damage_materials.py` rebuilds the car paint, trim and glass materials together with their damaged look; run it instead of `materials.py` and `skyline_paint.py`.
+
 ## World map
 
 A radar in the top right corner shows the roads, runway, water, fields, forests and buildings around you, with traffic, aircraft, race rivals and your parked vehicles. It turns with you, and covers more ground as you go faster or higher.
@@ -82,7 +96,7 @@ Press **M** to expand the systems panel. **7** and **8** inject failures only wh
 | 1 / 2 | | Start or cut the left / right engine |
 | 7 | Puncture the front-right tire | Fail the left engine |
 | 8 | Start a coolant leak | Fail the right engine |
-| P | Repair, cool and refuel when stopped with ignition off | Repair engines and charge battery when parked at idle with both engines off |
+| P | Repair crash damage and faults, cool and refuel when stopped with ignition off | Repair engines and charge battery when parked at idle with both engines off |
 
 **Skyline.** Press **I** and wait for RUNNING. Fuel consumption depends on throttle and speed. A leaking cooling system leads to reduced torque and eventually a seized engine. A puncture progressively lowers the front-right tire pressure and grip. Repeated hard braking causes [brake](#brakes) fade. Use **I** to switch off before leaving the car if you want to avoid idle fuel use. An empty tank or seized engine requires service.
 
@@ -111,7 +125,7 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 | Mouse | Look around from the driver view (hold nothing extra) |
 | H | Recenter the driver view |
 | C | Cycle chase, hood, driver and front three-quarter views |
-| R | Reset the session and restart at the grid |
+| R | Reset the session and restart at the grid. On the circuit, put the car back on the road and repair it |
 | F8 | Testing shortcut: leave the car or walk straight to the 737's boarding door |
 | N | World map: wheel zooms, drag moves, right click follows |
 | F9 | Put the car on the grid at the Ahvenisto circuit, with you in it (from the car or on foot). During a race, start it again |
@@ -366,7 +380,7 @@ python Tools/Art/skyline_paint_texture.py
   "$PWD\SimulationGame.uproject" -run=pythonscript -script="$PWD\Tools/Art/mirror.py" `
   -unattended -nullrhi -nosplash -nopause -NoP4
 & "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" `
-  "$PWD\SimulationGame.uproject" -run=pythonscript -script="$PWD\Tools\Art\skyline_paint.py" `
+  "$PWD\SimulationGame.uproject" -run=pythonscript -script="$PWD\Tools\Art\damage_materials.py" `
   -unattended -nullrhi -nosplash -nopause -NoP4
 & $Blender --background --factory-startup --python-exit-code 1 --python Tools/Art/skyline.py
 & $Blender --background --factory-startup --python-exit-code 1 --python Tools/Art/skyline_rival.py

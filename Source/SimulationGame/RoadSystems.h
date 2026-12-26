@@ -9,6 +9,8 @@ struct FRoadSystems
     float Oil = 82;                                    // sump oil, Celsius
     float Boost = -480;                                // manifold gauge pressure, mmHg
     float Injector = 0, Exhaust = 21, Intake = 21;     // duty %, Celsius, Celsius
+    // Crash damage: how fast coolant escapes (1 is the open hose of Leak), the intercooler and the engine itself.
+    float Holed = 0, Cooler = 0, Broken = 0;
     bool Running = true, Leak = false, Puncture = false, Seized = false;
 
     void Ignition()
@@ -26,12 +28,12 @@ struct FRoadSystems
         Oil += (OilTarget-Oil)*(1.f-FMath::Exp(-OilRate*Dt));
         // Twin turbos need exhaust flow before they make boost.
         const float Spool = FMath::Clamp((RPM-2000.f)/2200.f,0.f,1.f);
-        const float BoostTarget = !Running ? 0.f : FMath::Lerp(-485.f+250.f*Revs,660.f*Spool,Load);
+        const float BoostTarget = !Running ? 0.f : FMath::Lerp(-485.f+250.f*Revs,660.f*Spool*(1.f-.8f*Cooler),Load);
         Boost += (BoostTarget-Boost)*(1.f-FMath::Exp(-5.f*Dt));
         Injector = Running ? FMath::Clamp(1.5f+3.f*Revs+Load*Revs*82.f,0.f,100.f) : 0.f;
         const float ExhaustTarget = Running ? 330.f+180.f*Revs+400.f*Load*Revs : Ambient;
         Exhaust += (ExhaustTarget-Exhaust)*(1.f-FMath::Exp(-(Running ? .35f : .02f)*Dt));
-        const float IntakeTarget = Ambient+(Running ? FMath::Max(0.f,Boost)*.04f+10.f/(1.f+Speed*.2f) : 0.f);
+        const float IntakeTarget = Ambient+(Running ? FMath::Max(0.f,Boost)*(.04f+.05f*Cooler)+10.f/(1.f+Speed*.2f) : 0.f);
         Intake += (IntakeTarget-Intake)*(1.f-FMath::Exp(-.12f*Dt));
         if (Starter>0)
         {
@@ -41,9 +43,10 @@ struct FRoadSystems
         if (Running)
         {
             Fuel = FMath::Max(0.f,Fuel-Dt*(1.1f+Load*(12+Speed*.95f))/3600);
-            if (Leak) Coolant += Dt*(.6f+Load*1.6f);
+            const float Escape = Leak ? 1.f : Holed;
+            if (Escape>0) Coolant += Dt*Escape*(.6f+Load*1.6f);
             else Coolant += (86+Load*12-Coolant)*FMath::Min(1.f,Dt*.035f);
-            Seized = Coolant>=128;
+            Seized = Coolant>=128 || Broken>=.95f;
             if (Seized || Fuel<=0) Running = false;
         }
         else Coolant += (Ambient-Coolant)*FMath::Min(1.f,Dt*.008f);
@@ -59,11 +62,11 @@ struct FRoadSystems
     }
     // Overheated water or oil both make the engine computer pull torque.
     float Power() const { return Running ? FMath::Min(FMath::Clamp((129-Coolant)/23,.18f,1.f),
-        FMath::Clamp((160-Oil)/25,.3f,1.f)) : 0; }
+        FMath::Clamp((160-Oil)/25,.3f,1.f))*(1.f-.65f*Broken)*(1.f-.32f*Cooler) : 0; }
     const TCHAR* Status() const
     {
         return Seized ? TEXT("ENGINE SEIZED") : Fuel<=0 ? TEXT("EMPTY") :
             Starter>0 ? TEXT("CRANKING") : !Running ? TEXT("OFF") :
-            Power()<1 ? TEXT("OVERHEAT") : TEXT("RUNNING");
+            Coolant>106 || Oil>135 ? TEXT("OVERHEAT") : Power()<1 ? TEXT("DAMAGED") : TEXT("RUNNING");
     }
 };

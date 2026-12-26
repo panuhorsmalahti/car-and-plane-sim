@@ -8,6 +8,7 @@ param(
     [switch]$TestMenu,
     [switch]$TestRace,
     [switch]$TestMap,
+    [switch]$TestDamage,
     [switch]$TestWorld,
     [switch]$TestTraffic,
     [switch]$TestCold,
@@ -67,6 +68,7 @@ if ($Test) { Invoke-SimulationCheck 'Simulation.Garage.WalkAndUse' '/Engine/Maps
 if ($TestLake) { Invoke-SimulationCheck 'Simulation.Helsinki.Lake' '/Engine/Maps/Entry?Lake' 'LakeTest' }
 if ($TestRace) { Invoke-SimulationCheck 'Simulation.Race.Ahvenisto' '/Engine/Maps/Entry?Track?Race' 'RaceTest' }
 if ($TestMap) { Invoke-SimulationCheck 'Simulation.Map.World' '/Engine/Maps/Entry?Track' 'MapTest' }
+if ($TestDamage) { Invoke-SimulationCheck 'Simulation.Damage' '/Engine/Maps/Entry?Drive' 'DamageTest' }
 if ($TestMenu) { Invoke-SimulationCheck 'Simulation.Menu.NewGame' '/Engine/Maps/Entry' 'MenuTest' }
 if ($TestTrack) { Invoke-SimulationCheck 'Simulation.Track.Ahvenisto' '/Engine/Maps/Entry?Track' 'TrackTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.R34' '/Engine/Maps/Entry?Drive' 'DriveTest' }

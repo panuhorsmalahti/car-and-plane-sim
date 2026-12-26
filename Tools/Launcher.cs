@@ -136,11 +136,14 @@ internal static class Launcher
             bool mapTest = args.Length == 1 && args[0] == "--test-map";
             if (mapTest) options = " /Engine/Maps/Entry?Track";
             test |= mapTest;
+            bool damageTest = args.Length == 1 && args[0] == "--test-damage";
+            if (damageTest) options = " /Engine/Maps/Entry?Drive";
+            test |= damageTest;
             options += " -game -windowed -ResX=1280 -ResY=720";
             if (test)
                 options += " -RenderOffscreen -unattended -nosplash -NoP4" +
                     " -ExecCmds=\"Automation RunTests Simulation." +
-                    (mapTest ? "Map.World" : raceTest ? "Race.Ahvenisto" : menuTest ? "Menu.NewGame" : trackTest ? "Track.Ahvenisto" : lakeTest ? "Helsinki.Lake" : benchmark ? "Helsinki.Benchmark" : trafficTest ? "Helsinki.Traffic" : worldTest ? "Helsinki.RoundTrip" : flightTest ? "Flight.B738" : driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
+                    (damageTest ? "Damage" : mapTest ? "Map.World" : raceTest ? "Race.Ahvenisto" : menuTest ? "Menu.NewGame" : trackTest ? "Track.Ahvenisto" : lakeTest ? "Helsinki.Lake" : benchmark ? "Helsinki.Benchmark" : trafficTest ? "Helsinki.Traffic" : worldTest ? "Helsinki.RoundTrip" : flightTest ? "Flight.B738" : driveTest ? "Drive.R34" : "Garage.WalkAndUse") + "\"" +
                     " -TestExit=\"Automation Test Queue Empty\" -log=LauncherTest.log";
             string ready = Path.Combine(folder, @"Saved\Ready-" + Process.GetCurrentProcess().Id + ".flag");
             if (!test)

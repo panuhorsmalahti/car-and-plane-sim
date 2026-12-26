@@ -1,6 +1,7 @@
 #include "Race.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "R34Suspension.h"
+#include "CarDamage.h"
 #include "RaceTrack.h"
 #include "SimGameMode.h"
 #include "SimSettings.h"
@@ -59,6 +60,8 @@ bool ARace::Begin(ASkyline& Player)
             Car->FinishSpawning(Slot);
         }
         Car->PlaceAt(Slot);
+        // Everyone starts in a sound car.
+        if (!I) Car->Repair();
         Car->Held = true;
         FEntrant& Entrant = Entrants.AddDefaulted_GetRef();
         Entrant.Car = Car;
@@ -271,6 +274,8 @@ void ARace::Steer(int32 Index,double Seconds)
         const double Climb = (Road.Path[K].Z-Road.Path[Index_(Place.S)].Z)/100;
         Pace = FMath::Min(Pace,FMath::Sqrt(FMath::Max(9.,FMath::Square(Me.Pace[K])*Me.Grip+2*Slowing*D+2*9.81*Climb)));
     }
+    // Nurse a bent car home.
+    if (Car->Damage->Mechanical()) Pace *= .93;
     // An easy slowing-down lap after the flag.
     if (Me.Finish>0) Pace = FMath::Min(Pace*.75,22.);
 
@@ -358,6 +363,7 @@ void ARace::Steer(int32 Index,double Seconds)
         UE_LOG(LogTemp,Display,TEXT("%s is put back on the road at %.0f m, %.1f m across, grip %.2f"),
             *Me.Name,Place.S,Place.Lateral/100,Me.Grip);
         Car->PlaceAt(Spot);
+        Car->PatchUp();
         const auto Back = Road.Locate(Spot.GetLocation());
         Me.Shift = Back.Lateral-Line[Index_(Back.S)];
         Me.Idle = 0;

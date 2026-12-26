@@ -40,6 +40,17 @@ struct FR34Air
     int32 Wing = 1;
 };
 
+// What a crash has done to the hardware. All ones and zeros on a healthy car.
+struct FR34Damage
+{
+    float Toe[4] = {}, Camber[4] = {};   // degrees on top of the kinematics
+    float Weak[4] = {};                  // share of spring and damper lost
+    float Rub[4] = {};                   // N m of bodywork and bent hub against the wheel
+    float Gas[4] = {1,1,1,1};            // share of the tyre's gas left
+    bool Broken[4] = {};                 // half shaft and links gone
+    float Drag = 1, Front = 1, Rear = 1; // aerodynamic shares
+};
+
 struct FR34Telemetry
 {
     FCriticalSection Lock;
@@ -49,6 +60,8 @@ struct FR34Telemetry
     // Written by the game thread.
     Tire::FEnvironment Environment;
     float FrontRightLeak = 1;
+    FR34Damage Damage;
+    float Shock[4] = {};   // N s spent above the overload of a corner, until read
     FR34Air Air;
     Aero::FForces Aero;
     bool ResetTires = true;
@@ -58,6 +71,7 @@ namespace R34Suspension
 {
     constexpr float Jounce = 8.f, Droop = 10.f, TraceRaise = 14.f;  // cm
     constexpr float HubMass = 44.f;                                 // kg per corner
+    constexpr float Overload = 22000.f;                             // N a corner carries without harm
     constexpr float TireRate = 275000.f, TireDamping = 700.f;       // N/m, Ns/m
     constexpr float StaticTireDeflection = 1.45f;                   // cm, for the art ride height
 
@@ -81,6 +95,9 @@ public:
     Brake::FState BrakeState(int32 Wheel) const;
     void SetTireEnvironment(const Tire::FEnvironment& Environment,float FrontRightLeak);
     void SetAirEnvironment(const FR34Air& Air);
+    void SetDamage(const FR34Damage& Damage);
+    // Impulse beyond what a corner carries without harm since the last call, N s.
+    float TakeShock(int32 Wheel);
     Aero::FForces AeroState() const;
     // New tyres, pads and fluid at ambient temperature.
     void FitNewTires();

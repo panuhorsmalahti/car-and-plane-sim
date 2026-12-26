@@ -5,6 +5,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "CockpitSound.h"
+#include "CrashSound.h"
 #include "SkylineSound.h"
 #include "TireScreechSound.h"
 #include "TurbofanSound.h"
@@ -29,6 +30,7 @@ template<typename VisitorType> void FSimSettings::Visit(FSimSettings& S,VisitorT
     V(TEXT("Hud"),S.Hud); V(TEXT("Radar"),S.Radar); V(TEXT("ControlHints"),S.ControlHints); V(TEXT("Mph"),S.Mph);
     V(TEXT("Mirrors"),S.Mirrors); V(TEXT("Gamma"),S.Gamma);
     V(TEXT("RearWing"),S.RearWing); V(TEXT("RaceLaps"),S.RaceLaps);
+    V(TEXT("Damage"),S.Damage);
 }
 
 void FSimSettings::Load()
@@ -58,6 +60,7 @@ void FSimSettings::Save() const
 void FSimSettings::Apply() const
 {
     USkylineSound::Volume.Store(Master*Engine);
+    UCrashSound::Volume.Store(Master);
     UTireScreechSound::Volume.Store(Master*Tires);
     UTurbofanSound::Volume.Store(Master*Jet);
     UCockpitSound::Volume.Store(Master);

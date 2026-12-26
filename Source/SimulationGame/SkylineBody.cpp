@@ -1,4 +1,5 @@
 #include "Skyline.h"
+#include "CarDamage.h"
 #include "R34Suspension.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "ProceduralMeshComponent.h"
@@ -22,8 +23,8 @@ void ASkyline::BuildBody()
     // Design ride height: hub at -22, tire squashed by its static deflection.
     const FVector Road(0,0,-22-(32.66f-R34Suspension::StaticTireDeflection));
     TArray<TPair<FName,UMaterialInstanceDynamic*>> Materials;
-    Art.Mount(TEXT("Coachwork"),Chassis,Road,FRotator::ZeroRotator,&Materials);
-    Art.Mount(TEXT("Body"),Chassis,Road,FRotator::ZeroRotator,&Materials);
+    auto* Coachwork = Art.Mount(TEXT("Coachwork"),Chassis,Road,FRotator::ZeroRotator,&Materials);
+    auto* Fittings = Art.Mount(TEXT("Body"),Chassis,Road,FRotator::ZeroRotator,&Materials);
     if (Paint.A>0)
         for (const auto& Pair : Materials)
             if (Pair.Key==FName(TEXT("r34:paint"))) Pair.Value->SetVectorParameterValue(TEXT("Tint"),Paint);
@@ -63,6 +64,9 @@ void ASkyline::BuildBody()
         }
     }
     BuildMirrors(Art,Road);
+    TArray<UProceduralMeshComponent*> Glass;
+    for (const auto& Surface : MirrorSurfaces) Glass.Add(Surface);
+    Damage->Fit({Coachwork,Fittings},Glass,Road);
     for (int32 I=0;I<Drive->WheelSetups.Num();++I)
     {
         const FChaosWheelSetup& Hub = Drive->WheelSetups[I];

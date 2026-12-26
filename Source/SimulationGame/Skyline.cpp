@@ -1,4 +1,5 @@
 #include "Skyline.h"
+#include "CarDamage.h"
 #include "Race.h"
 #include "SimSettings.h"
 #include "R34Suspension.h"
@@ -13,6 +14,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "GameFramework/PlayerController.h"
@@ -52,7 +54,7 @@ ASkyline::ASkyline()
     // The driveway car spawns during world startup and must stay available to the walker.
     AutoPossessAI = EAutoPossessAI::Disabled;
     PrimaryActorTick.bCanEverTick = true;
-    auto* Chassis = CreateDefaultSubobject<UBoxComponent>(TEXT("Chassis"));
+    auto* Chassis = CreateDefaultSubobject<UChassisBox>(TEXT("Chassis"));
     SetRootComponent(Chassis);
     Chassis->InitBoxExtent(FVector(226,87,37));
     Chassis->SetCollisionProfileName(TEXT("Vehicle"));
@@ -63,6 +65,8 @@ ASkyline::ASkyline()
     // The physics island must not sleep part way through a suspension oscillation either.
     Chassis->BodyInstance.SleepFamily = ESleepFamily::Custom;
     Chassis->BodyInstance.CustomSleepThresholdMultiplier = 0.f;
+    Chassis->SetNotifyRigidBodyCollision(true);
+    Damage = CreateDefaultSubobject<UCarDamage>(TEXT("Damage"));
     Drive = CreateDefaultSubobject<UR34Movement>(TEXT("Drive"));
     Drive->SetUpdatedComponent(Chassis);
     Drive->Mass = 1560;
@@ -132,7 +136,17 @@ UPawnMovementComponent* ASkyline::GetMovementComponent() const { return Drive; }
 void ASkyline::BeginPlay()
 {
     Super::BeginPlay();
+    // Crumpling metal swallows the blow instead of bouncing, and slides along a wall more easily than rubber.
+    auto* Shell = NewObject<UPhysicalMaterial>(this);
+    Shell->Friction = .35f;
+    Shell->bOverrideFrictionCombineMode = true;
+    Shell->FrictionCombineMode = EFrictionCombineMode::Min;
+    Shell->Restitution = Bounce;
+    Shell->bOverrideRestitutionCombineMode = true;
+    Shell->RestitutionCombineMode = EFrictionCombineMode::Min;
+    CastChecked<UBoxComponent>(GetRootComponent())->SetPhysMaterialOverride(Shell);
     BuildBody();
+    OnActorHit.AddDynamic(this,&ASkyline::Struck);
     if (GetWorld()->GetAuthGameMode<ASimGameMode>()->ColdStart)
     {
         Systems.Running = false;
@@ -149,6 +163,7 @@ void ASkyline::BeginPlay()
     UGameplayStatics::SpawnSoundAttached(ScreechSound,GetRootComponent(),NAME_None,
         FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
     BuildSkidMarks();
+    Settled = GetWorld()->GetTimeSeconds()+2;
 }
 
 void ASkyline::EndPlay(const EEndPlayReason::Type Reason)
@@ -447,13 +462,27 @@ void ASkyline::ResetCar()
     // On the circuit, go back to the nearest piece of road instead of reloading the world.
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
     const auto& Track = Game->Track;
-    if (Game->Race && Game->Race->Holds(this)) { if (!Held) PlaceAt(Game->Race->Rejoin(this)); }
-    else if (Track.Contains(GetActorLocation())) PlaceAt(Track.Pose(Track.Locate(GetActorLocation()).S,0,62));
+    if (Game->Race && Game->Race->Holds(this)) 
+    {
+        if (Held) return;
+        // Marshals get it running again, but the bodywork stays as it is.
+        PlaceAt(Game->Race->Rejoin(this));
+        PatchUp();
+    }
+    else if (Track.Contains(GetActorLocation()))
+    {
+        PlaceAt(Track.Pose(Track.Locate(GetActorLocation()).S,0,62));
+        Repair();
+    }
     else UGameplayStatics::OpenLevel(this,TEXT("/Engine/Maps/Entry"),true,TEXT("Drive"));
 }
 
 void ASkyline::PlaceAt(const FTransform& Pose)
 {
+    // Being set down is not a landing.
+    Settled = GetWorld()->GetTimeSeconds()+.7;
+    Contacts.Reset();
+    LastVelocity = NowVelocity = LastSpin = FVector::ZeroVector;
     ReleaseClutch();
     auto* Chassis = CastChecked<UBoxComponent>(GetRootComponent());
     FVector Location = Pose.GetLocation();
@@ -542,7 +571,7 @@ void ASkyline::Tick(float DeltaSeconds)
         // Negative camber leans the top of either wheel towards the centreline.
         const FTransform Upright(FRotator(0,Wheel->GetSteerAngle(),0).Quaternion()
             * FQuat(FVector::ForwardVector,FMath::DegreesToRadians(Side*Corner.Camber)),
-            Drive->WheelSetups[I].AdditionalOffset+FVector(0,0,Corner.Travel));
+            Drive->WheelSetups[I].AdditionalOffset+FVector(Damage->Corners[I].Back,-Side*Damage->Corners[I].In,Corner.Travel));
         WheelUprights[I]->SetRelativeTransform(Upright);
         Wheels[I]->SetRelativeRotation(FRotator(Wheel->GetRotationAngle(),0,0));
         Suspension.Pose(I,Upright,Corner.Travel,FMath::DegreesToRadians(Wheel->GetRotationAngle()));
@@ -583,12 +612,113 @@ void ASkyline::Service()
     if (!PanelOpen || !Stopped() || Systems.Running || Systems.Starter>0) return;
     Systems = {};
     CastChecked<UR34Movement>(Drive)->FitNewTires();
+    Damage->Repair();
     Systems.Running = false;
     Systems.Coolant = Systems.Oil = 21;
 }
 
+void ASkyline::Repair()
+{
+    Damage->Repair();
+    Contacts.Reset();
+    Systems = {};
+    CastChecked<UR34Movement>(Drive)->FitNewTires();
+    for (int32 I=0; I<4; ++I) CastChecked<UR34Movement>(Drive)->TakeShock(I);
+}
+
+void ASkyline::PatchUp()
+{
+    Damage->Patch();
+    Contacts.Reset();
+    Systems.Leak = Systems.Puncture = Systems.Seized = false;
+    Systems.Pressure = 2.3f;
+    Systems.Coolant = FMath::Min(Systems.Coolant,88.f);
+    Systems.Running = Systems.Fuel>0;
+}
+
+void ASkyline::Struck(AActor*,AActor* Other,FVector Impulse,const FHitResult& Hit)
+{
+    if (!Other || Other==this || Impulse.ContainsNaN() || FSimSettings::Get().Damage<.5f) return;
+    FContact C;
+    C.Point = Hit.ImpactPoint;
+    C.Impulse = Impulse.Size()*.01;     // N s
+    C.Normal = Impulse.GetSafeNormal();
+    if (C.Normal.IsZero()) C.Normal = Hit.ImpactNormal;
+    // Always from the obstacle into the car, which is convex enough to tell by its middle.
+    if ((C.Normal|(GetActorLocation()-C.Point))<0) C.Normal *= -1;
+    C.Ground = !Cast<ASkyline>(Other) && Hit.ImpactNormal.Z*FMath::Sign(GetActorLocation().Z-C.Point.Z)>.7;
+    C.Other = Cast<ASkyline>(Other);
+    Contacts.Add(C);
+}
+
+void ASkyline::ApplyDamage(float Dt)
+{
+    auto* Movement = CastChecked<UR34Movement>(Drive);
+    const float Level = FSimSettings::Get().Damage;
+    if (Contacts.Num() && Dt>0)
+    {
+        // Contacts facing the same way are one blow.
+        const auto* Box = CastChecked<UBoxComponent>(GetRootComponent());
+        const FVector Middle = Box->GetCenterOfMass();
+        const FTransform& Body = GetActorTransform();
+        const FVector Inertia = Box->GetInertiaTensor()*1e-4;     // kg m2
+        for (int32 I=0; I<Contacts.Num(); ++I)
+        {
+            FContact Sum = Contacts[I];
+            FVector Point = Sum.Point*FMath::Max(Sum.Impulse,1e-3);
+            double Weight = FMath::Max(Sum.Impulse,1e-3);
+            for (int32 J=Contacts.Num()-1; J>I; --J)
+            {
+                if ((Contacts[J].Normal|Sum.Normal)<.85) continue;
+                const double W = FMath::Max(Contacts[J].Impulse,1e-3);
+                Point += Contacts[J].Point*W;
+                Weight += W;
+                Sum.Impulse += Contacts[J].Impulse;
+                Contacts.RemoveAt(J);
+            }
+            Sum.Point = Point/Weight;
+            // Speed lost at the contact itself: off centre, part of the car's mass turns out of the way.
+            const FVector Lever = Body.InverseTransformVectorNoScale(
+                ((Sum.Point-Middle)*.01).Cross(Sum.Normal));
+            const double Give = 1./Drive->Mass+Lever.X*Lever.X/FMath::Max(Inertia.X,1.)
+                +Lever.Y*Lever.Y/FMath::Max(Inertia.Y,1.)+Lever.Z*Lever.Z/FMath::Max(Inertia.Z,1.);
+            // Leaning on something is not a crash.
+            double Speed = FMath::Max(0.,Sum.Impulse/(1+Bounce)-14*Drive->Mass*Dt)*Give;
+            // Never harder than the car was actually moving in, as the solver also pushes overlaps apart.
+            const FVector Arm = (Sum.Point-Middle)*.01;
+            FVector Approach = LastVelocity+LastSpin.Cross(Arm);
+            if (Sum.Other.IsValid()) Approach -= Sum.Other->LastVelocity;
+            // Something else may have run into a standing car, though.
+            const double Closing = -(Approach|Sum.Normal);
+            const double Most = Closing>1 || Sum.Other.IsValid() ? FMath::Max(0.,Closing)*1.05+.3 : 25;
+            Speed = FMath::Min(Speed,Most);
+            const FVector Past = Box->GetPhysicsLinearVelocityAtPoint(Sum.Point);
+            const double Sliding = FVector::VectorPlaneProject(Past,Sum.Normal).Size()*.01;
+            Damage->Strike(Speed,Sliding,Sum.Point,Sum.Normal,Sum.Ground,Most);
+        }
+    }
+    Contacts.Reset();
+    // Read a little late by the other car, which may have ticked already; both keep one frame back.
+    const auto* Shell = CastChecked<UBoxComponent>(GetRootComponent());
+    LastVelocity = NowVelocity;
+    NowVelocity = Shell->GetPhysicsLinearVelocity()*.01;
+    LastSpin = Shell->GetPhysicsAngularVelocityInRadians();
+    for (int32 I=0; I<4; ++I)
+        if (const float Blow = Movement->TakeShock(I); Blow>0 && Level>.5f && GetWorld()->GetTimeSeconds()>Settled) Damage->Shock(I,Blow);
+    Damage->Advance(Dt,FMath::Abs(Drive->GetForwardSpeed())*.01f,Systems.Running,Systems.Coolant);
+    // Bodywork only: the car looks wrecked and drives as new.
+    const bool Full = Level>1.5f;
+    FR34Damage State;
+    if (Full) Damage->Publish(State);
+    Movement->SetDamage(State);
+    Systems.Holed = Full && Damage->Radiator>.03f ? .12f+.6f*Damage->Radiator : 0.f;
+    Systems.Cooler = Full ? Damage->Intercooler : 0.f;
+    Systems.Broken = Full ? Damage->Engine : 0.f;
+}
+
 void ASkyline::ApplySystems(float Dt,float Throttle)
 {
+    ApplyDamage(Dt);
     const auto& Weather = GetWorld()->GetAuthGameMode<ASimGameMode>()->Weather;
     Systems.Advance(Dt,Throttle,FMath::Abs(Drive->GetForwardSpeed())*.01f,Weather.TemperatureC(),
         Drive->GetEngineRotationSpeed());
@@ -633,11 +763,12 @@ void ASkyline::DrawSystems(AHUD& Hud,float Width) const
         Fluid = FMath::Max(Fluid,B.Fluid);
         Pad = FMath::Min(Pad,B.Pad);
     }
-    const bool Warn = S.Leak || S.Puncture || Braking<.95f || !S.Running || S.Fuel<5;
+    const bool Hurt = Damage->Mechanical() && FSimSettings::Get().Damage>1.5f;
+    const bool Warn = Hurt || S.Leak || S.Puncture || Braking<.95f || !S.Running || S.Fuel<5;
     const float X = Width-363;
-    Hud.DrawRect(FLinearColor(.005f,.017f,.034f,.9f),X,107,343,PanelOpen ? 235 : 30);
+    Hud.DrawRect(FLinearColor(.005f,.017f,.034f,.9f),X,107,343,PanelOpen ? 235+(Hurt ? 20+Damage->Faults().Num()*15 : 0) : 30);
     Hud.DrawText(FString::Printf(TEXT("M   R34      %s     %.2f L     %s"),S.Status(),S.Fuel,
-        S.Leak ? TEXT("LEAK") : S.Puncture ? TEXT("FLAT") : Braking<.95f ? TEXT("FADE") : TEXT("")),
+        S.Leak ? TEXT("LEAK") : S.Puncture ? TEXT("FLAT") : Hurt ? TEXT("DAMAGE") : Braking<.95f ? TEXT("FADE") : TEXT("")),
         Warn ? FLinearColor::Yellow : FLinearColor::White,X+10,115);
     if (!PanelOpen) return;
     auto Row = [&](float Y,const FString& Line) { Hud.DrawText(Line,FLinearColor::White,X+10,Y); };
@@ -657,6 +788,10 @@ void ASkyline::DrawSystems(AHUD& Hud,float Width) const
     const Aero::FForces Air = Movement->AeroState();
     Row(319,FString::Printf(TEXT("Air %3.0f km/h   drag %4.0f N   down %3.0f / %3.0f N"),
         Air.AirSpeed*3.6f,FMath::Abs(Air.X),Air.FrontDown,Air.RearDown));
+    if (!Hurt) return;
+    Hud.DrawText(TEXT("Crash damage"),FLinearColor::Yellow,X+10,342);
+    const auto Faults = Damage->Faults();
+    for (int32 I=0; I<Faults.Num(); ++I) Row(358+I*15,Faults[I]);
 }
 
 void ASkyline::DrawTires(AHUD& Hud,float Width,float Height) const
@@ -692,9 +827,9 @@ void ASkyline::DrawTires(AHUD& Hud,float Width,float Height) const
         const bool Sliding = FMath::Abs(T.SlipRatio)>.16f || FMath::Abs(T.SlipAngle)>9;
         Hud.DrawText(FString::Printf(TEXT("mu %.2f"),T.Friction),Sliding ? FLinearColor::Yellow : FLinearColor::White,
             BoxX+46,BoxY+28,nullptr,.85f);
-        const TCHAR* Damage = T.State.FlatSpot>.1f ? TEXT("FLAT SPOT") : T.State.Blister>.05f ? TEXT("BLISTER") :
+        const TCHAR* Wear = T.State.FlatSpot>.1f ? TEXT("FLAT SPOT") : T.State.Blister>.05f ? TEXT("BLISTER") :
             T.State.Graining>.15f ? TEXT("GRAINING") : T.Abs ? TEXT("ABS") : nullptr;
-        if (Damage) Hud.DrawText(Damage,FLinearColor::Yellow,BoxX+46,BoxY+43,nullptr,.75f);
+        if (Wear) Hud.DrawText(Wear,FLinearColor::Yellow,BoxX+46,BoxY+43,nullptr,.75f);
         const Brake::FState B = Movement->BrakeState(I);
         const FLinearColor Glow = B.Surface<420 ? FLinearColor(.75f,.8f,.85f) : B.Surface<600 ?
             FLinearColor(1,.6f,.05f) : FLinearColor(1,.12f,.02f);

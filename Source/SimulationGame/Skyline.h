@@ -42,6 +42,11 @@ public:
     UPROPERTY()
     TObjectPtr<UChaosWheeledVehicleMovementComponent> Drive;
     FRoadSystems Systems;
+    UPROPERTY()
+    TObjectPtr<class UCarDamage> Damage;
+    // New bodywork and running gear; Patch only makes it drive again.
+    void Repair();
+    void PatchUp();
     void DrawSystems(class AHUD& Hud,float Width) const;
     // Live tyre temperatures, pressures, wear and grip.
     void DrawTires(class AHUD& Hud,float Width,float Height) const;
@@ -89,6 +94,15 @@ private:
     void Puncture() { if (PanelOpen) Systems.Puncture = true; }
     void Leak() { if (PanelOpen) Systems.Leak = true; }
     void Service();
+    UFUNCTION()
+    void Struck(AActor* Self,AActor* Other,FVector Impulse,const FHitResult& Hit);
+    // One contact arrives in several reports a frame; they count together.
+    struct FContact { FVector Point = FVector::ZeroVector, Normal = FVector::ZeroVector; double Impulse = 0; bool Ground = false; TWeakObjectPtr<ASkyline> Other; };
+    FVector LastVelocity = FVector::ZeroVector, NowVelocity = FVector::ZeroVector, LastSpin = FVector::ZeroVector;   // m/s, rad/s
+    TArray<FContact> Contacts;
+    static constexpr float Bounce = .1f;
+    double Settled = 0;   // world time from which suspension shocks count
+    void ApplyDamage(float Dt);
     void ApplySystems(float Dt,float Throttle);
     double BlockedUntil = 0;
     UPROPERTY()
@@ -170,6 +184,7 @@ private:
     float DistanceKm = 0;
     double NextMfd = 0;
     friend class FDriveSequence;
+    friend class FDamageSequence;
     friend class FSuspensionSequence;
     friend class FCabinSequence;
     UPROPERTY()
