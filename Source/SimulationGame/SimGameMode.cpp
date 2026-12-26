@@ -608,8 +608,8 @@ void ASimHUD::DrawHUD()
     {
         const int Gear = Car->Drive->GetCurrentGear();
         Car->DrawSystems(*this,Canvas->SizeX);
-        Car->DrawTires(*this,Canvas->SizeX,Canvas->SizeY);
-        if (Car->Damage->Any()) Car->Damage->DrawHud(*this,Canvas->SizeX-368,Canvas->SizeY-336);
+        if (Preferences.CarPanels) Car->DrawTires(*this,Canvas->SizeX,Canvas->SizeY);
+        if (Preferences.CarPanels && Car->Damage->Any()) Car->Damage->DrawHud(*this,Canvas->SizeX-368,Canvas->SizeY-336);
         const int RPM = Car->Systems.Running ? FMath::RoundToInt(Car->Drive->GetEngineRotationSpeed()) : 0;
         const int Speed = FMath::RoundToInt(FMath::Abs(Car->Drive->GetForwardSpeed()) * (Preferences.Mph ? 0.022369f : 0.036f));
         const FString Label = Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);

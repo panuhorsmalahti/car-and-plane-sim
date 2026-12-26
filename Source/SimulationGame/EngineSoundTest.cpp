@@ -8,7 +8,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEngineSoundTest,"Simulation.Sound.Engine",
 
 namespace
 {
-    constexpr int32 Block = 480;        // ten milliseconds
+    constexpr int32 Chunk10ms = 480;        // ten milliseconds
     struct FBench
     {
         FEngineSynth Synth;
@@ -21,9 +21,9 @@ namespace
             const int32 Blocks = FMath::RoundToInt32(Seconds*100);
             for (int32 I=0; I<Blocks; ++I)
             {
-                float Out[Block];
-                Synth.Render(In,Out,Block);
-                Sound.Append(Out,Block);
+                float Out[Chunk10ms];
+                Synth.Render(In,Out,Chunk10ms);
+                Sound.Append(Out,Chunk10ms);
                 Vent = FMath::Max(Vent,double(FMath::Abs(Synth.Layer.Vent)));
                 Turbo += FMath::Abs(Synth.Layer.Turbo)/Blocks;
             }

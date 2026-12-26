@@ -60,6 +60,7 @@ struct FR34Telemetry
     // Written by the game thread.
     Tire::FEnvironment Environment;
     float FrontRightLeak = 1;
+    float Soft[4] = {};    // 1 where that wheel stands on grass
     FR34Damage Damage;
     float Shock[4] = {};   // N s spent above the overload of a corner, until read
     FR34Air Air;
@@ -93,6 +94,7 @@ public:
     FR34Corner Corner(int32 Wheel) const;
     FR34Tire TireState(int32 Wheel) const;
     Brake::FState BrakeState(int32 Wheel) const;
+    void SetGround(const float (&Soft)[4]);
     void SetTireEnvironment(const Tire::FEnvironment& Environment,float FrontRightLeak);
     void SetAirEnvironment(const FR34Air& Air);
     void SetDamage(const FR34Damage& Damage);

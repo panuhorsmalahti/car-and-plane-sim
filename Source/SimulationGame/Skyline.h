@@ -57,6 +57,10 @@ public:
     float ScreechLevel() const { return TireScreechLevel; }
     float PeakScreechLevel() const { return ScreechPeakLevel; }
     int32 SkidMarkCount() const;
+    int32 MudTrackCount() const;
+    // Share of the wheels on grass or another soft surface.
+    float OnGrass() const { return (Soft[0]+Soft[1]+Soft[2]+Soft[3])/4; }
+    void NextView() { View(); }
     float GetLookYaw() const { return LookYaw; }
     float GetLookPitch() const { return LookPitch; }
     // Mouse delta in PlayerInput units; also used by automated camera checks.
@@ -118,8 +122,9 @@ private:
     bool bClutchHeld = false;
     int32 ClutchGear = 0;
     float LookYaw = 0.f, LookPitch = 0.f;
+    float LookIdle = 0;          // seconds since the mouse last moved the view
+    void AimCamera(float Dt);
     static constexpr float LookSensitivity = 0.25f;
-    static constexpr float DriverBasePitch = -16.f;
     void PressClutch();
     void ReleaseClutch();
     void UpdateScreech(float DeltaSeconds);
@@ -128,12 +133,19 @@ private:
     TObjectPtr<AActor> SkidMarkActor;
     UPROPERTY()
     TObjectPtr<UInstancedStaticMeshComponent> SkidMarks;
-    struct FSkidTrail { FVector LastPoint = FVector::ZeroVector; bool bActive = false; };
+    UPROPERTY()
+    TObjectPtr<UInstancedStaticMeshComponent> MudTracks;
+    UPROPERTY()
+    TObjectPtr<class UMaterialInstanceDynamic> Mud;
+    struct FSkidTrail { FVector LastPoint = FVector::ZeroVector; bool bActive = false, Muddy = false; };
     FSkidTrail SkidTrails[4];
     int32 SkidMarkWriteIndex = 0;
-    static constexpr int32 MaxSkidMarks = 1600;
+    int32 MudWriteIndex = 0;
+    static constexpr int32 MaxSkidMarks = 1600, MaxMudTracks = 3000;
+    float Soft[4] = {};
+    void FeelGround();
     void BuildSkidMarks();
-    void PlaceSkidMark(const FTransform& Transform);
+    static void PlaceMark(UInstancedStaticMeshComponent& Marks,const FTransform& Transform,int32 Limit,int32& Next,float Dug=-1);
     void UpdateSkidMarks();
     UPROPERTY()
     TObjectPtr<USpringArmComponent> Boom;

@@ -235,6 +235,7 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     Play.Items.Add(Slider(TEXT("R34 rear wing angle"),&FSimSettings::RearWing,0,3,1,
         [](float V) { return FString::Printf(TEXT("%.0f of 3"),V); }));
     Play.Items.Add(Toggle(TEXT("On-screen HUD"),&FSimSettings::Hud));
+    Play.Items.Add(Toggle(TEXT("Tyre and damage panels"),&FSimSettings::CarPanels));
     Play.Items.Add(Toggle(TEXT("Radar"),&FSimSettings::Radar));
     Play.Items.Add(Toggle(TEXT("Control hints"),&FSimSettings::ControlHints));
     Play.Items.Add({TEXT("Car speed units"),

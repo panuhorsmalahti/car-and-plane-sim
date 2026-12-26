@@ -594,7 +594,8 @@ bool FDriveTest::RunTest(const FString& Parameters)
     // Exercise the procedural tire-squeal generator even when audio is disabled.
     if (auto* Screech = NewObject<UTireScreechSound>(GetTransientPackage()))
     {
-        Screech->TargetStrength.Store(1.f);
+        for (int32 I=0; I<4; ++I) { Screech->Slide[I].Store(2.f); Screech->Load[I].Store(1.f); }
+        Screech->Speed.Store(20.f);
         Screech->TargetGain.Store(1.f);
         TArray<uint8> Audio;
         Screech->OnGeneratePCMAudio(Audio,4096);
@@ -607,8 +608,8 @@ bool FDriveTest::RunTest(const FString& Parameters)
             bNonZero |= Samples[I]!=0;
         }
         TestTrue(TEXT("Tire screech synthesizer produces bounded audio"),Audio.Num()==8192 && bNonZero && Peak>500 && Peak<32767);
-        Screech->TargetStrength.Store(0.f);
-        Screech->OnGeneratePCMAudio(Audio,16384);
+        for (auto& Slide : Screech->Slide) Slide.Store(0.f);
+        Screech->OnGeneratePCMAudio(Audio,30000);
         Samples = reinterpret_cast<const int16*>(Audio.GetData());
         TestTrue(TEXT("Tire screech fades to silence"),FMath::Abs((int32)Samples[Audio.Num()/2-1])<40);
     }

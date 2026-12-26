@@ -25,7 +25,7 @@ namespace Tire
         float Leak = 1;                            // fraction of the original gas left
     };
 
-    struct FEnvironment { float Air = 20, Road = 25, Water = 0; };
+    struct FEnvironment { float Air = 20, Road = 25, Water = 0, Soft = 0; };   // Soft: 1 on grass, 0 on a paved surface
 
     struct FForce { float X = 0, Y = 0, Trail = 0, SlipPower = 0; };
 
@@ -51,7 +51,7 @@ namespace Tire
     }
 
     // Peak friction coefficient for the present condition of the tyre.
-    inline float Friction(const FState& S,float Load,float Speed,float Water)
+    inline float Friction(const FState& S,float Load,float Speed,float Water,float Soft=0)
     {
         float Mu = PeakFriction*FMath::Clamp(1.f-.10f*(Load/NominalLoad-1.f),.75f,1.08f);
         Mu *= ThermalGrip(.75f*SurfaceTemp(S)+.25f*S.Carcass);
@@ -66,7 +66,8 @@ namespace Tire
         const float Full = AquaplaneSpeed(S);
         const float Film = FMath::SmoothStep(.75f*Full,1.25f*Full,Speed);
         Mu *= 1.f-.75f*Water*Water*Water*Film;
-        return Mu;
+        // Grass shears off under a road tread long before the rubber gives way, and wet grass sooner.
+        return FMath::Lerp(Mu,FMath::Min(Mu,(.47f-.19f*Water)*(.8f+.2f*FMath::Min(Tread/NewDepth,1.f))),Soft);
     }
 
     // Magic Formula shape with its peak at a normalised slip of one.
@@ -93,7 +94,7 @@ namespace Tire
 
     // Force on the car in the wheel's frame. Vx and Vy are the hub's road velocity,
     // Spin the tread speed; Damping settles the patch near a standstill.
-    inline FForce Contact(FState& S,float Load,float Vx,float Vy,float Spin,float Water,float Dt,float Damping)
+    inline FForce Contact(FState& S,float Load,float Vx,float Vy,float Spin,float Water,float Dt,float Damping,float Soft=0)
     {
         FForce Out;
         if (Load<1.f)
@@ -109,8 +110,10 @@ namespace Tire
         S.DeflectY = (S.DeflectY+Vy*Dt)/(1.f+Speed*Dt/LatLength);
         S.DeflectX = FMath::Clamp(S.DeflectX,-3.f*LongLength,3.f*LongLength);
         S.DeflectY = FMath::Clamp(S.DeflectY,-1.5f*LatLength,1.5f*LatLength);
-        const float Mu = Friction(S,Load,FMath::Sqrt(Vx*Vx+Vy*Vy),Water);
-        SteadyForce(Mu,Load,S.DeflectX/LongLength,S.DeflectY/LatLength,Out.X,Out.Y);
+        const float Mu = Friction(S,Load,FMath::Sqrt(Vx*Vx+Vy*Vy),Water,Soft);
+        // The ground gives as well, so the peak comes at a larger slip.
+        const float Give = 1.f/(1.f+.8f*Soft);
+        SteadyForce(Mu,Load,Give*S.DeflectX/LongLength,Give*S.DeflectY/LatLength,Out.X,Out.Y);
         const float Slow = FMath::Clamp(1.f-Speed/2.f,0.f,1.f);
         Out.X += Damping*Slow*SlipX;
         Out.Y -= Damping*Slow*Vy;
@@ -135,6 +138,7 @@ namespace Tire
         float Side,float Camber,float Spin,float BrakeTemp,float Dt)
     {
         const bool Down = Load>1.f;
+        SlipPower *= 1.f-.8f*Env.Soft;   // most of the work goes into the turf
         const float Pressure = PressureBar(S);
         // How the load and the sliding work spread across the tread.
         const float Corner = Down ? FMath::Clamp(Side*LateralForce/(Load*PeakFriction),-1.f,1.f) : 0.f;

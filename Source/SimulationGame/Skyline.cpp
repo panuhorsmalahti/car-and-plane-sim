@@ -194,6 +194,33 @@ void ASkyline::BuildSkidMarks()
     {
         Rubber->SetVectorParameterValue(TEXT("Color"),FLinearColor(.008f,.008f,.010f));
     }
+    MudTracks = NewObject<UInstancedStaticMeshComponent>(SkidMarkActor);
+    MudTracks->SetupAttachment(Root);
+    MudTracks->SetMobility(EComponentMobility::Movable);
+    MudTracks->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")));
+    MudTracks->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    MudTracks->SetCastShadow(false);
+    MudTracks->SetNumCustomDataFloats(1);
+    MudTracks->RegisterComponent();
+    if (auto* Soil = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Mud.M_Mud")))
+        Mud = MudTracks->CreateDynamicMaterialInstance(0,Soil);
+}
+
+int32 ASkyline::MudTrackCount() const
+{
+    return MudTracks ? MudTracks->GetInstanceCount() : 0;
+}
+
+void ASkyline::FeelGround()
+{
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    if (!Game || Drive->GetNumWheels()<4) return;
+    for (int32 I=0; I<4; ++I)
+    {
+        const FWheelStatus& Wheel = Drive->GetWheelState(I);
+        if (Wheel.bInContact && !Wheel.ContactPoint.IsNearlyZero()) Soft[I] = !Game->Map.Paved(FVector2D(Wheel.ContactPoint));
+    }
+    CastChecked<UR34Movement>(Drive)->SetGround(Soft);
 }
 
 int32 ASkyline::SkidMarkCount() const
@@ -201,61 +228,63 @@ int32 ASkyline::SkidMarkCount() const
     return SkidMarks ? SkidMarks->GetInstanceCount() : 0;
 }
 
-void ASkyline::PlaceSkidMark(const FTransform& Transform)
+void ASkyline::PlaceMark(UInstancedStaticMeshComponent& Marks,const FTransform& Transform,int32 Limit,int32& Next,float Dug)
 {
-    if (!SkidMarks) return;
-    if (SkidMarks->GetInstanceCount() < MaxSkidMarks)
-        SkidMarks->AddInstance(Transform,true);
+    int32 Index = Next;
+    if (Marks.GetInstanceCount()<Limit) Index = Marks.AddInstance(Transform,true);
     else
     {
-        SkidMarks->UpdateInstanceTransform(SkidMarkWriteIndex,Transform,true,true,true);
-        SkidMarkWriteIndex = (SkidMarkWriteIndex+1)%MaxSkidMarks;
+        Marks.UpdateInstanceTransform(Index,Transform,true,true,true);
+        Next = (Next+1)%Limit;
     }
+    if (Dug>=0) Marks.SetCustomDataValue(Index,0,Dug,true);
 }
 
 void ASkyline::UpdateSkidMarks()
 {
-    if (!SkidMarks || Drive->GetNumWheels()<4) return;
-    // Rubber only stays on hard ground, not on grass or in fields.
-    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
-    auto Paved = [Game](const FVector& P) { return !Game || Game->Map.Paved(FVector2D(P)); };
+    if (!SkidMarks || !MudTracks || Drive->GetNumWheels()<4) return;
+    // Rubber stays on hard ground when a tyre slides. Grass takes a track from any wheel, deeper when it slips.
     const float Speed = FMath::Abs(Drive->GetForwardSpeed());
     const float BrakeAssist = Drive->GetBrakeInput()*FMath::Clamp((Speed-450.f)/1200.f,0.f,1.f)*240.f;
+    const float Wet = GetWorld()->GetAuthGameMode<ASimGameMode>()->Weather.Wetness;
+    if (Mud && MudTrackCount()) Mud->SetScalarParameterValue(TEXT("Wetness"),Wet);
     for (int32 I=0; I<4; ++I)
     {
         FSkidTrail& Trail = SkidTrails[I];
         const FWheelStatus& Wheel = Drive->GetWheelState(I);
+        const bool Muddy = Soft[I]>.5f;
         const float Slip = FMath::Sqrt(FMath::Square(Wheel.SlipMagnitude)+FMath::Square(Wheel.SkidMagnitude))+BrakeAssist;
-        if (!Wheel.bInContact || Slip < 95.f || Wheel.ContactPoint.IsNearlyZero())
+        if (!Wheel.bInContact || Wheel.ContactPoint.IsNearlyZero() || (!Muddy && Slip<95.f))
         {
             Trail.bActive = false;
             continue;
         }
         const FVector Point = Wheel.ContactPoint;
-        if (!Trail.bActive)
+        if (!Trail.bActive || Trail.Muddy!=Muddy)
         {
-            if (!Paved(Point)) continue;
             Trail.LastPoint = Point;
             Trail.bActive = true;
+            Trail.Muddy = Muddy;
             continue;
         }
         const FVector Delta = Point-Trail.LastPoint;
         const float Distance = Delta.Size2D();
-        if (Distance < 7.f) continue;
-        if (!Paved(Point))
-        {
-            Trail.bActive = false;
-            continue;
-        }
+        const float Dug = Muddy ? FMath::Clamp(.30f+.25f*Wet+Slip/450.f,0.f,1.f) : 0.f;
+        if (Distance<(!Muddy ? 7.f : Slip>95 ? 14.f : 45.f)) continue;
         if (Distance > 350.f)
         {
             Trail.LastPoint = Point;
             continue;
         }
-        const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Delta.Y,Delta.X));
-        const FVector Center = (Trail.LastPoint+Point)*.5f+FVector(0,0,1.65f);
-        const FVector Scale((Distance+2.f)/100.f,23.f/100.f,.0018f);
-        PlaceSkidMark(FTransform(FRotator(FMath::RadiansToDegrees(FMath::Atan2(Delta.Z,Distance)),Yaw,0.),Center,Scale));
+        const FRotator Along(FMath::RadiansToDegrees(FMath::Atan2(Delta.Z,Distance)),FMath::RadiansToDegrees(FMath::Atan2(Delta.Y,Delta.X)),0.);
+        const FVector Centre = (Trail.LastPoint+Point)*.5f+FVector(0,0,1.65f);
+        if (Muddy)
+        {
+            // A wheel going sideways ploughs a wider strip.
+            const float Across = FMath::Abs(FMath::Sin(FMath::DegreesToRadians(Along.Yaw-GetActorRotation().Yaw)));
+            PlaceMark(*MudTracks,FTransform(Along,Centre,FVector((Distance+3)/100,(25+22*Across)/100,1)),MaxMudTracks,MudWriteIndex,Dug);
+        }
+        else PlaceMark(*SkidMarks,FTransform(Along,Centre,FVector((Distance+2)/100,.23,.0018)),MaxSkidMarks,SkidMarkWriteIndex);
         Trail.LastPoint = Point;
     }
 }
@@ -355,27 +384,57 @@ void ASkyline::ReleaseClutch()
     Drive->SetTargetGear(Gear,FMath::Abs(Speed)<10);
 }
 
+namespace
+{
+    // Chase, bonnet, driver and front quarter views before the mouse turns them.
+    const FVector ViewPosition[] = {{0,0,85},{85,30,72},{-35,34,63},{0,0,42}};
+    const FRotator ViewRotation[] = {{-13,0,0},{-5,0,0},{-16,0,0},{-10,149,0}};
+    const float ViewArm[] = {690,0,0,610};
+}
+
 void ASkyline::ApplyLookInput(float DeltaX, float DeltaY)
 {
-    LookYaw = FMath::Clamp(LookYaw + DeltaX*LookSensitivity*FSimSettings::Get().Sensitivity,-150.f,150.f);
-    LookPitch = FMath::Clamp(LookPitch + DeltaY*LookSensitivity*FSimSettings::Get().Sensitivity*(FSimSettings::Get().InvertY ? -1 : 1),-55.f,50.f);
+    const auto& Preferences = FSimSettings::Get();
+    LookYaw += DeltaX*LookSensitivity*Preferences.Sensitivity;
+    LookPitch += DeltaY*LookSensitivity*Preferences.Sensitivity*(Preferences.InvertY ? -1 : 1);
+    if (ViewArm[ViewIndex]>0)
+    {
+        // Outside, the camera circles the car: all the way round, from just above the ground to nearly overhead.
+        LookYaw = FRotator::NormalizeAxis(LookYaw);
+        LookPitch = FMath::Clamp(LookPitch,-80.f-float(ViewRotation[ViewIndex].Pitch),3.f-float(ViewRotation[ViewIndex].Pitch));
+    }
+    else
+    {
+        LookYaw = FMath::Clamp(LookYaw,-150.f,150.f);
+        LookPitch = FMath::Clamp(LookPitch,-55.f,50.f);
+    }
+}
+
+void ASkyline::AimCamera(float Dt)
+{
+    // Behind the car the view swings back by itself once the mouse rests and the car is moving.
+    if (ViewIndex==0 && LookIdle>2.5f && FMath::Abs(Drive->GetForwardSpeed())>500)
+    {
+        LookYaw = FMath::FInterpTo(LookYaw,0.f,Dt,2.5f);
+        LookPitch = FMath::FInterpTo(LookPitch,0.f,Dt,2.5f);
+    }
+    const FRotator Base = ViewRotation[ViewIndex];
+    Boom->SetRelativeRotation(FRotator(Base.Pitch+LookPitch,Base.Yaw+LookYaw,0));
 }
 
 void ASkyline::RecenterLook()
 {
     LookYaw = LookPitch = 0.f;
-    if (ViewIndex==2) Boom->SetRelativeRotation(FRotator(DriverBasePitch,0.f,0.f));
+    Boom->SetRelativeRotation(ViewRotation[ViewIndex]);
 }
 
 void ASkyline::View()
 {
     ViewIndex = (ViewIndex+1)%4;
     LookYaw = LookPitch = 0.f;
-    const FVector Position[] = {{0,0,85},{85,30,72},{-35,34,63},{0,0,42}};
-    const FRotator Rotation[] = {{-13,0,0},{-5,0,0},{DriverBasePitch,0,0},{-10,149,0}};
-    Boom->TargetArmLength = ViewIndex==0 ? 690 : ViewIndex==3 ? 610 : 0;
-    Boom->SetRelativeLocation(Position[ViewIndex]);
-    Boom->SetRelativeRotation(Rotation[ViewIndex]);
+    Boom->TargetArmLength = ViewArm[ViewIndex];
+    Boom->SetRelativeLocation(ViewPosition[ViewIndex]);
+    Boom->SetRelativeRotation(ViewRotation[ViewIndex]);
     ApplyFieldOfView();
     Camera->PostProcessSettings.bOverride_MotionBlurAmount = Inside();
     Camera->PostProcessSettings.MotionBlurAmount = 0.f;
@@ -563,13 +622,13 @@ void ASkyline::Tick(float DeltaSeconds)
         Drive->SetSteeringInput(Pilot.On || !PC ? Pilot.Steer : PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A)
             + PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX));
         Drive->SetHandbrakeInput(Held || (PC && PC->IsInputKeyDown(EKeys::SpaceBar)));
-        if (PC && ViewIndex==2)
+        if (PC)
         {
-            // Driver view free look: mouse turns the head inside the cabin.
             float DeltaX = 0.f, DeltaY = 0.f;
             if (!PC->bShowMouseCursor) PC->GetInputMouseDelta(DeltaX,DeltaY);
+            LookIdle = DeltaX || DeltaY ? 0 : LookIdle+DeltaSeconds;
             ApplyLookInput(DeltaX,DeltaY);
-            Boom->SetRelativeRotation(FRotator(DriverBasePitch+LookPitch,(float)LookYaw,0.f));
+            AimCamera(DeltaSeconds);
         }
         if (ScreechSound) ScreechSound->TargetGain.Store(Near);
     }
@@ -587,6 +646,7 @@ void ASkyline::Tick(float DeltaSeconds)
         }
         if (ScreechSound) ScreechSound->TargetGain.Store(Attenuation);
     }
+    FeelGround();
     UpdateScreech(DeltaSeconds);
     UpdateSkidMarks();
     if (GetController()) GetWorld()->GetAuthGameMode<ASimGameMode>()->Track.Time(GetActorLocation(),GetWorld()->GetTimeSeconds());
@@ -609,30 +669,37 @@ void ASkyline::Tick(float DeltaSeconds)
 
 void ASkyline::UpdateScreech(float DeltaSeconds)
 {
-    float MaxSlip = 0.f;
-    const float Speed = FMath::Abs(Drive->GetForwardSpeed());
-    for (int32 I=0; I<Drive->GetNumWheels(); ++I)
+    const auto* Movement = CastChecked<UR34Movement>(Drive);
+    const float Speed = GetVelocity().Size2D()/100;
+    const float Wet = GetWorld()->GetAuthGameMode<ASimGameMode>()->Weather.Wetness;
+    float Target = 0, Tear = 0, Burn = 0;
+    for (int32 I=0; I<4 && I<Drive->GetNumWheels(); ++I)
     {
+        const FR34Tire Tire = Movement->TireState(I);
         const FWheelStatus& Wheel = Drive->GetWheelState(I);
-        if (!Wheel.bInContact) continue;
-        const float Slip = FMath::Sqrt(FMath::Square(Wheel.SlipMagnitude)+FMath::Square(Wheel.SkidMagnitude));
-        MaxSlip = FMath::Max(MaxSlip,Slip);
+        const float Load = Wheel.bInContact ? Tire.Load/Tire::NominalLoad : 0.f;
+        // One is the edge of the grip, along and across the wheel together.
+        const float Slide = Wheel.bInContact ? FMath::Sqrt(FMath::Square(Tire.SlipRatio/Tire::PeakSlipRatio)
+            +FMath::Square(FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(Tire.SlipAngle,-80.f,80.f)))/FMath::Tan(Tire::PeakSlipAngle(Tire.Load)))) : 0.f;
+        const float Hard = Slide*(1-Soft[I]);
+        // A wheel spinning on the spot squeals too.
+        const float Moving = FMath::Max(Speed,FMath::Abs(Wheel.SlipMagnitude)/100);
+        Burn = FMath::Max(Burn,Moving);
+        Target = FMath::Max(Target,FTireSynth::Voice(Hard,Load,Moving,Wet));
+        Tear = FMath::Max(Tear,Soft[I]*FMath::Clamp((Slide-1)/2,0.f,1.f));
+        if (ScreechSound) { ScreechSound->Slide[I].Store(Hard); ScreechSound->Load[I].Store(Load); }
     }
-    // Slip magnitudes are wheel-vs-road speed differences in cm/s. The R34
-    // has ABS, so hard braking can keep raw slip small while the tyres still
-    // chirp: add a speed-scaled braking contribution when the brake is buried.
-    const float BrakeAssist = Drive->GetBrakeInput()*FMath::Clamp((Speed-450.f)/1200.f,0.f,1.f);
-    const float EffectiveSlip = MaxSlip + BrakeAssist*240.f;
-    const float Target = Speed > 90.f
-        ? FMath::Clamp((EffectiveSlip-70.f)/500.f,0.f,1.f)*FMath::Clamp(Speed/420.f,0.f,1.f)
-        : 0.f;
-    TireScreechLevel = FMath::FInterpTo(TireScreechLevel,Target,DeltaSeconds,Target>TireScreechLevel ? 18.f : 7.f);
+    TireScreechLevel = FMath::FInterpTo(TireScreechLevel,Target,DeltaSeconds,Target>TireScreechLevel ? 25.f : 9.f);
     if (TireScreechLevel < 0.002f) TireScreechLevel = 0.f;
     ScreechPeakLevel = FMath::Max(ScreechPeakLevel,TireScreechLevel);
     if (ScreechSound)
     {
-        ScreechSound->TargetStrength.Store(TireScreechLevel);
-        ScreechSound->TargetPitch.Store(.86f+.36f*FMath::Clamp(Speed/1800.f,0.f,1.f));
+        ScreechSound->Speed.Store(Burn);
+        ScreechSound->Wet.Store(Wet);
+        ScreechSound->Grass.Store(OnGrass());
+        ScreechSound->Tear.Store(Tear);
+        const auto* Viewer = Cast<ASkyline>(UGameplayStatics::GetPlayerPawn(this,0));
+        ScreechSound->Cabin.Store(Viewer && Viewer->ViewIndex==2 ? 1.f : 0.f);
     }
 }
 
@@ -816,7 +883,7 @@ void ASkyline::DrawSystems(AHUD& Hud,float Width) const
         Fluid = FMath::Max(Fluid,B.Fluid);
         Pad = FMath::Min(Pad,B.Pad);
     }
-    const bool Hurt = Damage->Mechanical() && FSimSettings::Get().Damage>1.5f;
+    const bool Hurt = Damage->Mechanical() && FSimSettings::Get().Damage>1.5f && (PanelOpen || FSimSettings::Get().CarPanels);
     const bool Hot = S.ClutchGrip()<.97f;
     const bool Warn = Hurt || Hot || S.Leak || S.Puncture || Braking<.95f || !S.Running || S.Fuel<5;
     const float X = Width-363;

@@ -51,7 +51,7 @@ Hitting something bends the car, and it drives like it. The player's car and the
 - **Handling.** Blows near a wheel bend its toe and camber, push the hub back and weaken the spring and damper, so the car pulls to one side and the steering wheel sits off centre. Bodywork can rub on a tyre and a hard hit can make it lose air. The worst hits break the suspension and that wheel's drive. Heavy landings bend the arms too.
 - **Performance.** A crushed nose adds drag and loses front downforce, and a lost wing takes the rear downforce with it. A holed radiator steams and the engine overheats, a damaged intercooler costs boost, and a hit that reaches the engine costs power or stops it.
 
-A small plan of the car beside the tyre panel shows what is hurt. With the systems panel open (**M**) it also lists the faults. **P** repairs everything when stopped with the engine off. **R** repairs the car too, except during a race, where the marshals only get it running again. Every race starts with a sound car. **Options > Game > Crash damage** chooses Full, Bodywork only or Off.
+With **Options > Game > Tyre and damage panels** on, a small plan of the car beside the tyre panel shows what is hurt. Both panels are off by default. With the systems panel open (**M**) it also lists the faults. **P** repairs everything when stopped with the engine off. **R** repairs the car too, except during a race, where the marshals only get it running again. Every race starts with a sound car. **Options > Game > Crash damage** chooses Full, Bodywork only or Off.
 
 Careless driving does damage too. Letting the clutch up in too low a gear over-revs the engine and costs power. Slipping the clutch heats it; past about 260 C it passes less torque and past 330 C the lining burns away. The systems panel shows its temperature and grip.
 
@@ -82,6 +82,12 @@ The car's sound is computed from what the engine is doing, with no recordings. `
 - **Listener.** The cabin muffles the exhaust and booms on low notes. From outside, the exhaust dominates behind the car and the intake and turbos in front of it. Sound takes time to arrive, so passing cars drop in pitch.
 
 It is tuned by measurement and estimates, not against a recording of a real car. **Options > Audio > Car engine** sets the volume. `./Build.ps1 -TestDrive` includes the sound checks.
+
+## Grass
+
+Off the paved surface a tyre has less than half its dry grip, less again when the grass is wet, and the ground drags on the wheels. Tyres do not squeal there; they rustle. Every wheel leaves a track: faint when rolling, torn up to mud when it spins, brakes or slides. The newest 3,000 pieces are kept. The grip values are estimates for road tyres.
+
+On hard ground each tyre squeals by itself (`TireSynth.h`), from how far it is past its grip limit, its load and how wet the road is. `Tools/Art/mud_material.py` builds the mud material.
 
 ## World map
 
@@ -148,7 +154,7 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 | Q / E | Shift down / up through R, N and gears 1–6 |
 | Space | Hold the rear handbrake |
 | Shift | Optional clutch pedal: hold to coast and rev, tap **Q/E** to preselect a gear, release to engage |
-| Mouse | Look around from the driver view (hold nothing extra) |
+| Mouse | Look around in every car view. Outside, the camera circles the car; the chase camera swings back when the mouse rests and the car moves |
 | H | Recenter the driver view |
 | C | Cycle chase, hood, driver and front three-quarter views |
 | R | Reset the session and restart at the grid. On the circuit, put the car back on the road and repair it |
@@ -157,7 +163,7 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 | F9 | Put the car on the grid at the Ahvenisto circuit, with you in it (from the car or on foot). During a race, start it again |
 | Tab | Enter beside a door or exit while stopped |
 
-For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. Use **W** to back up. The clutch is assisted and remains automatic unless you hold **Shift**. With the clutch held, the gearbox opens into neutral so the engine can rev freely and a gear can be preselected; releasing **Shift** drops the clutch into that gear. The gearbox rejects shifts that would over-rev the engine or engage the opposite direction at speed. Hard braking, wheelspin, handbrake slides and sideways skids trigger procedural tire squeal and leave persistent black skid marks on asphalt, concrete and kerbs, but not on grass (the newest 1,600 trail segments are kept).
+For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. Use **W** to back up. The clutch is assisted and remains automatic unless you hold **Shift**. With the clutch held, the gearbox opens into neutral so the engine can rev freely and a gear can be preselected; releasing **Shift** drops the clutch into that gear. The gearbox rejects shifts that would over-rev the engine or engage the opposite direction at speed. On hard ground, braking, wheelspin, handbrake slides and sideways skids trigger procedural tire squeal and leave persistent black skid marks on asphalt, concrete and kerbs, but not on grass (the newest 1,600 trail segments are kept).
 
 ### Tyres
 `Source/SimulationGame/TireModel.h` replaces the Chaos friction circle with a model of the kind racing simulations use. The readout at the bottom right shows each tyre: inner, middle and outer tread temperature, remaining tread, pressure, core temperature and the peak friction available (yellow while sliding).
@@ -404,6 +410,9 @@ python Tools/Art/skyline_paint_texture.py
   -unattended -nullrhi -nosplash -nopause -NoP4
 & "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" `
   "$PWD\SimulationGame.uproject" -run=pythonscript -script="$PWD\Tools/Art/mirror.py" `
+  -unattended -nullrhi -nosplash -nopause -NoP4
+& "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" `
+  "$PWD\SimulationGame.uproject" -run=pythonscript -script="$PWD\Tools\Art\mud_material.py" `
   -unattended -nullrhi -nosplash -nopause -NoP4
 & "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" `
   "$PWD\SimulationGame.uproject" -run=pythonscript -script="$PWD\Tools\Art\damage_materials.py" `
