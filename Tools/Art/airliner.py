@@ -6,22 +6,29 @@ from model import *
 
 # Fuselage stations from tail to radome. Reserve separate panes for the flight deck.
 stations=[(-2200,1,181),(-2170,21,181),(-2040,52,162),(-1870,95,142),
-    (-1680,142,111),(-1520,172,94),(-1380,185,87),(-1270,188,85),
-    (1250,188,85),(1340,187,85),(1410,182,82),(1460,173,76),
-    (1525,153,59),(1590,131,38),(1630,117,26),(1660,100,18),
-    (1700,84,12),(1730,62,11),(1745,35,11),(1750,1,11)]
+    (-1680,142,111),(-1520,172,94),(-1380,185,87),(-1270,188,85),(1250,188,85)]
+# Nose rings, joined by a smooth curve so the skin has no visible facets.
+RINGS=[(1160,188,85),(1250,188,85),(1340,187.4,85),(1410,182.6,82),(1460,173.5,76),
+    (1525,153,59.5),(1590,129,39),(1635,109,25),(1675,87,16),(1708,62,11.5),(1732,36,9.5),(1744,16,9),(1748,1,9)]
+for i in range(1,len(RINGS)-1):
+    a,b,c=RINGS[i-1:i+2]; d=RINGS[min(i+2,len(RINGS)-1)]
+    for k in range(1,7):
+        t=k/6
+        stations.append(tuple(.5*(2*b[n]+(c[n]-a[n])*t+(2*a[n]-5*b[n]+4*c[n]-d[n])*t*t+(3*b[n]-a[n]-3*c[n]+d[n])*t**3) for n in range(3)))
+def ring_at(x): return min(range(len(stations)),key=lambda i:abs(stations[i][0]-x))
+SIDE,GLASS,NOSE=ring_at(1410),ring_at(1460),ring_at(1635)
 
 def fus(st,i,extra=0):
     x,r,z=st
     return V((x,(r+extra)*cos(i*tau/112),z+(r+extra)*1.045*sin(i*tau/112)))
 
 # Keep normals continuous along longitudinal strips.
-for start,end in [(0,10),(10,12),(12,15),(15,len(stations)-1)]:
+for start,end in [(0,SIDE),(SIDE,GLASS),(GLASS,NOSE),(NOSE,len(stations)-1)]:
     first=0
     while first<112:
         def finish(j):
             h=sin((j+.5)*tau/112)
-            if (start==10 and .22<h<.84) or (start==12 and h>.22): return 'outer_skin'
+            if (start==SIDE and .22<h<.84) or (start==GLASS and h>.22): return 'outer_skin'
             return 'alloy' if h<-.43 else 'ocean' if h<-.38 else 'jet'
         m=finish(first)
         last=first+1
@@ -34,7 +41,8 @@ for start,end in [(0,10),(10,12),(12,15),(15,len(stations)-1)]:
         first=last
 
 part('Windshield')
-paint['flight_glass']=(.012,.03,.046,.42,.14)
+# Nearly opaque: the flight deck sits further back than the real one.
+paint['flight_glass']=(.006,.011,.016,.0,.05,0,.86)
 # Project the three panes per side onto the tapered nose. Each corner is
 # (longitudinal station, angle from the crown in radians).
 def skin(x,angle,side,offset):
@@ -62,7 +70,7 @@ for side in (-1,1):
                 line('rubber',edge,1.65,8)
                 line('alloy',[q+V((.5,side*.8,1.15)) for q in edge],.55,8)
 part('Body')
-for k in (3,5,8,16):
+for k in (3,5,8,ring_at(1675)):
     line('alloy',[fus(stations[k],i,.44) for i in range(113)],.57)
 # Pressure bulkhead and equipment floor.
 disc('leather',(1322,0,85),X,177,6)
@@ -176,6 +184,12 @@ for p,r in [(V((1340,0,-280)),42),(V((-240,-287,-275)),55),(V((-240,287,-275)),5
 part('Body')
 
 # Detailed 737-800 NG flight deck modelled from the N35204 reference photo.
+import os
+if os.environ.get('PREVIEW'):
+    from preview import preview
+    for tag,eye in (('head',(3300,150,150)),('side',(2250,-1250,190)),('quarter',(2500,900,260))):
+        preview(os.environ['PREVIEW']+f'/nose_{tag}.png',(eye[0],eye[1],eye[2]+300),(1500,0,430),{'Body','Windshield'},70,(960,600),{'Body':[(0,0,330)],'Windshield':[(0,0,330)]})
+    sys.exit()
 from cockpit import build_cockpit
 build_cockpit()
 export('Airliner')

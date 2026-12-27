@@ -12,7 +12,7 @@ struct FOverheadWindow { const TCHAR* Name; FVector Position; int32 Panel; };
 inline const FDeckPanel DeckPanels[] =
 {
     {{0.0000,1.0000,0.0000},{-0.9165,0.0000,0.4000},{-0.4000,0.0000,-0.9165}},
-    {{0.0000,1.0000,0.0000},{-0.9165,0.0000,0.4000},{-0.4000,0.0000,-0.9165}},
+    {{0.0000,1.0000,0.0000},{-1.0000,0.0000,0.0000},{0.0000,0.0000,-1.0000}},
     {{0.0000,1.0000,0.0000},{0.1736,0.0000,0.9848},{-0.9848,0.0000,0.1736}},
     {{0.0000,1.0000,0.0000},{0.1736,0.0000,0.9848},{-0.9848,0.0000,0.1736}},
     {{0.0000,1.0000,0.0000},{0.0000,0.0000,1.0000},{-1.0000,0.0000,0.0000}},
@@ -164,8 +164,8 @@ inline const FOverheadControl OverheadControls[] =
     {TEXT("AILERON TRIM"),{1320.4000,-16.0000,66.6600},6,EOverheadKind::Toggle3,1,3,{TEXT("LWD"),TEXT(""),TEXT("RWD")}},
     {TEXT("RUDDER TRIM"),{1315.0000,0.0000,66.6600},6,EOverheadKind::Value,0,2,{TEXT("OFF"),TEXT("ON")}},
     {TEXT("TRIM RESET"),{1318.0000,13.0000,66.6600},6,EOverheadKind::Push,0,2,{TEXT("OFF"),TEXT("ON")}},
-    {TEXT("IRS L"),{1380.3176,-9.0000,194.0351},1,EOverheadKind::Knob,2,4,{TEXT("OFF"),TEXT("ALIGN"),TEXT("NAV"),TEXT("ATT")}},
-    {TEXT("IRS R"),{1380.3176,9.0000,194.0351},1,EOverheadKind::Knob,2,4,{TEXT("OFF"),TEXT("ALIGN"),TEXT("NAV"),TEXT("ATT")}},
+    {TEXT("IRS L"),{1379.3000,-9.0000,189.2400},1,EOverheadKind::Knob,2,4,{TEXT("OFF"),TEXT("ALIGN"),TEXT("NAV"),TEXT("ATT")}},
+    {TEXT("IRS R"),{1379.3000,9.0000,189.2400},1,EOverheadKind::Knob,2,4,{TEXT("OFF"),TEXT("ALIGN"),TEXT("NAV"),TEXT("ATT")}},
 };
 inline const FOverheadLamp OverheadLampNames[] =
 {

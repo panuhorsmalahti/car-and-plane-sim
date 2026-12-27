@@ -20,7 +20,8 @@ def panel(key, centre, up, width, length, printed=True, right=(0., 1., 0.), base
 
 panel('OVERHEAD', L.OVERHEAD_CENTER, L.OVERHEAD_UP, 107., 64.)
 # Inertial reference selectors sit on the overhead just aft of the main panel.
-panel('IRS', tuple(c + u*43. for c, u in zip(L.OVERHEAD_CENTER, L.OVERHEAD_UP)), L.OVERHEAD_UP, 34., 17.)
+# It lies flat against the roof lining, whose face is at 191.5.
+panel('IRS', (1380.4, 0., 189.9), (-1., 0., 0.), 34., 17.)
 for side, key in ((-1, 'GLAREL'), (1, 'GLARER')):
     centre = tuple(c + n*1.15 for c, n in zip((L.MCP_CENTER[0], side*75., L.MCP_CENTER[2]), L.MCP_NORMAL))
     panel(key, centre, L.MCP_UP, 22., 7.3, base=(54, 53, 52))

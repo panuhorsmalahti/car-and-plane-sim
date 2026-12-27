@@ -741,8 +741,8 @@ def build_linings():
         label('ck_red', (1387.0 + k*4.2, 62.0, ceiling-1.25), words, 2.8, Y, -X)
     wbox('ck_black', (1401.0, 62.0, ceiling-1.3), (3, 9, .8), .3)
     # Flood lamp in the middle of the lining.
-    disc('ck_darkmetal', (1400.0, 0.0, ceiling-.3), Z, 4.6, 1.2, 32)
-    disc('ivory', (1400.0, 0.0, ceiling-1.1), Z, 3.3, .6, 32)
+    disc('ck_darkmetal', (1352.0, 0.0, ceiling-.3), Z, 4.6, 1.2, 32)
+    disc('ivory', (1352.0, 0.0, ceiling-1.1), Z, 3.3, .6, 32)
     for s in (-1, 1):
         # Crew oxygen mask stowage, aft of the side console.
         face = -s*Y
