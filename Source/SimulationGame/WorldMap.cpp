@@ -69,6 +69,7 @@ void FWorldMap::Add(ELayer Layer,FVector2D A,FVector2D B,FVector2D C)
     if (FMath::Abs(FVector2D::CrossProduct(B-A,C-A))<1) return;
     const int32 Index = Shapes[Layer].Num()/3;
     Shapes[Layer].Append({A,B,C});
+    Tiles[Layer].Reset();
     const FBox2D Box({A,B,C});
     const FIntPoint From = Cell(Box.Min), To = Cell(Box.Max);
     for (int32 X=From.X; X<=To.X; ++X)
@@ -207,8 +208,25 @@ void FWorldMap::AddRoad(const TArray<FVector>& Path,double Width,bool Loop)
 
 bool FWorldMap::Covers(ELayer Layer,FVector2D P) const
 {
-    const auto* Nearby = Cells[Layer].Find(Cell(P));
-    return Nearby && Nearby->ContainsByPredicate([&](int32 I)
+    constexpr double Tile = 1000;
+    static_assert(int64(CellSize)%int64(Tile)==0);
+    const FIntPoint Key(FMath::FloorToInt32(P.X/Tile),FMath::FloorToInt32(P.Y/Tile));
+    auto& Known = Tiles[Layer];
+    const auto* Nearby = Known.Find(Key);
+    if (!Nearby)
+    {
+        if (Known.Num()>20000) Known.Reset();
+        auto& Fresh = Known.Add(Key);
+        const FBox2D Area(FVector2D(Key)*Tile,(FVector2D(Key)+1)*Tile);
+        if (const auto* Large = Cells[Layer].Find(Cell(P)))
+            for (int32 I : *Large)
+            {
+                const FVector2D* T = &Shapes[Layer][I*3];
+                if (FBox2D({T[0],T[1],T[2]}).Intersect(Area)) Fresh.Add(I);
+            }
+        Nearby = &Fresh;
+    }
+    return Nearby->ContainsByPredicate([&](int32 I)
     {
         const FVector2D* T = &Shapes[Layer][I*3];
         return Holds(T[0],T[1],T[2],P);

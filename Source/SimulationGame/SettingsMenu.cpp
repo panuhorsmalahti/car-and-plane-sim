@@ -210,6 +210,8 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     QUALITY("Foliage",FoliageQuality);
     QUALITY("Shading",ShadingQuality);
 #undef QUALITY
+    Graphics.Items.Add(Slider(TEXT("Motion blur"),&FSimSettings::MotionBlur,0,1,.25f,
+        [](float V) { return V<.01f ? FString(TEXT("Off")) : FString::Printf(TEXT("%.0f %%"),V*100); }));
     Graphics.Items.Add(Toggle(TEXT("Live car mirrors"),&FSimSettings::Mirrors));
 
     FPage& Audio = Pages.Add_GetRef({TEXT("Audio")});

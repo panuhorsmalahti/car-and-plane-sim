@@ -62,7 +62,7 @@ class Graph:
         return graph.get_material_property_input_node(self.mat, prop)
 
 
-F1, F3 = u.CustomMaterialOutputType.CMOT_FLOAT1, u.CustomMaterialOutputType.CMOT_FLOAT3
+F1, F2, F3 = (getattr(u.CustomMaterialOutputType, f'CMOT_FLOAT{n}') for n in (1, 2, 3))
 
 # Scratches run along the car; bare metal and primer show where the paint is gone.
 NOISE = '''
@@ -86,6 +86,25 @@ float Bare = smoothstep(.03,-.03,Patch*.5+Streak*.5-Harm*.42)*Paint;
 return float3(Paint,Bare,Streak);
 '''
 
+def finish(g, ripple, haze, metal=None):
+    """No panel is a perfect mirror: a slight ripple in the surface and wiping marks in the gloss, from one scan."""
+    place = g.node(u.MaterialExpressionLocalPosition)
+    normal = g.node(u.MaterialExpressionVertexNormalWS)
+    # The larger two of the local axes the panel spans; a seam between them is far too faint to see.
+    uv = g.custom('float3 A=abs(cross(ddx(P),ddy(P))); return (A.z>A.x && A.z>A.y ? P.xy : A.y>A.x ? P.xz : P.yz)/90;', F2, P=place)
+    taps = []
+    for name, kind in (('T_Render_N', u.MaterialSamplerType.SAMPLERTYPE_NORMAL), ('T_Render_M', u.MaterialSamplerType.SAMPLERTYPE_MASKS)):
+        tap = g.node(u.MaterialExpressionTextureSample, texture=assets.load_asset('/Game/Environment/Photo/' + name), sampler_type=kind)
+        g.wire(uv, tap, 'UVs')
+        taps.append(tap)
+    g.mat.set_editor_property('tangent_space_normal', False)
+    # Polished reflectors and alloys stay clean: on them the scan reads as dirt.
+    metal = metal or g.node(u.MaterialExpressionConstant, r=0.)
+    g.output(g.custom(f'return normalize(N+float3(R.x,R.y,-R.x)*{ripple}*saturate(1-Metal*3));', F3,
+                      N=normal, R=(taps[0], 'RGB'), Metal=metal), P.MP_NORMAL)
+    return g.custom(f'return (M-.77)*{haze}*saturate(1-Metal*3);', F1, M=(taps[1], 'G'), Metal=metal)
+
+
 mat = load('M_R34Paint')
 g = Graph(mat)
 state = g.node(u.MaterialExpressionVertexColor)
@@ -97,6 +116,7 @@ g.output(g.custom('return lerp(lerp(Tint,float3(.085,.088,.092)*(.7+.6*S.z),S.x)
 g.output(g.custom('return lerp(lerp(Old,.05,S.x),.75,S.y);', F1, Old=g.existing(P.MP_METALLIC), S=scuff), P.MP_METALLIC)
 g.output(g.custom('return lerp(lerp(Old,.68,S.x),.5,S.y);', F1, Old=g.existing(P.MP_ROUGHNESS), S=scuff), P.MP_ROUGHNESS)
 g.output(g.custom('return Old*(1-S.x);', F1, Old=g.existing(P.MP_CUSTOM_DATA0), S=scuff), P.MP_CUSTOM_DATA0)
+g.output(g.custom('return clamp(Old+Haze,.02,1);', F1, Old=g.existing(P.MP_CUSTOM_DATA1), Haze=finish(g, .007, .05)), P.MP_CUSTOM_DATA1)
 assert assets.save_loaded_asset(mat, False)
 
 # Trim and lamps: scraped and dull, and a broken lamp is dark.
@@ -106,7 +126,8 @@ state = g.node(u.MaterialExpressionVertexColor)
 g.output(g.custom('return lerp(float3(.022,.022,.024)+Tint*.12,Tint,State);', F3,
                   Tint=g.existing(P.MP_BASE_COLOR), State=(state, 'R')), P.MP_BASE_COLOR)
 g.output(g.custom('return Old*State;', F1, Old=g.existing(P.MP_METALLIC), State=(state, 'R')), P.MP_METALLIC)
-g.output(g.custom('return lerp(.72,Old,State);', F1, Old=g.existing(P.MP_ROUGHNESS), State=(state, 'R')), P.MP_ROUGHNESS)
+g.output(g.custom('return clamp(lerp(.72,Old+Haze*(.3+Old),State),.03,1);', F1, Old=g.existing(P.MP_ROUGHNESS), State=(state, 'R'),
+                  Haze=finish(g, .012, .10, g.existing(P.MP_METALLIC))), P.MP_ROUGHNESS)
 g.output(g.custom('return Old*State*State;', F3, Old=g.existing(P.MP_EMISSIVE_COLOR), State=(state, 'R')), P.MP_EMISSIVE_COLOR)
 assert assets.save_loaded_asset(mat, False)
 

@@ -66,6 +66,8 @@ private:
     void DrawMarkers(AHUD& Hud,UCanvas& Canvas,const ASimGameMode& Game,const FView& View,bool Full) const;
     TArray<FVector2D> Shapes[Layers];           // three corners a triangle
     TMap<FIntPoint,TArray<int32>> Cells[Layers];
+    // The triangles near each ten metre tile that has been asked about, picked out of the large cells.
+    mutable TMap<FIntPoint,TArray<int32>> Tiles[Layers];
     TArray<FRoad> Roads;
     FCache SmallCache, BigCache;
     FVector2D Grip = FVector2D::ZeroVector;

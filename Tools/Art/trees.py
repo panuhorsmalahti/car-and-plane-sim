@@ -113,6 +113,6 @@ def birch(cards, size, seed=3):
     return t
 
 
-for name, tree in (('Spruce', spruce(30, 22)), ('Pine', pine(420, .017)), ('Birch', birch(4200, .0115))):
+for name, tree in () if __name__ != '__main__' else (('Spruce', spruce(30, 22)), ('Pine', pine(420, .017)), ('Birch', birch(4200, .0115))):
     tree.export(f'SM_{name}')
     print(name, len(tree.faces))

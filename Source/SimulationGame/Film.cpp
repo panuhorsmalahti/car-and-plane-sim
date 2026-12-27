@@ -86,6 +86,8 @@ void AFilm::BeginPlay()
     }
     // The best the engine has, for this run only: the player's levels go back before the engine saves them.
     Levels = Scalability::GetQualityLevels();
+    // Except for the inspection, which shows what the player gets.
+    if (Scene!=TEXT("inspect") || FParse::Param(FCommandLine::Get(),TEXT("FilmBest")))
     Scalability::SetQualityLevels([]{ Scalability::FQualityLevels Best; Best.SetFromSingleQualityLevel(4); return Best; }());
     Pending = MakeShared<TAtomic<int32>>(0);
     FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));

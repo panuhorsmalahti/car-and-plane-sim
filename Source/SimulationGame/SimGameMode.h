@@ -9,6 +9,7 @@
 #include "MainMenu.h"
 #include "SettingsMenu.h"
 #include "WorldMap.h"
+#include "Lawn.h"
 #include "SimGameMode.generated.h"
 
 namespace VehicleMesh { struct FPanelMesh; }
@@ -73,6 +74,19 @@ private:
     TObjectPtr<class UExponentialHeightFogComponent> Haze;
     UPROPERTY()
     TObjectPtr<class UVolumetricCloudComponent> Clouds;
+    // The photographed sky, its two light maps (clear, overcast) and how far they are blended.
+    UPROPERTY()
+    TObjectPtr<class UStaticMeshComponent> Backdrop;
+    UPROPERTY()
+    TObjectPtr<class UMaterialInstanceDynamic> SkyLook;
+    UPROPERTY()
+    TObjectPtr<class UTextureCube> SkyLight[2];
+    UPROPERTY()
+    TObjectPtr<class APostProcessVolume> Grade;
+    FLawn Sward;
+    float SkyBlend = 0;
+    void BuildDaylight();
+    void UpdateDaylight();
     UPROPERTY()
     TObjectPtr<class UMaterialInstanceDynamic> Pavement;
     void ToggleStats() { ShowStats = !ShowStats; }

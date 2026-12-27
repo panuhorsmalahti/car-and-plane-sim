@@ -118,6 +118,8 @@ void ASimGameMode::BuildHelsinki()
     // Window trim is too small for its shadows to show.
     Frame->SetCastShadow(false);
     Windows->SetCastShadow(false);
+    // Nor do they block the sky: their distance fields are too coarse and smudge the walls around them.
+    for (auto* Detail : {Frame,Windows,Metal,Rail,Sign,Slate,Wood}) Detail->bAffectDistanceFieldLighting = false;
     // An apartment block: framed windows, balconies, entrance and a pitched or parapet roof.
     auto Block = [&](FVector P,double H,bool RedBrick)
     {
@@ -598,12 +600,14 @@ void ASimGameMode::BuildHelsinki()
 void ASimGameMode::DressTerrain(UProceduralMeshComponent* Terrain)
 {
     using namespace VehicleMesh;
+    auto* Slabs = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Slabs.M_Slabs"));
     if (auto* Soil = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Ground.M_Ground")))
         for (EPaint Finish : {Grass,Meadow,Field,Concrete})
         {
-            auto* Look = Terrain->CreateDynamicMaterialInstance(Finish,Soil);
-            Look->SetVectorParameterValue(TEXT("Color"),Palette[Finish]*(Finish==Concrete ? 1.f : .72f));
-            Look->SetScalarParameterValue(TEXT("Dry"),Finish==Concrete ? 0.f : 1.f);
+            const bool Cast = Finish==Concrete;
+            auto* Look = Terrain->CreateDynamicMaterialInstance(Finish,Cast && Slabs ? Slabs : Soil);
+            Look->SetVectorParameterValue(TEXT("Color"),Palette[Finish]*(Cast ? 1.2f : .8f));
+            if (!Cast) Look->SetScalarParameterValue(TEXT("Dry"),1.f);
         }
     if (auto* Ripples = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Water.M_Water")))
         Terrain->CreateDynamicMaterialInstance(Water,Ripples)->SetVectorParameterValue(TEXT("Color"),Palette[Water]);

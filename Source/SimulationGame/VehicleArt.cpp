@@ -75,6 +75,7 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
         const bool bMirror = S.FinishKey==TEXT("mirror:glass");
         const bool bScreen = S.FinishKey.StartsWith(TEXT("scr:"));
         const bool bDecal = S.FinishKey.StartsWith(TEXT("tex:"));
+        const bool bMasonry = S.FinishKey.StartsWith(TEXT("plaster")) || S.FinishKey==TEXT("granite");
         const bool bWheelPbr = S.FinishKey.StartsWith(TEXT("pbr:"));
         auto* Base = LoadObject<UMaterialInterface>(nullptr,
             bPaint ? TEXT("/Game/Vehicles/M_R34Paint.M_R34Paint") :
@@ -82,6 +83,7 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
             bWheelPbr ? TEXT("/Game/Vehicles/M_WheelPBR.M_WheelPBR") :
             bScreen ? TEXT("/Game/Vehicles/M_Screen.M_Screen") :
             bDecal ? TEXT("/Game/Vehicles/M_Decal.M_Decal") :
+            bMasonry ? TEXT("/Game/Environment/M_Surface.M_Surface") :
             S.Density>0 ? TEXT("/Game/Vehicles/M_Window.M_Window") :
             S.Grain ? TEXT("/Game/Vehicles/M_Trim.M_Trim") :
             TEXT("/Game/Vehicles/M_Coachwork.M_Coachwork"));
@@ -128,6 +130,7 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
                 }
                 Material->SetScalarParameterValue(TEXT("Metal"),S.Metal);
             }
+            else if (bMasonry) Material->SetVectorParameterValue(TEXT("Color"),S.Tint);
             else if (bScreen || bDecal)
             {
                 const FString TextureName = S.FinishKey.StartsWith(TEXT("scr:ND_")) ? TEXT("ND") :

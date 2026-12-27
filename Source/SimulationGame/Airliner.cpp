@@ -129,6 +129,8 @@ void AAirliner::ChangeView()
     const FVector Offset[] = {{-5550,-420,1480},{1370,-49,157},{2300,-4750,950}};
     Camera->SetRelativeLocation(Offset[View]);
     Camera->SetRelativeRotation(View==1 ? FRotator(CockpitBasePitch,0,0) : (FVector(0,0,105)-Offset[View]).Rotation());
+    Camera->PostProcessSettings.bOverride_MotionBlurAmount = Inside();
+    Camera->PostProcessSettings.MotionBlurAmount = 0;
     ApplyFieldOfView();
 }
 

@@ -5,10 +5,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "HelsinkiTraffic.h"
-#include "Components/ExponentialHeightFogComponent.h"
-#include "Components/VolumetricCloudComponent.h"
 #include "Components/InputComponent.h"
-#include "Engine/ExponentialHeightFog.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UseTarget.h"
 #include "Walker.h"
@@ -21,16 +18,11 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
-#include "Components/SkyAtmosphereComponent.h"
-#include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Canvas.h"
 #include "CanvasItem.h"
 #include "GlobalRenderResources.h"
-#include "Engine/DirectionalLight.h"
 #include "Engine/PointLight.h"
-#include "Engine/SkyLight.h"
-#include "Engine/PostProcessVolume.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
@@ -50,8 +42,6 @@ ASimGameMode::ASimGameMode()
     HUDClass = ASimHUD::StaticClass();
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Shape(TEXT("/Engine/BasicShapes/Cube.Cube"));
     Cube = Shape.Object;
-    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Paint(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-    Surface = Paint.Object;
 }
 
 void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
@@ -60,6 +50,7 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     ColdStart = UGameplayStatics::HasOption(Options,TEXT("Cold"));
     RaceStart = UGameplayStatics::HasOption(Options,TEXT("Race"));
     Depart = UGameplayStatics::HasOption(Options,TEXT("Depart"));
+    Surface = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Surface.M_Surface"));
     UWorld* World = GetWorld();
     if (!MapName.EndsWith(TEXT("Entry"))) return;
 
@@ -93,11 +84,10 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
         Look->SetScalarParameterValue(TEXT("Dry"),0.f);
     }
     auto* Yard = HB({0,0,-5}, {2000,1100,10}, {0.15f,0.155f,0.16f});
-    if (auto* Soil = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Ground.M_Ground")))
+    if (auto* Soil = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Slabs.M_Slabs")))
     {
         auto* Look = Yard->GetStaticMeshComponent()->CreateDynamicMaterialInstance(0,Soil);
-        Look->SetVectorParameterValue(TEXT("Color"),FLinearColor(.15f,.155f,.16f));
-        Look->SetScalarParameterValue(TEXT("Dry"),0.f);
+        Look->SetVectorParameterValue(TEXT("Color"),FLinearColor(.2f,.205f,.21f));
     }
     // Brick skin for the home's timber-coloured walls.
     UMaterialInterface* Brickwork = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Brick.M_Brick"));
@@ -120,53 +110,7 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     HB({600,0,310}, {690,1180,20}, Trim);
     auto* Door = HB({325,0,120}, {12,320,240}, {0.12f,0.21f,0.31f});
 
-    auto* Sun = World->SpawnActor<ADirectionalLight>(FVector(0,0,900), FRotator(-45,25,0));
-    Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-    Sunlight = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
-    Sunlight->SetIntensity(7.f);
-    // Soft-edged contact shadows under cars, gear and grass-level detail.
-    Sunlight->ContactShadowLength = .03f;
-    Sunlight->SetAtmosphereSunLight(true);
-    auto* Sky = NewObject<USkyAtmosphereComponent>(Sun);
-    Sky->RegisterComponent();
-
-    // Capture the summer sky once, above the roof, to light surfaces in shade.
-    Ambient = World->SpawnActor<ASkyLight>(FVector(0,0,600), FRotator::ZeroRotator)->GetLightComponent();
-    Ambient->SetMobility(EComponentMobility::Movable);
-    Ambient->SetIntensity(3.5f);
-    Ambient->SetLightColor(FLinearColor(1.f, 0.86f, 0.68f));
-    Ambient->RecaptureSky();
-    // One grade for every camera: a little more contrast and colour than the flat default.
-    auto* Grade = World->SpawnActor<APostProcessVolume>();
-    Grade->bUnbound = true;
-    auto& Look = Grade->Settings;
-    Look.bOverride_ColorContrast = true;
-    Look.ColorContrast = FVector4(1.08,1.08,1.08,1);
-    Look.bOverride_ColorSaturation = true;
-    Look.ColorSaturation = FVector4(.95,.95,.95,1);
-    Look.bOverride_FilmToe = true;
-    Look.FilmToe = .6f;
-    Look.bOverride_BloomIntensity = true;
-    Look.BloomIntensity = .45f;
-    Look.bOverride_VignetteIntensity = true;
-    Look.VignetteIntensity = .25f;
-    Look.bOverride_AmbientOcclusionIntensity = true;
-    Look.AmbientOcclusionIntensity = .7f;
-    Haze = World->SpawnActor<AExponentialHeightFog>()->GetComponent();
-    Haze->SetMobility(EComponentMobility::Movable);
-    Haze->SetFogDensity(0);
-    if (FApp::CanEverRender())
-    {
-        Clouds = NewObject<UVolumetricCloudComponent>(Sun);
-        Clouds->SetMobility(EComponentMobility::Movable);
-        Clouds->SetMaterial(LoadObject<UMaterialInterface>(nullptr,
-            TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst")));
-        Clouds->SetViewSampleCountScale(.5f);
-        Clouds->SetLayerBottomAltitude(2.4f);
-        Clouds->SetLayerHeight(.65f);
-        Clouds->RegisterComponent();
-    }
-    Haze->SetFogInscatteringColor(FLinearColor(.44f,.53f,.62f));
+    BuildDaylight();
 
     auto* Fill = World->SpawnActor<APointLight>(FVector(HX+550,HY+0,220), FRotator::ZeroRotator);
     Fill->GetLightComponent()->SetMobility(EComponentMobility::Movable);
@@ -498,17 +442,7 @@ void ASimGameMode::Tick(float Seconds)
         if (auto* Player = UGameplayStatics::GetPlayerPawn(this,0))
             Lake.Stream(RegionActor,Cube,TreeShape,Surface,Player->GetActorLocation(),Seconds);
     Weather.Advance(Seconds);
-    const float Cover = FMath::Min(1.f,Weather.Rain+.7f*Weather.Mist);
-    if (Clouds)
-    {
-        Clouds->SetLayerBottomAltitude(2.4f-1.6f*Cover);
-        Clouds->SetLayerHeight(.65f+2.f*Cover);
-    }
-    Sunlight->SetIntensity(7.f-6.2f*Cover);
-    Ambient->SetLightColor(FMath::Lerp(FLinearColor(1,.78f,.55f),FLinearColor(.5f,.64f,.83f),Cover));
-    Haze->SetFogHeightFalloff(.05f+Weather.Mist*.65f);
-    Haze->SetFogDensity(.032f*Weather.Rain+.16f*Weather.Mist);
-    if (Pavement) Pavement->SetScalarParameterValue(TEXT("Wetness"),Weather.Wetness);
+    UpdateDaylight();
 }
 
 void ASimHUD::DrawHUD()

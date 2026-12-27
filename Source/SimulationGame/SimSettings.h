@@ -11,6 +11,7 @@ struct FSimSettings
     bool Hud = true, Radar = true, ControlHints = true, Mph = false, Mirrors = true;
     bool CarPanels = false;   // tyre and damage panels beside the speed
     float Gamma = 2.2f;
+    float MotionBlur = .5f;  // outside the cabins, 0 off to 1
     float RaceLaps = 3;
     float Damage = 2;    // crashes: 0 off, 1 bodywork only, 2 full
     float RearWing = 1;  // R34 wing angle step, 0 to 3

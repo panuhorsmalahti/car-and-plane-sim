@@ -22,10 +22,10 @@ namespace
 {
     // Bodies from Tools/Art/traffic.py, with the axles they were drawn around.
     struct FModel { const TCHAR* Name; double Rear, Front, Track, Length; };
-    const FModel Models[] = {{TEXT("Hatch"),-128,131,77,212},{TEXT("Saloon"),-138,141,79,236},
+    const FModel CarModels[] = {{TEXT("Hatch"),-128,131,77,212},{TEXT("Saloon"),-138,141,79,236},
         {TEXT("Estate"),-138,141,79,236},{TEXT("Van"),-152,152,84,245}};
-    const int32 Mix[] = {1,0,2,3,0,2,1,0,2};
-    const FLinearColor Coats[] = {{.72f,.73f,.72f},{.30f,.32f,.34f},{.012f,.013f,.016f},{.055f,.062f,.072f},
+    const int32 CarMix[] = {1,0,2,3,0,2,1,0,2};
+    const FLinearColor CarPaints[] = {{.72f,.73f,.72f},{.30f,.32f,.34f},{.012f,.013f,.016f},{.055f,.062f,.072f},
         {.30f,.012f,.012f},{.016f,.045f,.16f},{.62f,.63f,.62f},{.045f,.09f,.075f},{.28f,.25f,.20f}};
 }
 
@@ -66,7 +66,7 @@ void AHelsinkiTraffic::Configure(const TArray<FVector>& Road, UMaterialInterface
         Car.Speed = 420;
         Car.Body = NewObject<UBoxComponent>(this);
         Car.Body->SetupAttachment(GetRootComponent());
-        const FModel& Model = Models[Mix[I%UE_ARRAY_COUNT(Mix)]];
+        const FModel& Model = CarModels[CarMix[I%UE_ARRAY_COUNT(CarMix)]];
         Car.Body->InitBoxExtent({Model.Length,90,64});
         Car.Body->SetCollisionProfileName(TEXT("BlockAllDynamic"));
         Place(Car);
@@ -75,7 +75,7 @@ void AHelsinkiTraffic::Configure(const TArray<FVector>& Road, UMaterialInterface
         TArray<TPair<FName,UMaterialInstanceDynamic*>> Finishes;
         Art.Mount(Model.Name,Car.Body,{0,0,-71},FRotator::ZeroRotator,&Finishes)->SetCullDistance(125000);
         for (const auto& Pair : Finishes)
-            if (Pair.Key==FName(TEXT("r34:paint"))) Pair.Value->SetVectorParameterValue(TEXT("Tint"),Coats[(I*5+I/9)%UE_ARRAY_COUNT(Coats)]);
+            if (Pair.Key==FName(TEXT("r34:paint"))) Pair.Value->SetVectorParameterValue(TEXT("Tint"),CarPaints[(I*5+I/9)%UE_ARRAY_COUNT(CarPaints)]);
         for (int32 W=0; W<4; ++W)
         {
             const double Side = W%2 ? 1 : -1;

@@ -24,6 +24,11 @@ public:
             {FLakeRoad::JunctionX-2600,FLakeRoad::Y,200},{-27000,Runway,4200},{-2000,-4200,1500}};
         const FRotator Views[] = {{0,36,0},{-6,29,0},{-19,28,0},{-4,180,0},{-18,0,0},{-7,-102,0}};
         const TCHAR* Names[] = {TEXT("Home"),TEXT("Crossing"),TEXT("Approach"),TEXT("Lake"),TEXT("Final"),TEXT("Town")};
+        // -BenchScene=Town measures one view.
+        FString Only;
+        if (FParse::Value(FCommandLine::Get(),TEXT("BenchScene="),Only))
+            while (Scene<UE_ARRAY_COUNT(Eyes) && Only!=Names[Scene]) ++Scene;
+        if (Scene>=UE_ARRAY_COUNT(Eyes)) return true;
         auto* World = GEngine->GetCurrentPlayWorld();
         auto* PC = World ? World->GetFirstPlayerController() : nullptr;
         auto* Walker = PC ? Cast<AWalker>(PC->GetPawn()) : nullptr;
@@ -52,6 +57,11 @@ public:
         Shot = false;
         double Total = 0;
         for (double Ms : Frames) Total += Ms;
+        // Where the long frames fall, for telling a stall while loading from a steady stutter.
+        FString Slow;
+        double At = 0;
+        for (double Ms : Frames) { At += Ms; if (Ms>60) Slow += FString::Printf(TEXT(" %.1fs:%.0f"),At/1000,Ms); }
+        if (!Slow.IsEmpty()) Test.AddInfo(FString::Printf(TEXT("Slow frames in %s (time:ms)%s"),Names[Scene],*Slow));
         Frames.Sort();
         Test.AddInfo(FString::Printf(TEXT("Scene benchmark %s  %d frames  %.1f FPS  %.2f ms p95  %.1f car updates/frame"),
             Names[Scene],Frames.Num(),Frames.Num()*1000./Total,Frames[FMath::CeilToInt(.95*Frames.Num())-1],double(Work-InitialWork)/Frames.Num()));
