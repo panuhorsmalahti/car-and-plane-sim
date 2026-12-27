@@ -41,6 +41,7 @@ public:
             break;
         case 1:
             Before = Car->SkidMarkCount();
+            SmokeBefore = Car->SmokePuffs();
             MudBefore = Car->MudTrackCount();
             Squeal = 0;
             Chassis->SetPhysicsLinearVelocity(FVector(300,1500,0));
@@ -63,11 +64,13 @@ public:
             if (Hard)
             {
                 Test.TestTrue(TEXT("Tarmac takes rubber and no mud"),Laid>12 && Muddy==0);
+                Test.TestTrue(TEXT("Burning tyres smoke"),Car->SmokePuffs()-SmokeBefore>12);
                 Test.TestTrue(TEXT("Tyres squeal on tarmac"),Squeal>.4f);
             }
             else
             {
                 Test.TestTrue(TEXT("Grass takes mud and no rubber"),Laid==0 && Muddy>12);
+                Test.TestEqual(TEXT("No tyre smoke on grass"),Car->SmokePuffs()-SmokeBefore,0);
                 Test.TestEqual(TEXT("Tyres are quiet on grass"),Squeal,0.f);
             }
             if (Spot==2) Test.TestTrue(TEXT("The car slides much farther on grass"),Grass>1.6*Runway);
@@ -79,6 +82,7 @@ public:
         return false;
     }
 private:
+    int32 SmokeBefore = 0;
     // Four views; in each the mouse turns the camera and H brings it back.
     bool Look(APlayerController& PC,ASkyline& Car,double Now)
     {

@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "TyreTrace.h"
 #include "HelsinkiTraffic.generated.h"
 
 class UBoxComponent;
@@ -30,8 +31,15 @@ private:
         USceneComponent* Gear = nullptr;
         double Distance = 0, Height = 0, Bank = 0;
         bool Abort = false;
+        UTyreTrace::FLandingGear Bogies;
+        class UTurbofanSound* Engines = nullptr;
+        double Power = .3;
     };
     TArray<FFlight> Flights;
+    UPROPERTY()
+    TArray<TObjectPtr<class UTurbofanSound>> JetSounds;
+    UPROPERTY()
+    TObjectPtr<UTyreTrace> Trace;
     void BuildFlights();
     void Fly(double Dt,const struct FSummerWeather& Weather,const TArray<FVector>& Players);
 
@@ -52,7 +60,8 @@ private:
     struct FCar
     {
         UBoxComponent* Body = nullptr;
-        double Distance = 0, Speed = 0, Cruise = 0, Accumulated = 0;
+        USceneComponent* Wheels[4] = {};
+        double Distance = 0, Speed = 0, Cruise = 0, Accumulated = 0, Turn = 0;
     };
     uint64 RoadUpdates = 0;
     FVector Viewer = FVector::ZeroVector;

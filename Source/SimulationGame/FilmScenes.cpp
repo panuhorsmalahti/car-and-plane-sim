@@ -14,6 +14,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "LakeRoad.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -404,7 +406,7 @@ void AFilm::Crash()
 void AFilm::Fly()
 {
     auto State = [this]() -> const FlightState& { return Jet->Readings(); };
-    auto Inside = [this](bool Wanted) { for (int32 I=0; I<3 && Jet->Inside()!=Wanted; ++I) Key(EKeys::C); };
+    auto Inside = [this](bool Wanted) { if (Jet->Inside()!=Wanted) for (int32 I=0; I<(Wanted ? 2 : 1); ++I) Key(EKeys::C); };
     auto Deck = [this](FVector From,FVector To,double Fov)
     {
         const FTransform& Body = Jet->GetActorTransform();
@@ -483,4 +485,76 @@ void AFilm::Fly()
     });
     Brake.Begin = [this] { Mine(); };
     Brake.Ready = [=] { return State().onGround!=0; };
+}
+
+void AFilm::Inspect()
+{
+    // Fixed viewpoints, to compare the picture before and after a change to the rendering.
+    auto Stand = [this](FVector At,double Heading)
+    {
+        Driving = false;
+        Car->PlaceAt(FTransform(FRotator(0,Heading,0),At));
+        Car->Held = true;
+        while (Car->Inside()) Car->NextView();
+        Mine();
+    };
+    Add(TEXT("view_runway"),1,[this](double) { Look(Side(*Car,{560,-400,60}),Side(*Car,{40,0,-8}),46); }).Begin =
+        [=] { Stand({120000,Helsinki::Runway-900,62},-150); };
+    Add(TEXT("view_street"),1,[this](double) { Look(Side(*Car,{-900,260,130}),Side(*Car,{1500,-40,170}),62); }).Begin =
+        [=] { Stand({Column(2)+300,Row(9)+320,62},0); };
+    Add(TEXT("view_circuit"),1,[this](double) { Look(Side(*Car,{-760,-420,190}),Side(*Car,{900,60,20}),60); }).Begin = [=,this]
+    {
+        const FTransform Pose = Game->Track.Pose(300,-200,62);
+        Stand(Pose.GetLocation(),Pose.Rotator().Yaw);
+    };
+    Add(TEXT("view_airport"),1,[](double) {}).Begin = [=,this]
+    {
+        Stand({-9000,Helsinki::Runway+9000,62},-60);
+        TArray<AActor*> Jets;
+        UGameplayStatics::GetAllActorsOfClass(this,AAirliner::StaticClass(),Jets);
+        if (Jets.Num()) Look(Side(*Jets[0],{3900,-2700,-90}),Side(*Jets[0],{300,0,150}),58);
+    };
+    Add(TEXT("view_air"),1,[](double) {}).Begin = [this] { Mine(); Look({-60000,-30000,26000},{20000,-75000,0},62); };
+    Add(TEXT("view_lake"),1,[](double) {}).Begin = [this]
+    {
+        Mine();
+        Look({FLakeRoad::JunctionX+9000,FLakeRoad::Y-900,420},{FLakeRoad::JunctionX+30000,FLakeRoad::Y+3500,60},64);
+    };
+    Add(TEXT("view_cabin"),1,[](double) {}).Begin = [=,this]
+    {
+        Stand({120000,Helsinki::Runway-900,62},-150);
+        while (!Car->Inside()) Car->NextView();
+        Cut(Car);
+    };
+    Add(TEXT("view_wet"),1,[this](double) { Look(Side(*Car,{560,-400,60}),Side(*Car,{40,0,-8}),46); }).Begin = [=,this]
+    {
+        Stand({120000,Helsinki::Runway-900,62},-150);
+        Game->Weather.Mode = FSummerWeather::Shower; Game->Weather.Rain = .8; Game->Weather.Wetness = 1;
+    };
+    Add(TEXT("dry"),1,[](double) {}).Begin = [this] { Game->Weather.Mode = FSummerWeather::Clear; Game->Weather.Rain = Game->Weather.Mist = Game->Weather.Wetness = 0; };
+    const FVector Church(56000,-58400,0);
+    Add(TEXT("church"),2,[=,this](double T) { Look(Church+FVector(-9500,-3600+1500*T,900),Church+FVector(0,0,2000),52); }).Begin = [this] { Mine(); };
+    Add(TEXT("steps"),1,[=,this](double) { Look(Church+FVector(-6500,2600,170),Church+FVector(0,0,1900),66); }).Begin = [this] { Mine(); };
+    // One of each body in the traffic, from the front and from behind.
+    for (int32 I=0; I<4; ++I)
+        Add(*FString::Printf(TEXT("traffic%d"),I),1,[=,this](double T)
+        {
+            TArray<UBoxComponent*> Boxes;
+            Game->Traffic->GetComponents(Boxes);
+            Boxes.RemoveAll([](const UBoxComponent* Box) { return Box->GetUnscaledBoxExtent().Y!=90; });
+            if (!Boxes.IsValidIndex(I)) return;
+            const FTransform Body = Boxes[I]->GetComponentTransform();
+            Look(Body.TransformPosition(FVector(T<.45 ? 620 : -640,-430,110)),Body.TransformPosition(FVector(0,0,-5)),44);
+        }).Begin = [this] { Mine(); };
+    // Sideways along the runway.
+    Add(TEXT("slide"),3,[this](double T)
+    {
+        Look(Side(*Car,{900,-300,120}),Side(*Car,{-60,0,20}),52);
+    }).Begin = [this]
+    {
+        Car->PlaceAt(FTransform(FRotator::ZeroRotator,FVector(250000,Helsinki::Runway-1500,62)));
+        CastChecked<UBoxComponent>(Car->GetRootComponent())->SetPhysicsLinearVelocity(FVector(500,2200,0));
+        Mine();
+    };
+    Shots.Last().Settle = .3;
 }

@@ -5,6 +5,7 @@
 #include "GameFramework/Pawn.h"
 #include "RoadSystems.h"
 #include "R34SuspensionRig.h"
+#include "TyreTrace.h"
 #include "Skyline.generated.h"
 
 class UChaosWheeledVehicleMovementComponent;
@@ -57,6 +58,7 @@ public:
     float ScreechLevel() const { return TireScreechLevel; }
     float PeakScreechLevel() const { return ScreechPeakLevel; }
     int32 SkidMarkCount() const;
+    int32 SmokePuffs() const { return Trace ? Trace->PuffsMade() : 0; }
     int32 MudTrackCount() const;
     // Share of the wheels on grass or another soft surface.
     float OnGrass() const { return (Soft[0]+Soft[1]+Soft[2]+Soft[3])/4; }
@@ -139,6 +141,11 @@ private:
     TObjectPtr<class UMaterialInstanceDynamic> Mud;
     struct FSkidTrail { FVector LastPoint = FVector::ZeroVector; bool bActive = false, Muddy = false; };
     FSkidTrail SkidTrails[4];
+    // Smoke once a tread has been dragged long enough to get hot.
+    UPROPERTY()
+    TObjectPtr<UTyreTrace> Trace;
+    float Scorch[4] = {}, SmokeDue[4] = {};
+    void UpdateSmoke(int32 Wheel,float Slide,float Load,float Wet,float Dt);
     int32 SkidMarkWriteIndex = 0;
     int32 MudWriteIndex = 0;
     static constexpr int32 MaxSkidMarks = 1600, MaxMudTracks = 3000;

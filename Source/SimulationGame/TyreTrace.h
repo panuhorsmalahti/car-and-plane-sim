@@ -1,0 +1,49 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "TyreTrace.generated.h"
+
+class UInstancedStaticMeshComponent;
+
+// What tyres leave behind when they burn: drifting smoke, and rubber from aircraft wheels spun up on landing.
+UCLASS()
+class UTyreTrace : public UActorComponent
+{
+    GENERATED_BODY()
+public:
+    UTyreTrace();
+    virtual void TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunction* Self) override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
+    // Size is the final width in cm, Thick 0 to 1, Tone 0 white to 1 black.
+    void Smoke(FVector At,FVector Speed,float Size,float Life,float Thick,float Tone=.04f);
+    void Rubber(FVector From,FVector To,float Width);
+
+    // Nose and main bogies of a 737: how fast each turns, in m/s at the tread.
+    struct FLandingGear
+    {
+        double Spin[3] = {};
+        FVector Last[3];
+        bool Down[3] = {};
+        bool Known = false;
+    };
+    // Ground is the height of the runway, in cm. The wheels are heavy: they take a moment to reach road speed.
+    void Roll(FLandingGear& Gear,const FTransform& Body,double Speed,bool Touching,double Ground,float Dt);
+
+    int32 PuffCount() const { return Puffs.Num(); }
+    int32 PuffsMade() const { return Made; }
+    int32 RubberCount() const;
+
+private:
+    struct FPuff { FVector At, Speed; float Size, Age, Life, Thick, Tone, Turn; };
+    TArray<FPuff> Puffs;
+    int32 Made = 0, NextRubber = 0;
+    void Prepare();
+    UPROPERTY()
+    TObjectPtr<AActor> Scene;
+    UPROPERTY()
+    TObjectPtr<UInstancedStaticMeshComponent> Cloud;
+    UPROPERTY()
+    TObjectPtr<UInstancedStaticMeshComponent> Marks;
+};

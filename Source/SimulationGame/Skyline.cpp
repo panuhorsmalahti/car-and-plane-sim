@@ -163,6 +163,8 @@ void ASkyline::BeginPlay()
     UGameplayStatics::SpawnSoundAttached(ScreechSound,GetRootComponent(),NAME_None,
         FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
     BuildSkidMarks();
+    Trace = NewObject<UTyreTrace>(this);
+    Trace->RegisterComponent();
     Settled = GetWorld()->GetTimeSeconds()+2;
 }
 
@@ -687,6 +689,7 @@ void ASkyline::UpdateScreech(float DeltaSeconds)
         Burn = FMath::Max(Burn,Moving);
         Target = FMath::Max(Target,FTireSynth::Voice(Hard,Load,Moving,Wet));
         Tear = FMath::Max(Tear,Soft[I]*FMath::Clamp((Slide-1)/2,0.f,1.f));
+        UpdateSmoke(I,Hard,Load,Wet,DeltaSeconds);
         if (ScreechSound) { ScreechSound->Slide[I].Store(Hard); ScreechSound->Load[I].Store(Load); }
     }
     TireScreechLevel = FMath::FInterpTo(TireScreechLevel,Target,DeltaSeconds,Target>TireScreechLevel ? 25.f : 9.f);
@@ -701,6 +704,24 @@ void ASkyline::UpdateScreech(float DeltaSeconds)
         const auto* Viewer = Cast<ASkyline>(UGameplayStatics::GetPlayerPawn(this,0));
         ScreechSound->Cabin.Store(Viewer && Viewer->ViewIndex==2 ? 1.f : 0.f);
     }
+}
+
+void ASkyline::UpdateSmoke(int32 I,float Slide,float Load,float Wet,float Dt)
+{
+    const FWheelStatus& Wheel = Drive->GetWheelState(I);
+    // Rubber smokes with the work done in the contact patch: how fast it is dragged, and how hard it is pressed.
+    const float Drag = FMath::Sqrt(FMath::Square(Wheel.SlipMagnitude)+FMath::Square(Wheel.SkidMagnitude))/100;
+    const float Work = Slide>1.15f ? FMath::Clamp((Drag-2.2f)/9,0.f,1.f)*FMath::Clamp(Load,0.f,1.6f)*FMath::Max(0.f,1-1.5f*Wet) : 0.f;
+    Scorch[I] = FMath::FInterpTo(Scorch[I],Work,Dt,Work>Scorch[I] ? 3.5f : 5.f);
+    SmokeDue[I] -= Dt;
+    if (!Trace || Scorch[I]<.07f || Work<=0 || SmokeDue[I]>0 || Wheel.ContactPoint.IsNearlyZero()) return;
+    const float Thick = FMath::Clamp(Scorch[I]*1.5f,0.f,1.f);
+    SmokeDue[I] = FMath::Lerp(.10f,.035f,Thick);
+    const FVector Going = GetVelocity();
+    // A spinning wheel throws it backwards, a sliding one drags it along.
+    const FVector Thrown = GetActorForwardVector()*-FMath::Clamp(Wheel.SlipMagnitude,-900.f,900.f)*.25f;
+    Trace->Smoke(Wheel.ContactPoint+FMath::VRand()*9+FVector(0,0,14),Going*.22+Thrown+FMath::VRand()*55+FVector(0,0,55),
+        FMath::Lerp(110.f,340.f,Thick)*FMath::FRandRange(.75f,1.25f),FMath::FRandRange(1.1f,1.8f)+1.5f*Thick,.16f+.55f*Thick);
 }
 
 void ASkyline::Service()

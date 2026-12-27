@@ -2,6 +2,8 @@
 #include "HelsinkiTraffic.h"
 #include "SimGameMode.h"
 #include "VehicleMesh.h"
+#include "VehicleArt.h"
+#include "Components/BoxComponent.h"
 #include "UseTarget.h"
 #include "Circuit.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -285,17 +287,19 @@ void ASimGameMode::BuildHelsinki()
     Rect(Water,0,-169000,990000,190000,1);
     for (int I=-8; I<8; ++I) Rect(Concrete,I*9800.,-79400,1350,13600,3);
     const FVector Church(56000,-58400,0);
-    Part(Facade,Church+FVector(0,0,1510),{5200,3450,3020});
-    Part(Facade,Church+FVector(0,0,1510),{3140,5200,3020});
-    auto* Dome = Batch({0.025f,0.146f,0.12f},
-        LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-    for (int I=-2; I<=2; ++I)
+    // Modelled in Tools/Art/cathedral.py after the real one; its steps face the city.
+    FVehicleArt Minster;
+    if (FApp::CanEverRender() && ensure(Minster.Read(TEXT("Cathedral")))) Minster.Mount(TEXT("Body"),Root,Church);
+    const FBox Masses[] = {FBox(FVector(-2700,-1250,0),FVector(2700,1250,2300)),FBox(FVector(-1250,-2700,0),FVector(1250,2700,2300)),
+        FBox(FVector(-1500,-1500,0),FVector(1500,1500,3000)),FBox(FVector(-3260,-3260,0),FVector(3260,3260,420))};
+    for (const FBox& Mass : Masses)
     {
-        FVector P = Church+FVector(I==0 ? 0. : I<0 ? -1650. : 1650.,I==0 ? 0. : I%2 ? 1650. : -1650.,3020);
-        const double R = I==0 ? 1950. : 800.;
-        Part(Facade,P+FVector(0,0,R*0.22),{R*0.8,R*0.8,R*0.52});
-        Part(Dome,P+FVector(0,0,R*0.55),{R,R,R});
-        Part(Metal,P+FVector(0,0,R),{75,75,590});
+        auto* Stone_ = NewObject<UBoxComponent>(Region);
+        Stone_->SetupAttachment(Root);
+        Stone_->SetRelativeLocation(Church+Mass.GetCenter());
+        Stone_->InitBoxExtent(Mass.GetExtent());
+        Stone_->SetCollisionProfileName(TEXT("BlockAll"));
+        Stone_->RegisterComponent();
     }
 
     // Lakes, islands and patchwork farmland visible from the traffic pattern.
@@ -575,6 +579,8 @@ void ASimGameMode::BuildHelsinki()
     for (auto* Group : Batches) Group->RegisterComponent();
     for (auto* Group : {Wall,Facade,Brick,Ochre,Stone}) Map.AddBuildings(*Group);
     Map.AddBuilding({0,Stand},{6500,5300});
+    Map.AddBuilding({56000,-58400},{5400,2500});
+    Map.AddBuilding({56000,-58400},{2500,5400});
     Map.AddRoad(Path,1260);
     Map.AddRoad(Lake.Path,1030);
     Map.AddRoad(TArray<FVector>(Connector,UE_ARRAY_COUNT(Connector)),1260);

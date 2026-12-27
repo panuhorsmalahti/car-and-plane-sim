@@ -76,6 +76,7 @@ void AFilm::BeginPlay()
     else if (Scene==TEXT("race")) Race();
     else if (Scene==TEXT("crash")) Crash();
     else if (Scene==TEXT("fly")) Fly();
+    else if (Scene==TEXT("inspect")) Inspect();
     FString Only;
     if (FParse::Value(FCommandLine::Get(),TEXT("FilmShots="),Only,false))
     {

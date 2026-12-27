@@ -3,7 +3,9 @@
 #include "SimGameMode.h"
 #include "Skyline.h"
 #include "Walker.h"
-#include "VehicleMesh.h"
+#include "VehicleArt.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
 #include "Algo/BinarySearch.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
@@ -16,33 +18,15 @@ AHelsinkiTraffic::AHelsinkiTraffic()
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Traffic")));
 }
 
-static void BuildCommuter(USceneComponent* Parent,UMaterialInterface* Surface,int Index)
+namespace
 {
-    using namespace VehicleMesh;
-    const EPaint Colours[] = {White,DarkBlue,Red,Alloy,Yellow,Glass};
-    const EPaint Paint = Colours[Index%6];
-    const bool Van = Index%4==0;
-    FPanelMesh Mesh;
-    Mesh.Box(Paint,{0,0,62},{430,178,63});
-    Mesh.Box(Rubber,{0,0,33},{435,180,13});
-    Mesh.Box(Glass,{-12,0,111},{245,161,49});
-    Mesh.Box(Paint,{-12,0,139},{235,165,10});
-    if (Van) Mesh.Box(Paint,{-77,0,133},{270,178,91});
-    for (double S : {-1.,1.})
-    {
-        Mesh.Box(Paint,{-15,S*81,113},{10,4,50});
-        Mesh.Box(Rubber,{86,S*94,107},{17,19,10});
-        Mesh.Box(White,{216,S*59,73},{4,49,17});
-        Mesh.Box(Red,{-216,S*63,74},{4,42,19});
-        for (double X : {-141.,141.})
-        {
-            Mesh.Disc(Rubber,{X,S*82,32},{0,1,0},32,21);
-            Mesh.Disc(Alloy,{X,S*93,32},{0,1,0},19,2);
-        }
-    }
-    Mesh.Box(Rubber,{216,0,67},{5,72,25});
-    Mesh.Box(White,{-216,0,57},{4,46,12});
-    Mesh.Attach(Parent,{0,0,-70},Surface)->SetCullDistance(125000);
+    // Bodies from Tools/Art/traffic.py, with the axles they were drawn around.
+    struct FModel { const TCHAR* Name; double Rear, Front, Track, Length; };
+    const FModel Models[] = {{TEXT("Hatch"),-128,131,77,212},{TEXT("Saloon"),-138,141,79,236},
+        {TEXT("Estate"),-138,141,79,236},{TEXT("Van"),-152,152,84,245}};
+    const int32 Mix[] = {1,0,2,3,0,2,1,0,2};
+    const FLinearColor Coats[] = {{.72f,.73f,.72f},{.30f,.32f,.34f},{.012f,.013f,.016f},{.055f,.062f,.072f},
+        {.30f,.012f,.012f},{.016f,.045f,.16f},{.62f,.63f,.62f},{.045f,.09f,.075f},{.28f,.25f,.20f}};
 }
 
 void AHelsinkiTraffic::Configure(const TArray<FVector>& Road, UMaterialInterface* Surface)
@@ -70,6 +54,8 @@ void AHelsinkiTraffic::Configure(const TArray<FVector>& Road, UMaterialInterface
     Add(Lane[0]);
     BuildPeople(Surface);
     BuildFlights();
+    FVehicleArt Art;
+    if (FApp::CanEverRender() && !ensure(Art.Read(TEXT("Traffic")))) return;
     for (int I=0; I<36; ++I)
     {
         FCar& Car = Cars.AddDefaulted_GetRef();
@@ -80,11 +66,27 @@ void AHelsinkiTraffic::Configure(const TArray<FVector>& Road, UMaterialInterface
         Car.Speed = 420;
         Car.Body = NewObject<UBoxComponent>(this);
         Car.Body->SetupAttachment(GetRootComponent());
-        Car.Body->InitBoxExtent({215,90,64});
+        const FModel& Model = Models[Mix[I%UE_ARRAY_COUNT(Mix)]];
+        Car.Body->InitBoxExtent({Model.Length,90,64});
         Car.Body->SetCollisionProfileName(TEXT("BlockAllDynamic"));
         Place(Car);
         Car.Body->RegisterComponent();
-        if (FApp::CanEverRender()) BuildCommuter(Car.Body,Surface,I);
+        if (!FApp::CanEverRender()) continue;
+        TArray<TPair<FName,UMaterialInstanceDynamic*>> Finishes;
+        Art.Mount(Model.Name,Car.Body,{0,0,-71},FRotator::ZeroRotator,&Finishes)->SetCullDistance(125000);
+        for (const auto& Pair : Finishes)
+            if (Pair.Key==FName(TEXT("r34:paint"))) Pair.Value->SetVectorParameterValue(TEXT("Tint"),Coats[(I*5+I/9)%UE_ARRAY_COUNT(Coats)]);
+        for (int32 W=0; W<4; ++W)
+        {
+            const double Side = W%2 ? 1 : -1;
+            // The hub turns; the wheel on it faces outwards.
+            auto* Hub = NewObject<USceneComponent>(this);
+            Hub->SetupAttachment(Car.Body);
+            Hub->SetRelativeLocation({W<2 ? Model.Front : Model.Rear,Side*Model.Track,-71+31.6});
+            Hub->RegisterComponent();
+            Art.Mount(TEXT("Wheel"),Hub,FVector::ZeroVector,FRotator(0,Side<0 ? 180 : 0,0))->SetCullDistance(40000);
+            Car.Wheels[W] = Hub;
+        }
     }
 }
 
@@ -156,6 +158,11 @@ void AHelsinkiTraffic::AdvanceCars(double FrameTime,double Wetness,const TArray<
         if (Travel<Car.Speed*Dt) Car.Speed = 0;
         Car.Distance = Wrap(D+Travel);
         Place(Car);
+        if (!Distant)
+        {
+            Car.Turn = FMath::Fmod(Car.Turn+FMath::RadiansToDegrees(Travel/31.6),360.);
+            for (USceneComponent* Hub : Car.Wheels) if (Hub) Hub->SetRelativeRotation(FRotator(-Car.Turn,0,0));
+        }
     }
 }
 

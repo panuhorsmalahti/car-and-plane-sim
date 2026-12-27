@@ -4,6 +4,7 @@
 #include "Circuit.h"
 #include "DeckComputer.h"
 #include "DeckGuidance.h"
+#include "TyreTrace.h"
 #include "Airliner.generated.h"
 
 class AWalker;
@@ -54,6 +55,9 @@ private:
     TObjectPtr<AWalker> Pilot;
     UPROPERTY()
     TObjectPtr<class UTurbofanSound> EngineSound;
+    UPROPERTY()
+    TObjectPtr<UTyreTrace> Trace;
+    UTyreTrace::FLandingGear Bogies;
     FlightModel* Model = nullptr;
     FlightInput Controls;
     FlightState State;

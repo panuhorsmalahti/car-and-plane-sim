@@ -5,6 +5,7 @@
 #include "Walker.h"
 #include "Helsinki.h"
 #include "TurbofanSound.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
@@ -43,6 +44,8 @@ void AAirliner::BeginPlay()
     Super::BeginPlay();
     const bool InHangar = GetActorLocation().Y < Helsinki::Runway-8000;
     BuildJet();
+    Trace = NewObject<UTyreTrace>(this);
+    Trace->RegisterComponent();
     EngineSound = NewObject<UTurbofanSound>(this);
     UGameplayStatics::SpawnSoundAttached(EngineSound,GetRootComponent(),NAME_None,
         FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
@@ -99,6 +102,7 @@ void AAirliner::RestartJet()
         MapData[I] = FlightPath[I] = Meters[I] = Centered[I] = false;
     }
     SetActorLocationAndRotation(Start,FRotator::ZeroRotator);
+    Bogies = {};
     Wheels->SetVisibility(true,true);
     Wheels->SetRelativeLocation(FVector::ZeroVector);
     const bool Depart = !Cold && GetWorld()->GetAuthGameMode<ASimGameMode>()->Depart;
@@ -121,7 +125,6 @@ void AAirliner::ChangeView()
     Zoom = 1;
     CursorMode = false;
     View = (View+1)%3;
-    if (Windshield) Windshield->SetVisibility(!Inside());
     LookYaw = LookPitch = 0;
     const FVector Offset[] = {{-5550,-420,1480},{1370,-49,157},{2300,-4750,950}};
     Camera->SetRelativeLocation(Offset[View]);
@@ -230,7 +233,6 @@ void AAirliner::Board(AWalker& Person)
     Person.SetActorHiddenInGame(true);
     Person.AttachToActor(this,FAttachmentTransformRules::SnapToTargetNotIncludingScale);
     PC->Possess(this);
-    if (Windshield) Windshield->SetVisibility(!Inside());
 }
 
 void AAirliner::Walk()
@@ -247,7 +249,6 @@ void AAirliner::Walk()
     Pilot->SetActorEnableCollision(true);
     Pilot->SetActorHiddenInGame(false);
     Pilot->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-    if (Windshield) Windshield->SetVisibility(true);
     LeaveFocus();
     CursorMode = false;
     PC->Possess(Pilot);
@@ -260,9 +261,19 @@ void AAirliner::Tick(float Seconds)
     auto* PC = Cast<APlayerController>(GetController());
     const auto* Listener = UGameplayStatics::GetPlayerPawn(this,0);
     const float Distance = Listener ? GetDistanceTo(Listener) : 1.e6f;
-    EngineSound->N1.Store(FMath::Clamp((State.n1Left+State.n1Right)/200.,0.,1.));
+    const auto* Viewer = GetWorld()->GetFirstPlayerController();
+    // Only an eye on the flight deck looks out through the nose; from anywhere else its skin is there.
+    bool Seated = PC && Inside() && PC->GetViewTarget()==this;
+    if (!Seated && Viewer && Viewer->PlayerCameraManager && Viewer->GetViewTarget()!=this)
+        Seated = FBox(FVector(1100,-160,20),FVector(1560,160,215)).IsInside(GetActorTransform().InverseTransformPosition(Viewer->PlayerCameraManager->GetCameraLocation()));
+    if (Windshield && Windshield->GetVisibleFlag()==Seated) Windshield->SetVisibility(!Seated);
+    if (Viewer && Viewer->PlayerCameraManager) EngineSound->Hear(GetActorTransform(),Viewer->PlayerCameraManager->GetCameraLocation(),Seated);
+    if (Failed) EngineSound->Gain.Store(0.f);
+    EngineSound->N1[0].Store(FMath::Clamp(State.n1Left/100.,0.,1.05));
+    EngineSound->N1[1].Store(FMath::Clamp(State.n1Right/100.,0.,1.05));
+    for (int32 I=0; I<2; ++I) EngineSound->N2[I].Store(FMath::Clamp(State.n2[I]/100.,0.,1.05));
     EngineSound->Airspeed.Store(FMath::Clamp(State.knots/350.,0.,1.));
-    EngineSound->Gain.Store(Failed ? 0.f : PC ? (View==1 ? 0.55f : 1.f) : 1.f/(1.f+FMath::Square(Distance/2500.f)));
+    EngineSound->Reverse.Store(Controls.reverse && State.onGround ? 1.f : 0.f);
     if (!Failed && (PC || Distance<15000)) UpdateDeck(Seconds);
     if (!PC || Failed) return;
     if (View==1)
@@ -369,6 +380,7 @@ void AAirliner::Tick(float Seconds)
     }
     SetActorLocationAndRotation({State.north*100,Start.Y+State.east*100,State.height*100},
         FRotator(State.pitch,State.heading,State.bank));
+    Trace->Roll(Bogies,GetActorTransform(),State.groundKnots*.514444,State.onGround && State.gear>.9,0,FMath::Min(Seconds,.1f)*(Accelerated ? 8 : 1));
     Wheels->SetRelativeLocation({0,0,(1-State.gear)*220});
     Wheels->SetVisibility(State.gear>0.05,true);
     // Keep the chase camera above the runway during rotation.
