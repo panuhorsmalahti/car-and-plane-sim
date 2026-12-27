@@ -7,7 +7,7 @@ import zlib
 folder = Path(__file__).resolve().parents[2] / 'Content' / 'Vehicles'
 for model, layers, minimum, maximum in [
     ('Skyline', {'Body','Coachwork','Wheel','MirrorCenter','MirrorLeft','MirrorRight','FrontRotor','RearRotor','FrontCaliper','RearCaliper','FrontCaliperLeft','RearCaliperLeft','Steering','Speed','Tach','Fuel','Coolant','Oil','GearLever','Handbrake','FrontLower','FrontTension','FrontUpperA','FrontUpperB','FrontTie','RearLowerA','RearLowerB','RearUpperA','RearUpperB','RearTraction','RearToe','FrontDamper','RearDamper','FrontRod','RearRod','FrontCoil','RearCoil','TopMount','FrontBarArm','RearBarArm','DropLink','HalfShaft','PedalClutch','PedalBrake','PedalThrottle','FrontKnuckle','RearKnuckle','FrontKnuckleLeft','RearKnuckleLeft'}, 450, 480),
-    ('Airliner', {'Body','NoseGear','NoseDoorL','NoseDoorR','MainGearL','MainGearR','WheelsUp','BeaconLit','Fan','Yoke','YokeClip','McpLamp','McpPointer','GearHandle','DownLocks','ThrustLevers','Windshield','DeckSwitch','DeckKnob','DeckValueKnob','DeckGuard','DeckNeedle','WiperL','WiperR','FlapHandle','FuelHandle','SpoilerHandle','TrimWheelL','TrimWheelR'}, 3930, 3970)
+    ('Airliner', {'Body','NoseGear','NoseDoorL','NoseDoorR','MainGearL','MainGearR','WheelsUp','FlightDeck','Rudder',*(p+s for s in 'LR' for p in ('FlapIn','FlapOut','Slat','Spoiler','GroundSpoiler','Aileron','Elevator')),'BeaconLit','Fan','Yoke','YokeClip','McpLamp','McpPointer','GearHandle','DownLocks','ThrustLevers','Windshield','DeckSwitch','DeckKnob','DeckValueKnob','DeckGuard','DeckNeedle','WiperL','WiperR','FlapHandle','FuelHandle','SpoilerHandle','TrimWheelL','TrimWheelR'}, 3930, 3970)
 ]:
     packed = (folder/(model+'.vmesh')).read_bytes()
     data = zlib.decompress(packed[4:])
@@ -34,7 +34,7 @@ for model, layers, minimum, maximum in [
         vertices = list(struct.iter_unpack('<8f',data[pos:pos+32*nv]))
         for vertex in vertices:
             assert all(map(math.isfinite,vertex))
-            if layer=='Body': length.append(vertex[0])
+            if layer=='Body' or (model=='Airliner' and layer=='Windshield'): length.append(vertex[0])
             if layer=='Coachwork': shell.append(vertex[:3])
             if model=='Skyline' and layer=='Wheel' and finish in ('pbr:WHEEL_TREAD','pbr:WHEEL_SIDE'):
                 tire_radius.append(math.hypot(vertex[0],vertex[2]))
@@ -60,6 +60,7 @@ for model, layers, minimum, maximum in [
         length=[p[0] for p in shell]
         print('  Body %.0f x %.0f x %.0f mm, clearance %.0f mm'%((bounds[0][1]-bounds[0][0])*10,
               (bounds[1][1]-bounds[1][0])*10,bounds[2][1]*10,bounds[2][0]*10))
+    assert count<=512  # FVehicleArt::Read refuses more
     assert minimum < max(length)-min(length) < maximum
     print(model,count,'sections, length %.2f m'%((max(length)-min(length))/100))
     if model=='Skyline':

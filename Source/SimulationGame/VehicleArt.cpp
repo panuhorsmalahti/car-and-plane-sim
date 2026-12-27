@@ -19,7 +19,7 @@ bool FVehicleArt::Read(const FString& Name)
     FMemoryReader Reader(Payload);
     int32 Version=0,Count=0;
     Reader << Version << Count;
-    if ((Version!=1 && Version!=2) || Count<1 || Count>256) return false;
+    if ((Version!=1 && Version!=2) || Count<1 || Count>512) return false;
     const int32 Stride = Version==2 ? 8 : 6;
     for (int32 I=0; I<Count; ++I)
     {

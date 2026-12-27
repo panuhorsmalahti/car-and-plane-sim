@@ -391,12 +391,12 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
         Light->SetCastShadows(false);
         Light->SetVisibility(false);
         // Shadowless beams shine through the hull. Keep the landing lights narrow enough to pass below the flight deck.
-        if (auto* Spot = Cast<USpotLightComponent>(Light); Spot && Key.ToString().StartsWith(TEXT("LAND")))
+        if (auto* Spot = Cast<USpotLightComponent>(Light); Spot && (Key.ToString().StartsWith(TEXT("LAND")) || Key==TEXT("TAXI")))
         {
             // Turned a little outwards, or they light the side of the nose.
             Spot->SetInnerConeAngle(5);
             Spot->SetOuterConeAngle(11);
-            Spot->SetRelativeRotation(FRotator(-9,Position.Y>0 ? 7 : -7,0));
+            Spot->SetRelativeRotation(FRotator(-9,7*FMath::Sign(Position.Y),0));
         }
         Light->RegisterComponent();
         AircraftLights.Add(Light);
@@ -404,19 +404,19 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
     };
     for (double S : {-1.,1.})
     {
-        Lamp(TEXT("POSITION"),{-540,S*1700,89},S<0 ? FLinearColor::Red : FLinearColor::Green,5,230);
-        Lamp(TEXT("STROBE"),{-632,S*1700,90},FLinearColor::White,80,900);
-        Lamp(S<0 ? TEXT("LAND L") : TEXT("LAND R"),{290,S*247,-45},FLinearColor::White,16000,12500,true);
-        Lamp(TEXT("WING LT"),{350,S*208,5},FLinearColor::White,120,930);
-        Lamp(TEXT("TURN OFF"),{372,S*204,-30},FLinearColor::White,900,3600,true);
+        Lamp(TEXT("POSITION"),{-498,S*1698,86},S<0 ? FLinearColor::Red : FLinearColor::Green,5,230);
+        Lamp(TEXT("STROBE"),{-560,S*1712,92},FLinearColor::White,80,900);
+        Lamp(S<0 ? TEXT("LAND L") : TEXT("LAND R"),{352,S*214,-70},FLinearColor::White,16000,12500,true);
+        Lamp(TEXT("WING LT"),{330,S*212,-20},FLinearColor::White,120,930);
+        Lamp(TEXT("TURN OFF"),{356,S*208,-72},FLinearColor::White,900,3600,true);
         AircraftLights.Last()->SetRelativeRotation(FRotator(-9,S*38,0));
         Lamp(TEXT("WHEEL LT"),{-240,S*277,-105},FLinearColor::White,35,600);
     }
-    Lamp(TEXT("TAXI"),{1380,0,-220},FLinearColor::White,2800,6000,true);
+    Lamp(TEXT("TAXI"),{1378,0,-152},FLinearColor::White,2800,6000,true);
     // The lens itself is what is seen; the light only colours the skin around it, and no longer reaches through the hull.
-    Lamp(TEXT("BEACON"),{120,0,302},FLinearColor(1,.03f,.02f),9,330);
-    Lamp(TEXT("BEACON"),{120,0,-132},FLinearColor(1,.03f,.02f),9,330);
-    Lamp(TEXT("LOGO"),{-1570,0,304},FLinearColor::White,100,800);
+    Lamp(TEXT("BEACON"),{120,0,296},FLinearColor(1,.03f,.02f),9,330);
+    Lamp(TEXT("BEACON"),{120,0,-158},FLinearColor(1,.03f,.02f),9,330);
+    for (double S : {-1.,1.}) Lamp(TEXT("LOGO"),{-1640,S*230,262},FLinearColor::White,90,700);
     PedestalLight = NewObject<UPointLightComponent>(this);
     PedestalLight->SetupAttachment(Hull);
     PedestalLight->SetRelativeLocation({1346,0,104});

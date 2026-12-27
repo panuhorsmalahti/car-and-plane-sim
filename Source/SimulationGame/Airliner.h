@@ -5,6 +5,7 @@
 #include "DeckComputer.h"
 #include "DeckGuidance.h"
 #include "GearRig.h"
+#include "AirframeRig.h"
 #include "TyreTrace.h"
 #include "Airliner.generated.h"
 
@@ -60,6 +61,10 @@ private:
     TObjectPtr<UTyreTrace> Trace;
     UTyreTrace::FLandingGear Bogies;
     FGearRig Rig;
+    FAirframeRig Surfaces;
+    // Everything on the flight deck. Only drawn for an eye that is in there: the real nose is slimmer than the room inside.
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> DeckParts;
     UPROPERTY()
     TObjectPtr<class UAirframeSound> AirframeSound;
     // The lamps over and under the fuselage while they flash.

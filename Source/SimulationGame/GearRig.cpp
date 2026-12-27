@@ -1,17 +1,17 @@
 #include "GearRig.h"
+#include "AirframeHinges.h"
 #include "ProceduralMeshComponent.h"
 #include "VehicleArt.h"
 
 void FGearRig::Build(const FVehicleArt& Art,USceneComponent* Parent)
 {
-    // The hinges in Tools/Art/airliner.py.
-    Nose = Art.Mount(TEXT("NoseGear"),Parent,{1340,0,-45});
+    using namespace AirframeHinge;
+    Nose = Art.Mount(TEXT("NoseGear"),Parent,NoseGear);
     Stowed = Art.Mount(TEXT("WheelsUp"),Parent);
     for (int32 I=0; I<2; ++I)
     {
-        const double S = I ? 1 : -1;
-        Main[I] = Art.Mount(I ? TEXT("MainGearR") : TEXT("MainGearL"),Parent,{-240,S*287,-40});
-        NoseDoor[I] = Art.Mount(I ? TEXT("NoseDoorR") : TEXT("NoseDoorL"),Parent,{1322,S*30,-108.545});
+        Main[I] = Art.Mount(I ? TEXT("MainGearR") : TEXT("MainGearL"),Parent,I ? MainGearR : MainGearL);
+        NoseDoor[I] = Art.Mount(I ? TEXT("NoseDoorR") : TEXT("NoseDoorL"),Parent,I ? NoseDoorR : NoseDoorL);
     }
     Pose(1);
 }
@@ -27,7 +27,7 @@ void FGearRig::Pose(double Down)
     }
     if (Stowed.IsValid()) Stowed->SetVisibility(Away);
     // The belly rises towards the nose, and the door hinges with it.
-    static const FVector Hinge = FVector(312,0,23.791).GetSafeNormal();
+    const FVector& Hinge = AirframeHinge::NoseDoorAxis;
     for (int32 I=0; I<2; ++I)
     {
         const double S = I ? 1 : -1;
@@ -37,4 +37,9 @@ void FGearRig::Pose(double Down)
         }
         if (NoseDoor[I].IsValid()) NoseDoor[I]->SetRelativeRotation(FQuat(Hinge,FMath::DegreesToRadians(S*86*Open)));
     }
+}
+
+void FGearRig::Parts(TArray<USceneComponent*>& Out) const
+{
+    for (const auto& Part : {Nose,Main[0],Main[1],NoseDoor[0],NoseDoor[1],Stowed}) if (Part.IsValid()) Out.Add(Part.Get());
 }

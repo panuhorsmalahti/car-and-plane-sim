@@ -72,7 +72,7 @@ void UTyreTrace::Rubber(FVector From,FVector To,float Width)
 void UTyreTrace::Roll(FLandingGear& Gear,const FTransform& Body,double Speed,bool Touching,double Ground,float Dt)
 {
     // Left main, right main, nose; contact point below the design height of the aircraft.
-    static const FVector Bogies[] = {{-240,-287,-330},{-240,287,-330},{1340,0,-330}};
+    static const FVector Bogies[] = {{-240,-287,-265},{-240,287,-265},{1340,0,-265}};
     if (!Gear.Known)
     {
         Gear.Known = true;

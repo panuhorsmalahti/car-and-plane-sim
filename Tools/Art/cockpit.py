@@ -166,7 +166,7 @@ def build_main_panel():
     for key, center in L.DISPLAYS.items():
         screen = {'ND_L': 'scr:ND_L', 'PFD_L': 'scr:PFD_L', 'EICAS': 'scr:EICAS',
                   'AUX': 'scr:AUX', 'PFD_R': 'scr:PFD_R', 'ND_R': 'scr:ND_R'}[key]
-        build_display('Body', key, center, screen)
+        build_display('FlightDeck', key, center, screen)
 
     # Integrated standby instrument column, left of the EICAS.
     sy = -18.75
@@ -188,13 +188,13 @@ def build_main_panel():
     for side in (-1, 1):
         disc('ck_ridge', (-8, side*1.1, 0), Y, 1.72, .35, 24)
         disc('ck_metal', (-8, side*1.3, 0), Y, .58, .2, 12)
-    part('Body')
+    part('FlightDeck')
     for dy in (-2.4, 0, 2.4):
         wbox('ck_black', (1491.4, 19+dy, 106), (.98, 2.37, 2.2), .21)
     part('DownLocks')
     for dy in (-2.4, 0, 2.4):
         wbox('ck_green', (-.25, dy, 0), (.42, 1.92, 1.22), .18)
-    part('Body')
+    part('FlightDeck')
 
 
 # ----------------------------------------------------------------------- MCP
@@ -216,10 +216,10 @@ def build_mcp():
     controls=[]
     for i, (u, v, radius, angle) in enumerate(L.MCP_KNOBS[:7]):
         base = mcp_point(u, v, .05)
-        knob('Body',base,MCP_R,MCP_U,radius=radius*.79,depth=radius*1.22,angle=0,mat='ck_ridge',pointer='ck_black')
+        knob('FlightDeck',base,MCP_R,MCP_U,radius=radius*.79,depth=radius*1.22,angle=0,mat='ck_ridge',pointer='ck_black')
         part('McpPointer')
         line('white',[MCP_N*.04+MCP_U*.14,MCP_N*.04+MCP_U*radius*.68],.12,8)
-        part('Body')
+        part('FlightDeck')
         controls.append((L.MCP_SELECTORS[i],base+MCP_N*radius*1.44,True))
     for i, mode in enumerate(L.MCP_MODES):
         point=mcp_point(.065+i*.054,.851,.09)
@@ -227,7 +227,7 @@ def build_mcp():
         controls.append((mode,point+MCP_N*.82,False))
     part('McpLamp')
     obox('ck_green',V((0,0,0)),Y,MCP_U,(1.75,.22,.11),.045)
-    part('Body')
+    part('FlightDeck')
     lines=['// Generated from the physical MCP by Tools/Art/cockpit.py.', '#pragma once',
            '#include "CoreMinimal.h"', '', 'struct FMcpControl { const TCHAR* Name; FVector Position; bool Rotary; };',
            'inline const FMcpControl McpControls[] =', '{']
@@ -265,11 +265,11 @@ def build_glareshield():
         for y, z, title in ((-7, 3, 'MINS'), (7, 3, 'BARO'), (-3.5, -.8, 'MODE'), (3.5, -.8, 'RANGE')):
             q = c + Y*y + MCP_U*z + MCP_N*.12
             label('white', q + MCP_U*2.08, title, 1.04, Y, MCP_U)
-            knob('Body', q, Y, MCP_U, 1.48, 1.45, y*8, 'ck_ridge')
+            knob('FlightDeck', q, Y, MCP_U, 1.48, 1.45, y*8, 'ck_ridge')
             disc('ck_black', q + MCP_N*1.65, MCP_N, .91, .55, 20)
             label('white', q + MCP_N*1.96, {7:'STD', -7:'RST', -3.5:'CTR', 3.5:'TFC'}[y], .68, Y, MCP_U)
         for y in (-8.4, 8.4):
-            toggle('Body', c + Y*y - MCP_U*.75, Y, MCP_U, scale=.77, lit=False)
+            toggle('FlightDeck', c + Y*y - MCP_U*.75, Y, MCP_U, scale=.77, lit=False)
         for i, title in enumerate(('WXR','STA','WPT','ARPT','DATA','POS','TERR')):
             keycap(c + Y*((i-3)*2.8) - MCP_U*4.5, title, 2.43)
         for y, title in ((-2,'FPV'), (2,'MTRS')):
@@ -358,7 +358,7 @@ def build_switch_panel(panel):
         if on == key:
             part('Lamp%d' % i)
             face('tex:%s_LIT' % key, x, y, w-.1, h-.1, .74)
-            part('Body')
+            part('FlightDeck')
 
 
 def build_overhead():
@@ -393,7 +393,7 @@ def build_overhead():
     part('DeckNeedle')
     line('ck_knob', [N*.12-U*.22, N*.12+U*.82], .045, 6)
     disc('ck_black', N*.14, N, .2, .2, 14)
-    part('Body')
+    part('FlightDeck')
     # Retaining rim and overhead handholds.
     for sign in (-1, 1):
         rail = C + Y*sign*55.4
@@ -513,7 +513,7 @@ def build_pedestal():
         line('ck_black', [(.7, 0, 3.6), (1.2, 0, 5.6)], .7, 10)
         wbox('ck_grip', (1.45, 0, 6.8), (1.5, 2.9, 2.6), .55)
         label('ck_black', (.66, 0, 6.8), '1' if s<0 else '2', 1.5)
-        part('Body')
+        part('FlightDeck')
         # Tall thrust levers with the wide grey A/T disengage grips and reverser levers.
         part('ThrustLevers')
         y = s*3.1
@@ -526,7 +526,7 @@ def build_pedestal():
         label('ck_black', (-8.54, y, 23.6), 'DISENGAGE', .62)
         line('ck_metal', [(-2, y, 9), (1.2, y, 17), (.6, y, 24)], .62)
         wbox('ck_grip', (.4, y, 25), (2.2, 4.4, 2.2), .9)
-        part('Body')
+        part('FlightDeck')
     wbox('ck_black', (1408.6, 0, 65.4), (10.5, 11.5, 1.6), .4)
     for s in (-1, 1):
         wbox('trim:rubber', (1408.6, s*2.8, 66.15), (8.6, .9, .18), .05)
@@ -568,7 +568,7 @@ def build_pedestal():
         wbox('ivory', top, (3.8, 6, 2.4), .66)
         label('ck_black', top+Z*1.24, title, 1.17, Y, X)
         disc('ck_metal', top+Y*side*3, Y, .61, .38, 12)
-    part('Body')
+    part('FlightDeck')
     # Stabiliser trim wheels: large black wheels with a white index stripe.
     for s in (-1, 1):
         part('TrimWheelL' if s<0 else 'TrimWheelR')
@@ -587,7 +587,7 @@ def build_pedestal():
                 box('white', pos + V((r * cos(a), 0, r * sin(a))), (.22, 3.15, 1.55), 0, (0, -a, 0))
             P = pos + V((12.4 * cos(a), s * 1.74, 12.4 * sin(a)))
             box('white', P, (2.1, .12, 1.35), 0, (0, -a, 0))
-    part('Body')
+    part('FlightDeck')
     # Fire switches and radio tuning panel behind the thrust levers.
     for y, name in ((-10,'1'), (0,'APU'), (10,'2')):
         wbox('ck_black', (1384, y, 65), (8, 6, 4), .7)
@@ -627,7 +627,7 @@ def build_yoke_columns():
         for dy, title in zip((-18,-9,0,9,18), ('MAIN PANEL','BACKGROUND','AFDS','INBD DU','OUTBD DU')):
             base = V((1478, cy+dy, 75))
             label('white', base-X*.1+Z*3.35, title, 1.04)
-            knob('Body', base, Y, Z, 1.56, 2, dy*3, 'ck_ridge')
+            knob('FlightDeck', base, Y, Z, 1.56, 2, dy*3, 'ck_ridge')
             for i in range(-4, 5):
                 d = Y*sin(i*.54)+Z*cos(i*.54)
                 line('white', [base-X*.08+d*2, base-X*.08+d*2.37], .065, 5)
@@ -687,7 +687,7 @@ def build_yoke():
     obox('ck_steel', (-3.82, 0.0, 5.15), RGT, UPV, (5.8, 1.55, .5), .22)
     obox('ck_darkmetal', (-3.92, 0.0, 4.6), RGT, UPV, (3.4, 1.5, .42), .18)
     disc('ck_yellow', (-3.98, 0.0, -9.35), X, .92, .68, 18)
-    part('Body')
+    part('FlightDeck')
 
 
 # ----------------------------------------------------------- interior shell
@@ -771,8 +771,9 @@ def build_linings():
 
 def lip(x, s, t):
     """Across the gap between the window sill and the skin of the nose; t runs from 0 to 1."""
-    from airframe import hull
-    radius, z = hull(x)
+    # The shell of the flight deck is roomier than the nose around it, which is hidden from in here.
+    from airframe import monotone
+    radius, z = (monotone(x, ((1323, 187.5, 85), (1410, 182.6, 82), (1460, 173.5, 76), (1525, 153, 59.5), (1590, 129, 39)), k) for k in (1, 2))
     outer = V((x, s * (radius * .975 - 1.5), z + 1.045 * radius * .2))
     return V((x, s * 88.0, 137.0)).lerp(outer, t) + Z * (2.5 * sin(pi * t))
 
@@ -829,16 +830,16 @@ def build_shell():
             for bz in (103.0, 125.0):
                 disc('ck_metal', (bx, s * 87.60, bz), -s * Y, .42, .28, 10)
         for kx in (1360.0, 1371.0, 1382.0, 1393.0, 1404.0):
-            knob('Body', (kx, s * 87.55, 119.0), face_r, UPV, radius=.72, depth=.62, angle=(kx * 5) % 140 - 70)
+            knob('FlightDeck', (kx, s * 87.55, 119.0), face_r, UPV, radius=.72, depth=.62, angle=(kx * 5) % 140 - 70)
         for bx in (1362.0, 1371.0, 1380.0, 1389.0, 1398.0, 1407.0):
             disc('ck_btn', (bx, s * 87.56, 108.5), -s * Y, .55, .34, 12)
         # Interior of the side console and three small audio/lighting knobs.
         for kx, kz in ((1378.0, 73.0), (1390.0, 73.0), (1402.0, 73.0)):
-            knob('Body', (kx, s * 79.35, kz), face_r, UPV, radius=.85, depth=.75, angle=(kx * 3) % 120 - 60)
+            knob('FlightDeck', (kx, s * 79.35, kz), face_r, UPV, radius=.85, depth=.75, angle=(kx * 3) % 120 - 60)
         for kx in (1384.0, 1392.0, 1400.0):
-            toggle('Body', (kx, s * 82.2, 86.9), RGT, X, on=(kx < 1395), scale=.72, lit=False)
+            toggle('FlightDeck', (kx, s * 82.2, 86.9), RGT, X, on=(kx < 1395), scale=.72, lit=False)
         # Sun visor arm and translucent visor parked across the upper corner.
-        build_visor('Body', s)
+        build_visor('FlightDeck', s)
     # Windshield header beam across the top.
     line('trim:glareshield', [(1498.0, -70.0, 181.8), (1496.0, 0.0, 183.5), (1498.0, 70.0, 181.8)], 4.2, 16)
     line('trim:sidewall', [(1501.5, -68.0, 180.0), (1499.5, 0.0, 181.7), (1501.5, 68.0, 180.0)], 1.7, 10)
@@ -859,7 +860,7 @@ def build_shell():
         line('trim:rubber', [(1542, side*63, 145), (1542, side*9, 145)], .54)
         for y in (22, 38, 53):
             wbox('ck_black', (1542, side*y, 145.8), (1.3, 1.7, 1.75), .31)
-        part('Body')
+        part('FlightDeck')
         line('trim:cockpit', [(1428, side*88, 176), (1452, side*82, 178),
                               (1498, side*69, 181)], 3.8, 12)
     wbox('trim:sidewall', (1476, 0, 189), (48, 151, 9), 3.2)
@@ -935,7 +936,7 @@ def build_visor(m, s):
 
 
 def build_cockpit():
-    part('Body')
+    part('FlightDeck')
     build_main_panel()
     build_mcp()
     build_glareshield()

@@ -17,7 +17,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
 
-const FVector AAirliner::Start(0,Helsinki::Runway,330);
+const FVector AAirliner::Start(0,Helsinki::Runway,265);
 
 AAirliner::AAirliner()
 {
@@ -61,7 +61,7 @@ void AAirliner::BeginPlay()
     {
         EastOffset = -160;
         State.east += EastOffset;
-        SetActorLocation({0,Helsinki::Stand,330});
+        SetActorLocation({0,Helsinki::Stand,265});
     }
 }
 
@@ -108,6 +108,7 @@ void AAirliner::RestartJet()
     SetActorLocationAndRotation(Start,FRotator::ZeroRotator);
     Bogies = {};
     Rig.Pose(1);
+    Surfaces.Pose({State.flaps},0);
     HeardFlaps = State.flaps;
     HeardGear = 1;
     const bool Depart = !Cold && GetWorld()->GetAuthGameMode<ASimGameMode>()->Depart;
@@ -221,7 +222,7 @@ void AAirliner::ToggleGear() { if (BusPowered() && HydraulicPower(0) && !State.o
 
 FVector AAirliner::Door() const
 {
-    return GetActorLocation()+FRotator(0,GetActorRotation().Yaw,0).RotateVector({1300,-340,-230});
+    return GetActorLocation()+FRotator(0,GetActorRotation().Yaw,0).RotateVector({1192,-340,-165});
 }
 
 bool AAirliner::CanBoard(const AWalker& Person) const
@@ -294,6 +295,7 @@ void AAirliner::Tick(float Seconds)
     if (!Seated && Viewer && Viewer->PlayerCameraManager && Viewer->GetViewTarget()!=this)
         Seated = FBox(FVector(1100,-160,20),FVector(1560,160,215)).IsInside(GetActorTransform().InverseTransformPosition(Viewer->PlayerCameraManager->GetCameraLocation()));
     if (Windshield && Windshield->GetVisibleFlag()==Seated) Windshield->SetVisibility(!Seated);
+    for (auto& Part : DeckParts) if (Part && Part->bHiddenInGame==Seated) Part->SetHiddenInGame(!Seated);
     if (Viewer && Viewer->PlayerCameraManager)
     {
         const FVector Ear = Viewer->PlayerCameraManager->GetCameraLocation();
@@ -402,7 +404,7 @@ void AAirliner::Tick(float Seconds)
         FlightInput Sent = Controls;
         ApplyPanelControls(Sent);
         Sent.throttle *= 1-.02*AntiIceCount();
-        if (!FlightStep(Model,&Sent,&State) || State.height<2 || (State.height<4 && FMath::Abs(State.bank)>12))
+        if (!FlightStep(Model,&Sent,&State) || State.height<1.4 || (State.height<3.4 && FMath::Abs(State.bank)>12))
         {
             Failed = true;
             Parked = false;
@@ -414,6 +416,7 @@ void AAirliner::Tick(float Seconds)
         FRotator(State.pitch,State.heading,State.bank));
     Trace->Roll(Bogies,GetActorTransform(),State.groundKnots*.514444,State.onGround && State.gear>.9,0,FMath::Min(Seconds,.1f)*(Accelerated ? 8 : 1));
     Rig.Pose(State.gear);
+    Surfaces.Pose({State.flaps,Controls.spoilers,Controls.pitch,Controls.roll,Controls.yaw,State.onGround!=0},Seconds);
     // Keep the chase camera above the runway during rotation.
     if (!View)
     {
@@ -465,7 +468,7 @@ void AAirliner::Instruments(AHUD& Hud,float ScreenHeight) const
     const float Y = ScreenHeight-124;
     Hud.DrawRect(Background,20,Y,670,104);
     Hud.DrawText(FString::Printf(TEXT("B738     %03.0f KT      %05.0f FT      %03.0f HDG      %+.0f FPM"),
-        State.knots,FMath::Max(0.,State.height-3.3)/0.3048,State.heading,State.climbFpm),FLinearColor::White,34,Y+9,nullptr,1.55f);
+        State.knots,FMath::Max(0.,State.height-2.65)/0.3048,State.heading,State.climbFpm),FLinearColor::White,34,Y+9,nullptr,1.55f);
     Hud.DrawText(FString::Printf(TEXT("N1  %.0f / %.0f     THR  %.0f%%     FUEL  %.0f kg     GEAR  %.0f%%     FLAPS  %.0f%%    %s %s %s"),
         State.n1Left,State.n1Right,Controls.throttle*100,State.fuelKg,State.gear*100,State.flaps*100,
         Controls.brake ? TEXT("BRAKE") : TEXT(""),Controls.reverse ? TEXT("REV") : TEXT(""),Controls.spoilers ? TEXT("SPD BRK") : TEXT("")),

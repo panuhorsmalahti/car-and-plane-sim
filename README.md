@@ -402,7 +402,9 @@ Press **C** once from the 737 chase camera for the left seat. The flight deck wa
 - Recessed mode control panel between two EFIS control panels with live MCP windows, the left/right `A/C 0204` placards, warning annunciators, painted legends and 3D knobs and switches.
 - Overhead panel with guarded, rotary and three-position controls, annunciators and gauges, a detailed centre pedestal with CDUs, thrust levers, speed brake and flap handles and stabiliser trim wheels, floor-mounted yokes with the captain's clipped checklist, ribbed rudder pedals and panel lighting controls, landing-gear lever, standby instruments, chronometer, window frames, pillars, tinted visors, parked wipers, side consoles, map stowage and a radio panel with fixed frequencies.
 - The paired thrust levers follow throttle demand. The gear handle follows the gear command, and the three green lamps follow the shared gear extension state and bus power. Warm panel lighting follows bus power in the captain view.
-- The exterior now carries `N35204`; window and cockpit materials use PBR trim, printed decals, emissive screen textures and glass.
+- Window and cockpit materials use PBR trim, printed decals, emissive screen textures and glass.
+
+The exterior follows the photographs of N35204 with the gold globe on its tail. `Tools/Art/airframe.py` holds the measured shape (39.5 m long, 12.5 m high, standing 1.4 m clear of the ground) and `airliner.py` builds it. Flaps with their track fairings, slats, spoilers, ailerons, elevators and the rudder are separate parts that `AirframeRig` moves with the controls, about hinges that the script writes to `AirframeHinges.h`. The flight deck is roomier than the slim real nose, so it is drawn only for an eye inside it.
 
 **Flight computers.** In captain view, look down toward the centre pedestal, right-click, then click either CDU screen to zoom in. Click its raised keys. Right-click returns to free look. The two units share the active route and performance settings, with separate pages and scratchpads.
 

@@ -12,6 +12,7 @@ struct FGearRig
     void Build(const FVehicleArt& Art,USceneComponent* Parent);
     // 1 down and locked, 0 up with the nose doors shut.
     void Pose(double Down);
+    void Parts(TArray<USceneComponent*>& Out) const;
 
     // Share of the way, from 0 up to 1 down.
     static double Leg(double Down) { return FMath::SmoothStep(.16,1.,Down); }

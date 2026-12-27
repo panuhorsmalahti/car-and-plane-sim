@@ -150,9 +150,24 @@ def letters(text):
     bpy.data.meshes.remove(data)
     return pts,faces
 
+@lru_cache(None)
+def heavy_letters(text,weight=0.,spacing=1.):
+    """Lettering with adjustable stroke weight and spacing, cut into cells of a tenth of its height."""
+    font=bpy.data.curves.new('Type','FONT')
+    font.body=text; font.align_x='CENTER'; font.align_y='CENTER'; font.resolution_u=4
+    font.offset=weight; font.space_character=spacing
+    obj=bpy.data.objects.new('Type',font)
+    bpy.context.collection.objects.link(obj)
+    data=bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    pts,faces=[v.co.copy() for v in data.vertices],[tuple(f.vertices) for f in data.polygons]
+    bpy.data.objects.remove(obj,do_unlink=True); bpy.data.curves.remove(font); bpy.data.meshes.remove(data)
+    return cells(pts,faces,.1)
+
 def fine_letters(text,step):
     """Lettering cut into small cells, so it can be bent over a curved surface."""
-    pts,faces=letters(text)
+    return cells(*letters(text),step)
+
+def cells(pts,faces,step):
     bm=bmesh.new()
     vs=[bm.verts.new(v) for v in pts]
     for f in faces: bm.faces.new([vs[i] for i in f])

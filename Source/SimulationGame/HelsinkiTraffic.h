@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "GearRig.h"
+#include "AirframeRig.h"
 #include "TyreTrace.h"
 #include "HelsinkiTraffic.generated.h"
 
@@ -30,7 +31,9 @@ private:
     {
         USceneComponent* Root = nullptr;
         FGearRig Gear;
-        double GearDown = 1;
+        double GearDown = 1, Flaps = .75;
+        FAirframeRig Surfaces;
+        TArray<TWeakObjectPtr<UProceduralMeshComponent>> Fans;
         class UAirframeSound* Airframe = nullptr;
         double Distance = 0, Height = 0, Bank = 0;
         bool Abort = false;

@@ -1,4 +1,5 @@
 #include "Airliner.h"
+#include "AirframeHinges.h"
 #include "McpLayout.h"
 #include "VehicleArt.h"
 #include "Engine/World.h"
@@ -89,9 +90,11 @@ void AAirliner::BuildJet()
     if (!ensureMsgf(Art.Read(TEXT("Airliner")),TEXT("Failed to load Airliner.vmesh"))) return;
     auto* Hull = GetRootComponent();
     TArray<TPair<FName,UMaterialInstanceDynamic*>> Mats;
-    BodyMesh = Art.Mount(TEXT("Body"),Hull,FVector::ZeroVector,FRotator::ZeroRotator,&Mats);
+    auto* Skin = Art.Mount(TEXT("Body"),Hull);
+    BodyMesh = Art.Mount(TEXT("FlightDeck"),Hull,FVector::ZeroVector,FRotator::ZeroRotator,&Mats);
     Windshield = Art.Mount(TEXT("Windshield"),Hull);
     Rig.Build(Art,Wheels);
+    Surfaces.Build(Art,Hull);
     BeaconLens = Art.Mount(TEXT("BeaconLit"),Hull);
     BeaconLens->SetVisibility(false);
     GearHandle = Art.Mount(TEXT("GearHandle"),Hull,{1491,19,77});
@@ -162,7 +165,7 @@ void AAirliner::BuildJet()
     }
     for (double S : {-1.,1.})
     {
-        Fans.Add(Art.Mount(TEXT("Fan"),Hull,{230,S*575,-151}));
+        Fans.Add(Art.Mount(TEXT("Fan"),Hull,AirframeHinge::Fan*FVector(1,S,1)));
         Yokes.Add(Art.Mount(TEXT("Yoke"),Hull,{1458,S*53,89}));
     }
     YokeClip = Art.Mount(TEXT("YokeClip"),Hull,{1458,-53,89});
@@ -197,6 +200,13 @@ void AAirliner::BuildJet()
         const float Size = Index==4 ? 1.92f : Index==5 ? 1.65f : 2.15f;
         McpDisplays.Add(AddText(McpPoint(Led.Key,Led.Value),Size,White));
     }
+    TArray<USceneComponent*> Outside = {Skin,Windshield,BeaconLens}, All;
+    Rig.Parts(Outside);
+    Surfaces.Parts(Outside);
+    for (const auto& Fan : Fans) Outside.Add(Fan);
+    Hull->GetChildrenComponents(true,All);
+    for (USceneComponent* Part : All)
+        if ((Part->IsA<UProceduralMeshComponent>() || Part->IsA<UTextRenderComponent>()) && !Outside.Contains(Part)) DeckParts.Add(Part);
 }
 
 void AAirliner::UpdateDeck(double Seconds)

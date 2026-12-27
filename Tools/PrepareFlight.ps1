@@ -37,7 +37,7 @@ try {
     $jet.mass_balance.iyy.InnerText = '2120000'
     $jet.mass_balance.izz.InnerText = '2870000'
     $gear = $jet.ground_reactions.contact
-    foreach ($leg in $gear) { $leg.location.z = '-171' }
+    foreach ($leg in $gear) { $leg.location.z = '-145' }
     $gear[0].location.x = '58'
     $gear[1].location.x = $gear[2].location.x = '681'
     $gear[1].location.y = '-113'

@@ -580,6 +580,32 @@ void AFilm::InspectJet()
     Below(TEXT("main_down"),{350,-900,-330},{-240,-200,-150},50,1);
     Below(TEXT("main_half"),{350,-900,-330},{-240,-200,-150},50,.55);
     Below(TEXT("main_up"),{350,-500,-560},{-240,-60,-80},50,0);
+    // The whole aircraft, from the angles of the photographs in References.
+    Below(TEXT("jet_right"),{0,5600,60},{0,0,220},44,1);
+    Below(TEXT("jet_left"),{2400,-4300,-60},{0,0,240},52,1);
+    Below(TEXT("jet_head"),{5200,0,60},{0,0,160},44,1);
+    Below(TEXT("jet_rear"),{-4300,-3300,300},{-300,0,220},52,1);
+    Below(TEXT("jet_top"),{2600,-3600,3400},{-150,0,0},50,0);
+    Below(TEXT("jet_under"),{700,-500,-1450},{-150,-100,0},95,0);
+    Below(TEXT("jet_nose"),{2500,-1000,160},{1500,0,60},44,1);
+    Below(TEXT("jet_intake"),{760,-900,-120},{230,-575,-112},40,1);
+    Below(TEXT("jet_winglet"),{-250,-2500,420},{-520,-1720,160},38,1);
+    Below(TEXT("jet_tail"),{-900,-1900,420},{-1700,0,440},58,1);
+    Below(TEXT("jet_door"),{1500,-900,120},{1200,-180,100},44,1);
+    // Configured for landing: flaps, slats, spoilers and a turn to the left.
+    auto Dirty = [=,this](const TCHAR* Name,FVector From,FVector To,double Fov)
+    {
+        Add(Name,.1,[=,this](double)
+        {
+            Hang(1);
+            Jet->Surfaces.Pose({.85,1,.6,-.7,-.8,true},0);
+            Look(Side(*Jet,From),Side(*Jet,To),Fov);
+        }).Begin = [this] { while (Jet->Inside()) Jet->ChangeView(); Mine(); };
+    };
+    Dirty(TEXT("flaps_rear"),{-1500,-1500,330},{-250,-700,-40},52);
+    Dirty(TEXT("flaps_side"),{-900,-2300,-160},{-150,-600,-60},52);
+    Dirty(TEXT("flaps_front"),{1100,1500,-150},{-100,800,-20},55);
+    Dirty(TEXT("tail_moved"),{-3300,-1200,500},{-1800,0,400},52);
     Below(TEXT("beacon"),{900,-900,520},{0,0,200},60,1);
     Shots.Last().Length = 2;
     auto Deck = [this](const TCHAR* Name,FVector From,FVector To,double Fov)

@@ -1,3 +1,4 @@
+#include "AirframeHinges.h"
 #include "HelsinkiTraffic.h"
 #include "Helsinki.h"
 #include "VehicleArt.h"
@@ -51,6 +52,8 @@ void AHelsinkiTraffic::BuildFlights()
             Art.Mount(TEXT("Body"),Flight.Root);
             Art.Mount(TEXT("Windshield"),Flight.Root);
             Flight.Gear.Build(Art,Flight.Root);
+            Flight.Surfaces.Build(Art,Flight.Root);
+            for (double Side : {-1.,1.}) Flight.Fans.Add(Art.Mount(TEXT("Fan"),Flight.Root,AirframeHinge::Fan*FVector(1,Side,1)));
         }
         Flight.Engines = NewObject<UTurbofanSound>(this);
         JetSounds.Add(Flight.Engines);
@@ -93,10 +96,10 @@ void AHelsinkiTraffic::Fly(double Dt,const FSummerWeather& Weather,const TArray<
         // Follow a three-degree approach, roll through, and climb back to pattern height.
         // Once a go-around starts it stays latched through the entire approach.
         const double Target = Flight.Abort || D>=StraightM ? CircuitHeight :
-            FMath::Clamp(3.3+FMath::Max((300-X)*.052,(X-1550)*.09),3.3,CircuitHeight);
+            FMath::Clamp(2.65+FMath::Max((300-X)*.052,(X-1550)*.09),2.65,CircuitHeight);
         const double Old = Flight.Height;
         Flight.Height = FMath::FInterpConstantTo(Old,Target,Dt,9.);
-        const double Pitch = Flight.Height<=3.31 ? 0 : FMath::RadiansToDegrees(FMath::Atan2(Flight.Height-Old,Dt*GroundSpeed))+2;
+        const double Pitch = Flight.Height<=2.66 ? 0 : FMath::RadiansToDegrees(FMath::Atan2(Flight.Height-Old,Dt*GroundSpeed))+2;
         const bool Turning = (D>=StraightM && D<StraightM+TurnM) || D>=2*StraightM+TurnM;
         Flight.Bank = FMath::FInterpConstantTo(Flight.Bank,Turning ? 25. : 0.,Dt,8.);
         FVector Pos = CircuitPoint(D);
@@ -106,9 +109,16 @@ void AHelsinkiTraffic::Fly(double Dt,const FSummerWeather& Weather,const TArray<
         const double Gear = FMath::FInterpConstantTo(Flight.GearDown,Flight.Height<145 ? 1. : 0.,Dt,.16);
         Flight.Airframe->Gear.Store(Gear!=Flight.GearDown ? 1.f : 0.f);
         if (Gear!=Flight.GearDown) Flight.Gear.Pose(Flight.GearDown = Gear);
+        // Full flaps on the approach, some for the climb out, and none around the circuit.
+        const bool Rolling = Flight.Height<=2.7;
+        const double Set = Flight.Flaps;
+        Flight.Flaps = FMath::FInterpConstantTo(Flight.Flaps,D<StraightM ? (X<1500 ? .75 : .25) : Flight.Height<200 ? .25 : .1,Dt,.03);
+        Flight.Airframe->Flaps.Store(Flight.Flaps!=Set ? 1.f : 0.f);
+        Flight.Surfaces.Pose({Flight.Flaps,Rolling && X<1100 ? 1. : 0.,FMath::Clamp(Pitch*.03,-.3,.4),FMath::Clamp(((Turning ? 25. : 0.)-Flight.Bank)*.05,-.3,.3),0,Rolling},Dt);
+        for (const auto& Fan : Flight.Fans) if (Fan.IsValid()) Fan->AddLocalRotation(FRotator(0,0,Flight.Power*100*Dt*18));
         const FTransform Pose = Flight.Root->GetComponentTransform();
         if (FVector::DistSquared(Pose.GetLocation(),Ear)<FMath::Square(250000.))
-            Trace->Roll(Flight.Bogies,Pose,GroundSpeed,Flight.Height<=3.35,0,Dt);
+            Trace->Roll(Flight.Bogies,Pose,GroundSpeed,Flight.Height<=2.7,0,Dt);
         else
         {
             const int32 Touches = Flight.Bogies.Touches;
