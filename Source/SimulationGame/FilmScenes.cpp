@@ -252,7 +252,7 @@ void AFilm::Race()
             if (const double Away = FVector::Dist(E.Car->GetActorLocation(),Me); E.Car.Get()!=Car && Away<Best) { Best = Away; Other = E.Car->GetActorLocation(); }
         return FMath::Lerp(Me,Other,.5*Smoothly((3500-Best)/1500));
     };
-    auto& Grid = Add(TEXT("grid"),6.5,[=,this](double T)
+    auto& Grid = Add(TEXT("grid"),4.5,[=,this](double T)
     {
         // Low along the grid, then up as the lights go out.
         const double K = Smoothly(T/6);
@@ -261,7 +261,7 @@ void AFilm::Race()
     Grid.Begin = Start;
     Grid.Ready = [this] { return true; };
     Grid.Settle = 1.5;
-    auto& Behind = Add(TEXT("chase"),7,[](double) {});
+    auto& Behind = Add(TEXT("chase"),3.5,[](double) {});
     Behind.Begin = [this] { Cut(Car); };
     Behind.Ready = [=] { return Own()>120; };
     Behind.Hud = true;
@@ -297,8 +297,8 @@ void AFilm::Race()
         };
         Shot.Ready = [=] { return Own()>Spot->Key-75; };
     };
-    Passing(TEXT("side1"),4.5,790,9);
-    auto& Sky = Add(TEXT("heli"),7,[=,this](double T)
+    Passing(TEXT("side1"),2.5,790,9);
+    auto& Sky = Add(TEXT("heli"),3.5,[=,this](double T)
     {
         const FVector To = Pack();
         Smooth = T<-1.1 ? To : FMath::VInterpTo(Smooth,To,1./60,14);
@@ -307,17 +307,17 @@ void AFilm::Race()
     });
     Sky.Begin = [this] { Mine(); };
     Sky.Ready = [=] { return Own()>940; };
-    auto& Cabin = Add(TEXT("driver"),7,[](double) {});
+    auto& Cabin = Add(TEXT("driver"),3.5,[](double) {});
     Cabin.Begin = [this] { while (!Car->Inside()) Car->NextView(); Cut(Car); Adapt(.5f); };
     Cabin.Ready = [=] { return Own()>1230; };
-    Passing(TEXT("side2"),4,1800,9);
-    auto& Bumper = Add(TEXT("wheels"),5,[this](double T)
+    Passing(TEXT("side2"),2,1800,9);
+    auto& Bumper = Add(TEXT("wheels"),2.5,[this](double T)
     {
         Look(Side(*Car,{-330,-175,-8}),Side(*Car,{300,-60,10}),66);
     });
     Bumper.Begin = [this] { Mine(); };
     Bumper.Ready = [=] { return Own()>2050; };
-    auto& Flag = Add(TEXT("finish"),6,[=,this](double T)
+    auto& Flag = Add(TEXT("finish"),3.5,[=,this](double T)
     {
         Smooth = FMath::VInterpTo(T<-1 ? Pack() : Smooth,Pack(),1./60,9);
         Look(Track(24,560,230),Smooth,FMath::Clamp(30+T*8,30.,52.));
@@ -369,27 +369,27 @@ void AFilm::Crash()
         if (Car->GetActorLocation().X>Base.X-420) { Driving = false; Car->Pilot.Throttle = 0; Car->Pilot.Brake = 1; Car->Pilot.Steer = 0; }
     };
     auto Near = [this,Base](double Metres) { return [=,this] { return Car->GetActorLocation().X>Base.X-Metres*100; }; };
-    auto& Wide = Add(TEXT("wide"),5.5,[=,this](double T)
+    auto& Wide = Add(TEXT("wide"),3.5,[=,this](double T)
     {
         Stop();
         Smooth = T<-.45 ? Car->GetActorLocation() : FMath::VInterpTo(Smooth,Car->GetActorLocation(),1./60,8);
         Look(Base+FVector(-1050,880,130),Smooth+FVector(40,0,10),56);
     });
     Wide.Begin = Again; Wide.Ready = Near(52); Wide.Settle = .5;
-    auto& Slow = Add(TEXT("slow"),6,[=,this](double T)
+    auto& Slow = Add(TEXT("slow"),4.5,[=,this](double T)
     {
         Stop();
         Look(Base+FVector(-800,-600,62),Base+FVector(-250,0,62),50);
     });
     Slow.Begin = Again; Slow.Ready = Near(15); Slow.Settle = 1; Slow.Slow = .16;
-    auto& Top = Add(TEXT("top"),4,[=,this](double T)
+    auto& Top = Add(TEXT("top"),2.5,[=,this](double T)
     {
         Stop();
         Look(Base+FVector(-900,300,800),Base+FVector(-290,0,30),50);
     });
     Top.Begin = Again; Top.Ready = Near(13); Top.Settle = .6; Top.Slow = .35;
     // Pulled back from the wall to see what is left of the front.
-    Add(TEXT("wreck"),6,[this](double T)
+    Add(TEXT("wreck"),3,[this](double T)
     {
         const double A = FMath::DegreesToRadians(-62+74*Smoothly((T+1.5)/8));
         Look(Side(*Car,{90+560*FMath::Cos(A),560*FMath::Sin(A),80}),Side(*Car,{100,0,4}),46);
@@ -413,22 +413,22 @@ void AFilm::Fly()
         Look(Body.TransformPosition(From),Body.TransformPosition(To),Fov);
     };
     // Standing at the threshold.
-    Add(TEXT("ready"),6,[this](double T)
+    Add(TEXT("ready"),3,[this](double T)
     {
         const double A = FMath::DegreesToRadians(-52+26*Smoothly((T+1)/7));
         Look(Side(*Jet,{600+4300*FMath::Cos(A),4300*FMath::Sin(A),-60+40*T}),Side(*Jet,{300,0,120}),52);
     }).Begin = [=,this] { Inside(false); Mine(); };
     // The flight deck: overhead, displays and pedestal.
-    Add(TEXT("deck"),7,[=](double T)
+    Add(TEXT("deck"),3.5,[=](double T)
     {
         const double K = Smoothly(T/7);
         Deck({1330-10*K,FMath::Lerp(-38.,30.,K),168},{1470,FMath::Lerp(-8.,6.,K),FMath::Lerp(118.,128.,K)},82);
     }).Begin = [=,this] { Inside(true); Mine(); };
-    Add(TEXT("overhead"),4,[=](double T)
+    Add(TEXT("overhead"),2,[=](double T)
     {
         Deck({1322,0,128},{1420-6*T,0,186+4*T},62);
     }).Begin = [=,this] { Inside(true); Mine(); };
-    auto& Roll = Add(TEXT("roll"),7,[this](double T)
+    auto& Roll = Add(TEXT("roll"),3.5,[this](double T)
     {
         Look({21000,Helsinki::Runway+4300,160},Jet->GetActorLocation()+FVector(300,0,60),FMath::Clamp(26+T*5,26.,60.));
     });
@@ -436,10 +436,10 @@ void AFilm::Fly()
     Roll.Ready = [=] { return State().north>40; };
     // From the captain's seat, sitting tall enough to see the runway over the glareshield.
     auto Seat = [=](double) { Deck({1390,-49,162},{1490,-47,151},66); };
-    auto& Rotate = Add(TEXT("rotate"),8,Seat);
+    auto& Rotate = Add(TEXT("rotate"),4,Seat);
     Rotate.Begin = [=,this] { Inside(true); Mine(); };
     Rotate.Ready = [=] { return State().knots>118; };
-    auto& Climb = Add(TEXT("climb"),7,[this](double T)
+    auto& Climb = Add(TEXT("climb"),3.5,[this](double T)
     {
         if (T<=-1.19) Held = Jet->GetActorLocation()+FVector(46000,0,0);
         const FVector From(Held.X,Helsinki::Runway-17000,1500);
@@ -447,13 +447,13 @@ void AFilm::Fly()
     });
     Climb.Begin = [=,this] { Inside(false); Mine(); };
     Climb.Ready = [=] { return State().height>25; };
-    auto& Beside = Add(TEXT("beside"),8,[this](double T)
+    auto& Beside = Add(TEXT("beside"),4,[this](double T)
     {
         Look(Side(*Jet,{2600-420*T,-4700,500}),Side(*Jet,{0,0,60}),52);
     });
     Beside.Begin = [this] { Mine(); };
     Beside.Ready = [=] { return State().height>200 && State().bank<-12; };
-    auto& Window = Add(TEXT("flightdeck"),7,[this](double T)
+    auto& Window = Add(TEXT("flightdeck"),3.5,[this](double T)
     {
         // A glance out to the left, then across to the first officer's side.
         const double Yaw = T<3 ? -20*Smoothly((T-.4)/2) : FMath::Lerp(-20.,32.,Smoothly((T-3)/3.2));
@@ -461,16 +461,16 @@ void AFilm::Fly()
     });
     Window.Begin = [=,this] { Inside(true); Cut(Jet); };
     Window.Ready = [=] { return State().height>280 && State().north<3200 && State().east<-3000; };
-    auto& Over = Add(TEXT("downwind"),7,[this](double T)
+    auto& Over = Add(TEXT("downwind"),3.5,[this](double T)
     {
         Look(Side(*Jet,{-6200+300*T,2100,1500}),Side(*Jet,{1500,0,-100}),58);
     });
     Over.Begin = [=,this] { Inside(false); Mine(); };
     Over.Ready = [=] { return State().north<0 && State().east<-3000; };
-    auto& Final = Add(TEXT("final"),8,Seat);
+    auto& Final = Add(TEXT("final"),4,Seat);
     Final.Begin = [=,this] { Inside(true); Mine(); };
     Final.Ready = [=] { return State().north<-600 && State().north>-1600 && FMath::Abs(State().east)<60; };
-    auto& Touch = Add(TEXT("touchdown"),9,[this](double T)
+    auto& Touch = Add(TEXT("touchdown"),4.5,[this](double T)
     {
         Smooth = T<-.7 ? Jet->GetActorLocation() : FMath::VInterpTo(Smooth,Jet->GetActorLocation(),1./60,14);
         const double Metres = FVector::Dist(FVector(62000,Helsinki::Runway+5200,190),Smooth)/100;
@@ -479,7 +479,7 @@ void AFilm::Fly()
     Touch.Begin = [=,this] { Inside(false); Mine(); };
     Touch.Ready = [=] { return State().north>-150 && FMath::Abs(State().east)<60 && State().height<40; };
     Touch.Settle = .8;
-    auto& Brake = Add(TEXT("rollout"),6,[this](double T)
+    auto& Brake = Add(TEXT("rollout"),3,[this](double T)
     {
         Look(Side(*Jet,{3000-160*T,4300,-40}),Side(*Jet,{150,0,70}),50);
     });

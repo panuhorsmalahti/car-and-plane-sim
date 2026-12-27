@@ -2,6 +2,7 @@
 #include "CarDamage.h"
 #include "Race.h"
 #include "Film.h"
+#include "Misc/ScopeExit.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "HelsinkiTraffic.h"
@@ -449,6 +450,23 @@ void ASimHUD::DrawHUD()
 {
     Super::DrawHUD();
     if (!Canvas || !PlayerOwner) return;
+    // The film is drawn larger than it is shown; its instruments are laid out for the size it is shown at.
+    static const bool Filmed = FCString::Strifind(FCommandLine::Get(),TEXT("-Film="))!=nullptr;
+    const int32 Wide = Canvas->SizeX, Tall = Canvas->SizeY;
+    const float Larger = Filmed ? FMath::Max(1.f,Tall/1080.f) : 1.f;
+    if (Larger>1)
+    {
+        Canvas->SizeX = FMath::RoundToInt(Wide/Larger);
+        Canvas->SizeY = FMath::RoundToInt(Tall/Larger);
+        Canvas->Canvas->PushAbsoluteTransform(FScaleMatrix(FVector(Larger,Larger,1)));
+    }
+    ON_SCOPE_EXIT
+    {
+        if (Larger<=1) return;
+        Canvas->Canvas->PopTransform();
+        Canvas->SizeX = Wide;
+        Canvas->SizeY = Tall;
+    };
     // Tell the launcher to drop its loading screen once frames are settling.
     if (FString Ready; ++DrawnFrames==20 && FParse::Value(FCommandLine::Get(),TEXT("ReadyFile="),Ready))
         FFileHelper::SaveStringToFile(TEXT("ready"),*Ready);

@@ -464,11 +464,11 @@ The game can film itself. `?Film` on the start options takes over the camera, dr
 | `fly` | `?Fly?Depart?Film` | Take-off, circuit and landing |
 
 ```
-UnrealEditor-Cmd.exe SimulationGame.uproject "/Engine/Maps/Entry?Track?Film" -game -RenderOffscreen -ForceRes -ResX=1920 -ResY=1080 -nosound -Film=race
+UnrealEditor-Cmd.exe SimulationGame.uproject "/Engine/Maps/Entry?Track?Film" -game -RenderOffscreen -ForceRes -ResX=2880 -ResY=1620 -nosound -Film=race
 python Tools/Film/cut.py --ffmpeg path/to/ffmpeg.exe
 ```
 
-Frames and sound go to `Saved/Film/<scene>/<shot>`; `cut.py` adds titles and dissolves and writes `Saved/Film/demo.mp4`. `-FilmStills` keeps two frames a second for checking the camera, and `-FilmShots=grid,chase` records only those shots (add `-FilmAlone` for a race shot without the grid). The shots are in `Source/SimulationGame/FilmScenes.cpp`. `-Film=inspect -FilmStills` with `?Drive` takes stills of the cathedral, the traffic cars and tyre smoke; it is not part of the film.
+Frames drawn at 2880 x 1620 have cleaner edges once `cut.py` scales them to 1920 x 1080; the instruments are enlarged to match. A GTX 1060 3GB records a little over one such frame per second. Frames and sound go to `Saved/Film/<scene>/<shot>`; `cut.py` adds titles and dissolves and writes `Saved/Film/demo.mp4`. `-FilmStills` keeps two frames a second for checking the camera, and `-FilmShots=grid,chase` records only those shots (add `-FilmAlone` for a race shot without the grid). The shots are in `Source/SimulationGame/FilmScenes.cpp`. `-Film=inspect -FilmStills` with `?Drive` takes stills of the cathedral, the traffic cars and tyre smoke; it is not part of the film.
 
 ## Windows build
 

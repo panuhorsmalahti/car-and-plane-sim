@@ -88,7 +88,12 @@ void AFilm::BeginPlay()
     Levels = Scalability::GetQualityLevels();
     // Except for the inspection, which shows what the player gets.
     if (Scene!=TEXT("inspect") || FParse::Param(FCommandLine::Get(),TEXT("FilmBest")))
-    Scalability::SetQualityLevels([]{ Scalability::FQualityLevels Best; Best.SetFromSingleQualityLevel(4); return Best; }());
+    {
+        Scalability::FQualityLevels Best;
+        Best.SetFromSingleQualityLevel(4);
+        Best.ResolutionQuality = 100;
+        Scalability::SetQualityLevels(Best);
+    }
     Pending = MakeShared<TAtomic<int32>>(0);
     FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
     UGameViewportClient::OnScreenshotCaptured().AddUObject(this,&AFilm::Picture);
@@ -99,6 +104,7 @@ void AFilm::BeginPlay()
 void AFilm::EndPlay(const EEndPlayReason::Type Reason)
 {
     UGameViewportClient::OnScreenshotCaptured().RemoveAll(this);
+    while (Pending && Pending->Load()>0) FPlatformProcess::Sleep(.01f);
     if (Fixed)
     {
         FApp::SetUseFixedTimeStep(false);
@@ -211,7 +217,8 @@ void AFilm::Picture(int32 Width,int32 Height,const TArray<FColor>& Colours)
     static FString Place;
     static int32 Number = 0;
     const bool Turned = Recorded==0 && Current>0;
-    Place = Folder/Shots[Turned ? Current-1 : Current].Name;
+    // The film's very last picture arrives when there is no next shot.
+    Place = Folder/Shots[Turned ? Current-1 : FMath::Min(Current,Shots.Num()-1)].Name;
     Number = Turned ? Number+(Stills ? 30 : 1) : Recorded;
     while (Pending->Load()>24) FPlatformProcess::Sleep(.002f);
     ++*Pending;
