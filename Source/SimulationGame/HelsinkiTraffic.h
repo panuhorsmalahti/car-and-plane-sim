@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "GearRig.h"
 #include "TyreTrace.h"
 #include "HelsinkiTraffic.generated.h"
 
@@ -28,7 +29,9 @@ private:
     struct FFlight
     {
         USceneComponent* Root = nullptr;
-        USceneComponent* Gear = nullptr;
+        FGearRig Gear;
+        double GearDown = 1;
+        class UAirframeSound* Airframe = nullptr;
         double Distance = 0, Height = 0, Bank = 0;
         bool Abort = false;
         UTyreTrace::FLandingGear Bogies;
@@ -37,7 +40,7 @@ private:
     };
     TArray<FFlight> Flights;
     UPROPERTY()
-    TArray<TObjectPtr<class UTurbofanSound>> JetSounds;
+    TArray<TObjectPtr<class USoundWaveProcedural>> JetSounds;
     UPROPERTY()
     TObjectPtr<UTyreTrace> Trace;
     void BuildFlights();

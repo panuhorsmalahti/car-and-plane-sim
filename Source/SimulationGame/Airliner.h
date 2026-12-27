@@ -4,6 +4,7 @@
 #include "Circuit.h"
 #include "DeckComputer.h"
 #include "DeckGuidance.h"
+#include "GearRig.h"
 #include "TyreTrace.h"
 #include "Airliner.generated.h"
 
@@ -58,6 +59,14 @@ private:
     UPROPERTY()
     TObjectPtr<UTyreTrace> Trace;
     UTyreTrace::FLandingGear Bogies;
+    FGearRig Rig;
+    UPROPERTY()
+    TObjectPtr<class UAirframeSound> AirframeSound;
+    // The lamps over and under the fuselage while they flash.
+    UPROPERTY()
+    TObjectPtr<USceneComponent> BeaconLens;
+    double HeardFlaps = 0, HeardGear = 1;
+    void UpdateAirframeSound(const FVector& Ear,bool OnBoard,double Seconds);
     FlightModel* Model = nullptr;
     FlightInput Controls;
     FlightState State;
@@ -79,6 +88,7 @@ private:
     bool BusPowered() const;
     bool Ready() const;
     friend class FB738Sequence;
+    friend class AFilm;
     enum class EDeckControl { None, Battery, Lights, LeftEngine, RightEngine, Gear, Flaps,
                               Spoiler, Thrust, Circuit, Level, Cdu, CduFocus, Mcp, Efis, Overhead, Trim, Fire, Extra };
     bool CursorMode = false, PanelLights = true, SpoilerLatched = false;

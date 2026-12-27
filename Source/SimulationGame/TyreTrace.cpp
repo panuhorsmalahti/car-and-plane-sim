@@ -86,11 +86,18 @@ void UTyreTrace::Roll(FLandingGear& Gear,const FTransform& Body,double Speed,boo
         if (!Down)
         {
             Gear.Down[I] = false;
+            Gear.Slip[I] = 0;
             Gear.Spin[I] = FMath::Max(0.,Gear.Spin[I]-2*Dt);
             continue;
         }
         At.Z = Ground+2.2;
         const double Slip = Speed-Gear.Spin[I];
+        Gear.Slip[I] = float(FMath::Clamp((Slip-2)/55,0.,1.));
+        if (!Gear.Down[I] && Slip>4)
+        {
+            ++Gear.Touches;
+            Gear.Hard = I==2 ? .45f : .8f;
+        }
         Gear.Spin[I] += FMath::Clamp(Slip,-40*Dt,(I==2 ? 420 : 260)*Dt);
         if (Slip>4 && Speed>18)
         {

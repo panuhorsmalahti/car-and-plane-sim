@@ -4,17 +4,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))
 from model import *
 
-# Fuselage stations from tail to radome. Reserve separate panes for the flight deck.
-stations=[(-2200,1,181),(-2170,21,181),(-2040,52,162),(-1870,95,142),
-    (-1680,142,111),(-1520,172,94),(-1380,185,87),(-1270,188,85),(1250,188,85)]
-# Nose rings, joined by a smooth curve so the skin has no visible facets.
-RINGS=[(1160,188,85),(1250,188,85),(1340,187.4,85),(1410,182.6,82),(1460,173.5,76),
-    (1525,153,59.5),(1590,129,39),(1635,109,25),(1675,87,16),(1708,62,11.5),(1732,36,9.5),(1744,16,9),(1748,1,9)]
-for i in range(1,len(RINGS)-1):
-    a,b,c=RINGS[i-1:i+2]; d=RINGS[min(i+2,len(RINGS)-1)]
-    for k in range(1,7):
-        t=k/6
-        stations.append(tuple(.5*(2*b[n]+(c[n]-a[n])*t+(2*a[n]-5*b[n]+4*c[n]-d[n])*t*t+(3*b[n]-a[n]-3*c[n]+d[n])*t**3) for n in range(3)))
+from airframe import stations,belly,under_wing
 def ring_at(x): return min(range(len(stations)),key=lambda i:abs(stations[i][0]-x))
 SIDE,GLASS,NOSE=ring_at(1410),ring_at(1460),ring_at(1635)
 
@@ -42,6 +32,9 @@ for start,end in [(0,SIDE),(SIDE,GLASS),(GLASS,NOSE),(NOSE,len(stations)-1)]:
 
 part('Windshield')
 # Nearly opaque: the flight deck sits further back than the real one.
+paint['well']=(.0012,.0013,.0015,0,.95)
+paint['beacon_off']=(.16,.004,.004,0,.12)
+paint['beacon_on']=(1.,.035,.02,0,.3,60)
 paint['flight_glass']=(.006,.011,.016,.0,.05,0,.86)
 # Project the three panes per side onto the tapered nose. Each corner is
 # (longitudinal station, angle from the crown in radians).
@@ -168,19 +161,91 @@ for s in (-1,1):
         line('white',[(136-5*i/36,i*.24*cos(i*.2),i*.24*sin(i*.2)) for i in range(36)],.8,6)
     part('Body')
 
-part('Gear')
-for p,r in [(V((1340,0,-280)),42),(V((-240,-287,-275)),55),(V((-240,287,-275)),55)]:
-    disc('silver',p+Z*121,Z,10,242)
-    disc('ivory',p+Z*156,Z,14,148)
-    line('alloy',[p+Z*60,p+Z*185-X*98],7)
-    for s in (-1,1):
-        q=p+s*22*Y
-        lathe('rubber',q,Y,[(-18,r*.55),(-18,r*.84),(-14,r*.96),(-9,r),(9,r),(14,r*.96),(18,r*.84),(18,r*.55)])
-        disc('silver',q,Y,r*.56,37)
-        disc('rim',q,Y,r*.38,39)
-        disc('ivory',q,Y,r*.19,40)
-        for j in range(8):
-            disc('black',q+V((r*.45*cos(j*pi/4),s*19,r*.45*sin(j*pi/4))),Y,2,1,8)
+# Landing gear, each leg about its own hinge. GearRig.cpp swings the parts: the nose leg forwards between
+# two doors, the main legs inwards, each with a door that closes the gap under the wing.
+NOSE_HINGE,MAIN_HINGE=V((1340,0,-45)),V((-240,287,-40))
+def wheel(p,r,half,side):
+    lathe('rubber',p,Y,[(-half,r*.55),(-half,r*.84),(-half*.78,r*.96),(-half*.5,r),(half*.5,r),(half*.78,r*.96),(half,r*.84),(half,r*.55)],56)
+    for k in (-.45,-.15,.15,.45): ring('black',p+Y*half*k,Y,r*.996,.5,56)
+    lathe('silver',p,Y,[(side*half*q,r*k) for q,k in ((.2,.001),(.2,.2),(.35,.42),(.98,.5),(.98,.57),(.7,.58))],40)
+    lathe('silver',p,Y,[(-side*half*q,r*k) for q,k in ((.5,.001),(.5,.5),(.98,.57))],40)
+    lathe('alloy',p,Y,[(side*half*.15,r*.17),(side*half*.95,r*.17),(side*half*1.05,r*.13),(side*half*1.05,.001)],28)
+    for j in range(10):
+        a=j*tau/10
+        disc('black',p+V((r*.31*cos(a),side*half*.32,r*.31*sin(a))),Y,r*.05,half*.12,10)
+def leg(length,r,links,width):
+    """Oleo leg hanging from the hinge with its polished piston, scissor links and axle."""
+    lathe('jet',(0,0,0),Z,[(-length*.62,.01),(-length*.62,r*.9),(-length*.6,r*1.12),(-length*.56,r*1.12),(-length*.54,r),(-4,r),(0,r*1.2),(r,r*1.2),(r,.01)],32)
+    lathe('chrome',(0,0,0),Z,[(-length+4,r*.62),(-length*.6,r*.62)],28)
+    disc('jet',(0,0,0),X if width<20 else Y,r*1.15,r*3.4,24)
+    lathe('jet',(0,0,-length),Z,[(-r,.01),(-r,r*.8),(r*1.5,r*.95),(r*1.7,r*.62)],24)
+    disc('silver',(0,0,-length),Y,r*.55,width*2,24)
+    knee=V((links*r*3.1,0,-length*.77))
+    for end in (V((links*r*.8,0,-length*.57)),V((links*r*.7,0,-length+r))):
+        for k in (-1,1): line('jet',[end+Y*k*r*.55,knee+Y*k*r*.28],r*.2,10)
+        disc('silver',end,Y,r*.26,r*1.6,14)
+    disc('silver',knee,Y,r*.26,r*1.1,14)
+    line('black',[(-links*r*1.1,r*.3,-6),(-links*r*1.15,r*.3,-length*.6),(-links*r*.8,r*.3,-length*.8),(-links*r*.7,r*.5,-length+3)],1,8)
+def shell(outer,inner,rows,columns,surface,thick,away):
+    """A curved door panel: its outer skin, the inner one and the edge between them."""
+    skins=[[[surface(r,c)+away*t for c in columns] for r in rows] for t in (0,-thick)]
+    grid(outer,skins[0],out=away); grid(inner,skins[1],out=-away)
+    border=lambda k:k[0]+[q[-1] for q in k[1:-1]]+k[-1][::-1]+[q[0] for q in k[-2:0:-1]]
+    grid(outer,[border(skins[0]),border(skins[1])],True,smooth=False)
+
+part('NoseGear')
+leg(235,9,-1,24)
+for s in (-1,1): wheel(V((0,s*14,-235)),42,9.5,s)
+line('jet',[(8,0,-120),(60,0,-14)],5,14)
+for s in (-1,1): disc('silver',(11,s*9,-95),X,6.5,5,24); disc('white',(13.6,s*9,-95),X,5.4,1,24)
+FRONT,BACK,HALF=1634,1322,30
+xs=[BACK+(FRONT-BACK)*k/26 for k in range(27)]
+part('Body')
+# The open bay: a dark patch on the belly, covered by the closed doors.
+grid('well',[[V((x,y,belly(x,y)-.4)) for y in [HALF*k/6 for k in range(-6,7)]] for x in xs],out=-Z)
+for s,name in ((-1,'NoseDoorL'),(1,'NoseDoorR')):
+    part(name)
+    hinge=V((BACK,s*HALF,belly(BACK,HALF)))
+    shell('alloy','ivory',xs,[s*HALF*k/6 for k in range(7)][::-1],lambda x,y:V((x,y,belly(x,y)-1))-hinge,2.2,-Z)
+    for k in range(1,6):
+        x=BACK+(FRONT-BACK)*k/6
+        line('ivory',[V((x,s*y,belly(x,y)+1.6))-hinge for y in (3,10,17,24,28)],1.2,6)
+    print(name,'hinge',tuple(round(v,3) for v in hinge),'to',(FRONT,s*HALF,round(belly(FRONT,HALF),3)))
+for s,name in ((-1,'MainGearL'),(1,'MainGearR')):
+    part(name)
+    leg(235,14,-1,40)
+    for k in (-1,1): wheel(V((0,k*22,-235)),55,17.5,k)
+    line('jet',[(0,-s*10,-105),(0,-s*62,-8)],6,14)
+    line('jet',[(8,0,-100),(52,0,-6)],4.5,14)
+    # Door along the leg; flush under the wing when that is up.
+    shell('jet','ivory',[-22-128*k/12 for k in range(13)],[-31+62*k/8 for k in range(9)],
+          lambda z,x:V((x,s*(MAIN_HINGE.z-under_wing(-240+x,287+z)+1.8),z)),2.4,Y*s)
+    for z in (-50,-115): line('ivory',[(0,s*8,z),(0,s*(MAIN_HINGE.z-under_wing(-240,287+z)-1),z)],2.4,10)
+    part('Body')
+    grid('well',[[V((-240+x,s*y,under_wing(-240+x,y)-.7)) for x in [-29+58*k/8 for k in range(9)]] for y in [135+132*k/14 for k in range(15)]],out=-Z)
+    # Round well for the wheel, which a 737 leaves open: the outer wheel closes it.
+    def on_belly(r,a,lift):
+        x,y=-240+r*cos(a),s*58+r*sin(a)
+        return V((x,y,belly(x,y)-lift))
+    def round_patch(finish,r0,r1,lift):
+        grid(finish,[[on_belly(r0+(r1-r0)*k/4,i*tau/48,lift) for i in range(48)] for k in range(5)],True,out=-Z)
+    round_patch('well',.5,56,.4)
+    ring_=[on_belly(57,i*tau/48,.3) for i in range(49)]
+    line('alloy',ring_,1.1,8)
+    part('WheelsUp')
+    for finish,r0,r1,lift in (('rubber',31,54,1.2),('silver',9,31,.9),('alloy',.5,9,1.6)): round_patch(finish,r0,r1,lift)
+    for j in range(10):
+        a=j*tau/10
+        disc('black',on_belly(18,a,1.2),Z,2.4,.8,10)
+part('Body')
+
+# Anti-collision lights over and under the middle of the fuselage. The lit lens is a part of its own.
+for z,up in ((85+1.045*188,1),(85-1.045*188,-1)):
+    at=V((120,0,z))
+    lathe('alloy',at-Z*up,Z*up,[(0,13),(2.2,12.4),(3.2,9.6)],36)
+    for name,finish,grow in (('Body','beacon_off',0),('BeaconLit','beacon_on',.25)):
+        part(name)
+        lathe(finish,at+Z*up*1.6,Z*up,[((8.5+grow)*sin(k*pi/20),max(.01,(8.4+grow)*cos(k*pi/20))) for k in range(11)],32)
 part('Body')
 
 # Detailed 737-800 NG flight deck modelled from the N35204 reference photo.

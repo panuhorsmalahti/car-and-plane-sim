@@ -87,7 +87,9 @@ It is tuned by measurement and estimates, not against a recording of a real car.
 
 Off the paved surface a tyre has less than half its dry grip, less again when the grass is wet, and the ground drags on the wheels. Tyres do not squeal there; they rustle. Every wheel leaves a track: faint when rolling, torn up to mud when it spins, brakes or slides. The newest 3,000 pieces are kept. The grip values are estimates for road tyres.
 
-On hard ground each tyre squeals by itself (`TireSynth.h`), from how far it is past its grip limit, its load and how wet the road is. `Tools/Art/mud_material.py` builds the mud material. A tread dragged long enough to get hot smokes (`TyreTrace`), less on a wet road and never on grass. The wheels of a landing 737 are spun up from rest by the runway: they leave rubber and a puff of smoke, the main wheels first and the nose wheels when the nose comes down.
+On hard ground each tyre squeals by itself (`TireSynth.h`), from how far it is past its grip limit, its load and how wet the road is. `Tools/Art/mud_material.py` builds the mud material. A tread dragged long enough to get hot smokes (`TyreTrace`), less on a wet road and never on grass. The wheels of a landing 737 are spun up from rest by the runway: they leave rubber and a puff of smoke, the main wheels first and the nose wheels when the nose comes down. They bark as they do so.
+
+The landing gear swings on its hinges (`GearRig`): the nose leg forwards between two doors, the main legs inwards with a door each. As on the real aircraft, the main wheels themselves have no doors and end up flush with the belly. `AirframeSynth.h` makes the noise of the flap drive, the gear, its locks and the touchdown, on the engine volume slider. `-Film=jet` with `?Fly?Depart` and `-Film=car` with `?Drive`, both with `-FilmStills`, take stills of both vehicles for checking.
 
 ## World map
 

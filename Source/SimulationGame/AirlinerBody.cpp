@@ -91,7 +91,9 @@ void AAirliner::BuildJet()
     TArray<TPair<FName,UMaterialInstanceDynamic*>> Mats;
     BodyMesh = Art.Mount(TEXT("Body"),Hull,FVector::ZeroVector,FRotator::ZeroRotator,&Mats);
     Windshield = Art.Mount(TEXT("Windshield"),Hull);
-    Art.Mount(TEXT("Gear"),Wheels);
+    Rig.Build(Art,Wheels);
+    BeaconLens = Art.Mount(TEXT("BeaconLit"),Hull);
+    BeaconLens->SetVisibility(false);
     GearHandle = Art.Mount(TEXT("GearHandle"),Hull,{1491,19,77});
     BuildOverhead(Art);
     DeckMaterials = Mats.FilterByPredicate([](const auto& Pair)

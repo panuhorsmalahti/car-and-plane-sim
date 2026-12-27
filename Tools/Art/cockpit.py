@@ -769,6 +769,14 @@ def build_linings():
     label('white', (1302.0, 73.7, 63.0), 'HALON', 2.4, -X, Z)
 
 
+def lip(x, s, t):
+    """Across the gap between the window sill and the skin of the nose; t runs from 0 to 1."""
+    from airframe import hull
+    radius, z = hull(x)
+    outer = V((x, s * (radius * .975 - 1.5), z + 1.045 * radius * .2))
+    return V((x, s * 88.0, 137.0)).lerp(outer, t) + Z * (2.5 * sin(pi * t))
+
+
 def build_shell():
     # Window frames, pillars, roof and side walls.
     for s in (-1, 1):
@@ -786,32 +794,34 @@ def build_shell():
         obox('trim:sidewall', (1408.0, s * 84.0, 185.0), X, Z, (228.0, 4.0, 18.0), 2.4)
         # Slanted sliding-window framing.
         #   rear post
-        line('ck_darkmetal', [(1428.0, s * 88.5, 140.0), (1428.0, s * 88.5, 177.0)], 2.25, 10)
-        #   sill rail (top of lower wall)
-        line('trim:sidewall', [(1428.0, s * 87.4, 139.0), (1508.0, s * 83.0, 140.2), (1538.0, s * 77.5, 142.0)], 2.35, 12)
+        line('ck_darkmetal', [(1428.0, s * 88.5, 134.0), (1428.0, s * 87.0, 181.0)], 2.25, 16)
+        #   slim track the window slides in, let into the sill
+        line('ck_darkmetal', [(1429.0, s * 87.4, 137.7), (1508.0, s * 83.4, 138.6), (1540.0, s * 77.8, 140.0)], .8, 12)
         #   upper window rail
         line('trim:sidewall', [(1428.0, s * 86.2, 177.0), (1498.0, s * 69.5, 181.8)], 2.1, 10)
-        #   A-pillar / windshield post, padded and thick
+        #   A-pillar / windshield post, padded and thick, with a rounded joint at the header
+        lathe('trim:glareshield', (1498.0, s * 68.8, 181.4), Z, [(4.7 * sin((k / 12 - .5) * pi), max(.01, 4.7 * cos((k / 12 - .5) * pi))) for k in range(13)], 24)
         line('trim:glareshield', [(1498.0, s * 68.5, 181.5), (1522.0, s * 74.0, 157.0), (1538.0, s * 78.0, 140.5)], 4.1, 14)
         line('trim:sidewall', [(1500.0, s * 65.8, 180.4), (1524.5, s * 71.0, 156.0), (1540.5, s * 75.0, 140.0)], 2.0, 10)
         # Lower A-pillar trim ending at the side console.
         line('trim:glareshield', [(1538.0, s * 78.0, 140.0), (1545.0, s * 79.0, 129.0), (1546.0, s * 79.5, 113.0)], 3.5, 12)
         # Window gasket outline and a small sliding-window latch.
-        line('ck_black', [(1428.5, s * 87.8, 141.0), (1511.0, s * 82.2, 140.6),
-                          (1503.0, s * 67.8, 179.8), (1428.5, s * 86.6, 176.2), (1428.5, s * 87.8, 141.0)], 1.15, 8)
-        wbox('ck_metal', (1458.0, s * 86.0, 142.6), (8.0, 2.2, 1.6), .45)
-        # Recessed map stowage, window crank and coiled handset lead.
+        # The front edge runs inside the windshield post.
+        line('ck_black', [(1428.5, s * 87.8, 139.0), (1511.0, s * 83.4, 139.4), (1537.0, s * 78.0, 140.8),
+                          (1522.0, s * 74.2, 157.0), (1499.0, s * 69.0, 180.4), (1428.5, s * 86.6, 176.2), (1428.5, s * 87.8, 139.0)], 1.0, 8)
+        wbox('ck_metal', (1458.0, s * 86.0, 140.2), (8.0, 2.2, 1.6), .45)
+        # Outside the sill, the shoulder of the fuselage falls away from the window.
+        shoulder = []
+        for k in range(24):
+            x = 1323.0 + k * 9.6
+            shoulder.append([lip(x, s, j / 5) for j in range(6)])
+        grid('trim:glareshield', shoulder, out=Z)
+        # Recessed map stowage.
         wbox('trim:cockpit', (1446, s*87, 105), (48, 3.2, 27), 1.3)
         wbox('trim:rubber', (1446, s*85.2, 105), (43, 1.2, 22), .5)
         for k in range(3):
             wbox('paper', (1445+k, s*(84.3-k*.31), 103-k), (36, .3, 19), .12)
         wbox('trim:cockpit', (1446, s*82, 99), (46, 5, 15), 1.4)
-        line('ck_black', [(1429, s*79, 106), (1463, s*79, 106)], .68)
-        disc('ck_black', (1440, s*86, 126), Y, 3.3, 7, 24)
-        line('ck_metal', [(1440, s*82, 126), (1451, s*82, 126)], 1.2)
-        disc('ck_black', (1451, s*80, 126), Y, 1.5, 5, 20)
-        line('trim:rubber', [(1426+1.1*cos(t*.7), s*(81+sin(t*.7)), 126-t*.10)
-                             for t in range(189)], .28, 6)
         # Raised sidewall equipment panel with circuit breakers and selector knobs.
         face_r = -s * X
         obox('trim:cockpit', (1382.0, s * 88.35, 114.0), face_r, UPV, (54.0, 29.0, 1.3), 2.0)
@@ -863,9 +873,6 @@ def build_shell():
     obox('ck_darkmetal', cb + V((-2.28, 0, 0)), RGT, UPV, (4.8, 3.5, .35), .4)
     obox('screen', cb + V((-2.5, 0, 0)), RGT, UPV, (3.8, 2.3, .12), .2)
     label('white', cb + V((-2.05, 0, -2.1)), 'STBY COMPASS', .62)
-    # Glareshield side cheek panels closing the gap to the side walls.
-    for s in (-1, 1):
-        obox('trim:glareshield', (1458.0, s * 98.0, 133.0), X, Z, (76.0, 16.0, 8.0), 2.2)
     # Floor covering under the pedestal and seats.
     obox('trim:carpet', (1392.0, 0.0, 31.0), X, Y, (216.0, 176.0, 3.0), .8)
     build_linings()
@@ -906,28 +913,25 @@ def build_shell():
 
 
 def build_visor(m, s):
-    """Smoke-tinted sun visor swung into the upper corner of each windshield."""
-    # Mounting bracket and articulated arm under the header.
-    top = V((1468.0, s * 88.0, 186.5))
-    disc('ck_darkmetal', top, X, 2.3, 3.2, 20)
-    arm = [top, V((1482.0, s * 86.0, 175.0)), V((1508.0, s * 84.0, 171.5))]
-    line('ck_darkmetal', arm, .62, 8)
-    # Visor glass: slanted plane between the arm and the window corner.
-    # Image right points outboard (+/-Y), up points forward along the visor.
-    N = unit((-0.30, 0.0, 0.954))
-    Rw = unit((s * 1.0, 0.0, 0.0))
-    Uw = unit(N.cross(Rw))
-    C = V((1492.0, s * 71.5, 169.5))
-    W, H = 60.0, 25.0
-    texplane('visor_green' if s < 0 else 'visor_purple', C, Rw, Uw, W, H, out=N)
-    # Dark rim around the tinted visor.
-    corners = [C - Rw * W * .5 - Uw * H * .5, C + Rw * W * .5 - Uw * H * .5,
-               C + Rw * W * .5 + Uw * H * .5, C - Rw * W * .5 + Uw * H * .5]
-    line('ck_black', corners + [corners[0]], .55, 8)
-    # Top mounting clips.
-    for k in (-.34, .34):
-        p = C + Rw * (k * W) + Uw * (H * .5)
-        obox('ck_darkmetal', p, Rw, Uw, (2.6, 2.2, 1.1), .4)
+    """Tinted sun visor on the rail over the side window, folded up clear of the windshield post."""
+    a, b = V((1436.0, s * 80.6, 174.0)), V((1486.0, s * 69.0, 177.0))
+    along = (b - a).normalized()
+    down = unit((0, s * .16, -1))
+    down = (down - along * down.dot(along)).normalized()
+    inward = along.cross(down)
+    if inward.y * s > 0: inward = -inward
+    width, height = (b - a).length, 13.5
+    outline = [(0, 0), (width, 0), (width, height - 3), (width - 3, height), (3, height), (0, height - 3)]
+    points = [a + along * u + down * v for u, v in outline]
+    glass = 'visor_green' if s < 0 else 'visor_purple'
+    add(glass, points, [tuple(range(6))], out=inward)
+    line('ck_black', points + [points[0]], .42, 8)
+    # Hinge rod under the window rail, and the two clips that slide on it.
+    line('ck_darkmetal', [a - along * 2 - down * 1.2, b + along * 2 - down * 1.2], .5, 12)
+    for u in (.16, .84):
+        clip = a + along * (width * u)
+        obox('ck_darkmetal', clip - down * .6, along, down, (3.0, 3.6, 1.5), .4)
+        line('ck_darkmetal', [clip - down * 1.2, clip - down * 5.0 + V((0, s * 1.8, 0))], .7, 10)
 
 
 def build_cockpit():

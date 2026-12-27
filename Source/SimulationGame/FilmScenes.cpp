@@ -558,3 +558,86 @@ void AFilm::Inspect()
     };
     Shots.Last().Settle = .3;
 }
+
+void AFilm::InspectJet()
+{
+    // The parts that move or were rebuilt, held still. The aircraft hangs in the air to be seen from below.
+    auto Hang = [this](double Gear)
+    {
+        Jet->SetActorLocation({0,Helsinki::Runway,1500});
+        Jet->Rig.Pose(Gear);
+    };
+    auto Below = [=,this](const TCHAR* Name,FVector From,FVector To,double Fov,double Gear)
+    {
+        Add(Name,.1,[=,this](double) { Hang(Gear); Look(Side(*Jet,From),Side(*Jet,To),Fov); }).Begin = [this] { while (Jet->Inside()) Jet->ChangeView(); Mine(); };
+    };
+    Below(TEXT("gear_down"),{2100,-900,-420},{700,0,-150},62,1);
+    Below(TEXT("gear_half"),{2100,-900,-420},{700,0,-150},62,.55);
+    Below(TEXT("gear_near"),{2100,-900,-420},{700,0,-150},62,.22);
+    Below(TEXT("gear_up"),{2100,-900,-420},{700,0,-150},62,0);
+    Below(TEXT("nose_down"),{1950,-420,-260},{1420,0,-150},50,1);
+    Below(TEXT("nose_half"),{1950,-420,-260},{1420,0,-150},50,.6);
+    Below(TEXT("main_down"),{350,-900,-330},{-240,-200,-150},50,1);
+    Below(TEXT("main_half"),{350,-900,-330},{-240,-200,-150},50,.55);
+    Below(TEXT("main_up"),{350,-500,-560},{-240,-60,-80},50,0);
+    Below(TEXT("beacon"),{900,-900,520},{0,0,200},60,1);
+    Shots.Last().Length = 2;
+    auto Deck = [this](const TCHAR* Name,FVector From,FVector To,double Fov)
+    {
+        Add(Name,.1,[=,this](double)
+        {
+            const FTransform& Body = Jet->GetActorTransform();
+            Look(Body.TransformPosition(From),Body.TransformPosition(To),Fov);
+        }).Begin = [this] { while (!Jet->Inside()) Jet->ChangeView(); Mine(); };
+    };
+    Deck(TEXT("deck_left"),{1370,-49,157},{1460,-100,140},82);
+    Deck(TEXT("deck_seat"),{1390,-49,162},{1490,-60,151},76);
+    Deck(TEXT("deck_right"),{1370,49,157},{1460,100,140},82);
+    Deck(TEXT("deck_wide"),{1335,-20,165},{1470,-30,135},88);
+    for (auto& Shot : Shots) Shot.Settle = .5;
+}
+
+void AFilm::InspectCar()
+{
+    // All round the car and through its cabin, standing on open concrete with the sun over the shoulder.
+    auto Stand = [this](double Heading,bool Within)
+    {
+        Driving = false;
+        Car->PlaceAt(FTransform(FRotator(0,Heading,0),FVector(120000,Helsinki::Runway-900,62)));
+        Car->Held = true;
+        while (Car->Inside()!=Within) Car->NextView();
+        Mine();
+        if (Within) GetCameraComponent()->PostProcessSettings.AutoExposureBias += .9f;
+    };
+    auto View = [=,this](const TCHAR* Name,FVector From,FVector To,double Fov,double Heading,bool Within=false)
+    {
+        Add(Name,.1,[=,this](double)
+        {
+            const FTransform& Body = Car->GetActorTransform();
+            Look(Body.TransformPosition(From),Body.TransformPosition(To),Fov);
+        }).Begin = [=] { Stand(Heading,Within); };
+    };
+    View(TEXT("front"),{760,0,45},{0,0,5},34,205);
+    View(TEXT("front34"),{560,-420,70},{20,0,0},38,235);
+    View(TEXT("side"),{0,-820,40},{0,0,5},36,115);
+    View(TEXT("rear34"),{-560,-420,80},{-20,0,5},38,85);
+    View(TEXT("rear"),{-760,0,55},{0,0,8},34,25);
+    View(TEXT("top"),{-120,-60,760},{0,0,0},42,205);
+    View(TEXT("lamp"),{330,-175,35},{190,-60,0},36,225);
+    View(TEXT("wheel"),{175,-250,-5},{130,-75,-30},32,115);
+    View(TEXT("tail"),{-360,-150,55},{-200,-40,20},40,55);
+    View(TEXT("glass"),{150,-330,120},{-10,0,45},40,150);
+    View(TEXT("cab_dash"),{-60,0,68},{70,5,38},80,100,true);
+    View(TEXT("cab_driver"),{-45,34,68},{70,30,40},76,100,true);
+    View(TEXT("cab_passenger"),{-20,-20,66},{60,-45,48},62,100,true);
+    View(TEXT("cab_gauges"),{-16,34,62},{45,33,45},46,100,true);
+    View(TEXT("cab_stack"),{-14,8,58},{46,2,34},46,100,true);
+    View(TEXT("cab_console"),{-45,12,75},{10,0,20},50,100,true);
+    View(TEXT("cab_door"),{-25,20,62},{-5,85,30},76,100,true);
+    View(TEXT("cab_doorleft"),{-25,-20,62},{-5,-85,30},76,100,true);
+    View(TEXT("cab_seats"),{55,0,75},{-60,0,30},82,280,true);
+    View(TEXT("cab_rear"),{-20,0,75},{-140,0,40},76,280,true);
+    View(TEXT("cab_roof"),{-60,0,45},{30,0,95},84,100,true);
+    View(TEXT("cab_feet"),{0,34,40},{70,34,0},70,100,true);
+    for (auto& Shot : Shots) Shot.Settle = .5;
+}

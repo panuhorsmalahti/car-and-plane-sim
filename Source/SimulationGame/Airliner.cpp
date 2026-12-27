@@ -1,4 +1,5 @@
 #include "Airliner.h"
+#include "AirframeSound.h"
 #include "CockpitSound.h"
 #include "SimSettings.h"
 #include "SimGameMode.h"
@@ -48,6 +49,9 @@ void AAirliner::BeginPlay()
     Trace->RegisterComponent();
     EngineSound = NewObject<UTurbofanSound>(this);
     UGameplayStatics::SpawnSoundAttached(EngineSound,GetRootComponent(),NAME_None,
+        FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
+    AirframeSound = NewObject<UAirframeSound>(this);
+    UGameplayStatics::SpawnSoundAttached(AirframeSound,GetRootComponent(),NAME_None,
         FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
     DeckAudio = NewObject<UCockpitSound>(this);
     UGameplayStatics::SpawnSoundAttached(DeckAudio,GetRootComponent(),NAME_None,
@@ -103,8 +107,9 @@ void AAirliner::RestartJet()
     }
     SetActorLocationAndRotation(Start,FRotator::ZeroRotator);
     Bogies = {};
-    Wheels->SetVisibility(true,true);
-    Wheels->SetRelativeLocation(FVector::ZeroVector);
+    Rig.Pose(1);
+    HeardFlaps = State.flaps;
+    HeardGear = 1;
     const bool Depart = !Cold && GetWorld()->GetAuthGameMode<ASimGameMode>()->Depart;
     if (Depart)
     {
@@ -257,6 +262,26 @@ void AAirliner::Walk()
     PC->SetControlRotation(Facing);
 }
 
+void AAirliner::UpdateAirframeSound(const FVector& Ear,bool OnBoard,double Seconds)
+{
+    if (Seconds<=0) return;
+    auto& Sound = *AirframeSound;
+    Sound.Hear(GetActorTransform(),Ear,OnBoard);
+    if (Failed) Sound.Gain.Store(0.f);
+    const double Flaps = FMath::Abs(State.flaps-HeardFlaps)/Seconds, Legs = FMath::Abs(State.gear-HeardGear)/Seconds;
+    Sound.Flaps.Store(Flaps>.002 ? 1.f : 0.f);
+    Sound.Gear.Store(Legs>.002 ? 1.f : 0.f);
+    // The wells roar while a leg is out in the wind.
+    Sound.Wind.Store(float(FMath::Clamp(State.knots/230,0.,1.)*FMath::Clamp(State.knots/230,0.,1.)*(.35*State.gear+(Legs>.002 ? .55 : 0.))));
+    // Locked down, legs home, and the nose doors shut behind them.
+    for (double At : {.995,.16,.005}) if ((State.gear>At)!=(HeardGear>At)) ++Sound.Locks;
+    HeardFlaps = State.flaps;
+    HeardGear = State.gear;
+    for (int32 I=0; I<3; ++I) Sound.Slip[I].Store(Bogies.Slip[I]);
+    Sound.Bump.Store(Bogies.Hard);
+    Sound.Bumps.Store(Bogies.Touches);
+}
+
 void AAirliner::Tick(float Seconds)
 {
     Super::Tick(Seconds);
@@ -269,7 +294,12 @@ void AAirliner::Tick(float Seconds)
     if (!Seated && Viewer && Viewer->PlayerCameraManager && Viewer->GetViewTarget()!=this)
         Seated = FBox(FVector(1100,-160,20),FVector(1560,160,215)).IsInside(GetActorTransform().InverseTransformPosition(Viewer->PlayerCameraManager->GetCameraLocation()));
     if (Windshield && Windshield->GetVisibleFlag()==Seated) Windshield->SetVisibility(!Seated);
-    if (Viewer && Viewer->PlayerCameraManager) EngineSound->Hear(GetActorTransform(),Viewer->PlayerCameraManager->GetCameraLocation(),Seated);
+    if (Viewer && Viewer->PlayerCameraManager)
+    {
+        const FVector Ear = Viewer->PlayerCameraManager->GetCameraLocation();
+        EngineSound->Hear(GetActorTransform(),Ear,Seated);
+        UpdateAirframeSound(Ear,Seated,Seconds);
+    }
     if (Failed) EngineSound->Gain.Store(0.f);
     EngineSound->N1[0].Store(FMath::Clamp(State.n1Left/100.,0.,1.05));
     EngineSound->N1[1].Store(FMath::Clamp(State.n1Right/100.,0.,1.05));
@@ -383,8 +413,7 @@ void AAirliner::Tick(float Seconds)
     SetActorLocationAndRotation({State.north*100,Start.Y+State.east*100,State.height*100},
         FRotator(State.pitch,State.heading,State.bank));
     Trace->Roll(Bogies,GetActorTransform(),State.groundKnots*.514444,State.onGround && State.gear>.9,0,FMath::Min(Seconds,.1f)*(Accelerated ? 8 : 1));
-    Wheels->SetRelativeLocation({0,0,(1-State.gear)*220});
-    Wheels->SetVisibility(State.gear>0.05,true);
+    Rig.Pose(State.gear);
     // Keep the chase camera above the runway during rotation.
     if (!View)
     {

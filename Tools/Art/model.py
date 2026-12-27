@@ -95,7 +95,7 @@ def bevel(size,r):
         v.co=V([v.co[i]*size[i] for i in range(3)])
     bm.normal_update()
     if r:
-        bmesh.ops.bevel(bm,geom=list(bm.edges),offset=min(r,min(size)*.48),segments=3,affect='EDGES')
+        bmesh.ops.bevel(bm,geom=list(bm.edges),offset=min(r,min(size)*.48),segments=3,profile=.5,affect='EDGES')
     bm.verts.index_update()
     vs=[v.co.copy() for v in bm.verts]
     fs=[tuple(v.index for v in f.verts) for f in bm.faces]

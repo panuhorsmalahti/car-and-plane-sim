@@ -3,6 +3,7 @@
 #include "VehicleArt.h"
 #include "Airliner.h"
 #include "SummerWeather.h"
+#include "AirframeSound.h"
 #include "TurbofanSound.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
@@ -49,10 +50,13 @@ void AHelsinkiTraffic::BuildFlights()
         {
             Art.Mount(TEXT("Body"),Flight.Root);
             Art.Mount(TEXT("Windshield"),Flight.Root);
-            Flight.Gear = Art.Mount(TEXT("Gear"),Flight.Root);
+            Flight.Gear.Build(Art,Flight.Root);
         }
         Flight.Engines = NewObject<UTurbofanSound>(this);
         JetSounds.Add(Flight.Engines);
+        Flight.Airframe = NewObject<UAirframeSound>(this);
+        JetSounds.Add(Flight.Airframe);
+        UGameplayStatics::SpawnSoundAttached(Flight.Airframe,Flight.Root,NAME_None,FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
         UGameplayStatics::SpawnSoundAttached(Flight.Engines,Flight.Root,NAME_None,FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
     }
 }
@@ -73,7 +77,7 @@ void AHelsinkiTraffic::Fly(double Dt,const FSummerWeather& Weather,const TArray<
     const FVector Ear = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector(0,0,1e7);
     if (Dt<=0)
     {
-        for (FFlight& Flight : Flights) if (Flight.Engines) Flight.Engines->Gain.Store(0.f);
+        for (FFlight& Flight : Flights) { Flight.Engines->Gain.Store(0.f); Flight.Airframe->Gain.Store(0.f); }
         return;
     }
     for (FFlight& Flight : Flights)
@@ -99,11 +103,22 @@ void AHelsinkiTraffic::Fly(double Dt,const FSummerWeather& Weather,const TArray<
         Pos.Z = Flight.Height;
         Flight.Root->SetWorldLocationAndRotation(Pos*100+FVector(0,Runway,0),
             FRotator(Pitch,Course.Rotation().Yaw,Flight.Bank));
-        if (Flight.Gear) Flight.Gear->SetVisibility(Flight.Height<145);
+        const double Gear = FMath::FInterpConstantTo(Flight.GearDown,Flight.Height<145 ? 1. : 0.,Dt,.16);
+        Flight.Airframe->Gear.Store(Gear!=Flight.GearDown ? 1.f : 0.f);
+        if (Gear!=Flight.GearDown) Flight.Gear.Pose(Flight.GearDown = Gear);
         const FTransform Pose = Flight.Root->GetComponentTransform();
         if (FVector::DistSquared(Pose.GetLocation(),Ear)<FMath::Square(250000.))
             Trace->Roll(Flight.Bogies,Pose,GroundSpeed,Flight.Height<=3.35,0,Dt);
-        else Flight.Bogies = {{},{},{},true};
+        else
+        {
+            const int32 Touches = Flight.Bogies.Touches;
+            Flight.Bogies = {{},{},{},true};
+            Flight.Bogies.Touches = Touches;
+        }
+        Flight.Airframe->Hear(Pose,Ear,false);
+        for (int32 I=0; I<3; ++I) Flight.Airframe->Slip[I].Store(Flight.Bogies.Slip[I]);
+        Flight.Airframe->Bump.Store(Flight.Bogies.Hard);
+        Flight.Airframe->Bumps.Store(Flight.Bogies.Touches);
         // Climb power, a little on the approach and in the turns, idle over the threshold.
         const double Wanted = Flight.Height>Old+.01 ? .9 : Flight.Height<8 ? .34 : D<StraightM ? .56 : .66;
         Flight.Power = FMath::FInterpTo(Flight.Power,Wanted,Dt,.7);

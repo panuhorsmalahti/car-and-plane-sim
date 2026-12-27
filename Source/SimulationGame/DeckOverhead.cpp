@@ -393,8 +393,10 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
         // Shadowless beams shine through the hull. Keep the landing lights narrow enough to pass below the flight deck.
         if (auto* Spot = Cast<USpotLightComponent>(Light); Spot && Key.ToString().StartsWith(TEXT("LAND")))
         {
-            Spot->SetInnerConeAngle(7);
-            Spot->SetOuterConeAngle(14);
+            // Turned a little outwards, or they light the side of the nose.
+            Spot->SetInnerConeAngle(5);
+            Spot->SetOuterConeAngle(11);
+            Spot->SetRelativeRotation(FRotator(-9,Position.Y>0 ? 7 : -7,0));
         }
         Light->RegisterComponent();
         AircraftLights.Add(Light);
@@ -402,16 +404,18 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
     };
     for (double S : {-1.,1.})
     {
-        Lamp(TEXT("POSITION"),{-540,S*1700,89},S<0 ? FLinearColor::Red : FLinearColor::Green,12,510);
+        Lamp(TEXT("POSITION"),{-540,S*1700,89},S<0 ? FLinearColor::Red : FLinearColor::Green,5,230);
         Lamp(TEXT("STROBE"),{-632,S*1700,90},FLinearColor::White,80,900);
         Lamp(S<0 ? TEXT("LAND L") : TEXT("LAND R"),{290,S*247,-45},FLinearColor::White,16000,12500,true);
         Lamp(TEXT("WING LT"),{350,S*208,5},FLinearColor::White,120,930);
-        Lamp(TEXT("TURN OFF"),{1340,S*70,-188},FLinearColor::White,650,2900,true);
+        Lamp(TEXT("TURN OFF"),{372,S*204,-30},FLinearColor::White,900,3600,true);
+        AircraftLights.Last()->SetRelativeRotation(FRotator(-9,S*38,0));
         Lamp(TEXT("WHEEL LT"),{-240,S*277,-105},FLinearColor::White,35,600);
     }
     Lamp(TEXT("TAXI"),{1380,0,-220},FLinearColor::White,2800,6000,true);
-    Lamp(TEXT("BEACON"),{0,0,287},FLinearColor::Red,70,1200);
-    Lamp(TEXT("BEACON"),{0,0,-114},FLinearColor::Red,70,1200);
+    // The lens itself is what is seen; the light only colours the skin around it, and no longer reaches through the hull.
+    Lamp(TEXT("BEACON"),{120,0,302},FLinearColor(1,.03f,.02f),9,330);
+    Lamp(TEXT("BEACON"),{120,0,-132},FLinearColor(1,.03f,.02f),9,330);
     Lamp(TEXT("LOGO"),{-1570,0,304},FLinearColor::White,100,800);
     PedestalLight = NewObject<UPointLightComponent>(this);
     PedestalLight->SetupAttachment(Hull);
@@ -484,7 +488,11 @@ void AAirliner::UpdateOverhead()
         const FName Key = AircraftLightKeys[I];
         bool Lit = Power && SwitchOn(Key);
         if (Key==TEXT("STROBE")) Lit &= FMath::Fmod(FlightSeconds,1.)<.08;
-        if (Key==TEXT("BEACON")) Lit &= FMath::Fmod(FlightSeconds,1.3)<.24;
+        if (Key==TEXT("BEACON"))
+        {
+            Lit &= FMath::Fmod(FlightSeconds,1.25)<.13;
+            if (BeaconLens) BeaconLens->SetVisibility(Lit);
+        }
         if (Key==TEXT("TAXI")) Lit &= State.gear>.9;
         // Armed emergency lighting comes on by itself when the aircraft loses power.
         if (Key==TEXT("EMER LT")) Lit = Setting(Key)==2 || (Setting(Key)==1 && !Power);

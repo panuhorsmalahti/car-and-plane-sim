@@ -314,11 +314,18 @@ def build_passenger_dash():
             if z0<=z<=z1 and z1>z0:
                 return V((x0+(x1-x0)*(z-z0)/(z1-z0)-swell(y)-lift,y,z+lift*.4))
         return V((72,y,z))
-    lid=rounded(-40,85.6,34,8.4,2.4)
-    line('trim:r34plastic',[on(y,z) for y,z in lid+lid[:1]],.16,6)
-    label('r34button',on(-32,82.8,.3),'SRS AIRBAG',1.05)
-    door=rounded(-41,57,40,11,3)
-    line('trim:r34plastic',[on(y,z,.2) for y,z in door+door[:1]],.2,6)
+    def seam(shape,lift,width):
+        # Short steps, so that a long edge follows the bulge instead of cutting through it.
+        points=[]
+        for (y0,z0),(y1,z1) in zip(shape,shape[1:]+shape[:1]):
+            n=max(1,int(sqrt((y1-y0)**2+(z1-z0)**2)/1.5))
+            points+=[on(y0+(y1-y0)*k/n,z0+(z1-z0)*k/n,lift) for k in range(n)]
+        line('trim:r34plastic',points+points[:1],width,6)
+    seam(rounded(-40,85.6,34,8.4,2.4),.05,.16)
+    # Lettering moulded into the lid: every corner lies on its surface.
+    pts,faces=fine_letters('SRS AIRBAG',.5)
+    add('r34button',[on(-32+1.05*v.x,82.6+1.05*v.y,.035) for v in pts],faces,out=-X+Z*.4)
+    seam(rounded(-41,57,40,11,3),.08,.2)
     box('trim:r34plastic',on(-38,60.5,.7),(1.4,9,2.4),.6)
     for i in range(7):
         y=-67+i*1.5
@@ -757,8 +764,8 @@ def build_steering():
         disc('black',(-4.92,3.1*cos(a),.6+3.1*sin(a)),X,.14,.12,10)
     label('white',(-5.3,0,1.45),'GT',1.55)
     label('r34needle',(-5.31,0,-.45),'R',2.35)
-    label('r34button',(-2.6,0,-10.3),'SRS',1.15)
-    label('r34button',(-2.6,0,-11.7),'AIRBAG',.75)
+    label('r34button',(-2.04,0,-10.3),'SRS',1.15)
+    label('r34button',(-2.04,0,-11.7),'AIRBAG',.75)
     # Red stitching along the inner seam of the leather rim.
     for i in range(190):
         a=i*tau/190

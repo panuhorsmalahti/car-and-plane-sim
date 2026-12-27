@@ -27,6 +27,9 @@ public:
         FVector Last[3];
         bool Down[3] = {};
         bool Known = false;
+        // For the sound: how far each tread lags behind the road, 0 to 1, and how many bogies have touched down.
+        float Slip[3] = {}, Hard = 0;
+        int32 Touches = 0;
     };
     // Ground is the height of the runway, in cm. The wheels are heavy: they take a moment to reach road speed.
     void Roll(FLandingGear& Gear,const FTransform& Body,double Speed,bool Touching,double Ground,float Dt);

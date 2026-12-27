@@ -1,5 +1,6 @@
 #include "Film.h"
 #include "Airliner.h"
+#include "AirframeSound.h"
 #include "CarDamage.h"
 #include "CockpitSound.h"
 #include "CrashSound.h"
@@ -77,6 +78,8 @@ void AFilm::BeginPlay()
     else if (Scene==TEXT("crash")) Crash();
     else if (Scene==TEXT("fly")) Fly();
     else if (Scene==TEXT("inspect")) Inspect();
+    else if (Scene==TEXT("jet")) InspectJet();
+    else if (Scene==TEXT("car")) InspectCar();
     FString Only;
     if (FParse::Value(FCommandLine::Get(),TEXT("FilmShots="),Only,false))
     {
@@ -86,8 +89,9 @@ void AFilm::BeginPlay()
     }
     // The best the engine has, for this run only: the player's levels go back before the engine saves them.
     Levels = Scalability::GetQualityLevels();
-    // Except for the inspection, which shows what the player gets.
-    if (Scene!=TEXT("inspect") || FParse::Param(FCommandLine::Get(),TEXT("FilmBest")))
+    // Except for the inspections, which show what the player gets.
+    const bool Checking = Scene==TEXT("inspect") || Scene==TEXT("jet") || Scene==TEXT("car");
+    if (!Checking || FParse::Param(FCommandLine::Get(),TEXT("FilmBest")))
     {
         Scalability::FQualityLevels Best;
         Best.SetFromSingleQualityLevel(4);
@@ -260,7 +264,7 @@ void AFilm::Sound(bool Keep)
         if (Source.IsTemplate() || Source.GetWorld()!=GetWorld()) continue;
         const AActor* Holder = Source.GetTypedOuter<AActor>();
         if (!Holder) continue;
-        if (Source.IsA<UTurbofanSound>()) Ask(Source,Holder,70);
+        if (Source.IsA<UTurbofanSound>() || Source.IsA<UAirframeSound>()) Ask(Source,Holder,70);
         else if (Source.IsA<UCockpitSound>()) { if (!Watching && Holder==PC->GetPawn()) Ask(Source,Holder,70); }
         else if (Source.IsA<USkylineSound>() || Source.IsA<UTireScreechSound>() || Source.IsA<UCrashSound>()) Ask(Source,Holder,9);
     }
