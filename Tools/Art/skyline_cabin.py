@@ -6,6 +6,7 @@ paint.update({
     'trim:r34dash': (.026,.025,.024,0,.64),
     'trim:r34vinyl': (.019,.018,.017,0,.54),
     'trim:r34carpet': (.018,.017,.017,0,.94),
+    'trim:r34mat': (.0085,.0085,.0088,0,.97),
     'trim:r34headliner': (.058,.056,.053,0,.9),
     'trim:r34plastic': (.016,.0155,.015,0,.50),
     'trim:r34suede': (.065,.064,.066,0,.93),
@@ -17,7 +18,7 @@ paint.update({
     'r34satin': (.22,.19,.14,.62,.46),
     'r34pedal': (.13,.125,.12,.8,.48),
     'r34key': (.62,.62,.60,.9,.28),
-    'r34lcd': (.10,.13,.075,0,.55,.05),
+    'r34lcd': (.27,.31,.20,0,.55,.10),
     'tex:R34_CLUSTER': (1,1,1,0,.42,.14),
     'tex:R34_CLOTH': (1,1,1,0,.88,0),
     'tex:R34_STACK': (1,1,1,0,.55,.06),
@@ -27,7 +28,7 @@ paint.update({
 # black and graphite, as they do in the photographs.
 for name in [n for n in paint if n.startswith('trim:r34')]+['tex:R34_CLOTH']:
     r,g,b,*rest=paint[name]
-    paint[name]=(r*1.14,g,b*.84,*rest)
+    paint[name]=(r*1.01,g,b*.97,*rest)
 
 def slab(m,center,right,up,size,r):
     rgt,upp=V(right).normalized(),V(up).normalized()
@@ -278,16 +279,17 @@ def build_side(s):
     tongue((-56.4,s*68.4,70))
     box('r34alloy',(-47,s*69,74),(4.8,2,7),.7)
     # Footwell mat and sill.
-    box('trim:r34carpet',(25,cy,32),(59,45,1.5),.6)
-    box('r34alloy',(2,cy+s*13,32.9),(4.2,9,.35),.12)
-    label('black',(2.9,cy+s*13,33.12),'GT',2.0,Y,X)
-    label('red',(.9,cy+s*13,33.12),'R',2.4,Y,X)
-    for i in range(17):
-        for j in range(14):
-            x=-1+i*3.1;y=cy-19.5+j*3+(i%2)*1.5
-            if x<7 and abs(y-(cy+s*13))<6: continue
-            box('black',(x,y,33.28),(1.15,1.15,.08),0,(0,0,pi/4))
-    line('trim:r34vinyl',[(-4,cy-22,33),(51,cy-22,33),(51,cy+22,33),(-4,cy+22,33)],.55)
+    # The pile is woven into raised diamonds, all of one piece with the mat.
+    def pile(x,y):
+        edge=min(1,(x+4.4)/1.2,(54.4-x)/1.2,(22.4-abs(y-cy))/1.2)
+        return 32.75+.34*max(0,cos(pi*(x+y)/3.4)*cos(pi*(x-y)/3.4))**.7*max(0,edge)
+    grid('trim:r34mat',[[V((x,y,pile(x,y))) for y in [cy-22.4+44.8*j/104 for j in range(105)]]
+                        for x in [-4.4+58.8*i/136 for i in range(137)]],out=Z)
+    box('r34alloy',(2,cy+s*13,32.9),(4.2,9,.9),.12)
+    label('black',(2.9,cy+s*13,33.4),'GT',2.0,Y,X)
+    label('red',(.9,cy+s*13,33.4),'R',2.4,Y,X)
+    border=[(x,y,32.6) for x,y in rounded(25,cy,59,45,3)]
+    line('trim:r34vinyl',border+border[:1],.6,10)
     box('r34alloy',(-1,s*77,30),(103,6,1.6),.5)
     line('trim:r34headliner',[(80,s*69,87),(25,s*55.5,125.5),(-76,s*55.5,125.5),(-138,s*65,95)],1.7,12)
 
@@ -361,6 +363,77 @@ def build_armrest():
     for column in (2,6):
         line('r34piping',[row[column]+Z*.1 for row in rows],.13,6)
 
+def hood(arch,lip,inside,back,thick,crown):
+    """Padded cowl around an instrument opening.
+
+    The skin starts at the instrument face, turns over a soft lip towards the driver and
+    sweeps forward until it dips under the dash top. arch holds y and z; lip gives x."""
+    cy=sum(p.y for p in arch)/len(arch)
+    low=min(p.z for p in arch);high=max(p.z for p in arch)
+    rows=[]
+    for p in arch:
+        k=((p.z-low)/(high-low))
+        out=V((0,(p.y-cy)/(max(q.y for q in arch)-cy)*(1-k*.6),.15+k)).normalized()
+        x=lip(k)
+        row=[V((inside,p.y,p.z))-out*.5]
+        row+=[V((x+(inside-x)*(1-t),p.y,p.z)) for t in (.3,.6,.85)]
+        # Half round lip.
+        for i in range(9):
+            a=pi*i/8
+            row.append(V((x-thick*sin(a),p.y,p.z))+out*thick*(1-cos(a)))
+        top=row[-1]
+        # The crown runs under the dash top; the flanks stop just inside its face.
+        w=min(1,k*1.5)**1.5
+        end=V((50+(back-50)*w,p.y+out.y*(1.5+1.5*w),p.z*(1-w)+90.2*w))
+        for i in range(1,17):
+            t=i/16
+            q=top.lerp(end,t)
+            q.z+=crown*sin(pi*t)*w
+            row.append(q)
+        rows.append(row)
+    grid('trim:r34dash',rows,out=Z)
+
+# Cluster: the plate, its four dials and the pivots shared with SkylineBody.cpp.
+CLUSTER_X=42.6
+DIALS=((17.65,84.2,3.35),(27.9,89,6.3),(43.1,89,6.3),(53.35,84.2,3.35))
+
+def build_binnacle():
+    """Deep cowl over a dark back plate, with the brushed face standing proud of it."""
+    def rim(a,w=22,h=19.4):
+        c,q=cos(a),sin(a)
+        return V((0,35.5-w*(1 if c>0 else -1)*abs(c)**.72,80+h*abs(q)**.72))
+    arch=[rim(pi*i/96) for i in range(97)]
+    hood(arch,lambda k:41.2-8.2*min(1,k*1.6)**.8,CLUSTER_X+.9,74,.85,2.2)
+    back=[V((CLUSTER_X+.5,p.y,p.z)) for p in arch]
+    add('trim:r34plastic',back,[tuple(range(len(back)))],out=-X)
+    # Sill below the face, curving down to the knee panel.
+    grid('trim:r34dash',[[V((x,y,z)) for y in [13+45*i/20 for i in range(21)]] for x,z in
+        ((CLUSTER_X+.6,80.6),(41.4,80.3),(39.6,79.8),(38.9,78.8),(39.6,77.4),(43,75),(49,71),(49,60))],out=Z-X)
+    from r34_cluster import plate
+    outline=plate()
+    points=[V((CLUSTER_X,y,z)) for y,z in outline]
+    add('tex:R34_CLUSTER',points,[tuple(range(len(points)))],out=-X,uvs=[((y-13)/45,(100-z)/21) for y,z in outline])
+    grid('r34alloy',[points,[p+X*.6 for p in points]],True)
+    for y,z,r in DIALS:
+        # A fine dark bezel, and the hub cap in front of the needle.
+        lathe('trim:r34plastic',(CLUSTER_X,y,z),-X,[(-.05,r+.16),(.16,r+.1),(.2,r),(.03,r-.1)],96)
+        hub=.8 if r>5 else .52
+        lathe('trim:r34plastic',(CLUSTER_X,y,z),-X,[(0,hub*.7),(.62,hub*.7),(.66,hub),(.95,hub*.93),(1.02,hub*.7),(1.04,.01)],40)
+    # Trip reset stalk.
+    lathe('trim:r34plastic',(CLUSTER_X,49.4,82.6),V((-1,0,.05)),[(0,.3),(2.2,.3),(2.25,.42),(3.4,.42),(3.5,.3),(3.52,.01)],20)
+    # Trip display in its shield at the bottom of the speedometer.
+    box('r34lcd',(CLUSTER_X-.06,43.1,84.75),(.1,6.1,1.5),.04)
+    # Needles are pivot-local. Tapered blades with a short tail behind the cap.
+    for name,length,start,wide in [('Tach',5.25,-1.45,.13),('Speed',5.25,-1.45,.13),('Fuel',2.6,-.95,.09),('Coolant',2.6,-.95,.09),('Oil',2.55,.55,.08)]:
+        part(name)
+        tip=wide*.38
+        blade=[(start,wide),(0,wide),(length-.12,tip),(length,tip*.3)]
+        face=[(-.1,w,z) for z,w in blade]+[(-.1,-w,z) for z,w in reversed(blade)]
+        base=[(.1,y*1.3,z) for _,y,z in face]
+        add('r34needle',face,[tuple(range(len(face)))],out=-X)
+        grid('r34needle',[face,base],True,smooth=False)
+        part('Body')
+
 def build_dashboard():
     # Curved full-width dash pad, shaped over instrument binnacle.
     for left,right in ((17,75),):
@@ -375,45 +448,23 @@ def build_dashboard():
     # Continuous top of the dash behind the MFD, visible through the windshield.
     grid('trim:r34dash',[[(50,y,88),(61,y,91),(76,y,91),(89,y,88)] for y in range(-19,20,2)],out=Z)
     # Flat centre surround whose cheeks turn back into the dash on each side.
-    box('trim:r34plastic',(45.5,0,71),(5,32,44),1.6)
+    box('trim:r34plastic',(45.5,-.9,71),(5,30,44),1.6)
     for side in (-1,1):
         rows=[]
         for j in range(21):
             z=49+45*j/20
             lean=2.2*max(0,(z-78)/16)
-            rows.append([V((x+lean,side*y,z)) for x,y in ((42.5,13.4),(40.6,14.4),(41.2,16),(45,17.2),(52,18))])
+            cheek=((42.5,13.4),(40.6,14.4),(41.2,16),(45,17.2),(52,18)) if side<0 else ((42.5,12.4),(40.6,13),(41,14),(44,14.7),(52,15))
+            rows.append([V((x+lean,side*y,z)) for x,y in cheek])
         grid('trim:r34dash',rows,out=side*Y)
-    # Brushed instrument face and binnacle hood. The silver plate sits behind red needles.
-    box('trim:r34plastic',(49,34,86),(20,47,19),6)
-    # A shaped face and a shallow hood with a thin edge blend into the dash pad.
-    contour=[(10,80),(10,87),(15,91),(22,96),(46,96),(53,91),(58,87),(58,80)]
-    points=[(37.65,y,z) for y,z in contour]
-    add('tex:R34_CLUSTER',points,[tuple(range(len(points)))],out=-X,
-        uvs=[((y-10)/48,(97-z)/20) for y,z in contour])
-    hood=[(37.8,34+25*cos(i*pi/40),82+16*sin(i*pi/40)) for i in range(41)]
-    line('trim:r34plastic',hood,.72,12)
-    rows=[]
-    for p in hood:
-        rows.append([V(p),V((40.5,p[1],p[2]+.65)),V((47,p[1],p[2]+1.1)),
-                     V((55,p[1],p[2]-max(0,p[2]-91)*.75))])
-    grid('trim:r34dash',rows,out=Z)
-    for y,z,r in [(15,85,4.25),(27,88.3,7.15),(42,88.3,7.15),(53.5,85,4.25)]:
-        ring('trim:r34plastic',(37.4,y,z),X,r,.42,64)
-        disc('trim:r34plastic',(36.95,y,z),X,.7,.65,24)
-    disc('trim:r34plastic',(36.7,49.6,83.4),X,.34,1.9,20)
-    disc('r34button',(35.6,49.6,83.4),X,.52,.7,24)
-    # Odometer window occupies bottom of speedometer.
-    box('trim:r34plastic',(37.05,42,83.5),(.7,8.8,2.45),.4)
-    box('r34lcd',(36.62,42,83.5),(.12,7.8,1.65),.23)
-    # Needle geometry is pivot-local and used for all four dials.
-    for name,length in [('Tach',6.3),('Speed',6.3),('Fuel',3.65),('Coolant',3.65),('Oil',1.8)]:
-        part(name)
-        line('r34needle',[(0,0,-1.05),(0,0,length*.75),(0,0,length)],.13,8)
-        disc('trim:r34plastic',(0,0,0),X,.64,.65,24)
-        part('Body')
+    build_binnacle()
     # MFD sits in a hood above air outlets, with factory-style screen surround.
-    box('trim:r34dash',(50,-2,90),(19,29,15),5.4)
-    line('trim:r34vinyl',[(37.1,-15,85),(37.1,-15,95),(37.1,-12,98),(37.1,10,98),(37.1,13,95),(37.1,13,85)],.85,12)
+    def pod(a):
+        # Rounded trapezoid, open at the bottom.
+        c,q=cos(a),sin(a)
+        z=83+16.2*abs(q)**.42
+        return V((0,-1.6-(15.6-1.5*(z-83)/16)*(1 if c>0 else -1)*abs(c)**.42,z))
+    hood([pod(pi*i/72) for i in range(73)],lambda k:36.2-1.2*k,39.5,70,.95,1.1)
     box('trim:r34plastic',(39,-2,91),(4,26,14),1.7)
     texplane('scr:R34_MFD',(36.85,-3.3,91),Y,Z,19.5,10.8,out=-X)
     ring('r34alloy',(36.7,9,91),X,1.67,.37,32)
@@ -486,27 +537,50 @@ def build_dashboard():
     disc('black',(-3.9,0,-1.2),(-1,0,.35),.55,.45,16)
     lathe('trim:r34vinyl',(-1.5,0,6),Z,[(-.2,1.2),(0,1.55),(.9,1.55),(1.1,1.1)],28)
     centre=V((-2,0,10.6))
-    shape=[(-3.4,1.25),(-2.6,1.45),(-1.4,1.78),(0,2.08),(1.4,2.3),(2.5,2.25),(3.2,1.85),(3.65,1.15),(3.85,.02)]
-    def radius(h): return profile((h+3.4)/7.25,[((a+3.4)/7.25,r) for a,r in shape])
-    heights=[-3.4+7.25*j/36 for j in range(37)]
-    grid('trim:r34vinyl',[[centre+V((radius(h)*cos(i*tau/40),radius(h)*sin(i*tau/40),h)) for i in range(40)]
+    lower=[(-3.4,1.25),(-2.6,1.45),(-1.4,1.78),(0,2.12),(1.2,2.3)]
+    seam_,reach,girth=1.2,2.6,2.3
+    def radius(h):
+        if h>seam_: return girth*sqrt(max(0,1-((h-seam_)/reach)**2))
+        return profile((h+3.4)/4.6,[((a+3.4)/4.6,r) for a,r in lower])
+    def crown(x,y): return seam_+reach*sqrt(max(0,1-(x*x+y*y)/girth**2))
+    heights=[-3.4+4.6*j/18 for j in range(19)]+[seam_+reach*sin(j*pi/36) for j in range(1,18)]+[seam_+reach-.0005]
+    grid('trim:r34vinyl',[[centre+V((radius(h)*cos(i*tau/48),radius(h)*sin(i*tau/48),h)) for i in range(48)]
                           for h in heights],True)
-    def skin(side,y,h,lift=.06):
-        r=radius(h)+lift
-        return centre+V((side*sqrt(max(0,r*r-y*y)),y,h))
-    widths=[-1+i/6 for i in range(13)]
-    def half(h): return min(1.05,radius(h)*.62)
-    band=[[skin(1,w*half(h),h) for w in widths] for h in heights[6:]]
-    band+=[[skin(-1,w*half(h),h) for w in widths] for h in reversed(heights[5:])]
-    grid('r34alloy',band,False)
-    top=14.6
-    plate=[(-3.05,-.95),(-.95,-.95),(-.95,.95),(-3.05,.95)]
-    add('r34alloy',[(x,y,top-.08) for x,y in plate],[(0,1,2,3)],out=Z)
-    label('black',(-1.3,0,top),'1 3 5',.5,Y,X)
-    for y in (-.5,0,.5): box('black',(-2,y,top),(.72,.07,.02))
-    box('black',(-2,0,top),(.07,1.07,.02))
-    label('black',(-2.7,.12,top),'2 4 6 R',.5,Y,X)
-    label('black',skin(-1,0,-.9,.1),'GT-R',.55)
+    # The satin strip wraps over the top at a constant width, lying flush on the leather.
+    def strap(s,y,lift):
+        """s runs up the front, over the crown and down the back, 0 at the very top."""
+        a=abs(s);side=1 if s>0 else -1
+        if a<1.75:
+            q=V((s,y,crown(s,y)))
+            n=V((s/girth**2,y/girth**2,(q.z-seam_)/reach**2)).normalized()
+        else:
+            h=crown(1.75,0)-(a-1.75)
+            r=radius(h)
+            x=side*sqrt(max(0,r*r-y*y))
+            q=V((x,y,h)); n=V((x,y,.25)).normalized()
+        return centre+q+n*lift
+    ss=[-6.9+13.8*i/92 for i in range(93)]
+    def half(s): return .98-.16*max(0,(abs(s)-3)/3.9)
+    band=[[strap(s,w*half(s),.05 if abs(w)<.99 else -.05) for w in (-1,-.96,-.7,-.35,0,.35,.7,.96,1)] for s in ss]
+    grid('r34alloy',band,out=None)
+    def print_on(text,h,s0,y0):
+        # Engraved legend: every point of the lettering sits on the strip.
+        pts,faces=fine_letters(text,.25)
+        add('black',[strap(s0+v.y*h,y0+v.x*h,.065) for v in pts],faces,out=Z-X*.4)
+    # Shift pattern on the crown, tilted towards the driver.
+    mid=-.55
+    for y,mark in zip((-.52,-.13,.26),'135'): print_on(mark,.42,mid+.72,y)
+    for y,mark in zip((-.52,-.13,.26,.65),'246R'): print_on(mark,.42,mid-.72,y)
+    def rule(a,b,w=.035):
+        rows=[]
+        for i in range(9):
+            s_,y=a[0]+(b[0]-a[0])*i/8,a[1]+(b[1]-a[1])*i/8
+            across=(0,w) if a[1]==b[1] else (w,0)
+            rows.append([strap(s_-across[0],y-across[1],.065),strap(s_+across[0],y+across[1],.065)])
+        grid('black',rows,out=Z-X*.4)
+    for y in (-.52,-.13,.26): rule((mid-.36,y),(mid+.36,y))
+    rule((mid,-.52),(mid,.65));rule((mid-.36,.65),(mid,.65))
+    print_on('GT-R',.55,-4.6,0)
     part('Body')
     build_armrest()
     lathe('trim:r34vinyl',(-12,9,54),V((.75,0,.65)),[(-4,3.0),(-2,3.4),(1,2.4),(4,1.75),(5,1.6)],28)

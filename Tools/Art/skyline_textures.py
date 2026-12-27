@@ -15,63 +15,89 @@ def text(d,xy,string,size,fill=(218,218,216),anchor='mm'):
 def save(im,name):
     im.convert('RGB').save(OUT/('T_R34_'+name+'.png'))
 
-scale=40
-W,H=48*scale,20*scale
+# Instrument face, 45 x 21 cm. Dial centres and outline match skyline_cabin.py.
+scale=60
+W,H=45*scale,21*scale
 rng=np.random.default_rng(34)
-# Fine vertical brushed aluminum grain with natural low-frequency variation.
-grain=rng.normal(0,15,(1,W,1))+rng.normal(0,1.3,(H,W,1))
-arr=np.uint8(np.clip(np.array([168,165,158])[None,None,:]+grain,0,255))
+# Fine vertical brushed aluminium grain with natural low-frequency variation.
+grain=rng.normal(0,13,(1,W,1))+rng.normal(0,2,(H,W,1))
+arr=np.uint8(np.clip(np.array([150,148,143])[None,None,:]+grain,0,255))
 im=Image.fromarray(arr);d=ImageDraw.Draw(im)
-def pt(y,z): return ((y-10)*scale,(97-z)*scale)
-def dial(y,z,r,start,end,labels,units,divisions,red_from=999):
-    cx,cy=pt(y,z); radius=r*scale
-    d.ellipse((cx-radius,cy-radius,cx+radius,cy+radius),fill=(19,19,21),outline=(57,56,56),width=5)
-    def p(a,rr):
-        a=radians(a);return (cx+rr*sin(a),cy-rr*cos(a))
-    for k in range(divisions+1):
-        a=start+(end-start)*k/divisions
-        major=k%(divisions//(len(labels)-1))==0
-        color=(186,27,17) if k>=red_from else (220,216,215)
-        d.line((p(a,radius-7),p(a,radius-(34 if major else 17))),fill=color,width=5 if major else 3)
-    for i,lab in enumerate(labels):
-        text(d,p(start+(end-start)*i/(len(labels)-1),radius*.74),str(lab),int(radius*.135))
-    text(d,(cx,cy+radius*.17),units,int(radius*.097))
+INK=(228,228,226);RED=(200,32,22)
+def din(size): 
+    face=ImageFont.truetype(str(FONT/'bahnschrift.ttf'),size)
+    return face
+def pt(y,z): return ((y-13)*scale,(100-z)*scale)
+def mark(xy,string,size,fill=INK,slant=.14):
+    # The factory numerals lean slightly.
+    box=din(size).getbbox(string,anchor='mm')
+    pad=size
+    tile=Image.new('L',(box[2]-box[0]+2*pad,box[3]-box[1]+2*pad),0)
+    ImageDraw.Draw(tile).text((tile.width/2,tile.height/2),string,font=din(size),fill=255,anchor='mm')
+    tile=tile.transform(tile.size,Image.AFFINE,(1,slant,-slant*tile.height/2,0,1,0),Image.BICUBIC)
+    im.paste(fill,(int(xy[0]-tile.width/2),int(xy[1]-tile.height/2)),tile)
+def face(y,z,r):
+    cx,cy=pt(y,z);R=r*scale
+    d.ellipse((cx-R-7,cy-R-7,cx+R+7,cy+R+7),fill=(74,73,72))
+    d.ellipse((cx-R,cy-R,cx+R,cy+R),fill=(13,13,15))
+    d.ellipse((cx-R*.97,cy-R*.97,cx+R*.97,cy+R*.97),fill=(25,25,28))
+    def p(a,k):
+        a=radians(a);return (cx+k*R*sin(a),cy-k*R*cos(a))
+    return cx,cy,R,p
+def tick(p,a,k0,k1,w,fill=INK): d.line((p(a,k0),p(a,k1)),fill=fill,width=w)
+def screws(cx,cy,R):
     for sign in (-1,1):
-        x=cx+sign*radius*.24
-        d.ellipse((x-5,cy+4,x+5,cy+14),fill=(56,56,58),outline=(9,9,10))
-        d.line((x-3,cy+6,x+3,cy+12),fill=(16,16,16),width=2)
-dial(27,88.3,7.15,-138,138,list(range(11)),'x1000r/min',50,40)
-dial(42,88.3,7.15,-138,138,list(range(0,181,20)),'km/h',45)
-dial(15,85,4.25,145,35,['C','H'],'TEMP',6)
-dial(53.5,85,4.25,-135,-35,['E','F'],'FUEL',6)
-# Oil-pressure inset in the lower tachometer.
-cx,cy=pt(27,83.8)
-d.rounded_rectangle((cx-111,cy-65,cx+111,cy+81),radius=40,fill=(16,16,18),outline=(43,42,42),width=3)
+        x=cx+sign*R*.29
+        d.ellipse((x-9,cy-9,x+9,cy+9),fill=(12,12,13),outline=(60,60,62),width=2)
+# Rev counter: the first three thousand are squeezed together, as on the car.
+def rev(k): return -127+14.7*k if k<3 else -83+29.9*(k-3)
+cx,cy,R,p=face(27.9,89,6.3)
+for i in range(0,51):
+    k=i/5
+    if k<3 and i%5 and i not in (2,7,12): continue
+    major=i%5==0
+    tick(p,rev(k),.84 if major else .895,.965,9 if major else 5,RED if k>=8 else INK)
+for k in range(11):
+    mark(p(rev(k),.76 if k<3 else .70),str(k),44 if k<3 else 74)
+mark((cx,cy-R*.32),'x1000r/min',40)
+screws(cx,cy,R)
+# Oil pressure in the lower part of the same dial.
+ox,oy=pt(27.9,86.4)
 for i in range(9):
-    a=radians(-128-i*104/8)
-    d.line(((cx+76*sin(a),cy-76*cos(a)),(cx+61*sin(a),cy-61*cos(a))),fill=(210,209,207),width=3)
-# Oil can pictogram, then the factory pressure unit.
-d.polygon([(cx-30,cy-44),(cx-8,cy-44),(cx-2,cy-36),(cx+12,cy-42),(cx+28,cy-48),(cx+31,cy-44),(cx+8,cy-24),(cx-30,cy-24)],outline=(220,220,216),width=3)
-d.line((cx-24,cy-52,cx-12,cy-52),fill=(220,220,216),width=3); d.line((cx-18,cy-52,cx-18,cy-44),fill=(220,220,216),width=3)
-text(d,(cx+66,cy-30),'kg/cm\u00b2',17)
-text(d,(cx,cy+52),'4',23)
-text(d,(cx+90,cy+47),'8',21)
-text(d,(cx-90,cy+47),'0',21)
-# Water temperature and fuel pictograms, odometer caption.
-x,z=pt(15,86.7)
-d.line((x,z-30,x,z+8),fill=(225,225,220),width=6); d.ellipse((x-8,z+2,x+8,z+18),fill=(225,225,220))
-for k in (-26,-16,-6): d.line((x,z+k,x+14,z+k),fill=(225,225,220),width=4)
-for k in (20,31): d.line([(x-24+8*i,z+k+(4 if i%2 else -1)) for i in range(7)],fill=(225,225,220),width=3)
-x,z=pt(52.6,86.6)
-d.rounded_rectangle((x-18,z-24,x+8,z+22),radius=4,outline=(225,225,220),width=4)
-d.rectangle((x-12,z-17,x+2,z-4),fill=(225,225,220))
-d.line((x+8,z-6,x+18,z+2,x+18,z+16,x+24,z+16,x+24,z-14,x+14,z-22),fill=(225,225,220),width=3)
-text(d,pt(46.6,83.5),'ODO',20,fill=(30,32,28))
-# Dark surround masks the outer plate for a sculpted binnacle shape.
-mask=Image.new('L',(W,H),0); md=ImageDraw.Draw(mask)
-md.polygon([pt(y,z) for y,z in [(10,82),(10,89),(19,90),(22,95),(32,95),(35,93),(39,95),(48,95),(51,90),(58,89),(58,81),(49,80),(34,80),(22,80),(10,81)]],fill=255)
-dark=Image.new('RGB',(W,H),(15,15,16))
-im=Image.composite(im,dark,mask)
+    a=radians(-128-i*13)
+    k0,k1=(2.0 if i%4==0 else 2.25)*scale,2.62*scale
+    d.line(((ox+k1*sin(a),oy-k1*cos(a)),(ox+k0*sin(a),oy-k0*cos(a))),fill=INK,width=6 if i%4==0 else 4)
+for y,z,t in ((-2.35,-.55,'0'),(0,-1.55,'4'),(2.35,-.55,'8')): mark((ox+y*scale,oy-z*scale),t,46)
+d.line([(ox-26,oy+16),(ox-12,oy+24),(ox+16,oy+24),(ox+36,oy+10)],fill=INK,width=4)
+d.line([(ox-12,oy+24),(ox-12,oy+40),(ox+14,oy+40),(ox+20,oy+24)],fill=INK,width=4)
+text(d,(ox+84,oy+12),'kg/cm\u00b2',22,INK)
+# Speedometer with the shield around the trip display.
+cx,cy,R,p=face(43.1,89,6.3)
+for i in range(0,37):
+    major=i%2==0 and (i//2)%2==0
+    tick(p,-125+250*i/36,.82 if major else .87 if i%2==0 else .91,.965,9 if major else 5)
+for v in range(0,181,20): mark(p(-125+250*v/180,.655),str(v),66)
+mark((cx,cy-R*.32),'km/h',40)
+screws(cx,cy,R)
+sx,sy=pt(43.1,84.75)
+d.polygon([(sx-215,sy-62),(sx+215,sy-62),(sx+190,sy+30),(sx+130,sy+82),(sx-130,sy+82),(sx-190,sy+30)],fill=(9,9,10),outline=(66,66,68))
+d.rectangle((sx-190,sy-50,sx+190,sy+50),fill=(118,126,104))
+# Water temperature and fuel.
+cx,cy,R,p=face(17.65,84.2,3.35)
+for a in (35,62.5,90,117.5,145): tick(p,a,.80 if a in (35,145) else .86,.95,8 if a in (35,145) else 5)
+mark(p(28,.62),'H',58);mark(p(152,.62),'C',58)
+x,z=cx+8,cy-R*.34
+d.line((x,z-34,x,z+6),fill=INK,width=7);d.ellipse((x-9,z,x+9,z+18),fill=INK)
+for k in (-30,-19,-8): d.line((x,z+k,x+16,z+k),fill=INK,width=4)
+for k in (22,33): d.line([(x-28+8*i,z+k+(4 if i%2 else -2)) for i in range(8)],fill=INK,width=4)
+cx,cy,R,p=face(53.35,84.2,3.35)
+for a in (-135,-110,-85,-60,-35): tick(p,a,.80 if a in (-135,-35) else .86,.95,8 if a in (-135,-35) else 5)
+mark(p(-28,.62),'F',58);mark(p(-150,.62),'E',58)
+x,z=cx-2,cy-R*.38
+d.rounded_rectangle((x-20,z-26,x+8,z+24),radius=4,outline=INK,width=5)
+d.rectangle((x-13,z-18,x+1,z-5),fill=INK)
+d.line((x+8,z-6,x+18,z+2,x+18,z+17,x+26,z+17,x+26,z-14,x+15,z-24),fill=INK,width=4)
+im=im.resize((W//2*2,H//2*2))
 save(im,'CLUSTER')
 # Fine woven graphite cloth, repeated across seat and door geometry.
 w=512

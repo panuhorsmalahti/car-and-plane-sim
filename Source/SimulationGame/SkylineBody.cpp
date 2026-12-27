@@ -30,11 +30,11 @@ void ASkyline::BuildBody()
             if (Pair.Key==FName(TEXT("r34:paint"))) Pair.Value->SetVectorParameterValue(TEXT("Tint"),Paint);
     if (Rival) BuildOpponent(Road);
     Steering = Art.Mount(TEXT("Steering"),Chassis,Road+FVector(17,34,78));
-    Tach = Art.Mount(TEXT("Tach"),Chassis,Road+FVector(36.8,27,88.3));
-    Speedometer = Art.Mount(TEXT("Speed"),Chassis,Road+FVector(36.8,42,88.3));
-    FuelNeedle = Art.Mount(TEXT("Fuel"),Chassis,Road+FVector(36.8,53.5,85));
-    CoolantNeedle = Art.Mount(TEXT("Coolant"),Chassis,Road+FVector(36.8,15,85));
-    OilNeedle = Art.Mount(TEXT("Oil"),Chassis,Road+FVector(36.3,27,83.8));
+    Tach = Art.Mount(TEXT("Tach"),Chassis,Road+FVector(42.05,27.9,89));
+    Speedometer = Art.Mount(TEXT("Speed"),Chassis,Road+FVector(42.05,43.1,89));
+    FuelNeedle = Art.Mount(TEXT("Fuel"),Chassis,Road+FVector(42.05,53.35,84.2));
+    CoolantNeedle = Art.Mount(TEXT("Coolant"),Chassis,Road+FVector(42.05,17.65,84.2));
+    OilNeedle = Art.Mount(TEXT("Oil"),Chassis,Road+FVector(42.3,27.9,86.4));
     GearLever = Art.Mount(TEXT("GearLever"),Chassis,Road+FVector(15,0,62));
     HandbrakeLever = Art.Mount(TEXT("Handbrake"),Chassis,Road+FVector(-7.5,12,55.2));
     // Right-hand drive: clutch nearest the centre, throttle by the door.
@@ -43,11 +43,11 @@ void ASkyline::BuildBody()
         Pedals.Add(Art.Mount(Pedal.Key,Chassis,Road+FVector(58,Pedal.Value,60)));
     Odometer = NewObject<UTextRenderComponent>(this);
     Odometer->SetupAttachment(Chassis);
-    Odometer->SetRelativeLocationAndRotation(Road+FVector(36.49,42,83.5),FRotator(0,180,0));
+    Odometer->SetRelativeLocationAndRotation(Road+FVector(42.44,43.1,84.75),FRotator(0,180,0));
     Odometer->SetHorizontalAlignment(EHTA_Center);
     Odometer->SetVerticalAlignment(EVRTA_TextCenter);
     Odometer->SetTextRenderColor(FColor(26,30,22));
-    Odometer->SetWorldSize(1.35f);
+    Odometer->SetWorldSize(1.5f);
     Odometer->SetText(FText::FromString(TEXT("000000")));
     Odometer->RegisterComponent();
     if (FApp::CanEverRender() && !Rival)
@@ -162,8 +162,10 @@ void ASkyline::UpdateInstruments()
     AnimateControls(GetWorld()->GetDeltaSeconds());
     const float Rpm = Systems.Running ? Drive->GetEngineRotationSpeed() : 0.f;
     const float Speed = FMath::Abs(Drive->GetForwardSpeed())*.036f;
-    Tach->SetRelativeRotation(FRotator(0,0,-138+276*FMath::Clamp(Rpm/10000.f,0.f,1.f)));
-    Speedometer->SetRelativeRotation(FRotator(0,0,-138+276*FMath::Clamp(Speed/180.f,0.f,1.f)));
+    // The factory scale squeezes the first 3,000 rpm together.
+    const float Revs = FMath::Clamp(Rpm/1000.f,0.f,10.f);
+    Tach->SetRelativeRotation(FRotator(0,0,Revs<3 ? -127+14.7f*Revs : -83+29.9f*(Revs-3)));
+    Speedometer->SetRelativeRotation(FRotator(0,0,-125+250*FMath::Clamp(Speed/180.f,0.f,1.f)));
     FuelNeedle->SetRelativeRotation(FRotator(0,0,-135+100*FMath::Clamp(Systems.Fuel/65.f,0.f,1.f)));
     CoolantNeedle->SetRelativeRotation(FRotator(0,0,145-110*FMath::Clamp((Systems.Coolant-40)/90.f,0.f,1.f)));
     OilNeedle->SetRelativeRotation(FRotator(0,0,-128-104*FMath::Clamp(Systems.OilPressure(Rpm)/8.f,0.f,1.f)));

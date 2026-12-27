@@ -150,6 +150,24 @@ def letters(text):
     bpy.data.meshes.remove(data)
     return pts,faces
 
+def fine_letters(text,step):
+    """Lettering cut into small cells, so it can be bent over a curved surface."""
+    pts,faces=letters(text)
+    bm=bmesh.new()
+    vs=[bm.verts.new(v) for v in pts]
+    for f in faces: bm.faces.new([vs[i] for i in f])
+    for axis in (0,1):
+        lo,hi=min(v[axis] for v in pts),max(v[axis] for v in pts)
+        normal=V((1-axis,axis,0))
+        for k in range(1,int((hi-lo)/step)+1):
+            bmesh.ops.bisect_plane(bm,geom=list(bm.verts)+list(bm.edges)+list(bm.faces),
+                plane_co=normal*(lo+k*step),plane_no=normal)
+    bmesh.ops.triangulate(bm,faces=list(bm.faces))
+    bm.verts.index_update()
+    out=[v.co.copy() for v in bm.verts],[tuple(v.index for v in f.verts) for f in bm.faces]
+    bm.free()
+    return out
+
 def label(m,p,text,h,right=Y,up=Z):
     pts,faces=letters(text)
     add(m,[V(p)+h*(v.x*right+v.y*up) for v in pts],faces,out=up.cross(right))
@@ -222,6 +240,7 @@ def export(name):
         lookup={}
         blend=blended_normals(data,finish) if finish=='r34:paint' else None
         for tri in data.loop_triangles:
+            if tri.area<1e-6: continue          # slivers left by cutting shapes into cells
             face=data.polygons[tri.polygon_index]
             for i in tri.vertices:
                 if blend:

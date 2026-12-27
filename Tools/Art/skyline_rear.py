@@ -179,19 +179,23 @@ def bumper_light(s,loop):
     for u in steps(lo+.7,hi-.7,20):
         line(mat,[skin(u,z,glass(u,z)+.05) for z in (38.4,40.8,43.3)],.09,5)
 
-def emboss(p,text,h,stretch):
-    """Raised body-colour lettering, with walls so it catches the light."""
-    pts,faces=letters(text)
-    front=[V(p)+h*(v.x*Y*stretch+v.y*Z) for v in pts]
-    add(P,front,faces,out=-X)
+def emboss(text,y0,z0,h,stretch,lift=.3):
+    """Body-colour lettering pressed out of the bumper, following its slope."""
+    pts,faces=fine_letters(text,.1)
+    def place(v,off):
+        y,z=y0+v.x*h*stretch,z0+v.y*h
+        return skin(at(y,z),z,surface(at(y,z),z)+off)
+    front=[place(v,lift) for v in pts]
+    back=[place(v,-.15) for v in pts]
+    add(P,front,faces,out=Z-X)
     count={}
     for f in faces:
-        for a,b in zip(f,f[1:]+f[:1]): count.setdefault(frozenset((a,b)),[]).append((a,b))
+        for a,b in zip(f,f[1:]+f[:1]): count.setdefault(frozenset((a,b)),[]).append((a,b,f))
     for edges in count.values():
-        a,b=edges[0]
-        if len(edges)==1 and (front[a]-front[b]).length>.01:
-            c=sum((front[i] for f in faces if a in f and b in f for i in f),V((0,0,0)))/sum(len(f) for f in faces if a in f and b in f)
-            add(P,[front[a],front[b],front[b]+X*1.2,front[a]+X*1.2],[(0,1,2,3)],out=(front[a]+front[b])/2-c)
+        if len(edges)>1: continue
+        a,b,f=edges[0]
+        c=sum((front[i] for i in f),V((0,0,0)))/len(f)
+        add(P,[front[a],front[b],back[b],back[a]],[(0,1,2,3)],out=(front[a]+front[b])/2-c)
 
 FLOOR=28.6           # top of the lower opening
 def tail():
@@ -259,10 +263,7 @@ def tail():
     p=on(0,89.4)
     box(K,p+X*.55,(1.9,22.2,3.6),.7)
     box('r34:red',p+X*.35,(2.1,21.4,2.8),.7)
-    for i,letter in enumerate('SKYLINE'):
-        y=10*(i-3)
-        p=on(y,59.2)+Z*1.7
-        emboss(p-X*.35,letter,4.4,1.35)
+    for i,letter in enumerate('SKYLINE'): emboss(letter,10.2*(i-3),58.3,5.2,1.55)
     # Number plate.
     box('r34:lip',(-236.6,0,36.2),(1.2,41,13),.4)
     box('ivory',(-237.4,0,36.2),(.8,39.4,11.6),.3)
