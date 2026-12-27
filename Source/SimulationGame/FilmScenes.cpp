@@ -1,0 +1,486 @@
+#include "Film.h"
+#include "Airliner.h"
+#include "CarDamage.h"
+#include "Helsinki.h"
+#include "HelsinkiTraffic.h"
+#include "Race.h"
+#include "SimGameMode.h"
+#include "SimSettings.h"
+#include "Skyline.h"
+#include "Camera/CameraComponent.h"
+#include "ChaosWheeledVehicleMovementComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+
+// What the film shows. City streets: rows run north every 42 m, columns run east every 240 m.
+namespace
+{
+    double Smoothly(double T) { T = FMath::Clamp(T,0.,1.); return T*T*(3-2*T); }
+    double Row(int32 I) { return -7000.-I*4200; }
+    double Column(int32 I) { return -50400.+I*24000; }
+
+    // Lane keeping to the right of the given street corners, with rounded turns.
+    TArray<FVector> Route(const TArray<FVector2D>& Corners,double Lane,double Round)
+    {
+        TArray<FVector2D> P;
+        for (int32 I=0; I<Corners.Num(); ++I)
+        {
+            const FVector2D In = (Corners[I]-Corners[FMath::Max(0,I-1)]).GetSafeNormal(), Out = (Corners[FMath::Min(I+1,Corners.Num()-1)]-Corners[I]).GetSafeNormal();
+            const FVector2D A = In.IsZero() ? Out : In, B = Out.IsZero() ? In : Out;
+            const FVector2D RightA(-A.Y,A.X), RightB(-B.Y,B.X);
+            if (A.Equals(B)) P.Add(Corners[I]+RightA*Lane);
+            else P.Add(Corners[I]+(RightA+RightB)*Lane);
+        }
+        TArray<FVector> Way;
+        auto To = [&](FVector2D Q)
+        {
+            if (Way.IsEmpty()) { Way.Add(FVector(Q,0)); return; }
+            const FVector From = Way.Last();
+            const int32 N = FMath::Max(1,FMath::RoundToInt(FVector::Dist2D(From,FVector(Q,0))/100));
+            for (int32 K=1; K<=N; ++K) Way.Add(FMath::Lerp(From,FVector(Q,0),double(K)/N));
+        };
+        To(P[0]);
+        for (int32 I=1; I+1<P.Num(); ++I)
+        {
+            const FVector2D A = (P[I]-P[I-1]).GetSafeNormal(), B = (P[I+1]-P[I]).GetSafeNormal();
+            To(P[I]-A*Round);
+            for (int32 K=1; K<=12; ++K)
+            {
+                const double T = K/12.;
+                To(FMath::Lerp(FMath::Lerp(P[I]-A*Round,P[I],T),FMath::Lerp(P[I],P[I]+B*Round,T),T));
+            }
+        }
+        To(P.Last());
+        return Way;
+    }
+}
+
+void AFilm::Studio()
+{
+    // The sun stands at 205 degrees; park where the road points the wanted way.
+    auto Park = [this](double Heading)
+    {
+        Driving = false;
+        double Best = 1e9, S = 0;
+        for (int32 I=0; I<Game->Track.Path.Num(); I+=5)
+            if (const double Off = FMath::Abs(FRotator::NormalizeAxis(Game->Track.Pose(I,0,0).Rotator().Yaw-Heading)); Off<Best-.5) { Best = Off; S = I; }
+        Car->PlaceAt(Game->Track.Pose(S,-60,62));
+        Car->Held = true;
+        while (Car->Inside()) Car->NextView();
+        Mine();
+    };
+    // Outside
+    Add(TEXT("orbit"),8,[this](double T)
+    {
+        const double A = FMath::DegreesToRadians(-24+118*Smoothly((T+1.2)/9.4)), R = 690;
+        Look(Side(*Car,{R*FMath::Cos(A),R*FMath::Sin(A),62+30*FMath::Sin(T*.35)}),Side(*Car,{0,0,2}),46);
+    }).Begin = [=] { Park(175); };
+    Add(TEXT("nose"),3.5,[this](double T)
+    {
+        const FTransform& Body = Car->GetActorTransform();
+        Look(Body.TransformPosition({345-10*T,-150+42*T,8}),Body.TransformPosition({170,-20+6*T,-4}),42);
+    }).Begin = [=] { Park(215); };
+    Add(TEXT("tail"),3.5,[this](double T)
+    {
+        Look(Side(*Car,{-400,210-55*T,58}),Side(*Car,{-120,0,18}),44);
+    }).Begin = [=] { Park(50); };
+    // Inside: the car's own cabin view first, then closer.
+    auto Sit = [this,Park]
+    {
+        Park(100);
+        while (!Car->Inside()) Car->NextView();
+        Mine();
+        // Eyes get used to the shade in here.
+        GetCameraComponent()->PostProcessSettings.AutoExposureBias += .9f;
+    };
+    auto In = [this](FVector From,FVector To,double Fov)
+    {
+        const FTransform& Body = Car->GetActorTransform();
+        Look(Body.TransformPosition(From),Body.TransformPosition(To),Fov);
+    };
+    Add(TEXT("cabin"),6,[=](double T)
+    {
+        const double K = Smoothly(T/6);
+        In({-55,FMath::Lerp(-12.,14.,K),66},{70,FMath::Lerp(4.,16.,K),34},76);
+    }).Begin = Sit;
+    Add(TEXT("dials"),4,[=](double T)
+    {
+        In({-22+1.5*T,34,63},{40,30-3*T,40},48);
+    }).Begin = Sit;
+    Add(TEXT("console"),4,[=](double T)
+    {
+        In({-38,12-2*T,62},{18+4*T,0,10+3*T},50);
+    }).Begin = Sit;
+}
+
+void AFilm::City()
+{
+    // Along the fourth street, right across town and on towards the cathedral.
+    Road = Route({{Column(0)+1500,Row(4)},{Column(2),Row(4)},{Column(2),Row(12)},{Column(4)+200,Row(12)}},175,900);
+    auto From = [this](int32 I,double Speed,double To)
+    {
+        return [=,this] { while (Car->Inside()) Car->NextView(); SetOff(I,Speed); Pace = To; Mine(); };
+    };
+    Add(TEXT("above"),6,[this](double T)
+    {
+        const FVector C = Car->GetActorLocation();
+        Look(FVector(C.X-2500+150*T,C.Y-175,1750-190*T),C+FVector(700,-60,0),50);
+    }).Begin = From(90,14,16);
+    Add(TEXT("street"),5,[this](double T)
+    {
+        if (T<=-1.19) Held = Side(*Car,{8800,430,0});
+        Look({Held.X,Held.Y,95},Car->GetActorLocation()+FVector(0,0,10),FMath::Clamp(62-T*4,40.,62.));
+    }).Begin = From(170,15,17);
+    Add(TEXT("chase"),6,[this](double) {}).Begin = [this] { while (Car->Inside()) Car->NextView(); SetOff(360,15); Pace = 17; Cut(Car); };
+    Shots.Last().Hud = true;
+    Add(TEXT("beside"),5,[this](double T)
+    {
+        Look(Side(*Car,{330-70*T,620,22}),Side(*Car,{20,0,0}),48);
+    }).Begin = From(660,12,15);
+    Add(TEXT("driver"),6,[this](double T)
+    {
+        if (T>1 && T<2.4) Car->ApplyLookInput(-1.5,0);
+        if (T>3 && T<4.4) Car->ApplyLookInput(1.5,0);
+    }).Begin = [this] { SetOff(860,12); Pace = 15; while (!Car->Inside()) Car->NextView(); Cut(Car); Adapt(.5f); };
+    Add(TEXT("cathedral"),6,[this](double T)
+    {
+        Look(Side(*Car,{-1150,-260+40*T,95+14*T}),Side(*Car,{900,-150,190}),50);
+    }).Begin = From(930,14,16);
+    // Out of town in traffic.
+    Add(TEXT("motorway"),7,[this](double T)
+    {
+        Look(Side(*Car,{-1050+60*T,-230,300}),Side(*Car,{900,-60,0}),52);
+    }).Begin = [this]
+    {
+        while (Car->Inside()) Car->NextView();
+        Road.Reset();
+        for (double Y=90000; Y<200000; Y+=200)
+        {
+            const FVector2D T = FVector2D(Helsinki::RoadX(Y+100)-Helsinki::RoadX(Y-100),200).GetSafeNormal();
+            Road.Add(FVector(Helsinki::RoadX(Y)-T.Y*265,Y+T.X*265,0));
+        }
+        // Fifty metres behind a car that is going our way.
+        int32 Best = 40;
+        for (int32 I=0; I<Game->Traffic->CarCount(); ++I)
+        {
+            const FVector P = Game->Traffic->CarPosition(I);
+            for (int32 K=60; K<300; ++K) if (FVector::Dist2D(P,Road[K])<150) { Best = K-25; break; }
+        }
+        SetOff(Best,17); Pace = 17.5; Mine();
+    };
+}
+
+void AFilm::Weather()
+{
+    Road = Route({{Column(0)+1500,Row(12)},{Column(4)+200,Row(12)}},175,900);
+    auto Set = [this](FSummerWeather::EMode Mode,float Rain,float Mist,float Wet)
+    {
+        Game->Weather.Mode = Mode; Game->Weather.Rain = Rain; Game->Weather.Mist = Mist; Game->Weather.Wetness = Wet;
+    };
+    auto Go = [this](int32 I,double Speed)
+    {
+        while (Car->Inside()) Car->NextView();
+        SetOff(I,Speed); Pace = Speed; Mine();
+    };
+    // One place while the weather goes round.
+    auto& Turn = Add(TEXT("turning"),12,[=,this](double T)
+    {
+        if (T>1 && T<4.5) Game->Weather.Mode = FSummerWeather::Shower;
+        else if (T>=4.5 && T<8) Game->Weather.Mode = FSummerWeather::Fog;
+        else if (T>=8) { Game->Weather.Mode = FSummerWeather::Clear; Game->Weather.Wetness = FMath::Max(0.,Game->Weather.Wetness-.006); }
+        Look({33500+T*60,Row(12)+500,1250},{56000,-58400,1900},56);
+    });
+    Turn.Begin = [=,this] { Set(FSummerWeather::Clear,0,0,0); Go(815,7); };
+    Add(TEXT("rain"),5,[this](double T)
+    {
+        Look(Side(*Car,{600-50*T,-430,45}),Side(*Car,{0,0,15}),52);
+    }).Begin = [=] { Set(FSummerWeather::Shower,1,0,1); Go(200,14); };
+    Shots.Last().Settle = 2;
+    Add(TEXT("wetcabin"),5,[](double) {}).Begin = [=,this]
+    {
+        Set(FSummerWeather::Shower,1,0,1);
+        Go(330,15);
+        while (!Car->Inside()) Car->NextView();
+        Cut(Car);
+        Adapt(.6f);
+    };
+    Add(TEXT("fog"),6,[this](double T)
+    {
+        if (T<=-1.9) Held = Side(*Car,{9200,420,0});
+        Look({Held.X,Held.Y,120},Car->GetActorLocation()+FVector(0,0,20),44);
+    }).Begin = [=] { Set(FSummerWeather::Fog,0,1,.7f); Go(420,15); };
+    Shots.Last().Settle = 2;
+}
+
+void AFilm::Race()
+{
+    auto Start = [this]
+    {
+        while (Car->Inside()) Car->NextView();
+        Game->StartRace(*Car);
+        Game->Race->Demonstration = true;
+        Game->Race->LapCount = 1;
+        // Rivals a little below their best keep the field together and give the player someone to pass.
+        for (int32 I=1; I<Game->Race->Entrants.Num(); ++I)
+            for (float& Speed : Game->Race->Entrants[I].Pace) Speed *= .93f;
+        Mine();
+    };
+    // Any of these shots can be taken alone.
+    if (FParse::Param(FCommandLine::Get(),TEXT("FilmAlone"))) Start();
+    auto Own = [this] { return Game->Race->Entrants[0].Progress; };
+    auto Track = [this](double S,double Across,double Up)
+    {
+        FVector P = Game->Track.Pose(S,Across,0).GetLocation();
+        P.Z = Floor(P)+Up;
+        return P;
+    };
+    // Between the player and the closest rival, while there is one.
+    auto Pack = [this]
+    {
+        const FVector Me = Car->GetActorLocation();
+        FVector Other = Me;
+        double Best = 3500;
+        for (const auto& E : Game->Race->Entrants)
+            if (const double Away = FVector::Dist(E.Car->GetActorLocation(),Me); E.Car.Get()!=Car && Away<Best) { Best = Away; Other = E.Car->GetActorLocation(); }
+        return FMath::Lerp(Me,Other,.5*Smoothly((3500-Best)/1500));
+    };
+    auto& Grid = Add(TEXT("grid"),6.5,[=,this](double T)
+    {
+        // Low along the grid, then up as the lights go out.
+        const double K = Smoothly(T/6);
+        Look(Track(2+4*K,330-160*K,55+180*K),FMath::Lerp(Game->Track.Pose(-20,-20,60).GetLocation(),Car->GetActorLocation(),Smoothly((T-1)/2)),FMath::Lerp(50.,58.,K));
+    });
+    Grid.Begin = Start;
+    Grid.Ready = [this] { return true; };
+    Grid.Settle = 1.5;
+    auto& Behind = Add(TEXT("chase"),7,[](double) {});
+    Behind.Begin = [this] { Cut(Car); };
+    Behind.Ready = [=] { return Own()>120; };
+    Behind.Hud = true;
+    // Beside the road at the place near S with the clearest view of it.
+    auto Passing = [&](const TCHAR* Name,double Length,double S,double Lens)
+    {
+        auto Spot = MakeShared<TPair<double,FVector>>(S,FVector::ZeroVector);
+        auto& Shot = Add(Name,Length,[=,this](double T)
+        {
+            const FVector To = Pack();
+            Smooth = T<-1 ? To : FMath::VInterpTo(Smooth,To,1./60,10);
+            const FVector From = Spot->Value;
+            const double Metres = FVector::Dist(From,Smooth)/100;
+            Look(From,Smooth+FVector(0,0,20),FMath::Clamp(FMath::RadiansToDegrees(2*FMath::Atan(Lens/FMath::Max(Metres,1.))),20.,72.));
+        });
+        Shot.Begin = [=,this]
+        {
+            while (Car->Inside()) Car->NextView();
+            Mine();
+            int32 Best = -1;
+            for (double At=S-90; At<=S+90; At+=10)
+                for (double Hand : {-1.,1.})
+                {
+                    const double Half = Game->Track.Half[FMath::RoundToInt(At)];
+                    const FVector P = Track(At,Hand*(Half+330),190);
+                    int32 Seen = 0;
+                    FCollisionQueryParams Query(SCENE_QUERY_STAT(FilmView),false,Car);
+                    for (double D=-80; D<=70; D+=5)
+                        Seen += !GetWorld()->LineTraceTestByChannel(P,Game->Track.Pose(At+D,0,90).GetLocation(),ECC_Visibility,Query);
+                    if (Seen>Best) { Best = Seen; *Spot = {At,P}; }
+                }
+            UE_LOG(LogTemp,Display,TEXT("Film camera at %.0f m sees %d of 31 points"),Spot->Key,Best);
+        };
+        Shot.Ready = [=] { return Own()>Spot->Key-75; };
+    };
+    Passing(TEXT("side1"),4.5,790,9);
+    auto& Sky = Add(TEXT("heli"),7,[=,this](double T)
+    {
+        const FVector To = Pack();
+        Smooth = T<-1.1 ? To : FMath::VInterpTo(Smooth,To,1./60,14);
+        const double A = .5+T*.09;
+        Look(Smooth+FVector(2900*FMath::Cos(A),2900*FMath::Sin(A),2000),Smooth,62);
+    });
+    Sky.Begin = [this] { Mine(); };
+    Sky.Ready = [=] { return Own()>940; };
+    auto& Cabin = Add(TEXT("driver"),7,[](double) {});
+    Cabin.Begin = [this] { while (!Car->Inside()) Car->NextView(); Cut(Car); Adapt(.5f); };
+    Cabin.Ready = [=] { return Own()>1230; };
+    Passing(TEXT("side2"),4,1800,9);
+    auto& Bumper = Add(TEXT("wheels"),5,[this](double T)
+    {
+        Look(Side(*Car,{-330,-175,-8}),Side(*Car,{300,-60,10}),66);
+    });
+    Bumper.Begin = [this] { Mine(); };
+    Bumper.Ready = [=] { return Own()>2050; };
+    auto& Flag = Add(TEXT("finish"),6,[=,this](double T)
+    {
+        Smooth = FMath::VInterpTo(T<-1 ? Pack() : Smooth,Pack(),1./60,9);
+        Look(Track(24,560,230),Smooth,FMath::Clamp(30+T*8,30.,52.));
+    });
+    Flag.Begin = [this] { Mine(); };
+    Flag.Ready = [=,this] { return Own()>Game->Track.Path.Num()-110; };
+}
+
+void AFilm::Crash()
+{
+    // A garden wall across the end of a street, laid in the game's own brick.
+    const FVector Base(Column(4)+900,Row(5),0);
+    auto Build = [this,Base](FVector At,FVector Size,const TCHAR* Finish,FLinearColor Shade)
+    {
+        auto* Wall = GetWorld()->SpawnActor<AActor>();
+        auto* Mesh = NewObject<UStaticMeshComponent>(Wall);
+        Wall->SetRootComponent(Mesh);
+        Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
+        Mesh->SetWorldLocation(Base+At);
+        Mesh->SetWorldScale3D(Size/100);
+        Mesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+        Mesh->RegisterComponent();
+        if (auto* Look_ = LoadObject<UMaterialInterface>(nullptr,Finish))
+            Mesh->CreateDynamicMaterialInstance(0,Look_)->SetVectorParameterValue(TEXT("Color"),Shade);
+    };
+    const FLinearColor Red(.37f,.103f,.052f), Grey(.36f,.36f,.34f);
+    const TCHAR* Brick = TEXT("/Game/Environment/M_Brick.M_Brick");
+    const TCHAR* Stone = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
+    Build({0,0,125},{40,1700,250},Brick,Red);
+    Build({0,0,256},{56,1720,12},Stone,Grey);
+    for (double Y : {-850.,-425.,425.,850.})
+    {
+        Build({0,Y,140},{66,66,280},Brick,Red);
+        Build({0,Y,286},{82,82,14},Stone,Grey);
+    }
+    Road = Route({{Column(4)-9000,Row(5)},{Base.X+9000,Row(5)}},40,900);
+    // The same accident each time, seen from somewhere else.
+    auto Again = [this]
+    {
+        Car->Repair();
+        while (Car->Inside()) Car->NextView();
+        SetOff(4,18.5);
+        Pace = 21;
+        Mine();
+    };
+    // Hands off when the wall is there; nobody keeps driving after that.
+    auto Stop = [this,Base]
+    {
+        if (Car->GetActorLocation().X>Base.X-420) { Driving = false; Car->Pilot.Throttle = 0; Car->Pilot.Brake = 1; Car->Pilot.Steer = 0; }
+    };
+    auto Near = [this,Base](double Metres) { return [=,this] { return Car->GetActorLocation().X>Base.X-Metres*100; }; };
+    auto& Wide = Add(TEXT("wide"),5.5,[=,this](double T)
+    {
+        Stop();
+        Smooth = T<-.45 ? Car->GetActorLocation() : FMath::VInterpTo(Smooth,Car->GetActorLocation(),1./60,8);
+        Look(Base+FVector(-1050,880,130),Smooth+FVector(40,0,10),56);
+    });
+    Wide.Begin = Again; Wide.Ready = Near(52); Wide.Settle = .5;
+    auto& Slow = Add(TEXT("slow"),6,[=,this](double T)
+    {
+        Stop();
+        Look(Base+FVector(-800,-600,62),Base+FVector(-250,0,62),50);
+    });
+    Slow.Begin = Again; Slow.Ready = Near(15); Slow.Settle = 1; Slow.Slow = .16;
+    auto& Top = Add(TEXT("top"),4,[=,this](double T)
+    {
+        Stop();
+        Look(Base+FVector(-900,300,800),Base+FVector(-290,0,30),50);
+    });
+    Top.Begin = Again; Top.Ready = Near(13); Top.Settle = .6; Top.Slow = .35;
+    // Pulled back from the wall to see what is left of the front.
+    Add(TEXT("wreck"),6,[this](double T)
+    {
+        const double A = FMath::DegreesToRadians(-62+74*Smoothly((T+1.5)/8));
+        Look(Side(*Car,{90+560*FMath::Cos(A),560*FMath::Sin(A),80}),Side(*Car,{100,0,4}),46);
+    }).Begin = [this,Base]
+    {
+        Driving = false;
+        Car->Pilot = {};
+        Car->PlaceAt(FTransform(FRotator(0,-8,0),Base+FVector(-1500,60,62)));
+        Mine();
+    };
+    Shots.Last().Settle = 1.5;
+}
+
+void AFilm::Fly()
+{
+    auto State = [this]() -> const FlightState& { return Jet->Readings(); };
+    auto Inside = [this](bool Wanted) { for (int32 I=0; I<3 && Jet->Inside()!=Wanted; ++I) Key(EKeys::C); };
+    auto Deck = [this](FVector From,FVector To,double Fov)
+    {
+        const FTransform& Body = Jet->GetActorTransform();
+        Look(Body.TransformPosition(From),Body.TransformPosition(To),Fov);
+    };
+    // Standing at the threshold.
+    Add(TEXT("ready"),6,[this](double T)
+    {
+        const double A = FMath::DegreesToRadians(-52+26*Smoothly((T+1)/7));
+        Look(Side(*Jet,{600+4300*FMath::Cos(A),4300*FMath::Sin(A),-60+40*T}),Side(*Jet,{300,0,120}),52);
+    }).Begin = [=,this] { Inside(false); Mine(); };
+    // The flight deck: overhead, displays and pedestal.
+    Add(TEXT("deck"),7,[=](double T)
+    {
+        const double K = Smoothly(T/7);
+        Deck({1330-10*K,FMath::Lerp(-38.,30.,K),168},{1470,FMath::Lerp(-8.,6.,K),FMath::Lerp(118.,128.,K)},82);
+    }).Begin = [=,this] { Inside(true); Mine(); };
+    Add(TEXT("overhead"),4,[=](double T)
+    {
+        Deck({1322,0,128},{1420-6*T,0,186+4*T},62);
+    }).Begin = [=,this] { Inside(true); Mine(); };
+    auto& Roll = Add(TEXT("roll"),7,[this](double T)
+    {
+        Look({21000,Helsinki::Runway+4300,160},Jet->GetActorLocation()+FVector(300,0,60),FMath::Clamp(26+T*5,26.,60.));
+    });
+    Roll.Begin = [=,this] { Inside(false); Mine(); Key(EKeys::T); };
+    Roll.Ready = [=] { return State().north>40; };
+    // From the captain's seat, sitting tall enough to see the runway over the glareshield.
+    auto Seat = [=](double) { Deck({1390,-49,162},{1490,-47,151},66); };
+    auto& Rotate = Add(TEXT("rotate"),8,Seat);
+    Rotate.Begin = [=,this] { Inside(true); Mine(); };
+    Rotate.Ready = [=] { return State().knots>118; };
+    auto& Climb = Add(TEXT("climb"),7,[this](double T)
+    {
+        if (T<=-1.19) Held = Jet->GetActorLocation()+FVector(46000,0,0);
+        const FVector From(Held.X,Helsinki::Runway-17000,1500);
+        Look(From,Jet->GetActorLocation(),FMath::Clamp(FMath::RadiansToDegrees(2*FMath::Atan(3000/FVector::Dist(From,Jet->GetActorLocation()))),12.,50.));
+    });
+    Climb.Begin = [=,this] { Inside(false); Mine(); };
+    Climb.Ready = [=] { return State().height>25; };
+    auto& Beside = Add(TEXT("beside"),8,[this](double T)
+    {
+        Look(Side(*Jet,{2600-420*T,-4700,500}),Side(*Jet,{0,0,60}),52);
+    });
+    Beside.Begin = [this] { Mine(); };
+    Beside.Ready = [=] { return State().height>200 && State().bank<-12; };
+    auto& Window = Add(TEXT("flightdeck"),7,[this](double T)
+    {
+        // A glance out to the left, then across to the first officer's side.
+        const double Yaw = T<3 ? -20*Smoothly((T-.4)/2) : FMath::Lerp(-20.,32.,Smoothly((T-3)/3.2));
+        Jet->ApplyLookInput((Yaw-Jet->GetLookYaw())/.25,0);
+    });
+    Window.Begin = [=,this] { Inside(true); Cut(Jet); };
+    Window.Ready = [=] { return State().height>280 && State().north<3200 && State().east<-3000; };
+    auto& Over = Add(TEXT("downwind"),7,[this](double T)
+    {
+        Look(Side(*Jet,{-6200+300*T,2100,1500}),Side(*Jet,{1500,0,-100}),58);
+    });
+    Over.Begin = [=,this] { Inside(false); Mine(); };
+    Over.Ready = [=] { return State().north<0 && State().east<-3000; };
+    auto& Final = Add(TEXT("final"),8,Seat);
+    Final.Begin = [=,this] { Inside(true); Mine(); };
+    Final.Ready = [=] { return State().north<-600 && State().north>-1600 && FMath::Abs(State().east)<60; };
+    auto& Touch = Add(TEXT("touchdown"),9,[this](double T)
+    {
+        Smooth = T<-.7 ? Jet->GetActorLocation() : FMath::VInterpTo(Smooth,Jet->GetActorLocation(),1./60,14);
+        const double Metres = FVector::Dist(FVector(62000,Helsinki::Runway+5200,190),Smooth)/100;
+        Look({62000,Helsinki::Runway+5200,190},Smooth+FVector(0,0,40),FMath::Clamp(FMath::RadiansToDegrees(2*FMath::Atan(26/Metres)),13.,64.));
+    });
+    Touch.Begin = [=,this] { Inside(false); Mine(); };
+    Touch.Ready = [=] { return State().north>-150 && FMath::Abs(State().east)<60 && State().height<40; };
+    Touch.Settle = .8;
+    auto& Brake = Add(TEXT("rollout"),6,[this](double T)
+    {
+        Look(Side(*Jet,{3000-160*T,4300,-40}),Side(*Jet,{150,0,70}),50);
+    });
+    Brake.Begin = [this] { Mine(); };
+    Brake.Ready = [=] { return State().onGround!=0; };
+}

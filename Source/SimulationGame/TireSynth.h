@@ -83,16 +83,16 @@ struct FTireSynth
             // Grass: stalks brushing the tyre, thumps from the uneven ground, tearing when it slides.
             Soft += (Roll-Soft)*.0004f;
             Torn += (Rip-Torn)*.0009f;
-            float Field = 0;
+            float Lawn = 0;
             if (Soft+Torn>1e-4f)
             {
                 if (Noise()>.99965f) Bump = .6f+.4f*Noise();
                 Bump *= .9988f;
                 Blade += (Noise()-Blade)*.0035f;
-                Field = (Husk += (Stalks.Run(White,1300,1.2f)-Husk)*.20f)*(.42f*Soft+1.0f*Torn)*(1+9*Blade)
+                Lawn = (Husk += (Stalks.Run(White,1300,1.2f)-Husk)*.20f)*(.42f*Soft+1.0f*Torn)*(1+9*Blade)
                     +Turf.Run(White,115+55*Soft,1.f)*(1.1f*Soft+1.4f*Torn)*(.5f+Bump);
             }
-            float S = Squeal*.62f+Field;
+            float S = Squeal*.62f+Lawn;
             Wall1 += (S-Wall1)*.10f; Wall2 += (Wall1-Wall2)*.16f;
             S += (Wall2*.85f+S*.10f-S)*Cabin;
             Out[I] = S*Gain*.42f;

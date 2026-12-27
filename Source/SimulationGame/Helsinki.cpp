@@ -275,7 +275,12 @@ void ASimGameMode::BuildHelsinki()
         const double X=(Yard.RandRange(0,19)-10)*4800.+2400+Yard.FRandRange(-550,550);
         const double Y=-9100.-Yard.RandRange(0,14)*4200+Yard.FRandRange(-1100,1100);
         const double H=Yard.FRandRange(600,1100);
-        Part(Yard.FRand()<.7f ? Birch : Pine,{X,Y,0},{H,H,H},Yard.FRandRange(0,360));
+        auto* Kind = Yard.FRand()<.7f ? Birch : Pine;
+        const double Turn = Yard.FRandRange(0,360);
+        // The cross streets run through some of the yards.
+        bool OnStreet = false;
+        for (int Column=0; Column<=4; ++Column) OnStreet |= FMath::Abs(X-(-50400.+Column*24000))<620;
+        if (!OnStreet) Part(Kind,{X,Y,0},{H,H,H},Turn);
     }
     Rect(Water,0,-169000,990000,190000,1);
     for (int I=-8; I<8; ++I) Rect(Concrete,I*9800.,-79400,1350,13600,3);

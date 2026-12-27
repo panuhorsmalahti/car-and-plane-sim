@@ -427,6 +427,26 @@ This creates editable inspection scenes in `Intermediate/Skyline.blend` and `Int
 
 Run rendered vehicle tests one at a time to limit GPU memory use. The car and exterior airframe shapes remain approximations. Cabin panels, rubber and upholstery use local procedural grain. Weathering, external airframe panel shapes and accurate exterior reflections still need work.
 
+## Demo video
+
+The game can film itself. `?Film` on the start options takes over the camera, drives the car or flies the guided circuit, and records each shot at 60 frames per second with cinematic quality. The game clock moves one sixtieth of a second for every frame however long it takes to draw, so a slow graphics card only makes the recording slower. The sound comes from the game's own generators, asked for exactly one frame at a time.
+
+| Scene | Start options | Contents |
+|---|---|---|
+| `studio` | `?Track?Film` | The parked R34 outside and inside |
+| `city` | `?Drive?Film` | Helsinki streets and the motorway |
+| `weather` | `?Drive?Film` | Clear, shower and fog |
+| `race` | `?Track?Film` | One lap against slightly slowed rivals |
+| `crash` | `?Drive?Film` | A brick wall at about 80 km/h |
+| `fly` | `?Fly?Depart?Film` | Take-off, circuit and landing |
+
+```
+UnrealEditor-Cmd.exe SimulationGame.uproject "/Engine/Maps/Entry?Track?Film" -game -RenderOffscreen -ForceRes -ResX=1920 -ResY=1080 -nosound -Film=race
+python Tools/Film/cut.py --ffmpeg path/to/ffmpeg.exe
+```
+
+Frames and sound go to `Saved/Film/<scene>/<shot>`; `cut.py` adds titles and dissolves and writes `Saved/Film/demo.mp4`. `-FilmStills` keeps two frames a second for checking the camera, and `-FilmShots=grid,chase` records only those shots (add `-FilmAlone` for a race shot without the grid). The shots are in `Source/SimulationGame/FilmScenes.cpp`.
+
 ## Windows build
 
 Use [Unreal Engine 5.9](https://dev.epicgames.com/documentation/en-us/unreal-engine/install-unreal-engine) and the [Visual Studio 2022 C++ toolchain and Windows SDK](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine?application_version=5.9). Include the .NET Framework 4.8 SDK under Individual components in Visual Studio Installer. The first build also needs Git, Python with pip and internet access. Tools/PrepareFlight.ps1 fetches pinned JSBSim and CMake versions under Intermediate and builds the native DLLs and local aircraft files under Binaries/Win64. Subsequent play works offline.

@@ -1,6 +1,7 @@
 #include "SimGameMode.h"
 #include "CarDamage.h"
 #include "Race.h"
+#include "Film.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "HelsinkiTraffic.h"
@@ -211,6 +212,8 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     for (double Sign : {-1.,1.}) HB({Sign*21000,32000,45},{38000,60,90},Trim);
     // Giant scaled cube LODs can cover paint. Keep collision separate from the tiled visual ground.
     Box({0,516000,-25},{2000000,968000,50},{0.095f,0.205f,0.055f})->SetActorHiddenInGame(true);
+    // The same level under the city; the slab below is only a safety net and lies deeper.
+    Box({0,-109000,-25},{2000000,282000,50},{0.095f,0.205f,0.055f})->SetActorHiddenInGame(true);
     BuildHelsinki();
     if (Pavement)
     {
@@ -283,6 +286,7 @@ void ASimGameMode::BeginPlay()
     FSimSettings::Get().Load();
     FSimSettings::Get().Apply();
     FSimSettings::UpgradeGraphics();
+    if (UGameplayStatics::HasOption(OptionsString,TEXT("Film"))) GetWorld()->SpawnActor<AFilm>();
 }
 
 void ASimGameMode::BindMenuKeys()
@@ -703,8 +707,8 @@ void ASimHUD::DrawWeather(const FSummerWeather& Sky,bool Readout)
             // Canvas lines ignore alpha. Batch tapered drops with translucent vertex colours.
             FCanvasTriangleItem Streaks(FVector2D::ZeroVector,FVector2D::ZeroVector,FVector2D::ZeroVector,GWhiteTexture);
             Streaks.BlendMode = SE_BLEND_Translucent;
-            Streaks.TriangleList.Reset(400);
-            for (int I=0; I<400*LocalRain; ++I)
+            Streaks.TriangleList.Reset(650);
+            for (int I=0; I<650*LocalRain; ++I)
             {
                 const float Speed = Drops.FRandRange(.7f,1.6f);
                 const float Phase = FMath::Frac(Drops.FRand()+T*Speed*(Glass ? .32f : 1.4f));
@@ -722,7 +726,7 @@ void ASimHUD::DrawWeather(const FSummerWeather& Sky,bool Readout)
                     auto& Drop = Streaks.TriangleList.AddDefaulted_GetRef();
                     Drop.V0_Pos = FVector2D(X,Y);
                     Drop.V1_Pos = FVector2D(X+Drift*Length*W/H,Y+Length);
-                    Drop.V2_Pos = Drop.V1_Pos+FVector2D(1.45f,0);
+                    Drop.V2_Pos = Drop.V1_Pos+FVector2D(1.45f*FMath::Max(1.f,H/720),0);
                     Drop.V0_UV = Drop.V1_UV = Drop.V2_UV = FVector2D::ZeroVector;
                     Drop.V0_Color = FLinearColor(.66f,.8f,1,.025f);
                     Drop.V1_Color = Drop.V2_Color = FLinearColor(.66f,.8f,1,.19f*Speed);
@@ -731,6 +735,7 @@ void ASimHUD::DrawWeather(const FSummerWeather& Sky,bool Readout)
             if (!Streaks.TriangleList.IsEmpty()) Canvas->DrawItem(Streaks);
         }
     }
+    if (!Readout) return;
     DrawRect(FLinearColor(0,.01f,.03f,.78f),W-363,20,343,51);
     DrawText(FString::Printf(TEXT("F6  %s     Rain %.0f%%     Wet %.0f%%     Wind %.1f m/s"),
         Sky.Name(),Sky.Rain*100,Sky.Wetness*100,Wind.Size2D()),FLinearColor::White,W-352,29);
