@@ -9,7 +9,7 @@ from math import radians
 RADIUS=32.66
 BEAD=22.86
 paint.update({
-    'wheel_alloy': (.36,.345,.31,.72,.26),
+    'wheel_alloy': (.33,.328,.32,.74,.27),
     'wheel_inner': (.095,.091,.080,.68,.44),
     'wheel_liner': (.012,.012,.013,0,.92),
     'wheel_strut': (.041,.040,.037,.46,.54),

@@ -661,7 +661,7 @@ void AFilm::InspectCar()
     View(TEXT("cab_console"),{-45,12,75},{10,0,20},50,100,true);
     View(TEXT("cab_door"),{-25,20,62},{-5,85,30},76,100,true);
     View(TEXT("cab_doorleft"),{-25,-20,62},{-5,-85,30},76,100,true);
-    View(TEXT("cab_seats"),{55,0,75},{-60,0,30},82,280,true);
+    View(TEXT("cab_seats"),{22,0,74},{-60,0,30},82,280,true);
     View(TEXT("cab_rear"),{-20,0,75},{-140,0,40},76,280,true);
     View(TEXT("cab_roof"),{-60,0,45},{30,0,95},84,100,true);
     View(TEXT("cab_feet"),{0,34,40},{70,34,0},70,100,true);

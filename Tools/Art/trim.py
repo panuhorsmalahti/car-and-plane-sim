@@ -83,7 +83,9 @@ w /= w.x + w.y + w.z + 1e-5;
 float h = w.x * Grain.Sample(GrainSampler, P.yz).r
         + w.y * Grain.Sample(GrainSampler, P.xz).r
         + w.z * Grain.Sample(GrainSampler, P.xy).r;
-h *= Depth;
+// Fade the relief before its pebbles get smaller than a pixel, or they turn into moire.
+float texels = 512.0 * max(length(ddx(P)), length(ddy(P)));
+h *= Depth * saturate(1.7 - texels * 0.28);
 float3 px = ddx(World), py = ddy(World);
 float3 r1 = cross(py, N), r2 = cross(N, px);
 float det = dot(px, r1);

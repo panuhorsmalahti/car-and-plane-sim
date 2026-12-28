@@ -37,7 +37,7 @@ void ASimGameMode::BuildDaylight()
     Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
     Sunlight = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
     Sunlight->SetIntensity(SunLevel);
-    Sunlight->SetLightColor(FLinearColor(1.f,.945f,.86f));
+    Sunlight->SetLightColor(FLinearColor(1.f,.962f,.905f));
     Sunlight->SetLightSourceAngle(.53f);
     // Traced in screen space where the shadow map is too coarse: under cars, sills, tyres and window frames.
     Sunlight->ContactShadowLength = .045f;

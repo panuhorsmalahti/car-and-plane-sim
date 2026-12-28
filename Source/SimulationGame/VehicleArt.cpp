@@ -160,7 +160,7 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
                     const bool Carpet = S.FinishKey.EndsWith(TEXT("carpet"));
                     const bool Cloth = S.FinishKey.EndsWith(TEXT("suede")) || S.FinishKey.EndsWith(TEXT("headliner"));
                     Material->SetScalarParameterValue(TEXT("Grain"),Carpet ? .8f : .12f);
-                    Material->SetScalarParameterValue(TEXT("Specular"),Carpet || Cloth ? .15f : .28f);
+                    Material->SetScalarParameterValue(TEXT("Specular"),Carpet || Cloth ? .1f : .2f);
                     // Depth in cm of the moulded leather pebble.
                     Material->SetScalarParameterValue(TEXT("Bump"),Carpet ? .08f : Cloth ? .012f : .028f);
                 }

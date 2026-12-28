@@ -360,22 +360,33 @@ def lamp(s):
     line(K,pts+[pts[0]],.36,10)
     def reflector(u,z,w,h,r): return [(s*(u+a),z+b) for a,b in rounded(0,0,w,h,r,6)]
     a,b,c=U1+10.2,U1+25.2,U3-4.4
-    bowls=[(a,63.4,reflector(a,63.4,14.6,9.2,3.4),5.),(b,65.,reflector(b,65.1,14.4,11.8,4.2),6.),
-           (c,65.9,reflector(c,65.9,7.6,8.4,3.7),3.6)]
+    bowls=[(a,63.4,reflector(a,63.4,15.6,9.8,3.6),6.2),(b,65.,reflector(b,65.1,15.4,12.2,4.4),7.2),
+           (c,65.9,reflector(c,65.9,6.2,7.,3.2),3.)]
     # Satin black housing with an opening for each reflector.
     bezel=lambda u,z:lens_off(u,z)-1.5
-    sheet('r34:lip',shrink(loop,.35),[r for _,_,r,_ in bowls],bezel,1.8,1.4)
-    grid('r34:lip',[[skin(u,z,lens_off(u,z)-.2),skin(u,z,lens_off(u,z)-1.7)] for u,z in loop+loop[:1]])
+    sheet('r34:bezel',shrink(loop,.35),[r for _,_,r,_ in bowls],bezel,1.8,1.4)
+    grid('r34:bezel',[[skin(u,z,lens_off(u,z)-.2),skin(u,z,lens_off(u,z)-1.7)] for u,z in loop+loop[:1]])
     for index,(u,z,rim,depth) in enumerate(bowls):
-        rows=[]
-        for k in (1,.94,.82,.66,.48,.3,.12):
-            row=[]
-            for p,q in rim:
-                uu,zz=s*u+(p-s*u)*k,z+(q-z)*k
-                row.append(skin(uu,zz,bezel(uu,zz))-X*depth*(1-k*k))
-            rows.append(row)
-        # Flat facets read as the fluting of the real reflector.
-        grid('r34:chrome',rows,True,smooth=False)
+        # Upright flutes: narrow mirror strips, each tilted its own way, so that the bowl glitters instead of
+        # showing one grey patch of sky.
+        lo,hi=min(p for p,_ in rim),max(p for p,_ in rim)
+        low,high=min(q for _,q in rim),max(q for _,q in rim)
+        def bowl(p,q,twist=0.):
+            k=min(1,sqrt(((p-s*u)/((hi-lo)/2))**2*.75+((q-z)/((high-low)/2))**2*.75))
+            return skin(p,q,bezel(p,q))-X*(depth*(1-k**2.4)+twist)
+        def height(p):
+            zs=[]
+            for (p0,q0),(p1,q1) in zip(rim,rim[1:]+rim[:1]):
+                if (p0<=p)!=(p1<=p): zs.append(q0+(q1-q0)*(p-p0)/(p1-p0))
+            return (min(zs),max(zs)) if len(zs)>1 else (z,z)
+        count=6 if index==2 else 13
+        for i in range(count):
+            p0,p1=lo+.02+(hi-lo-.04)*i/count,lo+.02+(hi-lo-.04)*(i+1)/count
+            a0,a1=height(p0),height(p1)
+            tilt=.55*(1 if i%2 else -1)
+            strip=[[bowl(p0,a0[0]+(a0[1]-a0[0])*j/8,tilt if 0<j<8 else 0),bowl((p0+p1)/2,(a0[0]+a1[0]+(a0[1]-a0[0]+a1[1]-a1[0])*j/8)/2,-.25),
+                    bowl(p1,a1[0]+(a1[1]-a1[0])*j/8,-tilt if 0<j<8 else 0)] for j in range(9)]
+            grid('r34:chrome' if i%3 else 'r34:lamp',strip,out=X,smooth=False)
         edge_points=[skin(p,q,bezel(p,q)+.12) for p,q in rim]
         line('r34:chrome',edge_points+[edge_points[0]],.2,8)
         centre=skin(s*u,z,bezel(s*u,z))
@@ -431,7 +442,6 @@ def nose():
     # Screens stand well back in their openings.
     box(K,(206.6,0,59.4),(1,76,12))
     mesh_screen(208.,0,59.4,70,9.2)
-    for y in (-17.5,17.5): box(P,(211.4,y,54.7),(7,1.7,1.9),.3)
     box(K,(207.6,0,32),(1,78,21))
     for z in steps(24,40.5,11): box('r34:lip',(209.2,0,z),(2,73,.55),.12)
     mesh_screen(211.6,0,32.1,72.8,18.4)

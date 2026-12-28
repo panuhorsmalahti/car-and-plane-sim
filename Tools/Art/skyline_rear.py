@@ -179,23 +179,20 @@ def bumper_light(s,loop):
     for u in steps(lo+.7,hi-.7,20):
         line(mat,[skin(u,z,glass(u,z)+.05) for z in (38.4,40.8,43.3)],.09,5)
 
-def emboss(text,y0,z0,h,stretch,lift=.3):
-    """Body-colour lettering pressed out of the bumper, following its slope."""
+def emboss(text,y0,z0,h,stretch,lift=.05):
+    """Lettering pressed into the bumper: its fine groove follows the slope and is all that shows."""
     pts,faces=fine_letters(text,.1)
     def place(v,off):
         y,z=y0+v.x*h*stretch,z0+v.y*h
         return skin(at(y,z),z,surface(at(y,z),z)+off)
     front=[place(v,lift) for v in pts]
-    back=[place(v,-.15) for v in pts]
-    add(P,front,faces,out=Z-X)
     count={}
     for f in faces:
         for a,b in zip(f,f[1:]+f[:1]): count.setdefault(frozenset((a,b)),[]).append((a,b,f))
     for edges in count.values():
         if len(edges)>1: continue
-        a,b,f=edges[0]
-        c=sum((front[i] for i in f),V((0,0,0)))/len(f)
-        add(P,[front[a],front[b],back[b],back[a]],[(0,1,2,3)],out=(front[a]+front[b])/2-c)
+        a,b,_=edges[0]
+        line('r34:seal',[front[a],front[b]],.13,5)
 
 FLOOR=28.6           # top of the lower opening
 def tail():
@@ -263,7 +260,7 @@ def tail():
     p=on(0,89.4)
     box(K,p+X*.55,(1.9,22.2,3.6),.7)
     box('r34:red',p+X*.35,(2.1,21.4,2.8),.7)
-    for i,letter in enumerate('SKYLINE'): emboss(letter,10.2*(i-3),58.3,5.2,1.55)
+    for i,letter in enumerate('SKYLINE'): emboss(letter,10.2*(i-3),58.3,4.6,1.7)
     # Number plate.
     box('r34:lip',(-236.6,0,36.2),(1.2,41,13),.4)
     box('ivory',(-237.4,0,36.2),(.8,39.4,11.6),.3)

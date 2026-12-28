@@ -197,6 +197,55 @@ void ASkyline::RenderMfd(UCanvas* Canvas,int32 Width,int32 Height)
         Item.Scale=FVector2D(Scale,Scale);
         Canvas->DrawItem(Item);
     };
+    // Sensor pictograms on a 40 x 36 grid, as the factory display draws them.
+    auto Stroke = [&](FVector2D Origin,std::initializer_list<FVector2D> Points)
+    {
+        const FVector2D* Last=nullptr;
+        for (const FVector2D& P : Points)
+        {
+            if (Last)
+            {
+                FCanvasLineItem Item(Origin+*Last,Origin+P);
+                Item.SetColor(Ink); Item.LineThickness=2.4f;
+                Canvas->DrawItem(Item);
+            }
+            Last=&P;
+        }
+    };
+    auto Pictogram = [&](int32 Row,FVector2D At)
+    {
+        auto Bulb = [&](float X,float Top)
+        {
+            Stroke(At,{{X-2,24},{X-2,Top},{X+2,Top},{X+2,24}}); Rect(At.X+X-4,At.Y+23,8,8,Ink);
+        };
+        auto Waves = [&](float X0,float X1)
+        {
+            for (float X=X0;X<X1;X+=8) Stroke(At,{{X,33},{X+4,30},{X+8,33}});
+        };
+        auto Snail = [&]
+        {
+            Stroke(At,{{20,8},{34,8},{34,14},{27,14},{29,20},{25,28},{16,31},{8,27},{5,19},{9,11},{20,8}});
+            Stroke(At,{{17,15},{21,19},{17,23},{13,19},{17,15}});
+        };
+        switch (Row)
+        {
+        case 0: Snail(); break;
+        case 1: // Throttle body with its plate.
+            Stroke(At,{{6,5},{10,12},{10,24},{6,31}}); Stroke(At,{{34,5},{30,12},{30,24},{34,31}});
+            Stroke(At,{{13,28},{27,8}}); break;
+        case 2: // Injector and its spray.
+            Stroke(At,{{34,3},{38,8},{24,21},{19,16},{34,3}}); Stroke(At,{{21,19},{15,24}});
+            Stroke(At,{{12,22},{3,24}}); Stroke(At,{{13,26},{6,32}}); Stroke(At,{{17,28},{16,35}}); break;
+        case 3: // Oil can under a thermometer.
+            Stroke(At,{{4,20},{12,20},{12,33},{30,33},{38,18},{28,23},{26,20}}); Bulb(20,3); break;
+        case 4: Bulb(20,3); Stroke(At,{{22,8},{29,8}}); Stroke(At,{{22,14},{29,14}}); Waves(4,14); Waves(26,36); break;
+        case 5: // Hot exhaust pipe.
+            Stroke(At,{{3,20},{12,20},{14,16},{30,16},{30,31},{14,31},{12,27},{3,27}});
+            for (float X : {34.f,38.f}) Stroke(At,{{X,18},{X-2,22},{X,26},{X-2,30}});
+            Stroke(At,{{22,12},{22,3}}); break;
+        default: Snail(); Stroke(At,{{2,3},{10,3}}); Stroke(At,{{6,3},{6,9}}); break;
+        }
+    };
     const FLinearColor Back(.006f,.008f,.020f), Frame(.42f,.46f,.56f);
     Rect(0,0,Width,Height,Back);
     struct FRow { const TCHAR* Name; FString Value; float Fraction; };
@@ -218,8 +267,7 @@ void ASkyline::RenderMfd(UCanvas* Canvas,int32 Width,int32 Height)
         Rect(14,Y+2,692,48,Back);
         for (const float X : {190.f,266.f,548.f}) Rect(X,Y,2,52,Frame);
         Text(24,Y+11,Rows[I].Name,2.1f);
-        // Sensor pictogram: a small outline with a stem, one width per channel.
-        Rect(206,Y+18,44,3,Ink); Rect(212+I*3,Y+10,3,30,Ink); Rect(236-I*2,Y+24,12,12,Ink);
+        Pictogram(I,FVector2D(208,Y+8));
         Rect(272,Y+10,270*FMath::Clamp(Rows[I].Fraction,0.f,1.f),32,Green);
         float TextWidth=0, TextHeight=0;
         Canvas->StrLen(Font,Rows[I].Value,TextWidth,TextHeight);

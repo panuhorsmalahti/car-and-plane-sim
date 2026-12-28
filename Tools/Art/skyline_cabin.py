@@ -3,32 +3,31 @@ from model import *
 from skyline_body import rounded
 
 paint.update({
-    'trim:r34dash': (.026,.025,.024,0,.64),
-    'trim:r34vinyl': (.019,.018,.017,0,.54),
+    'trim:r34dash': (.0165,.0165,.017,0,.68),
+    'trim:r34vinyl': (.0135,.0135,.0138,0,.60),
     'trim:r34carpet': (.018,.017,.017,0,.94),
     'trim:r34mat': (.0085,.0085,.0088,0,.97),
     'trim:r34headliner': (.058,.056,.053,0,.9),
-    'trim:r34plastic': (.016,.0155,.015,0,.50),
-    'trim:r34suede': (.065,.064,.066,0,.93),
+    'trim:r34plastic': (.0125,.0125,.0127,0,.54),
+    'trim:r34suede': (.036,.0365,.0395,0,.95),
     'r34button': (.039,.038,.036,0,.52),
     'r34alloy': (.32,.30,.27,.68,.39),
     'r34needle': (.8,.014,.008,.05,.35,.2),
     'r34stitch': (.55,.012,.008,0,.6),
     'r34piping': (.17,.012,.012,0,.75),
-    'r34satin': (.22,.19,.14,.62,.46),
+    'r34satin': (.21,.205,.195,.72,.40),
     'r34pedal': (.13,.125,.12,.8,.48),
     'r34key': (.62,.62,.60,.9,.28),
     'r34lcd': (.27,.31,.20,0,.55,.10),
     'tex:R34_CLUSTER': (1,1,1,0,.42,.14),
-    'tex:R34_CLOTH': (1,1,1,0,.88,0),
+    'tex:R34_CLOTH': (.62,.63,.66,0,.92,0),
     'tex:R34_STACK': (1,1,1,0,.55,.06),
     'scr:R34_MFD': (1,1,1,0,.12,1.3,0),
 })
-# The cabin is lit mostly by blue sky, so lean its dyes warm to read as neutral
-# black and graphite, as they do in the photographs.
+# The dyes lean cool, because the sun turns anything warmer tan where it falls on the trim.
 for name in [n for n in paint if n.startswith('trim:r34')]+['tex:R34_CLOTH']:
     r,g,b,*rest=paint[name]
-    paint[name]=(r*1.01,g,b*.97,*rest)
+    paint[name]=(r*.93,g,b*1.09,*rest)
 
 def slab(m,center,right,up,size,r):
     rgt,upp=V(right).normalized(),V(up).normalized()
@@ -80,12 +79,17 @@ def curve_through(points,steps_=8):
 def upholster(rows,insert,out,repeats):
     """Split one seat surface into its smooth centre panel and dotted bolsters."""
     n=len(rows[0])
+    faces={True:[],False:[]}
     for j in range(len(rows)-1):
         for i in range(n-1):
-            quad=[rows[j][i],rows[j][i+1],rows[j+1][i+1],rows[j+1][i]]
-            uv=[((i+di)/(n-1)*repeats[0],(j+dj)/(len(rows)-1)*repeats[1]) for di,dj in ((0,0),(1,0),(1,1),(0,1))]
-            plain=insert(j/(len(rows)-1),(i+.5)/(n-1)*2-1)
-            add('trim:r34suede' if plain else 'tex:R34_CLOTH',quad,[(0,1,2,3)],True,out,None if plain else uv)
+            faces[bool(insert(j/(len(rows)-1),(i+.5)/(n-1)*2-1))].append((j*n+i,j*n+i+1,(j+1)*n+i+1,(j+1)*n+i))
+    # Shared corners, so that the foam is shaded as one soft shape.
+    points=[p for row in rows for p in row]
+    uvs=[(i/(n-1)*repeats[0],j/(len(rows)-1)*repeats[1]) for j in range(len(rows)) for i in range(n)]
+    for plain,some in faces.items():
+        used=sorted({k for f in some for k in f}); place={k:i for i,k in enumerate(used)}
+        if some: add('trim:r34suede' if plain else 'tex:R34_CLOTH',[points[k] for k in used],[tuple(place[k] for k in f) for f in some],True,out,
+                     None if plain else [uvs[k] for k in used])
 
 def build_seat(cy):
     """GT-R bucket: winged backrest with belt openings and a bolstered base."""
@@ -291,7 +295,6 @@ def build_side(s):
     border=[(x,y,32.6) for x,y in rounded(25,cy,59,45,3)]
     line('trim:r34vinyl',border+border[:1],.6,10)
     box('r34alloy',(-1,s*77,30),(103,6,1.6),.5)
-    line('trim:r34headliner',[(80,s*69,87),(25,s*55.5,125.5),(-76,s*55.5,125.5),(-138,s*65,95)],1.7,12)
 
 def vent(y,z,w,h):
     box('trim:r34plastic',(45,y,z),(4,w,h),1.1)
@@ -646,14 +649,14 @@ def build_rear_seat():
     """Factory two-place bench: scooped seats beside a raised centre section."""
     cols=[-1+i/30 for i in range(61)]
     def hump(y,low,high,height):
-        return height*min(1,max(0,(high-abs(y))/(high-low)))
+        k=min(1,max(0,(high-abs(y))/(high-low))); return height*k*k*(3-2*k)
     def side(y,low,high,height):
-        return height*min(1,max(0,(abs(y)-low)/(high-low)))
+        k=min(1,max(0,(abs(y)-low)/(high-low))); return height*k*k*(3-2*k)
     def width(t):
         return profile(t,[(0,44),(.45,45),(.7,57),(1,55)])
     def back(t,u,lift=0):
         y=width(t)*u
-        pad=2.6*max(0,min(1,(t-.72)/.08))*max(0,min(1,(abs(y)-9)/4,(35-abs(y))/4))
+        pad=2.6*profile(t,[(0,0),(.68,0),(.80,1),(1,1)])*hump(abs(y)-22,8,14,1)
         return V((-110-19*t+hump(y,6,13,3.2)+side(y,34,42,4)+pad+lift,y,45+48*t))
     def base(j,u,lift=0):
         y=44*u
@@ -661,19 +664,21 @@ def build_rear_seat():
         return V((-111+37*j,y,z+lift))
     ts=[j/48 for j in range(49)]
     rows=[[back(t,u) for u in cols] for t in ts]
-    upholster(rows,lambda t,u:11<abs(width(t)*u)<34 and (t<.68 or t>.76),X,(6,3))
+    upholster(rows,lambda t,u:.25<abs(u)<.74,X,(6,3))
     seat=[[base(j/24,u) for u in cols] for j in range(25)]
-    upholster(seat,lambda j,u:12<abs(44*u)<32 and j<.7,Z,(6,2.5))
+    upholster(seat,lambda j,u:.25<abs(u)<.74 and j<.7,Z,(6,2.5))
     grid('trim:r34suede',[seat[-1],[V((v.x,v.y,31)) for v in seat[-1]]],out=X)
-    grid('trim:r34vinyl',[rows[-1],[V((-150,v.y,92)) for v in rows[-1]]],out=Z)
+    # Parcel shelf from door to door, turned up under the rear window.
+    grid('trim:r34headliner',[[V((x,y,z)) for y in [-74+148*i/24 for i in range(25)]] for x,z in ((-126,92.4),(-138,93.2),(-149,94),(-152.5,95.4),(-154,97.6))],out=Z)
+    grid('trim:r34vinyl',[rows[-1],[V((-132,v.y,92.6)) for v in rows[-1]]],out=Z)
     for edge in (0,-1):
         grid('trim:r34vinyl',[[row[edge],V((-135,row[edge].y,row[edge].z))] for row in rows],out=Y if edge else -Y)
         grid('trim:r34vinyl',[[row[edge],V((row[edge].x,row[edge].y,31))] for row in seat],out=Y if edge else -Y)
     for sign in (-1,1):
         for t in (.12,.25,.38,.52,.68):
-            line('trim:r34vinyl',[back(t,sign*(11+23*i/8)/width(t),.02) for i in range(9)],.14,6)
+            line('trim:r34vinyl',[back(t,sign*(.267+.466*i/12),.02) for i in range(13)],.14,6)
         for j in (.18,.36,.54,.7):
-            line('trim:r34vinyl',[base(j,sign*(12+20*i/8)/44,.02) for i in range(9)],.14,6)
+            line('trim:r34vinyl',[base(j,sign*(.267+.466*i/12),.02) for i in range(13)],.14,6)
         line('r34piping',[back(t,sign*9.5/width(t),.15) for t in ts],.13,6)
         line('r34piping',[base(j/24,sign*9.5/44,.15) for j in range(25)],.13,6)
         # Outer belts with their tongues, and the buckle stalks beside the hump.
@@ -707,11 +712,16 @@ def build_cabin():
     box('trim:r34carpet',(0,0,30),(174,151,3),1)
     build_rear_seat()
     build_rear_trim()
-    from skyline_body import roof
+    from skyline_body import roof,rise,window_lines
+    # Pillars and roof sides are lined, with the padding a little inside the steel.
+    for s in (-1,1):
+        front_top,rear_top,outside=window_lines(s)
+        rail=rear_top+[front_top[0]]+front_top[1:]
+        grid('trim:r34headliner',[[a+Y*s*.25,a-Y*s*.9,a.lerp(b,.3)-Y*s*2.5-Z*.3,a.lerp(b,.75)-Y*s*2.3-Z*1.2,b-Y*s*1.4-Z*1.9] for a,b in zip(rail,outside)],out=-s*Y)
     roof('trim:r34headliner',-1.6)
     def ceiling(x,y):
         t=(x+83)/110
-        return 132.8+3.2*sin(pi*t)-4.1*(y/(60+2.6*sin(pi*t)))**2-1.6
+        return 132.8+rise(t)-4.1*(y/(60+2.6*sin(pi*t)))**2-1.6
     for side in (-1,1):
         outline_=rounded(17.5,side*29,14,38,4.5)
         low=[V((x,y,ceiling(x,y)-1.5)) for x,y in outline_]
