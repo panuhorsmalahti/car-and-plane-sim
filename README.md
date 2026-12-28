@@ -428,6 +428,8 @@ The rendered test checks the wheelbase and tracks and captures `R34BodyFront.png
 
 `./Build.ps1 -TestDrive` also checks the steering wheel, gear lever, pedals and oil temperature, and captures `Cabin*.png` views. The cabin is hand-built from the reference photos, so shapes, leather grain, stitching and labels are approximations. The door cards, console and switches follow the photos part by part: the driver and passenger doors differ, and the trim has a projected leather grain (`M_Trim`, texture `T_R34_GRAIN`). The controls added for appearance, such as the window switches, hazard switch and door handles, do not operate.
 
+The 737's wings bend (`WingFlex.h`). Each is a sprung mass driven by the lift and load factor from JSBSim: the tips rise about a metre in level flight, more in a hard pull, shake in rough air and dip at touchdown. The `Wing` layer and the flaps, slats, spoilers and ailerons share one curve, drawn by `M_Airframe`; the fans, lamps and engines follow it. The stiffness is an estimate, not Boeing data.
+
 Vehicle surfaces up close:
 
 - **Grain:** `Tools/Art/trim.py` makes leather and plastic (`M_Trim`) and fabrics (`M_Cloth`). Two sizes of grain are measured on the mesh itself, and fade before they get smaller than a pixel. Tyres, castings and concrete have a fine layer of their own.

@@ -132,6 +132,8 @@ int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* sta
         s.flaps = get("fcs/flap-pos-norm");
         s.densityKgM3 = get("atmosphere/rho-slugs_ft3")*515.3788;
         s.onGround = get("gear/wow") > 0;
+        s.load = get("accelerations/Nz");
+        s.lift = -get("forces/fbz-aero-lbs")/get("inertia/weight-lbs");
         return std::isfinite(s.north+s.east+s.height+s.bank+s.pitch+s.heading+s.knots+s.climbFpm)
             && s.height > -1 && s.height < 50000;
     }

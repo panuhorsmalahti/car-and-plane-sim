@@ -1,4 +1,7 @@
 #include "Airliner.h"
+#include "AirframeHinges.h"
+#include "Components/PointLightComponent.h"
+#include "Lamps.h"
 #include "AirframeSound.h"
 #include "SimSettings.h"
 #include "SimGameMode.h"
@@ -106,6 +109,7 @@ void AAirliner::RestartJet()
     Bogies = {};
     Rig.Pose(1);
     Surfaces.Pose({State.flaps},0);
+    BendWings(0);
     HeardFlaps = State.flaps;
     HeardGear = 1;
     const bool Depart = !Cold && GetWorld()->GetAuthGameMode<ASimGameMode>()->Depart;
@@ -416,6 +420,7 @@ void AAirliner::Tick(float Seconds)
     Trace->Roll(Bogies,GetActorTransform(),State.groundKnots*.514444,State.onGround && State.gear>.9,0,FMath::Min(Seconds,.1f)*(Accelerated ? 8 : 1));
     Rig.Pose(State.gear);
     Surfaces.Pose({State.flaps,Controls.spoilers,Controls.pitch,Controls.roll,Controls.yaw,State.onGround!=0},Seconds);
+    BendWings(FMath::Min(Seconds,.1f)*(Accelerated ? 8 : 1));
     // Keep the chase camera above the runway during rotation.
     if (!View)
     {
@@ -425,6 +430,32 @@ void AAirliner::Tick(float Seconds)
     }
     FeelMotion(Seconds);
     UpdateHeat(Seconds);
+}
+
+void AAirliner::BendWings(double Seconds)
+{
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    // The runway shakes them with speed; so does the air under cumulus and in rain, less so higher up.
+    const double Low = FMath::Clamp(1-State.height/3500,0.,1.), Storm = Game ? Game->Weather.Rain : 0;
+    const double Rough = State.onGround ? .35*FMath::Clamp(State.groundKnots/140,0.,1.) : .10+Low*(.14+.75*Storm);
+    Surfaces.Flex({State.lift,State.load,Controls.roll,State.knots,Rough},Seconds);
+    HangOnWings();
+}
+
+void AAirliner::HangOnWings()
+{
+    const FWingFlex& Wings = Surfaces.Wings();
+    for (int32 I=0; I<Fans.Num(); ++I)
+        if (Fans[I]) { const FVector At = AirframeHinge::Fan*FVector(1,I ? 1 : -1,1); Fans[I]->SetRelativeLocation(At+FVector(0,0,Wings.At(At.Y))); }
+    for (int32 I=0; I<LampPlaces.Num() && I<AircraftLights.Num(); ++I)
+    {
+        const FVector& At = LampPlaces[I];
+        // The logo lamps stand on the tailplane.
+        if (FMath::Abs(At.Y)<FWingFlex::Root || At.X<-1000) continue;
+        const FVector Now = At+FVector(0,0,Wings.At(At.Y));
+        AircraftLights[I]->SetRelativeLocation(Now);
+        if (LampCards[I]>=0) LampGlow->Move(LampCards[I],Now);
+    }
 }
 
 void AAirliner::UpdateHeat(float Dt)

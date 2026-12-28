@@ -135,6 +135,15 @@ void AHelsinkiTraffic::Fly(double Dt,const FSummerWeather& Weather,const TArray<
         Flight.Flaps = FMath::FInterpConstantTo(Flight.Flaps,D<StraightM ? (X<1500 ? .75 : .25) : Flight.Height<200 ? .25 : .1,Dt,.03);
         Flight.Airframe->Flaps.Store(Flight.Flaps!=Set ? 1.f : 0.f);
         Flight.Surfaces.Pose({Flight.Flaps,Rolling && X<1100 ? 1. : 0.,FMath::Clamp(Pitch*.03,-.3,.4),FMath::Clamp(((Turning ? 25. : 0.)-Flight.Bank)*.05,-.3,.3),0,Rolling},Dt);
+        // Lift comes on with speed during the run and goes with it; the turn adds to the load.
+        const double Load = 1/FMath::Cos(FMath::DegreesToRadians(Flight.Bank)), Lift = Rolling ? (X<1550 ? .25 : .75) : Load;
+        const bool Touched = Rolling && Old>2.7;
+        Flight.Surfaces.Flex({Lift,Touched ? 2.6 : Load,0,GroundSpeed*1.94,Rolling ? .3 : .12+.7*Weather.Rain},Dt);
+        const FWingFlex& Wings = Flight.Surfaces.Wings();
+        for (int32 I=0; I<Flight.Fans.Num(); ++I)
+            if (Flight.Fans[I].IsValid()) { const FVector At = AirframeHinge::Fan*FVector(1,I ? 1 : -1,1); Flight.Fans[I]->SetRelativeLocation(At+FVector(0,0,Wings.At(At.Y))); }
+        if (Flight.Glow)
+            for (int32 I=0; I<4; ++I) { const FVector At = I<2 ? FVector(-490,I ? 1700 : -1700,88) : FVector(-560,I==3 ? 1714 : -1714,94); Flight.Glow->Move(I,At+FVector(0,0,Wings.At(At.Y))); }
         for (const auto& Fan : Flight.Fans) if (Fan.IsValid()) Fan->AddLocalRotation(FRotator(0,0,Flight.Power*100*Dt*18));
         const FTransform Pose = Flight.Root->GetComponentTransform();
         if (FVector::DistSquared(Pose.GetLocation(),Ear)<FMath::Square(250000.))

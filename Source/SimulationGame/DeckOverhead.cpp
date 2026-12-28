@@ -445,6 +445,7 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
         }
         else { LampCards.Add(-1); LampColours.Add(FLinearColor::Black); }
         AircraftLights.Add(Light);
+        LampPlaces.Add(Position);
         AircraftLightKeys.Add(Key);
     };
     for (double S : {-1.,1.})

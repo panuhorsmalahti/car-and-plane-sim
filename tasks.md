@@ -51,7 +51,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [ ] **Colour grading:** compare the current curve with AgX or ACES, and grade each weather and time of day.
 - [ ] **Grass interaction:** blades bend under wheels, feet and jet blast.
 - [ ] **Pedestrians:** skinned characters with walk blending and foot placement in place of simple figures.
-- [ ] **Flexible 737 wings:** wing bend with lift and small shakes in turbulence.
+- [x] **Flexible 737 wings:** wing bend with lift and small shakes in turbulence.
 - [ ] **Crash debris:** more fractured glass, plastic and trim, with dust at the point of impact.
 - [ ] **Photo mode:** free camera with aperture, focal length, depth of field and lens effects (depth of field in replays too).
 

@@ -406,8 +406,25 @@ return saturate(Old*Clear+S.z*(.05+.22*Rim*Rim*Rim)+Film+Dirt);
 ''', F1, Dirt=film, Old=had['OPACITY'], Clear=clear, S=drops, Wet=water, Rain=g.world('Rain'), Ago=wiped),
       )
 assert assets.save_loaded_asset(g.mat, False)
+# The skin of the 737's wings and all that is fixed to them: coachwork that bends as FWingFlex tells it, in numbers of its own for each part.
+if assets.does_asset_exist('/Game/Vehicles/M_Airframe'):
+    assets.delete_asset('/Game/Vehicles/M_Airframe')
+assert assets.duplicate_asset('/Game/Vehicles/M_Coachwork', '/Game/Vehicles/M_Airframe')
+g = Old('/Game/Vehicles/M_Airframe')
+bent = g.node('Transform', transform_source_type=u.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
+              transform_type=u.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+g.link(g.code('''
+float Y = P.y+Hinge, U = max(0,(abs(Y)-190)/1526), Tip = Y>0 ? Right : Left, D = Tip*U*U*(3-U)*.5;
+float3 Up = float3(UpX,UpY,UpZ); if (dot(Up,Up)<.5) Up = float3(0,0,1);
+// The wing keeps its length, so its tip also comes in a little.
+return Up*D+float3(0,-sign(Y)*.6*D*D/max(abs(Y),400),0);
+''', F3, P=g.node('PreSkinnedPosition'), Left=amount(g, 'BendLeft', 8), Right=amount(g, 'BendRight', 9), Hinge=amount(g, 'HingeY', 10),
+              UpX=amount(g, 'UpX', 11), UpY=amount(g, 'UpY', 12), UpZ=amount(g, 'UpZ', 13)), bent, '')
+g.out(WORLD_POSITION_OFFSET=bent)
+g.mat.set_editor_property('max_world_position_offset_displacement', 270.)
+assert assets.save_loaded_asset(g.mat, False)
 # The vehicles are Nanite meshes (VehicleMeshes.cpp).
-for path in [f'/Game/Vehicles/M_{n}' for n in ('R34Paint', 'Coachwork', 'Decal', 'WheelPBR', 'Trim', 'Screen')] + ['/Game/Environment/M_Surface']:
+for path in [f'/Game/Vehicles/M_{n}' for n in ('R34Paint', 'Coachwork', 'Airframe', 'Decal', 'WheelPBR', 'Trim', 'Screen')] + ['/Game/Environment/M_Surface']:
     solid = assets.load_asset(path)
     if not solid.get_editor_property('used_with_nanite'):
         solid.set_editor_property('used_with_nanite', True)

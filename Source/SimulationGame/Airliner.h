@@ -76,6 +76,10 @@ private:
     UPROPERTY()
     TObjectPtr<USceneComponent> BeaconLens;
     double HeardFlaps = 0, HeardGear = 1;
+    // Parts fixed to the wings that are not in their mesh: the fans, the lamps and the glow around them.
+    void BendWings(double Seconds);
+    void HangOnWings();
+    TArray<FVector> LampPlaces;
     void UpdateAirframeSound(const FVector& Ear,bool OnBoard,double Seconds);
     FlightModel* Model = nullptr;
     FlightInput Controls;

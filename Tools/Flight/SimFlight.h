@@ -21,6 +21,7 @@ struct FlightState
     int onGround = 1;
     double trueKnots = 0, track = 0, totalAirC = 0;
     double exhaustC[2] = {}, oilPsi[2] = {}, oilC[2] = {}, flowKgHour[2] = {};
+    double load = 1, lift = 0;      // g felt on the floor; lift over weight
 };
 struct FlightModel;
 #ifdef SIMFLIGHT_BUILD

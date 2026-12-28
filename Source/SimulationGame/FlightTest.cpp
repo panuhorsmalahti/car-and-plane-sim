@@ -425,6 +425,7 @@ public:
         case 7:
             Key(EKeys::C,false);
             Test.TestTrue(TEXT("Takeoff roll"),State.knots>130 && State.onGround);
+            Test.AddInfo(FString::Printf(TEXT("Rolling: lift %.2f, load %.2f, wings %.0f and %.0f cm"),State.lift,State.load,Jet->Surfaces.Wings().Bend[0],Jet->Surfaces.Wings().Bend[1]));
             Key(EKeys::Down,true);
             Next = Now+2;
             break;
@@ -434,6 +435,8 @@ public:
             break;
         case 9:
             Test.TestTrue(TEXT("Positive climb"),!State.onGround && State.height>20 && State.climbFpm>0);
+            Test.AddInfo(FString::Printf(TEXT("Climbing: lift %.2f, load %.2f, wings %.0f and %.0f cm"),State.lift,State.load,Jet->Surfaces.Wings().Bend[0],Jet->Surfaces.Wings().Bend[1]));
+            Test.TestTrue(TEXT("Lift bends the wings"),Jet->Surfaces.Wings().Bend[0]>60 && Jet->Surfaces.Wings().Bend[1]>60);
             Key(EKeys::Tab,true);
             Key(EKeys::G,true);
             Key(EKeys::D,true);
@@ -473,6 +476,7 @@ public:
             break;
         case 16:
             Key(EKeys::R,false);
+            Test.TestTrue(TEXT("The wings are at rest again"),FMath::Abs(Jet->Surfaces.Wings().Bend[0])<25);
             Test.TestTrue(TEXT("Reset to runway"),State.onGround && State.knots<1 && State.gear==1);
             Key(EKeys::C,true);
             Next = Now+0.4;

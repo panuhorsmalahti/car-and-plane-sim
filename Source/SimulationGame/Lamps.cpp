@@ -42,6 +42,14 @@ int32 UGlowCards::Put(FVector At,FLinearColor Colour,float Size,FVector Way,floa
     return I;
 }
 
+void UGlowCards::Move(int32 I,FVector At)
+{
+    FTransform Place;
+    if (!GetInstanceTransform(I,Place) || Place.GetLocation().Equals(At,.05)) return;
+    Place.SetLocation(At);
+    UpdateInstanceTransform(I,Place,false,true,true);
+}
+
 void UGlowCards::Shine(int32 I,FLinearColor Colour)
 {
     if (!Shown.IsValidIndex(I) || Shown[I].Equals(Colour,.002f)) return;

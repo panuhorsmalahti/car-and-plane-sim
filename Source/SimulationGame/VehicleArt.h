@@ -48,6 +48,7 @@ private:
     static class UMaterialInterface* Family(const FSurface& S);
     static bool Clear(const FSurface& S);
     bool Rained(FName Layer) const;
+    static bool Bends(FName Layer);      // part of a wing
     static TArray<struct FProcMeshTangent> Tangents(const FSurface& S);
     void Dress(const FSurface& S,class UMaterialInstanceDynamic& Material,bool Outside) const;
     TArray<UMeshComponent*> MountRigid(FName Layer,USceneComponent* Parent,FVector Position,FRotator Rotation,

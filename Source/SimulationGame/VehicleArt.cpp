@@ -86,6 +86,13 @@ bool FVehicleArt::Read(const FString& Name)
     return !Reader.IsError() && Reader.AtEnd();
 }
 
+bool FVehicleArt::Bends(FName Layer)
+{
+    static const TSet<FName> Parts = {TEXT("Wing"),TEXT("FlapInL"),TEXT("FlapInR"),TEXT("FlapOutL"),TEXT("FlapOutR"),TEXT("SlatL"),TEXT("SlatR"),
+        TEXT("SpoilerL"),TEXT("SpoilerR"),TEXT("GroundSpoilerL"),TEXT("GroundSpoilerR"),TEXT("AileronL"),TEXT("AileronR")};
+    return Parts.Contains(Layer);
+}
+
 UMaterialInterface* FVehicleArt::Family(const FSurface& S)
 {
     const bool bPaint = S.FinishKey==TEXT("r34:paint");
@@ -104,6 +111,7 @@ UMaterialInterface* FVehicleArt::Family(const FSurface& S)
         Woven(S.FinishKey) ? TEXT("/Game/Vehicles/M_Cloth.M_Cloth") :
         S.Density>0 ? TEXT("/Game/Vehicles/M_Window.M_Window") :
         S.Grain ? TEXT("/Game/Vehicles/M_Trim.M_Trim") :
+        Bends(S.Layer) ? TEXT("/Game/Vehicles/M_Airframe.M_Airframe") :
         TEXT("/Game/Vehicles/M_Coachwork.M_Coachwork"));
     if (!Base) UE_LOG(LogTemp,Error,TEXT("Vehicle material missing for finish %s"),*S.FinishKey);
     return Base;
@@ -124,7 +132,7 @@ FVehicleArt::EKind FVehicleArt::Kind(const FSurface& S)
 bool FVehicleArt::Rained(FName Layer) const
 {
     // What rain falls on. The rest is inside the cabin.
-    static const TSet<FName> Aloft = {TEXT("Body"),TEXT("Windshield"),TEXT("Rudder"),TEXT("Fan"),TEXT("NoseGear"),TEXT("NoseDoorL"),TEXT("NoseDoorR"),
+    static const TSet<FName> Aloft = {TEXT("Body"),TEXT("Wing"),TEXT("Windshield"),TEXT("Rudder"),TEXT("Fan"),TEXT("NoseGear"),TEXT("NoseDoorL"),TEXT("NoseDoorR"),
         TEXT("MainGearL"),TEXT("MainGearR"),TEXT("WheelsUp"),TEXT("WiperL"),TEXT("WiperR"),TEXT("DeckGlass")};
     static const TCHAR* const Wings[] = {TEXT("Flap"),TEXT("Slat"),TEXT("Spoiler"),TEXT("GroundSpoiler"),TEXT("Aileron"),TEXT("Elevator")};
     const FString Part = Layer.ToString();
@@ -366,7 +374,7 @@ TMap<const FVehicleArt::FSurface*,TArray<FColor>> FVehicleArt::Occlusion() const
     TMap<const FSurface*,TArray<FColor>> Shade;
     if (Model==TEXT("Cathedral")) return Shade;
     // Layers that stand still together shade each other. The rest move, and only shade themselves.
-    static const TArray<TSet<FName>> Still = {{TEXT("Body"),TEXT("Coachwork")},{TEXT("Body"),TEXT("Windshield"),TEXT("WheelsUp")}};
+    static const TArray<TSet<FName>> Still = {{TEXT("Body"),TEXT("Coachwork")},{TEXT("Body"),TEXT("Wing"),TEXT("Windshield"),TEXT("WheelsUp")}};
     const int32 Which = Model==TEXT("Airliner");
     TSet<FName> Layers;
     for (const auto& S : Surfaces) Layers.Add(S.Layer);

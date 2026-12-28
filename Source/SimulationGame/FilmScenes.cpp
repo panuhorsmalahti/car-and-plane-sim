@@ -671,6 +671,24 @@ void AFilm::InspectJet()
     Below(TEXT("jet_under"),{700,-500,-1450},{-150,-100,0},95,0);
     Below(TEXT("jet_nose"),{2500,-1000,160},{1500,0,60},44,1);
     Below(TEXT("jet_intake"),{760,-900,-120},{230,-575,-112},40,1);
+    // The wings at rest, in level flight and in a hard pull; then the flaps, spoilers and slats on a bent wing.
+    auto Bent = [=,this](const TCHAR* Name,FVector From,FVector To,double Fov,double Left,double Right,double Flaps)
+    {
+        Add(Name,.1,[=,this](double)
+        {
+            Hang(0);
+            Jet->Surfaces.Pose({Flaps,Flaps>0 ? .6 : 0.,0,Flaps>0 ? .8 : 0.},0);
+            Jet->Surfaces.Hold(Left,Right);
+            Jet->HangOnWings();
+            Look(Side(*Jet,From),Side(*Jet,To),Fov);
+        }).Begin = [this] { while (Jet->Inside()) Jet->ChangeView(); Mine(); };
+    };
+    Bent(TEXT("wing_rest"),{5200,0,60},{0,0,160},44,0,0,0);
+    Bent(TEXT("wing_level"),{5200,0,60},{0,0,160},44,105,105,0);
+    Bent(TEXT("wing_pull"),{5200,0,60},{0,0,160},44,230,200,0);
+    Bent(TEXT("wing_flaps"),{-2300,-2300,520},{-250,-900,40},44,200,200,.75);
+    Bent(TEXT("wing_slats"),{900,-2300,420},{-150,-1100,40},44,200,200,.75);
+    Bent(TEXT("wing_engine"),{1300,-1500,40},{150,-620,-40},44,200,200,0);
     Below(TEXT("jet_winglet"),{-250,-2500,420},{-520,-1720,160},38,1);
     Below(TEXT("jet_tail"),{-900,-1900,420},{-1700,0,440},58,1);
     Below(TEXT("jet_door"),{1500,-900,120},{1200,-180,100},44,1);

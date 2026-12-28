@@ -195,6 +195,8 @@ def bunch(a,b,n):
     return [a+(b-a)*(1-cos(pi/2*i/n)) for i in range(n+1)]
 def outwards(foil): return (Z if foil.up else Y*foil.side)
 
+# Where the fixed parts go. The wings, with the engines on them, are apart from the body: they bend (WingFlex.h).
+HOME='Body'
 def mover(name,foil,mat,y0,y1,f0,cover=None,n=14,edge=.45):
     """A surface with a rounded nose at f0, hinged there. cover hides the front of its upper skin under a shroud."""
     ys=span(y0,y1,n)
@@ -213,7 +215,7 @@ def mover(name,foil,mat,y0,y1,f0,cover=None,n=14,edge=.45):
         rows.append(row)
     tube(mat,rows)
     for row,out in ((rows[0],-outwards(foil)),(rows[-1],outwards(foil))): add(mat,row,[tuple(range(len(row)))],out=out)
-    part('Body')
+    part(HOME)
 
 def panel(name,foil,mat,y0,y1,f0,f1,face=1):
     """A plate lying in the skin, hinged along its front edge."""
@@ -229,7 +231,7 @@ def panel(name,foil,mat,y0,y1,f0,f1,face=1):
     for k in range(1,count):
         y=y0+(y1-y0)*k/count
         line('air_line',[foil.p(y,f,face,.4)-a for f in fs],.45,6)
-    part('Body')
+    part(HOME)
 
 FLAPS=(('FlapIn',196,512,.72),('FlapOut',640,1196,.67))
 AILERON=(1232,1600,.75)
@@ -237,6 +239,7 @@ SLAT=(652,1660,.135,.055)
 SHROUD=.80
 GUARD=(.16,.575)
 for side,tag in ((-1,'L'),(1,'R')):
+    HOME='Wing'; part(HOME)
     w=Foil(WING,side)
     # Fixed skin between spanwise cuts, each with the flap, aileron or nothing behind it.
     cuts=[(0,196,None),(196,512,FLAPS[0]),(512,640,None),(640,1196,FLAPS[1]),(1196,1232,None),(1232,1600,AILERON),(1600,1716,None)]
@@ -276,7 +279,7 @@ for side,tag in ((-1,'L'),(1,'R')):
     tube('air_cove',inner,False,True)
     for k in (1,2,3):
         i=k*6; line('air_line',[p*1. for p in rows[i]],.5,6)
-    part('Body')
+    part(HOME)
     # Panel joints and the walkway limits on the upper skin.
     for f in (.16,.58): w.seam([(y,f) for y in span(200,1700,40)],1)
     for f in (.17,.60): w.seam([(y,f) for y in span(200,1700,40)],-1)
@@ -304,7 +307,7 @@ for side,tag in ((-1,'L'),(1,'R')):
         part(flap[0]+tag); o=hinges[flap[0]+tag]
         rows=[[p-o for p in section(f,48)] for f in span(split+.004,reach-.002,16)]
         tube('air_wing',rows,True); add('air_cove',rows[0],[tuple(range(24))],out=X)
-        part('Body')
+        part(HOME)
     # Blended winglet: the tip curves up through eighty degrees.
     tip=WING.at(1716)
     path=[]
@@ -322,6 +325,7 @@ for side,tag in ((-1,'L'),(1,'R')):
         rows.append([V((lead,side*y,z))-X*chord*(1-cos(i*tau/40))*.5+n*thick*sin(i*tau/40)*(1+.45*cos(i*tau/40)) for i in range(40)])
     tube('air_wing',rows[:4],True); tube('air_blue',rows[3:],True); add('air_blue',rows[-1],[tuple(range(40))],out=Z)
     line('air_edge',[(r[0]) for r in rows],1.2,8)
+    HOME='Body'; part(HOME)
     # Root fairing: closes the corner between the wing and the body.
     for face in (1,-1):
         rows=[]
@@ -432,6 +436,7 @@ def squash(t,r,a):
 def cowl(mat,o,profile,n=96):
     grid(mat,[[o+V((t,*squash(t,r,i*tau/n))) for i in range(n)] for t,r in profile],True)
 for side in (-1,1):
+    part('Wing')
     o=V((ENGINE.x,side*ENGINE.y,ENGINE.z))
     cowl('air_cowl',o,[(-152,79.5),(-140,83.5),(-105,92),(-60,99.5),(-10,104),(45,106),(100,105),(136,101.5),(150,99)])
     cowl('air_lip',o,[(150,99),(158,96),(164,92.6),(168,88.6),(169,85.4),(167,82.2),(161,79.8),(151,78.4),(138,78)])
@@ -482,9 +487,11 @@ for side in (-1,1):
     # Landing lights set into the wing roots, and navigation lights ahead of the winglets.
     p=mirrored(352,angle_at(352,-72),side)
     disc('air_edge',(336,side*212,-70),X,13,3,28); disc('white',(338,side*212,-70),X,11,1.2,28)
+    part('Wing')
     disc('red' if side<0 else 'green',(WING.at(1690)[1]+1,side*1690,WING.at(1690)[4]),X,3.4,4,16)
     for y in (1240,1330,1420,1510):
         q=WING.x(y,1); line('black',[(q+1,side*y,WING.at(y)[4]),(q-17,side*y,WING.at(y)[4]-1)],.35,5)
+    part('Body')
 
 # Landing gear, each leg about its own hinge. GearRig.cpp swings the parts: the nose leg forwards between
 # two doors, the main legs inwards, each with a door that closes the gap under the wing.
@@ -591,9 +598,9 @@ if os.environ.get('PREVIEW'):
     for name,at in hinges.items():
         if not name.endswith('Axis'): where[name]=[(at.x,at.y,at.z)]
     where['Fan'].append((ENGINE.x,-ENGINE.y,ENGINE.z))
-    layers={'Body','Windshield'}|set(where)
+    layers={'Body','Wing','Windshield'}|set(where)
     where={k:[(x,y,z+265) for x,y,z in v] for k,v in where.items()}
-    for k in ('Body','Windshield'): where[k]=[(0,0,265)]
+    for k in ('Body','Wing','Windshield'): where[k]=[(0,0,265)]
     out=os.environ['PREVIEW']
     for tag,eye,to,lens in (('side',(2700,5200,420),(-250,0,380),50),('front',(5200,0,300),(0,0,380),58),('nose',(2500,900,420),(1450,0,330),45),('rear',(-4600,-3300,700),(-500,0,480),50),
             ('top',(1200,-2600,3400),(-350,0,250),45),('under',(900,-1500,40),(-150,-250,230),32),('engine',(850,1300,200),(180,560,160),42),('tail',(-1700,2600,900),(-1750,0,620),50)):

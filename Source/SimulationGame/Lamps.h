@@ -15,6 +15,7 @@ public:
     // Facing 1 is seen only from ahead, 0 from everywhere. Colour carries the brightness.
     int32 Put(FVector At,FLinearColor Colour,float Size,FVector Way=FVector::ForwardVector,float Facing=0);
     void Shine(int32 Index,FLinearColor Colour);
+    void Move(int32 Index,FVector At);
 private:
     TArray<FLinearColor> Shown;
 };

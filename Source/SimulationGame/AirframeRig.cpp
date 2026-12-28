@@ -7,6 +7,7 @@ void FAirframeRig::Build(const FVehicleArt& Art,USceneComponent* Parent)
 {
     using namespace AirframeHinge;
     Surfaces.Reset();
+    Wing = Art.Mount(TEXT("Wing"),Parent);
     auto Add = [&](const TCHAR* Name,EKind Kind,double Side,const FVector& Hinge,const FVector& Axis)
     {
         Surfaces.Add({Art.Mount(Name,Parent,Hinge),Kind,Side,Hinge,Axis});
@@ -30,7 +31,32 @@ void FAirframeRig::Build(const FVehicleArt& Art,USceneComponent* Parent)
 
 void FAirframeRig::Parts(TArray<USceneComponent*>& Out) const
 {
+    if (Wing.IsValid()) Out.Add(Wing.Get());
     for (const FSurface& Part : Surfaces) if (Part.Mesh.IsValid()) Out.Add(Part.Mesh.Get());
+}
+
+void FAirframeRig::Flex(const FWingFlex::FLoad& Load,double Seconds)
+{
+    if (Seconds<=0) Bent.Rest();
+    else Bent.Step(Load,Seconds);
+    if (FMath::Abs(Bent.Bend[0]-Shown.Bend[0])>.03 || FMath::Abs(Bent.Bend[1]-Shown.Bend[1])>.03) Show();
+}
+
+void FAirframeRig::Show()
+{
+    Shown = Bent;
+    // Each part has to know where on the wing it sits and, as it turns on its hinge, which way is up.
+    auto Tell = [&](UMeshComponent& Mesh,double Hinge,const FVector& Up)
+    {
+        const FVector4 Where(Bent.Bend[0],Bent.Bend[1],Hinge,Up.X), Rest(Up.Y,Up.Z,0,0);
+        auto Set = [&](UMeshComponent& Part) { Part.SetCustomPrimitiveDataVector4(8,Where); Part.SetCustomPrimitiveDataVector4(12,Rest); };
+        Set(Mesh);
+        for (USceneComponent* Child : Mesh.GetAttachChildren()) if (auto* Part = Cast<UMeshComponent>(Child)) Set(*Part);
+    };
+    if (Wing.IsValid()) Tell(*Wing,0,FVector::UpVector);
+    for (const FSurface& Part : Surfaces)
+        if (Part.Mesh.IsValid() && Part.Kind!=Elevator && Part.Kind!=Rudder)
+            Tell(*Part.Mesh,Part.Hinge.Y,Part.Mesh->GetRelativeRotation().UnrotateVector(FVector::UpVector));
 }
 
 void FAirframeRig::Pose(const FPose& Wanted,double Seconds)
@@ -75,4 +101,5 @@ void FAirframeRig::Pose(const FPose& Wanted,double Seconds)
         const double Sign = Part.Kind==Rudder ? 1 : Part.Axis.Y>0 ? -1 : 1;
         Part.Mesh->SetRelativeLocationAndRotation(Part.Hinge+Slide,FQuat(Part.Axis,FMath::DegreesToRadians(Sign*Down)));
     }
+    Show();
 }
