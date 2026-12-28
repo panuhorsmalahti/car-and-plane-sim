@@ -911,7 +911,7 @@ def make_switch_panels():
 def make_switch_panel(panel):
     """The printed face and a matching sheet of illuminated annunciator legends."""
     key = panel['key']
-    S = 36 if panel['width'] > 50 else 44
+    S = 28 if key in ('P18', 'P6') else 36 if panel['width'] > 50 else 44
     W, H = int(panel['width']*S), int(panel['length']*S)
 
     def px(x, y):
@@ -946,6 +946,10 @@ def make_switch_panel(panel):
         elif kind == 'push':
             if title:
                 text(d, x, y-1.55, title, .56)
+        elif kind == 'cb':
+            text(d, x, y-1.95, title, .74)
+            text(d, x, y+1.75, str(O.BREAKERS[name][0]), .62, (176, 180, 182))
+            d.ellipse((*px(x-1.12, y-1.12), *px(x+1.12, y+1.12)), outline=(150, 156, 160), width=3)
         elif kind == 'value':
             text(d, x, y+2.1, title, .78)
             text(d, x-2.3, y, '\u2212', .9)
@@ -990,6 +994,10 @@ def make_switch_panel(panel):
             text(d, x+sin(a)*r*.62, y-cos(a)*r*.62, value, r*.17)
         text(d, x, y+r*.82, title, r*.15)
 
+    if key.startswith('SIDE'):
+        x, y, w, h = O.MASK
+        d.rectangle((*px(x-w/2, y-h/2), *px(x+w/2, y+h/2)), fill=(6, 7, 8))
+        text(d, x, y-h/2-1.0, 'SQUEEZE RED GRIPS TO REMOVE', .5)
     for name, x, y, w, h, on in O.WINDOWS:
         if on != key:
             continue

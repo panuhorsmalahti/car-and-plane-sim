@@ -112,7 +112,7 @@ void AAirliner::BuildJet()
     {
         const FString Finish = Pair.Key.ToString();
         return Finish.StartsWith(TEXT("scr:")) || Finish==TEXT("tex:OVERHEAD") || Finish==TEXT("tex:IRS") || Finish==TEXT("tex:GLAREL") ||
-            Finish==TEXT("tex:GLARER") || Finish==TEXT("tex:QUAD") || Finish==TEXT("tex:AFT");
+            Finish==TEXT("tex:GLARER") || Finish==TEXT("tex:QUAD") || Finish==TEXT("tex:AFT") || Finish==TEXT("tex:SIDEL") || Finish==TEXT("tex:SIDER");
     });
     FlapHandle = Art.Mount(TEXT("FlapHandle"),Hull,{1436,11.4,64.9});
     SpoilerHandle = Art.Mount(TEXT("SpoilerHandle"),Hull,{1437,-11.4,64.95});
@@ -224,7 +224,7 @@ void AAirliner::UpdateDeck(double Seconds)
 {
     if (Fans.Num()!=2) return;
     const bool Power = BusPowered();
-    for (auto& Lamp : DeckLights) Lamp->SetVisibility(Power && PanelLights && Inside() && IsPlayerControlled());
+    for (auto& Lamp : DeckLights) Lamp->SetVisibility(Power && PanelLights && Fed(TEXT("PANEL LT")) && Inside() && IsPlayerControlled());
     const auto* World_ = GetWorld()->GetAuthGameMode<ASimGameMode>();
     const float Daylight = World_ ? FMath::Min(1.f,World_->Clock.Look().Shade.GetMax()/.47f) : 1.f;
     for (auto& Fill : DaylightFill)
@@ -236,11 +236,13 @@ void AAirliner::UpdateDeck(double Seconds)
     UpdateOverhead();
     UpdatePedestal();
     GearHandle->SetRelativeLocation({1491,19,Controls.gear>.5 ? 77. : 99.});
-    DownLocks->SetVisibility(Power && State.gear>.99);
+    DownLocks->SetVisibility(Power && State.gear>.99 && Fed(TEXT("GEAR LIGHTS")));
     if (Tiller) Tiller->SetRelativeRotation(FRotator(State.onGround ? -Controls.yaw*95. : 0.,0,0));
     ThrustLevers->SetRelativeRotation(FRotator(-Controls.throttle*38.,0,0));
     if (BodyMesh) BodyMesh->SetScalarParameterValueOnMaterials(TEXT("Power"),Power ? 1.f : 0.f);
-    for (auto& Display : InstrumentsText) Display->SetVisibility(Power);
+    for (const auto& Pair : DeckMaterials)
+        if (Pair.Value && !Fed(Pair.Key)) Pair.Value->SetScalarParameterValue(TEXT("Power"),0.f);
+    for (auto& Display : InstrumentsText) Display->SetVisibility(Power && Fed(Display==Compass ? TEXT("COMPASS") : TEXT("MCP")));
     for (int I=0; I<2; ++I)
     {
         const double S = I ? 1. : -1.;

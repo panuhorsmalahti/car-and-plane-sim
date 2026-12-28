@@ -157,7 +157,7 @@ void AAirliner::OperateControl(int Direction)
             return;
         }
     }
-    if (!UsingCursor() || Failed) return;
+    if (!UsingCursor() || Failed || Hypoxia>=1) return;
     const auto Hit = PickControl(nullptr);
     const auto Id = Hit.Id;
     if (Id==EDeckControl::None) return;
@@ -348,6 +348,11 @@ void AAirliner::OperateMcp(const FDeckHit& Hit,int32 Direction)
     if (Key==TEXT("LNAV") && !Computer.Active.Legs.IsValidIndex(Computer.Leg))
     {
         ClickFeedback = TEXT("Execute a route first");
+        return;
+    }
+    if (!Fed(*Key) || (Key.StartsWith(TEXT("FD")) && !Fed(TEXT("FD"))) || ((Key==TEXT("N1") || Key==TEXT("SPEED")) && !Fed(TEXT("A/T"))))
+    {
+        ClickFeedback = TEXT("No response: its breaker is pulled");
         return;
     }
     if (Key.StartsWith(TEXT("CMD")) && !SwitchOn(TEXT("TRIM AUTO")))

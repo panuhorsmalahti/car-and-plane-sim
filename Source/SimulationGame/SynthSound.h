@@ -92,7 +92,7 @@ class UCockpitSound : public USynthSound
 public:
     TAtomic<bool> Bell{false}, Horn{false}, Power{false};
     TAtomic<int32> Chimes{0}, Clicks{0};
-    TAtomic<float> Hiss{0.f}, Rain{0.f}, Air{0.f}, Wipe{0.f}, Gain{1.f};
+    TAtomic<float> Hiss{0.f}, Rain{0.f}, Air{0.f}, Wipe{0.f}, Breath{0.f}, Gain{1.f};
     // One bit per tenth of a second, first unit in the lowest bit.
     TAtomic<uint64> Morse{0};
     TAtomic<int32> MorseUnits{0};

@@ -270,6 +270,39 @@ public:
                 Test.TestTrue(TEXT("Generator off lights its lamp"),Jet->LampOn(TEXT("GEN 1 OFF BUS")));
                 Jet->SetSetting(TEXT("GEN 1"),1);
                 Test.TestFalse(TEXT("Generator on clears its lamp"),Jet->LampOn(TEXT("GEN 1 OFF BUS")));
+                // Every breaker cuts what it names, and pushing it in again restores it.
+                for (const auto& Breaker : DeckBreakers)
+                {
+                    Jet->OperateOverhead(Breaker.Name);
+                    bool Dead = Breaker.Feeds[0]!=nullptr;
+                    for (const TCHAR* Load : Breaker.Feeds) if (Load) Dead &= !Jet->Fed(Load) && !Jet->SwitchOn(Load);
+                    Test.TestTrue(FString::Printf(TEXT("%s cuts its circuit"),Breaker.Name),Dead);
+                    Jet->OperateOverhead(Breaker.Name);
+                    Test.TestTrue(FString::Printf(TEXT("%s restores its circuit"),Breaker.Name),Jet->Fed(Breaker.Feeds[0]));
+                }
+                Jet->OperateOverhead(TEXT("CB TANK 1 AFT"));
+                Test.TestTrue(TEXT("A pump without power lights low pressure"),Jet->LampOn(TEXT("FUEL L AFT LOW")));
+                Jet->OperateOverhead(TEXT("CB TANK 1 AFT"));
+                Jet->OperateOverhead(TEXT("CB COM 1"));
+                Test.TestTrue(TEXT("A radio without power is dark and silent"),Jet->WindowText(TEXT("COM1 ACT")).IsEmpty() && Jet->RadioMessage(0).IsEmpty());
+                Jet->OperateOverhead(TEXT("CB COM 1"));
+                {
+                    // At altitude without pressure the mask is what keeps the pilot awake.
+                    const double Cabin = Jet->CabinAltitude, Bottle = Jet->OxygenPsi;
+                    Jet->CabinAltitude = 35000;
+                    Jet->UpdateOxygen(30);
+                    Test.TestTrue(TEXT("Thin air dulls the pilot"),Jet->Hypoxia>.5 && Jet->Hypoxia<1);
+                    Jet->OperateOverhead(TEXT("OXY MASK L"));
+                    Jet->UpdateOxygen(20);
+                    Test.TestTrue(TEXT("Oxygen restores the pilot and leaves the bottle"),Jet->Hypoxia<.01 && Jet->OxygenPsi<Bottle);
+                    Jet->OperateOverhead(TEXT("OXY MASK L"));
+                    Jet->CabinAltitude = Cabin;
+                    Jet->OxygenPsi = Bottle;
+                    Jet->Hypoxia = 0;
+                    Jet->OperateOverhead(TEXT("OXY TEST R"));
+                    Test.TestTrue(TEXT("Oxygen test shows flow on that side only"),Jet->LampOn(TEXT("OXY FLOWS R")) && !Jet->LampOn(TEXT("OXY FLOWS L")));
+                    Jet->OxygenTest = 0;
+                }
                 Jet->SetSetting(TEXT("PACK L"),0);
                 Jet->SetSetting(TEXT("PACK R"),0);
                 Test.TestTrue(TEXT("Packs off opens isolation and lights pack lamps"),

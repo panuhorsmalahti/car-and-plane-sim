@@ -32,6 +32,13 @@ panel('SHELF', (1478.55, 0., 75.), (0., 0., 1.), 200., 20., printed=False)
 slope = radians(3.4)
 panel('QUAD', (1397., 0., 63.6), (cos(slope), 0., sin(slope)), 24., 13.)
 panel('AFT', (1344., 0., 66.), (1., 0., 0.), 48., 68.)
+# Circuit breakers on the side walls behind the pilots: P18 left, P6 right.
+panel('P18', (1314., -85.7, 137.), (0., 0., 1.), 56., 84., right=(1., 0., 0.))
+panel('P6', (1314., 85.7, 137.), (0., 0., 1.), 56., 84., right=(-1., 0., 0.))
+# The side consoles beside the seats: map light, windshield air and crew oxygen.
+SIDE = (1412., 80.4, 74.2)
+for side, key in ((-1, 'SIDEL'), (1, 'SIDER')):
+    panel(key, (SIDE[0], side*SIDE[1], SIDE[2]), (1., 0., 0.), 14., 60.)
 
 # (title, x, y, w, h) printed modules.
 MODULES = []
@@ -297,6 +304,69 @@ for side, x in (('L', 8.0), ('R', 26.0)):
     lamp('IRS ALIGN ' + side, x - 3.2, 13.8, 'ALIGN', 'green', w=4.6)
     lamp('IRS FAULT ' + side, x + 3.2, 13.8, 'FAULT', 'amber', w=4.6)
 lamp('IRS ON DC', 17.0, 13.8, 'ON|DC', 'amber', w=4.0)
+
+
+# (name, amperes, what it feeds). A pulled breaker takes the power from every key it feeds: switches, lamps,
+# gauges, windows and screens by their own names, and circuits that AAirliner::Fed is asked about.
+BREAKERS = {}
+
+
+def breakers(title, y, h, row):
+    module(title, .4, y, 55.2, h-.4)
+    for i, (label, amps, *feeds) in enumerate(row):
+        name = 'CB ' + label
+        assert name not in BREAKERS and len(feeds) <= 4, name
+        BREAKERS[name] = (amps, feeds)
+        control(name, 3.95 + i*6.87, y + h*.62, 'cb', 1, ('PULLED', 'IN'), label)
+
+
+on('P18')
+for i, (title, row) in enumerate((
+    ('FLIGHT INSTRUMENTS', (('CAPT PFD', 5, 'scr:PFD_L'), ('CAPT ND', 5, 'scr:ND_L'), ('UPPER DU', 5, 'scr:EICAS'), ('LOWER DU', 5, 'scr:AUX'),
+        ('CDU 1', 3, 'scr:CDUL'), ('STBY ATT', 2, 'scr:STBY_ADI'), ('STBY ASI', 1, 'scr:STBY_ASI'), ('STBY ALT', 1, 'scr:STBY_ALT'))),
+    ('RADIO', (('COM 1', 10, 'COM1', 'COM1 ACT', 'COM1 STBY'), ('COM 2', 10, 'COM2', 'COM2 ACT', 'COM2 STBY'),
+        ('NAV 1', 3, 'NAV1', 'NAV1 ACT', 'NAV1 STBY'), ('NAV 2', 3, 'NAV2', 'NAV2 ACT', 'NAV2 STBY'), ('ATC XPDR', 5, 'XPDR', 'XPDR MODE', 'IDENT'),
+        ('AUDIO CAPT', 3, 'CAPT MIC'), ('AUDIO F/O', 3, 'FO MIC'), ('INTERPHONE', 5, 'INTERPHONE'))),
+    ('AUTOFLIGHT', (('A/P A', 5, 'CMD A'), ('A/P B', 5, 'CMD B'), ('A/T', 5, 'A/T'), ('FLT DIR', 3, 'FD'), ('MCP DISPLAY', 2, 'MCP'),
+        ('A/P STAB TRIM', 5, 'TRIM AUTO'), ('YAW DAMPER', 5, 'YAW DAMPER'), ('IRS LEFT', 7, 'IRS L'))),
+    ('ENGINE START AND GENERATION', (('START VLV 1', 5, 'START 1'), ('START VLV 2', 5, 'START 2'), ('IGNITION', 5, 'IGNITION'), ('APU CONTROL', 7, 'APU START'),
+        ('APU GEN', 5, 'APU GEN'), ('GEN 1', 5, 'GEN 1'), ('GEN 2', 5, 'GEN 2'), ('BUS TIE', 5, 'BUS TIE'))),
+    ('CAUTION AND WARNING', (('MASTER CAUT', 3, 'CAUTION L', 'CAUTION R'), ('FIRE DETECT', 5, 'FIRE TEST'), ('FIRE BELL', 3, 'FIRE BELL'), ('GEAR HORN', 3, 'GEAR HORN'),
+        ('GEAR LIGHTS', 2, 'GEAR LIGHTS'), ('CHIME', 1, 'CHIME'), ('LIGHTS TEST', 5, 'LAMP TEST'), ('CLOCK', 1, 'scr:CLOCK'))),
+    ('FLIGHT DECK LIGHTS', (('DOME', 5, 'DOME LT'), ('PED FLOOD', 3, 'FLOOD'), ('PANEL', 5, 'PANEL LT'), ('BACKGROUND', 5, 'BACKGROUND BRT'),
+        ('MAP CAPT', 1, 'MAP LT L'), ('MAP F/O', 1, 'MAP LT R'), ('COMPASS', 1, 'COMPASS'), ('EMER EXIT', 3, 'EMER LT'))))):
+    breakers(title, i*14., 14., row)
+on('P6')
+for i, (title, row) in enumerate((
+    ('F/O INSTRUMENTS AND METERING', (('F/O PFD', 5, 'scr:PFD_R'), ('F/O ND', 5, 'scr:ND_R'), ('CDU 2', 3, 'scr:CDUR'), ('IRS RIGHT', 7, 'IRS R'),
+        ('DC METER', 1, 'DC METER'), ('AC METER', 1, 'AC METER'), ('STBY POWER', 10, 'STBY PWR'), ('EXT POWER', 5, 'GRD PWR'))),
+    ('FUEL', (('TANK 1 AFT', 10, 'FUEL L AFT'), ('TANK 1 FWD', 10, 'FUEL L FWD'), ('TANK 2 FWD', 10, 'FUEL R FWD'), ('TANK 2 AFT', 10, 'FUEL R AFT'),
+        ('CTR LEFT', 10, 'CTR PUMP L'), ('CTR RIGHT', 10, 'CTR PUMP R'), ('CROSSFEED', 5, 'CROSSFEED'), ('FUEL TEMP', 1, 'FUEL TEMP'))),
+    ('HYDRAULICS AND FLIGHT CONTROL', (('ELEC HYD A', 15, 'ELEC HYD A'), ('ELEC HYD B', 15, 'ELEC HYD B'), ('ALT FLAPS', 10, 'ALT FLAPS'), ('SPOILER A', 3, 'SPOILER A'),
+        ('SPOILER B', 3, 'SPOILER B'), ('MAIN TRIM', 10, 'TRIM ELEC'), ('RUD TRIM', 2, 'RUDDER TRIM', 'RUD UNITS'), ('AIL TRIM', 2, 'AILERON TRIM', 'AIL UNITS'))),
+    ('AIR CONDITIONING AND PRESSURE', (('PACK LEFT', 5, 'PACK L'), ('PACK RIGHT', 5, 'PACK R'), ('BLEED 1', 5, 'BLEED 1'), ('BLEED 2', 5, 'BLEED 2'),
+        ('APU BLEED', 5, 'APU BLEED'), ('ISOL VALVE', 5, 'ISOLATION'), ('PRESS AUTO', 3, 'PRESS AUTO'), ('PRESS MAN', 3, 'OUTFLOW'))),
+    ('ICE AND RAIN', (('WINDOW L', 10, 'WINDOW L'), ('WINDOW R', 10, 'WINDOW R'), ('PROBE A', 5, 'PROBE A'), ('PROBE B', 5, 'PROBE B'),
+        ('ENG ICE 1', 5, 'ENG ICE 1'), ('ENG ICE 2', 5, 'ENG ICE 2'), ('WING ICE', 5, 'WING ICE'), ('WIPERS', 15, 'WIPERS'))),
+    ('EXTERIOR LIGHTS', (('LANDING L', 10, 'LAND L'), ('LANDING R', 10, 'LAND R'), ('TAXI', 5, 'TAXI'), ('TURN OFF', 10, 'TURN OFF'),
+        ('STROBE', 5, 'STROBE'), ('ANTI COLL', 5, 'BEACON'), ('POSITION', 5, 'POSITION'), ('LOGO', 5, 'LOGO'))),
+    ('LANDING GEAR AND CABIN', (('GEAR LEVER', 5, 'GEAR'), ('AUTOBRAKE', 5, 'AUTOBRAKE'), ('DUCT PRESS', 1, 'DUCT PRESS'), ('WHEEL WELL', 5, 'WHEEL LT'),
+        ('WING LIGHT', 5, 'WING LT'), ('CABIN LIGHT', 10, 'CABIN LT'), ('SEAT BELTS', 1, 'SEAT BELTS'), ('NO SMOKING', 1, 'NO SMOKING'))))):
+    breakers(title, i*12., 12., row)
+
+# Mask box: centre and size of its opening on the side console.
+MASK = (7., 32.5, 10.6, 17.)
+for side, key in (('L', 'SIDEL'), ('R', 'SIDER')):
+    on(key)
+    module('', .2, .2, 13.6, 12.4)
+    control('MAP LT ' + side, 4.0, 6.0, 'knob', 0, ('OFF', 'DIM', 'BRT'), 'MAP LIGHT')
+    control('WSHLD AIR ' + side, 10.6, 6.2, title='W/S AIR')
+    module('CREW OXYGEN', .2, 13., 13.6, 31.)
+    gauge('OXY PRESS ' + side, 3.6, 18.2, 2.5, 'PSI X 100', 0, 20, (0, 5, 10, 15, 20))
+    control('OXY FLOW ' + side, 10.4, 18.8, 'sw', 0, ('N', '100%'), 'REGULATOR')
+    control('OXY MASK ' + side, MASK[0], MASK[1], 'push', title='')
+    control('OXY TEST ' + side, 10.2, 42.6, 'push', title='TEST/RESET')
+    lamp('OXY FLOWS ' + side, 4.2, 42.2, 'FLOW', 'amber', w=3.4, h=1.5)
 
 
 def knob_angle(index, count):

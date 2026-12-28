@@ -41,8 +41,8 @@ namespace
 
 bool AAirliner::Listening(const TCHAR* Source) const
 {
-    return BusPowered() && (SwitchOn(*FString::Printf(TEXT("CAPT MIC %s"),Source)) ||
-        SwitchOn(*FString::Printf(TEXT("FO MIC %s"),Source)));
+    return BusPowered() && Fed(Source) && ((Fed(TEXT("CAPT MIC")) && SwitchOn(*FString::Printf(TEXT("CAPT MIC %s"),Source))) ||
+        (Fed(TEXT("FO MIC")) && SwitchOn(*FString::Printf(TEXT("FO MIC %s"),Source))));
 }
 
 bool AAirliner::AttitudeValid(int32 Side) const
@@ -64,6 +64,7 @@ bool AAirliner::AirspeedUnreliable(int32 Side) const
 
 FString AAirliner::RadioMessage(int32 Radio) const
 {
+    if (!Fed(Radio ? TEXT("COM2") : TEXT("COM1"))) return FString();
     const int32 Frequency = Frequencies[Radio*2];
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
     if (Frequency==135075 && Game)
@@ -78,7 +79,7 @@ FString AAirliner::RadioMessage(int32 Radio) const
     const int32 Code = (SquawkHigh/8)*1000+(SquawkHigh%8)*100+(SquawkLow/8)*10+SquawkLow%8;
     if (Frequency==118600)
     {
-        if (Setting(TEXT("XPDR MODE"))==0) return TEXT("Helsinki Tower: we have no transponder, squawk mode charlie.");
+        if (Setting(TEXT("XPDR MODE"))==0 || !Fed(TEXT("XPDR"))) return TEXT("Helsinki Tower: we have no transponder, squawk mode charlie.");
         if (Code==7700) return TEXT("Helsinki Tower: roger your mayday, runway 36 is yours.");
         if (Code==7600) return TEXT("Helsinki Tower: radio failure observed, watch for light signals.");
         if (Code==7500) return TEXT("Helsinki Tower: squawk 7500 received.");
@@ -94,6 +95,7 @@ FString AAirliner::RadioMessage(int32 Radio) const
 // Crew and ground staff answer on whichever interphone channel is open.
 FString AAirliner::Interphone() const
 {
+    if (!Fed(TEXT("INTERPHONE"))) return FString();
     if (Listening(TEXT("FLT")))
     {
         // The first officer reads out what still needs attention.
@@ -126,6 +128,9 @@ void AAirliner::DrawWindowFog(AHUD& Hud,UCanvas& Canvas) const
 {
     auto* PC = Cast<APlayerController>(GetController());
     if (!PC || !Inside()) return;
+    // Without oxygen the sight goes grey and narrow, then dark.
+    if (Hypoxia>.35)
+        Hud.DrawRect(FLinearColor(0,0,0,float(FMath::Square(FMath::Min(1.,(Hypoxia-.35)/.6))*.985)),0,0,Canvas.SizeX,Canvas.SizeY);
     for (int32 Side=0;Side<2;++Side)
     {
         if (WindowFog[Side]<.02) continue;
@@ -194,6 +199,7 @@ void AAirliner::OperateExtra(const FDeckHit& Hit,int32 Direction)
 
 void AAirliner::UpdateAvionics(float Seconds)
 {
+    UpdateOxygen(Seconds);
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
     Raining = Game && Game->Weather.Rain>.5;
     // Cold or wet air clouds an unheated window; heat clears it quickly.
@@ -201,11 +207,12 @@ void AAirliner::UpdateAvionics(float Seconds)
     for (int32 I=0;I<2;++I)
     {
         const bool Heated = SwitchOn(I ? TEXT("WINDOW R") : TEXT("WINDOW L")) && TransferBus(I);
-        WindowFog[I] = FMath::Clamp(WindowFog[I]+Seconds*(Heated ? -.2 : Damp ? .06 : -.03),0.,1.);
+        WindowFog[I] = FMath::Clamp(WindowFog[I]+Seconds*(Heated ? -.2 : SwitchOn(I ? TEXT("WSHLD AIR R") : TEXT("WSHLD AIR L")) && PackRunning(I) ? -.07 : Damp ? .06 : -.03),0.,1.);
     }
     for (int32 I=0;I<2;++I)
     {
-        const int32 Mode = Setting(I ? TEXT("IRS R") : TEXT("IRS L"));
+        const FName Unit = I ? TEXT("IRS R") : TEXT("IRS L");
+        const int32 Mode = Fed(Unit) ? Setting(Unit) : 0;
         if (Mode==0) { IrsAlign[I] = 0; IrsFault[I] = false; }
         else if (IrsAlign[I]<1 && !IrsFault[I])
         {
@@ -230,7 +237,7 @@ void AAirliner::UpdateAvionics(float Seconds)
     const bool Caution = LampOn(TEXT("CAUTION L"));
     const int32 Signs = SwitchOn(TEXT("SEAT BELTS"))+2*SwitchOn(TEXT("NO SMOKING"));
     if (!DeckAudio) return;
-    if ((Caution && !CautionSounding) || Signs!=CabinSigns) ++DeckAudio->Chimes;
+    if ((Caution && !CautionSounding) || Signs!=CabinSigns) { if (Fed(TEXT("CHIME"))) ++DeckAudio->Chimes; }
     CautionSounding = Caution;
     CabinSigns = Signs;
     const bool Occupied = Inside() && IsPlayerControlled();
@@ -243,8 +250,9 @@ void AAirliner::UpdateAvionics(float Seconds)
     for (const FWiper& Blade : WiperStrokes)
         if (Blade.Into<Blade.Beat) Stroke = FMath::Max(Stroke,float(FMath::Abs(FMath::Sin(UE_DOUBLE_TWO_PI*Blade.Into/Blade.Beat))));
     DeckAudio->Wipe.Store(Stroke);
-    DeckAudio->Bell.Store(Occupied && FireAlarm() && !Silenced && BusPowered());
-    DeckAudio->Horn.Store(Occupied && GearHorn() && !HornSilenced);
+    DeckAudio->Bell.Store(Occupied && FireAlarm() && !Silenced && BusPowered() && Fed(TEXT("FIRE BELL")));
+    DeckAudio->Breath.Store(!Occupied || OxygenPsi<=0 ? 0.f : OxygenTest!=0 ? 2.f : MaskOn(0) ? 1.f : 0.f);
+    DeckAudio->Horn.Store(Occupied && GearHorn() && !HornSilenced && Fed(TEXT("GEAR HORN")));
     float Static = 0;
     for (const TCHAR* Source : {TEXT("VHF1"),TEXT("VHF2"),TEXT("FLT"),TEXT("CAB"),TEXT("PA"),TEXT("SVC")})
         if (Listening(Source)) Static = .25f;
@@ -305,7 +313,7 @@ void AAirliner::DrawRadioAids(UCanvas* Canvas,int32 Side,bool Primary)
         Canvas->K2_DrawLine(C-Across,C-Down,4,Magenta);
     };
     const FLinearColor White(.38f,.4f,.42f), Amber(.42f,.18f,.008f), Green(.025f,.38f,.105f);
-    const auto* Station = BusPowered() ? Tuned(Frequencies[4+Side*2]) : nullptr;
+    const auto* Station = BusPowered() && Fed(Side ? TEXT("NAV2") : TEXT("NAV1")) ? Tuned(Frequencies[4+Side*2]) : nullptr;
     const double North = State.north, East = State.east-EastOffset;
     const double Distance = Station ? FVector2D(Station->North-North,Station->East-East).Size()/1852. : 0;
     if (Primary)
@@ -365,7 +373,7 @@ void AAirliner::DrawRadioAids(UCanvas* Canvas,int32 Side,bool Primary)
     const FVector2D Centre(384,Centered[Side] ? 389 : 632);
     for (int32 Radio=0;Radio<2;++Radio)
     {
-        const auto* Selected = BusPowered() && VorPointer[Side][Radio] ? Tuned(Frequencies[4+Radio*2]) : nullptr;
+        const auto* Selected = BusPowered() && Fed(Radio ? TEXT("NAV2") : TEXT("NAV1")) && VorPointer[Side][Radio] ? Tuned(Frequencies[4+Radio*2]) : nullptr;
         if (!Selected) continue;
         const double Bearing = FMath::RadiansToDegrees(FMath::Atan2(Selected->East-East,Selected->North-North));
         const double X = Radio ? 560 : 92;

@@ -51,7 +51,21 @@ void AAirliner::SetSetting(FName Key,int32 Position)
     else Settings.Add(Key,Position);
 }
 
-bool AAirliner::SwitchOn(FName Key) const { return Setting(Key)>0; }
+bool AAirliner::Fed(FName Key) const
+{
+    static const TMultiMap<FName,FName> Sources = []
+    {
+        TMultiMap<FName,FName> Map;
+        for (const auto& Breaker : DeckBreakers)
+            for (const TCHAR* Load : Breaker.Feeds) if (Load) Map.Add(Load,Breaker.Name);
+        return Map;
+    }();
+    for (auto It=Sources.CreateConstKeyIterator(Key); It; ++It)
+        if (const int32* In = Settings.Find(It.Value()); In && !*In) return false;
+    return true;
+}
+
+bool AAirliner::SwitchOn(FName Key) const { return Setting(Key)>0 && Fed(Key); }
 
 bool AAirliner::GeneratorOnline(int32 Side) const
 {
@@ -77,7 +91,7 @@ bool AAirliner::HydraulicPower(int32 Side) const
 
 bool AAirliner::IsolationOpen() const
 {
-    const int32 Valve = Setting(TEXT("ISOLATION"));
+    const int32 Valve = Fed(TEXT("ISOLATION")) ? Setting(TEXT("ISOLATION")) : 0;
     // Automatic opens it as soon as a pack or an engine bleed is switched off.
     return Valve==2 || (Valve==1 && (!SwitchOn(TEXT("PACK L")) || !SwitchOn(TEXT("PACK R")) ||
         !SwitchOn(TEXT("BLEED 1")) || !SwitchOn(TEXT("BLEED 2"))));
@@ -108,9 +122,12 @@ int32 AAirliner::AntiIceCount() const
 
 bool AAirliner::LampOn(FName Key) const
 {
-    if (!BusPowered()) return false;
+    // The flow indicator on the oxygen box is moved by the gas itself.
+    for (int32 I=0;I<2;++I) if (Key==(I ? TEXT("OXY FLOWS R") : TEXT("OXY FLOWS L")))
+        return OxygenPsi>0 && (OxygenTest*(I ? 1 : -1)>0 || (MaskOn(I) && (Setting(I ? TEXT("OXY FLOW R") : TEXT("OXY FLOW L"))>0 || FMath::Fmod(FlightSeconds,3.6)<1.5)));
+    if (!BusPowered() || !Fed(Key)) return false;
     // The lights test position illuminates every annunciator.
-    if (Setting(TEXT("LAMP TEST"))==0) return true;
+    if (Setting(TEXT("LAMP TEST"))==0 && Fed(TEXT("LAMP TEST"))) return true;
     if (bool Lit; PanelLamp(Key,Lit)) return Lit;
     auto Is = [&Key](const TCHAR* Name) { return Key==Name; };
     const bool AnyGenerator = GeneratorOnline(0) || GeneratorOnline(1);
@@ -155,7 +172,7 @@ bool AAirliner::LampOn(FName Key) const
     if (Is(TEXT("BLEED 1 OFF"))) return !SwitchOn(TEXT("BLEED 1"));
     if (Is(TEXT("BLEED 2 OFF"))) return !SwitchOn(TEXT("BLEED 2"));
     if (Is(TEXT("CABIN ALTITUDE"))) return CabinAltitude>10000;
-    if (Is(TEXT("AUTO FAIL"))) return Setting(TEXT("PRESS MODE"))==0 && !TransferBus(0) && !TransferBus(1);
+    if (Is(TEXT("AUTO FAIL"))) return Setting(TEXT("PRESS MODE"))!=2 && ((!TransferBus(0) && !TransferBus(1)) || !Fed(TEXT("PRESS AUTO")));
     if (Is(TEXT("OFF SCHED"))) return !State.onGround && State.climbFpm<-500 &&
         (State.height-3.3)/.3048<FlightAltitude*.5 && FlightAltitude>10000 && LandAltitude<1000;
     if (Is(TEXT("ALTN"))) return Setting(TEXT("PRESS MODE"))==1;
@@ -167,11 +184,12 @@ bool AAirliner::LampOn(FName Key) const
 
 double AAirliner::GaugeValue(FName Key) const
 {
-    const bool Power = BusPowered();
+    const bool Power = BusPowered() && Fed(Key);
+    if (Key==TEXT("OXY PRESS L") || Key==TEXT("OXY PRESS R")) return OxygenPsi/100;
     if (Key==TEXT("FUEL TEMP")) return Power ? FuelTemperature : -50;
     if (Key==TEXT("APU EGT")) return Power ? ApuExhaust : 0;
     if (Key==TEXT("CABIN TEMP")) return Power ? CabinTemperature : 0;
-    if (Key==TEXT("DUCT PRESS")) return !DuctPressure(0) && !DuctPressure(1) ? 0 :
+    if (Key==TEXT("DUCT PRESS")) return !Power || (!DuctPressure(0) && !DuctPressure(1)) ? 0 :
         State.running[0] || State.running[1] ? 30+State.n2[0]*.12 : 34;
     if (Key==TEXT("CAB ALT")) return CabinAltitude/1000;
     if (Key==TEXT("DIFF PRESS")) return AmbientPsi(CabinAltitude)-AmbientPsi((State.height-3.3)/.3048);
@@ -181,7 +199,7 @@ double AAirliner::GaugeValue(FName Key) const
 
 FString AAirliner::WindowText(FName Key) const
 {
-    if (!BusPowered()) return FString();
+    if (!BusPowered() || !Fed(Key)) return FString();
     if (const FString Panel = PanelWindow(Key); !Panel.IsEmpty()) return Panel;
     if (Key==TEXT("FLT ALT")) return FString::Printf(TEXT("%05.0f"),FlightAltitude);
     if (Key==TEXT("LAND ALT")) return FString::Printf(TEXT("%05.0f"),LandAltitude);
@@ -203,6 +221,7 @@ FString AAirliner::OverheadState(FName Key) const
 {
     const auto* Control = FindOverhead(Key);
     if (!Control) return FString();
+    if (Key==TEXT("OXY MASK L") || Key==TEXT("OXY MASK R")) return SwitchOn(Key) ? TEXT("On   Click to stow") : TEXT("Stowed   Click to put on");
     if (Control->Kind==EOverheadKind::Push) return TEXT("Press");
     if (Control->Kind==EOverheadKind::Value)
     {
@@ -240,6 +259,8 @@ void AAirliner::ResetOverhead()
     ApuStarted = false;
     ApuSpool = CabinAltitude = ApuExhaust = 0;
     CabinTemperature = 21;
+    OxygenPsi = 1500;
+    Hypoxia = OxygenTest = 0;
     ResetPanels();
     FuelTemperature = 12;
     OutflowValve = 1;
@@ -252,6 +273,7 @@ void AAirliner::OperateOverhead(FName Key,int32 Direction)
     const auto* Control = FindOverhead(Key);
     if (!Control) return;
     if (OperatePanel(Key,Direction,Control->Kind==EOverheadKind::Value)) return;
+    if (Key==TEXT("AILERON TRIM") && !Fed(Key)) { ClickFeedback = TEXT("No response: AIL TRIM breaker is pulled"); return; }
     if (Key==TEXT("AILERON TRIM"))
     {
         // Spring loaded: each operation moves the trim one step.
@@ -276,6 +298,7 @@ void AAirliner::OperateOverhead(FName Key,int32 Direction)
         {
             // Turning to ground start engages the starter, given air and power.
             if (State.running[I]) { ClickFeedback = TEXT("Engine running"); return; }
+            if (!Fed(Key) || !Fed(TEXT("IGNITION"))) { ClickFeedback = TEXT("No response: start valve or ignition breaker is pulled"); return; }
             if (!DuctPressure(I))
             {
                 ClickFeedback = TEXT("No duct pressure: APU bleed, packs off, or isolation open");
@@ -309,6 +332,7 @@ void AAirliner::OperateOverhead(FName Key,int32 Direction)
         if (Position==2)
         {
             if (!BusPowered()) { ClickFeedback = TEXT("Battery required"); return; }
+            if (!Fed(Key)) { ClickFeedback = TEXT("No response: APU CONTROL breaker is pulled"); return; }
             // Spring loaded from start back to on.
             ApuStarted = true;
             Position = 1;
@@ -320,6 +344,7 @@ void AAirliner::OperateOverhead(FName Key,int32 Direction)
         // Momentary: each operation drives the valve a step while in manual.
         const int32 Step = Direction ? Direction : OutflowValve<.99 ? 1 : -10;
         if (Setting(TEXT("PRESS MODE"))!=2) ClickFeedback = TEXT("Select MAN mode first");
+        else if (!Fed(Key)) ClickFeedback = TEXT("No response: PRESS MAN breaker is pulled");
         else
         {
             OutflowValve = FMath::Clamp(OutflowValve+Step*.1,0.,1.);
@@ -337,10 +362,11 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
     auto* Hull = GetRootComponent();
     for (const auto& Control : OverheadControls)
     {
+        const bool Popper = Control.Kind==EOverheadKind::Breaker;
         const bool Lever = Control.Kind!=EOverheadKind::Knob && Control.Kind!=EOverheadKind::Value;
         USceneComponent* Handle = nullptr;
         if (Control.Kind!=EOverheadKind::Push)
-            Handle = Art.Mount(Lever ? TEXT("DeckSwitch") : Control.Kind==EOverheadKind::Knob ?
+            Handle = Art.Mount(Popper ? TEXT("DeckBreaker") : Lever ? TEXT("DeckSwitch") : Control.Kind==EOverheadKind::Knob ?
                 TEXT("DeckKnob") : TEXT("DeckValueKnob"),Hull,Control.Position);
         OverheadHandles.Add(Handle);
         auto* Guard = Control.Kind==EOverheadKind::Guarded ?
@@ -375,6 +401,12 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
             FRotationMatrix::MakeFromXZ(Panel.Normal,Panel.Up).Rotator());
         Text->RegisterComponent();
         OverheadText.Add(Text);
+    }
+    for (int32 I=0;I<2;++I)
+    {
+        OxygenMask.Add(Art.Mount(TEXT("OxyMask"),Hull,OxygenMasks[I]));
+        for (double Edge : {-1.,1.})
+            OxygenDoors.Add(Art.Mount(TEXT("OxyDoor"),Hull,OxygenMasks[I]+FVector(0,Edge*5.3,2.6)));
     }
     Wipers[0] = Art.Mount(TEXT("WiperL"),Hull);
     Wipers[1] = Art.Mount(TEXT("WiperR"),Hull);
@@ -440,6 +472,20 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
     PedestalLight->SetAttenuationRadius(75.f);
     PedestalLight->SetCastShadows(false);
     PedestalLight->RegisterComponent();
+    for (double S : {-1.,1.})
+    {
+        auto* Light = NewObject<UPointLightComponent>(this);
+        Light->SetupAttachment(Hull);
+        Light->SetRelativeLocation({1424,S*66,131});
+        Light->SetMobility(EComponentMobility::Movable);
+        Light->SetIntensityUnits(ELightUnits::Candelas);
+        Light->SetLightColor(FLinearColor(1.f,.84f,.62f));
+        Light->SetAttenuationRadius(78.f);
+        Light->SetCastShadows(false);
+        Light->SetVisibility(false);
+        Light->RegisterComponent();
+        MapLights.Add(Light);
+    }
     Lamp(TEXT("DOME LT"),{1380,0,181},FLinearColor(.92f,.86f,.72f),1.6f,260);
     Lamp(TEXT("EMER LT"),{1340,-65,169},FLinearColor(1,.52f,.18f),.7f,200);
     Lamp(TEXT("CABIN LT"),{1315,0,165},FLinearColor(.86f,.82f,.72f),1.1f,230);
@@ -461,7 +507,13 @@ void AAirliner::UpdateOverhead()
         const FName Key(Control.Name);
         if (!OverheadHandles[I]) continue;
         const FQuat Base = Frame(Control.Panel);
-        if (Control.Kind==EOverheadKind::Knob)
+        if (Control.Kind==EOverheadKind::Breaker)
+        {
+            // Pulled, a breaker stands out of the panel on its white collar.
+            OverheadHandles[I]->SetRelativeRotation(Base);
+            OverheadHandles[I]->SetRelativeLocation(Control.Position+DeckPanels[Control.Panel].Normal*(Setting(Key) ? 0. : 1.05));
+        }
+        else if (Control.Kind==EOverheadKind::Knob)
             OverheadHandles[I]->SetRelativeRotation(Base*FQuat(OverheadNormal,
                 FMath::DegreesToRadians(DetentAngle(Setting(Key),Control.Positions))));
         else if (Control.Kind==EOverheadKind::Value)
@@ -491,7 +543,7 @@ void AAirliner::UpdateOverhead()
     for (int32 Side=0;Side<2;++Side)
     {
         if (!Wipers[Side]) continue;
-        const int32 Speed = Power ? Setting(Side ? TEXT("WIPER R") : TEXT("WIPER L")) : 0;
+        const int32 Speed = Power && Fed(TEXT("WIPERS")) ? Setting(Side ? TEXT("WIPER R") : TEXT("WIPER L")) : 0;
         // Intermittent sweeps once every five seconds; low and high run continuously.
         WiperStrokes[Side].Step(Speed,WiperDt);
         const double Sweep = WiperStrokes[Side].Sweep()*52;
@@ -511,10 +563,38 @@ void AAirliner::UpdateOverhead()
         }
         if (Key==TEXT("TAXI")) Lit &= State.gear>.9;
         // Armed emergency lighting comes on by itself when the aircraft loses power.
-        if (Key==TEXT("EMER LT")) Lit = Setting(Key)==2 || (Setting(Key)==1 && !Power);
+        if (Key==TEXT("EMER LT")) Lit = Fed(Key) && (Setting(Key)==2 || (Setting(Key)==1 && !Power));
         if (Key==TEXT("DOME LT") || Key==TEXT("CABIN LT") || Key==TEXT("EMER LT")) Lit &= Inside();
         AircraftLights[I]->SetVisibility(Lit);
         if (LampCards[I]>=0) LampGlow->Shine(LampCards[I],Lit ? LampColours[I] : FLinearColor::Black);
+    }
+}
+
+// Above 10,000 ft of cabin the pilot has only so long without a mask: half an hour at 15,000, under a minute at 35,000.
+void AAirliner::UpdateOxygen(double Seconds)
+{
+    static const double Heights[] = {15000,18000,22000,25000,28000,30000,35000,40000}, Useful[] = {1800,1200,420,240,165,90,45,17};
+    OxygenTest = FMath::Sign(OxygenTest)*FMath::Max(0.,FMath::Abs(OxygenTest)-Seconds);
+    double Drawn = OxygenTest!=0 ? 2.5 : 0;
+    for (int32 I=0;I<2;++I)
+        if (MaskOn(I)) Drawn += Setting(I ? TEXT("OXY FLOW R") : TEXT("OXY FLOW L")) ? .16 : .05;
+    OxygenPsi = FMath::Max(0.,OxygenPsi-Drawn*Seconds);
+    const bool Breathing = MaskOn(0) && OxygenPsi>0;
+    if (Breathing || CabinAltitude<12000) Hypoxia = FMath::Max(0.,Hypoxia-Seconds/12);
+    else
+    {
+        double Time = 3600;
+        if (CabinAltitude>=Heights[7]) Time = Useful[7];
+        else for (int32 I=0;I<7;++I)
+            if (CabinAltitude>=Heights[I] && CabinAltitude<Heights[I+1])
+                Time = FMath::Lerp(Useful[I],Useful[I+1],(CabinAltitude-Heights[I])/(Heights[I+1]-Heights[I]));
+        Hypoxia = FMath::Min(1.,Hypoxia+Seconds/Time);
+    }
+    for (int32 I=0;I<OxygenDoors.Num();++I)
+    {
+        const bool Open = MaskOn(I/2);
+        if (OxygenMask.IsValidIndex(I/2) && OxygenMask[I/2]) OxygenMask[I/2]->SetVisibility(!Open);
+        if (OxygenDoors[I]) OxygenDoors[I]->SetRelativeRotation(FRotator(0,I%2 ? 180 : 0,Open ? -115 : 0));
     }
 }
 

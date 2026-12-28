@@ -59,7 +59,7 @@ void UCockpitSound::Fill(float* Out,int32 Count)
 {
     FDeckSynth::FInput In;
     In.Bell = Bell.Load(); In.Horn = Horn.Load(); In.Power = Power.Load(); In.Chimes = Chimes.Load(); In.Clicks = Clicks.Load();
-    In.Hiss = Hiss.Load(); In.Rain = Rain.Load(); In.Air = Air.Load(); In.Wipe = Wipe.Load();
+    In.Hiss = Hiss.Load(); In.Rain = Rain.Load(); In.Air = Air.Load(); In.Wipe = Wipe.Load(); In.Breath = Breath.Load();
     In.Code = Morse.Load(); In.Units = MorseUnits.Load(); In.Gain = Gain.Load()*Volume.Load();
     Synth.Render(In,Out,Count);
 }

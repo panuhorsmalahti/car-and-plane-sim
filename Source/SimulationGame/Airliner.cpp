@@ -153,7 +153,7 @@ void AAirliner::ZoomView(int32 Steps)
 
 void AAirliner::ApplyLookInput(float DeltaX,float DeltaY)
 {
-    LookYaw = FMath::Clamp(LookYaw+DeltaX*LookSensitivity*FSimSettings::Get().Sensitivity/Zoom,-150.,150.);
+    LookYaw = FMath::Clamp(LookYaw+DeltaX*LookSensitivity*FSimSettings::Get().Sensitivity/Zoom,-165.,165.);
     LookPitch = FMath::Clamp(LookPitch+DeltaY*LookSensitivity*FSimSettings::Get().Sensitivity/Zoom*(FSimSettings::Get().InvertY ? -1 : 1),-65.,102.);
 }
 
@@ -215,7 +215,7 @@ void AAirliner::CycleFlaps()
     if (BusPowered() && (HydraulicPower(1) || SwitchOn(TEXT("ALT FLAPS"))))
         Controls.flaps = Controls.flaps>=1 ? 0 : Controls.flaps+.25;
 }
-void AAirliner::ToggleGear() { if (BusPowered() && HydraulicPower(0) && !State.onGround && State.height>8) Controls.gear = 1-Controls.gear; }
+void AAirliner::ToggleGear() { if (BusPowered() && Fed(TEXT("GEAR")) && HydraulicPower(0) && !State.onGround && State.height>8) Controls.gear = 1-Controls.gear; }
 
 FVector AAirliner::Door() const
 {
@@ -329,7 +329,8 @@ void AAirliner::Tick(float Seconds)
         else ApplyLookInput(DeltaX,DeltaY);
         Camera->SetRelativeRotation(FRotator((float)(CockpitBasePitch+LookPitch),(float)LookYaw,0));
     }
-    auto Down = [PC](FKey Key) { return PC->IsInputKeyDown(Key); };
+    // An unconscious pilot does nothing.
+    auto Down = [this,PC](FKey Key) { return Hypoxia<1 && PC->IsInputKeyDown(Key); };
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
     Pending += FMath::Min(Seconds,0.25f)*(Accelerated ? 8 : 1);
     while (Pending>=FlightDelta)

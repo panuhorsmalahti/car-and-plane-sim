@@ -19,7 +19,8 @@ void AAirliner::ToggleEngine(int Index)
         Requested[Index] = false;
         Guided = Accelerated = false;
     }
-    else if (!Fault[Index] && BusPowered() && Controls.throttle<.01 && State.fuelKg>0)
+    else if (!Fault[Index] && BusPowered() && Controls.throttle<.01 && State.fuelKg>0 &&
+        Fed(Index ? TEXT("START 2") : TEXT("START 1")) && Fed(TEXT("IGNITION")))
         Requested[Index] = true;
 }
 
@@ -50,7 +51,12 @@ void AAirliner::UpdatePower()
     FuelTemperature += (State.totalAirC-FuelTemperature)*.002*FlightDelta;
     const double Altitude = FMath::Max(0.,(State.height-3.3)/.3048);
     const bool Packs = PackRunning(0) || PackRunning(1);
-    if (Setting(TEXT("PRESS MODE"))!=2)
+    if (Setting(TEXT("PRESS MODE"))!=2 && !Fed(TEXT("PRESS AUTO")))
+    {
+        // The controller is dead and the valve stays where it was; the cabin leaks toward what that gives.
+        CabinAltitude += FMath::Clamp((Packs ? Altitude*FMath::Min(1.,OutflowValve*1.6) : Altitude)-CabinAltitude,-25.,25.)*FlightDelta;
+    }
+    else if (Setting(TEXT("PRESS MODE"))!=2)
     {
         // Automatic schedules 8000 ft of cabin at cruise, down to the landing field.
         const double Scheduled = Altitude*FMath::Min(1.,8000./FMath::Max(FlightAltitude,8000.));

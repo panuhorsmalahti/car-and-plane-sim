@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TEXTURE_SRC = ROOT / 'Tools' / 'Art' / 'Textures'
 TEXTURE_DST = '/Game/Vehicles/Textures'
 # The folder also holds the car's and the scenery's textures, which have importers and settings of their own.
-COCKPIT = ('AFT', 'AUX', 'CDU', 'CLOCK', 'EICAS', 'GLARE', 'IRS', 'MCP', 'ND', 'OVERHEAD', 'PANEL', 'PEDESTAL', 'PFD', 'QUAD', 'STBY')
+COCKPIT = ('AFT', 'AUX', 'CDU', 'CLOCK', 'EICAS', 'GLARE', 'IRS', 'MCP', 'ND', 'OVERHEAD', 'P18', 'P6', 'PANEL', 'PEDESTAL', 'PFD', 'QUAD', 'SIDE', 'STBY')
 
 graph = u.MaterialEditingLibrary
 assets = u.EditorAssetLibrary

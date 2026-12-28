@@ -61,7 +61,7 @@ void AAirliner::ResetPanels()
     IdentUntil = 0;
 }
 
-bool AAirliner::FireAlarm() const { return Burning[0] || Burning[1] || Setting(TEXT("FIRE TEST"))==2; }
+bool AAirliner::FireAlarm() const { return Fed(TEXT("FIRE TEST")) && (Burning[0] || Burning[1] || Setting(TEXT("FIRE TEST"))==2); }
 
 // Momentary buttons and endless knobs. Returns false for ordinary switches.
 bool AAirliner::OperatePanel(FName Key,int32 Direction,bool Value)
@@ -70,6 +70,7 @@ bool AAirliner::OperatePanel(FName Key,int32 Direction,bool Value)
     if (Value)
     {
         const int32 Step = Direction ? Direction : 1;
+        if (Key==TEXT("RUDDER TRIM") && !Fed(Key)) { ClickFeedback = TEXT("No response: RUD TRIM breaker is pulled"); return true; }
         // Remembered only to turn the knob on screen.
         Settings.FindOrAdd(Key) += Step;
         for (int32 I=0;I<4;++I)
@@ -122,6 +123,19 @@ bool AAirliner::OperatePanel(FName Key,int32 Direction,bool Value)
         Silenced = true;
         ClickFeedback = FireAlarm() ? TEXT("Fire warning silenced") : TEXT("No fire warning");
     }
+    for (int32 I=0;I<2;++I)
+    {
+        if (Key==(I ? TEXT("OXY MASK R") : TEXT("OXY MASK L")))
+        {
+            Settings.Add(Key,MaskOn(I) ? 0 : 1);
+            ClickFeedback = !MaskOn(I) ? TEXT("Mask stowed") : OxygenPsi>0 ? TEXT("Mask on, oxygen flowing") : TEXT("Mask on, but the bottle is empty");
+        }
+        if (Key==(I ? TEXT("OXY TEST R") : TEXT("OXY TEST L")))
+        {
+            OxygenTest = I ? 2 : -2;
+            ClickFeedback = OxygenPsi>0 ? FString::Printf(TEXT("Oxygen flows   %.0f psi"),OxygenPsi) : TEXT("No flow: bottle empty");
+        }
+    }
     if (Key==TEXT("HORN CUTOUT")) HornSilenced = true;
     if (Key==TEXT("IDENT")) IdentUntil = FlightSeconds+18;
     if (Key==TEXT("TRIM RESET"))
@@ -161,9 +175,9 @@ bool AAirliner::PanelLamp(FName Key,bool& Lit) const
         return true;
     }
     if (Key==TEXT("FIRE L") || Key==TEXT("FIRE R")) Lit = FireAlarm() && !Silenced;
-    else if (Key==TEXT("ENG1 FIRE")) Lit = Burning[0] || Setting(TEXT("FIRE TEST"))==2;
-    else if (Key==TEXT("ENG2 FIRE")) Lit = Burning[1] || Setting(TEXT("FIRE TEST"))==2;
-    else if (Key==TEXT("APU FIRE")) Lit = Setting(TEXT("FIRE TEST"))==2;
+    else if (Key==TEXT("ENG1 FIRE")) Lit = FireAlarm() && (Burning[0] || Setting(TEXT("FIRE TEST"))==2);
+    else if (Key==TEXT("ENG2 FIRE")) Lit = FireAlarm() && (Burning[1] || Setting(TEXT("FIRE TEST"))==2);
+    else if (Key==TEXT("APU FIRE")) Lit = FireAlarm() && Setting(TEXT("FIRE TEST"))==2;
     else if (Key==TEXT("PARK BRAKE")) Lit = SwitchOn(TEXT("PARK BRAKE"));
     else if (Key==TEXT("GEAR HORN")) Lit = GearHorn() && !HornSilenced;
     else if (Key==TEXT("IDENT")) Lit = FlightSeconds<IdentUntil;
@@ -206,7 +220,7 @@ void AAirliner::ApplyPanelControls(FlightInput& Sent) const
     Sent.yaw = FMath::Clamp(Sent.yaw+RudderTrim*.008,-1.,1.);
     if (SwitchOn(TEXT("PARK BRAKE"))) Sent.brake = 1;
     const int32 Selected = Setting(TEXT("AUTOBRAKE"));
-    if (State.onGround && Sent.throttle<.02 && BusPowered())
+    if (State.onGround && Sent.throttle<.02 && BusPowered() && Fed(TEXT("AUTOBRAKE")))
     {
         const double Braking[] = {1,0,.25,.4,.6,1};
         // Rejected take-off brakes only above 80 knots; landing settings from 30.
@@ -232,6 +246,17 @@ void AAirliner::UpdatePanels()
     const bool Power = BusPowered();
     const double Panel = Level(Setting(TEXT("MAIN PANEL BRT")));
     for (auto& Lamp : DeckLights) Lamp->SetIntensity(.38f*Panel);
+    for (int32 I=0;I<MapLights.Num();++I)
+    {
+        const FName Key = I ? TEXT("MAP LT R") : TEXT("MAP LT L");
+        MapLights[I]->SetIntensity(Setting(Key)*.42f);
+        MapLights[I]->SetVisibility(Power && Inside() && SwitchOn(Key));
+    }
+    // What stops at once when its breaker is pulled.
+    if (!Fed(TEXT("APU START"))) ApuStarted = false;
+    if (!Fed(TEXT("A/T"))) { Guidance.AutoThrottle = false; Guidance.Thrust = FDeckGuidance::EThrust::Manual; }
+    if (!Fed(TEXT("FD"))) Guidance.Director[0] = Guidance.Director[1] = false;
+    if (Guidance.Engaged() && (!Fed(TEXT("TRIM AUTO")) || (!Fed(TEXT("CMD A")) && !Fed(TEXT("CMD B"))))) Guidance.Disengage();
     if (PedestalLight)
     {
         PedestalLight->SetIntensity(Setting(TEXT("FLOOD"))*.45f);
@@ -254,7 +279,7 @@ void AAirliner::UpdatePanels()
                 Material->SetScalarParameterValue(TEXT("Gain"),2.8*Level(Setting(TEXT("FO UPPER BRT"))));
             else
                 Material->SetScalarParameterValue(TEXT("Glow"),
-                    (Text==TEXT("tex:OVERHEAD") || Text==TEXT("tex:IRS") ? .55 : .35)*Level(Setting(TEXT("BACKGROUND BRT")))*(Power && PanelLights));
+                    (Text==TEXT("tex:OVERHEAD") || Text==TEXT("tex:IRS") ? .55 : .35)*Level(Setting(TEXT("BACKGROUND BRT")))*(Power && PanelLights && Fed(TEXT("BACKGROUND BRT"))));
         }
     }
     // Annunciators dim with the lights switch.

@@ -152,6 +152,8 @@ private:
     TSet<FName> OpenGuards;
     int32 Setting(FName Key) const;
     void SetSetting(FName Key,int32 Position);
+    // False while a pulled circuit breaker cuts the power to a switch, lamp, gauge, screen or circuit.
+    bool Fed(FName Key) const;
     bool SwitchOn(FName Key) const;
     bool ApuPower() const;
     bool GroundPower() const;
@@ -227,6 +229,16 @@ private:
     bool FireAlarm() const;
     UPROPERTY()
     TObjectPtr<class UCockpitSound> DeckAudio;
+    // Crew oxygen: bottle pressure, and how far lack of it has dulled the pilot, 1 when unconscious.
+    double OxygenPsi = 1500, Hypoxia = 0, OxygenTest = 0;
+    void UpdateOxygen(double Seconds);
+    bool MaskOn(int32 Side) const { return Setting(Side ? TEXT("OXY MASK R") : TEXT("OXY MASK L"))>0; }
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> OxygenMask;
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> OxygenDoors;
+    UPROPERTY()
+    TArray<TObjectPtr<class UPointLightComponent>> MapLights;
     double IrsAlign[2] = {1,1}, MessageUntil = 0, MessageRepeat = 0;
     bool IrsFault[2] = {}, Raining = false, CautionSounding = false;
     int32 CabinSigns = 0;

@@ -9,7 +9,7 @@ struct FDeckSynth
     {
         bool Bell = false, Horn = false, Power = false;
         int Chimes = 0, Clicks = 0;
-        float Hiss = 0, Rain = 0, Air = 0, Wipe = 0;   // Air in m/s, Wipe as in FRideSynth
+        float Hiss = 0, Rain = 0, Air = 0, Wipe = 0, Breath = 0;   // Air in m/s, Wipe as in FRideSynth, Breath 1 through a mask, 2 a steady flow
         uint64_t Code = 0; int Units = 0;               // Morse, a tenth of a second per bit from the lowest
         float Gain = 1;
     };
@@ -70,6 +70,15 @@ struct FDeckSynth
             if (Rain>.002f) S += Pane.Run((420+60*std::min(In.Air,70.f))*Rain)*(.036f+.0009f*std::min(In.Air,80.f))+Rain*Smooth(20,75,In.Air)*R1.Run(W,1500,1.3f)*.030f;
             if (Wipe>.002f)
                 S += Wipe*(.012f*Sine(Turn(P9,118))+.007f*Sine(Turn(P10,118*5.02f))+R2.Run(W,820,.8f)*.030f);
+            // Oxygen: the regulator hisses as the pilot breathes in, and the valve clacks as they breathe out.
+            if (In.Breath>0 || Draw>.001f)
+            {
+                Lung = In.Breath>0 ? Lung+Step/3.6f : 0; Lung -= int(Lung);
+                const float Want = In.Breath>1.5f ? 1.2f : In.Breath>0 ? (Lung<.40f ? std::sin(3.14159f*Lung/.40f) : 0.f) : 0.f;
+                const float Out_ = In.Breath>0 && In.Breath<1.5f && Lung>.46f && Lung<.86f ? std::sin(3.14159f*(Lung-.46f)/.40f) : 0.f;
+                Draw += (Want-Draw)*.002f; Blow += (Out_-Blow)*.002f;
+                S += Draw*(B1.Run(W,2900,1.6f)*.055f+B2.Run(W,1250,1.2f)*.030f)+Blow*(B3.Run(W,520,1.f)*.055f+B2.Run(W,1250,1.2f)*.012f);
+            }
             if (In.Units>0)
             {
                 Beat += Step;
@@ -93,7 +102,7 @@ private:
     Synth::TBlows<24,Bodies> Blows;
     Synth::TBody<6> Body[Bodies];
     Synth::FDrumming Pane;
-    Synth::FBand H1, H2, H3, F1, F2, F3, R1, R2, V1, V2;
-    float Level = 0, Fans = 0, Rain = 0, Wipe = 0, Horn = 0, Clap = 0, ChimeAge = 10, Beat = 0, Key = 0;
+    Synth::FBand H1, H2, H3, F1, F2, F3, R1, R2, V1, V2, B1, B2, B3;
+    float Level = 0, Fans = 0, Rain = 0, Wipe = 0, Horn = 0, Clap = 0, ChimeAge = 10, Beat = 0, Key = 0, Lung = 0, Draw = 0, Blow = 0;
     float P1 = 0, P2 = 0, P3 = 0, P4 = 0, P5 = 0, P6 = 0, P7 = 0, P8 = 0, P9 = 0, P10 = 0, P11 = 0;
 };

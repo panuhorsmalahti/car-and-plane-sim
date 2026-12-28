@@ -606,6 +606,11 @@ void AFilm::InspectJet()
     Panel(TEXT("panel_left"),{1370,40,130},{1430,-150,80},84);
     Panel(TEXT("panel_right"),{1370,-40,130},{1430,150,80},84);
     Panel(TEXT("panel_aft"),{1480,0,130},{1250,0,80},88);
+    Panel(TEXT("panel_p18"),{1385,-52,130},{1314,-87,134},78);
+    Panel(TEXT("panel_p6"),{1385,-52,130},{1314,87,134},52);
+    Panel(TEXT("panel_side"),{1385,-46,132},{1418,-84,82},70);
+    Panel(TEXT("panel_mask"),{1385,46,130},{1412,82,76},50);
+    Shots.Last().Begin = [this] { while (!Jet->Inside()) Jet->ChangeView(); Jet->Settings.Add(TEXT("OXY MASK R"),1); Jet->Settings.Add(TEXT("MAP LT R"),2); Jet->Settings.Add(TEXT("CB TANK 1 AFT"),0); Mine(); };
     Panel(TEXT("panel_yoke"),{1370,-52,130},{1470,-52,70},70);
     Panel(TEXT("panel_eye"),{1385,-52,128},{1540,-40,100},84);
     // Configured for landing: flaps, slats, spoilers and a turn to the left.
