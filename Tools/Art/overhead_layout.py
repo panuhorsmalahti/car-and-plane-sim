@@ -10,7 +10,7 @@ import cockpit_layout as L
 PANELS = []
 
 
-def panel(key, centre, up, width, length, printed=True, right=(0., 1., 0.), base=(89, 88, 87)):
+def panel(key, centre, up, width, length, printed=True, right=(0., 1., 0.), base=(84, 87, 90)):
     # The face normal points toward the reader.
     r, u = right, up
     normal = (r[2]*u[1]-r[1]*u[2], r[0]*u[2]-r[2]*u[0], r[1]*u[0]-r[0]*u[1])
@@ -24,9 +24,11 @@ panel('OVERHEAD', L.OVERHEAD_CENTER, L.OVERHEAD_UP, 107., 64.)
 panel('IRS', (1380.4, 0., 189.9), (-1., 0., 0.), 34., 17.)
 for side, key in ((-1, 'GLAREL'), (1, 'GLARER')):
     centre = tuple(c + n*1.15 for c, n in zip((L.MCP_CENTER[0], side*75., L.MCP_CENTER[2]), L.MCP_NORMAL))
-    panel(key, centre, L.MCP_UP, 22., 7.3, base=(54, 53, 52))
+    panel(key, centre, L.MCP_UP, 22., 7.3, base=(51, 53, 55))
 # The knobs on the main instrument panel sit on its existing printed face.
 panel('MAIN', (1491.9, 0., 87.), (0., 0., 1.), 200., 70., printed=False)
+# The dimmer shelf below the displays carries its own legends.
+panel('SHELF', (1478.55, 0., 75.), (0., 0., 1.), 200., 20., printed=False)
 slope = radians(3.4)
 panel('QUAD', (1397., 0., 63.6), (cos(slope), 0., sin(slope)), 24., 13.)
 panel('AFT', (1344., 0., 66.), (1., 0., 0.), 48., 68.)
@@ -229,8 +231,9 @@ control('N1 SET', 89.5, 8.5, 'value', 0, (), '')
 control('SPD REF', 96.5, 8.5, 'value', 0, (), '')
 control('FUEL FLOW', 103.5, 8.5, 'knob', 1, ('RESET', 'RATE', 'USED'), '')
 control('AUTOBRAKE', 110.5, 8.5, 'knob', 1, ('RTO', 'OFF', '1', '2', '3', 'MAX'), '')
-for name, x in (('MAIN PANEL BRT', 18.5), ('BACKGROUND BRT', 31.5), ('INBD DU BRT', 168.5), ('OUTBD DU BRT', 181.5)):
-    control(name, x, 67.4, 'knob', 2, ('DIM', 'LOW', 'NORM', 'MAX'), '')
+on('SHELF')
+for name, x in (('MAIN PANEL BRT', 29.), ('BACKGROUND BRT', 38.), ('INBD DU BRT', 162.), ('OUTBD DU BRT', 171.)):
+    control(name, x, 10., 'knob', 2, ('DIM', 'LOW', 'NORM', 'MAX'), '')
 
 # Behind the thrust levers.
 on('QUAD')

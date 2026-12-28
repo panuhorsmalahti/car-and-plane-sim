@@ -555,7 +555,7 @@ def make_standby():
 # --------------------------------------------------------------------------- MCP
 def make_mcp():
     W, H = 2048, 384
-    img = noisy_background(W, H, (75, 73, 70), amp=2.0, coarse=2.5, seed=21, streaks=.5)
+    img = noisy_background(W, H, (71, 74, 77), amp=2.0, coarse=2.5, seed=21, streaks=.5)
     d = ImageDraw.Draw(img)
     white = (236, 240, 240, 255)
     grey = (194, 200, 204, 255)
@@ -757,7 +757,7 @@ def make_cdu():
 # ------------------------------------------------------------------- panel face
 def make_panel():
     W, H = 2560, 896
-    base = noisy_background(W, H, (111, 108, 102), amp=3.6, coarse=1.5, seed=5, streaks=1.4)
+    base = noisy_background(W, H, (101, 104, 107), amp=3.6, coarse=1.5, seed=5, streaks=1.4)
     d = ImageDraw.Draw(base)
     white = (220, 224, 224, 255)
     grey = (172, 179, 184, 255)
@@ -875,9 +875,6 @@ def make_panel():
     T(88.0, 114.3, 'XPDR', 12, grey)
     T(-90.5, 68.0, 'BRT', 10, dim)
     T(90.5, 68.0, 'BRT', 10, dim)
-    for y in (-82.0, -68.0, 68.0, 82.0):
-        T(y, 58.9, 'DISPLAY', 8, dim)
-        T(y, 56.7, 'BRT', 8, dim)
     T(-44.0, 56.8, 'SYS TEST', 9, dim)
     T(44.0, 56.8, 'SYS TEST', 9, dim)
     # Centre pedestal forward lip label under the lower display.
@@ -960,8 +957,9 @@ def make_switch_panel(panel):
                     if value:
                         text(d, x+1.05, y+dy, value, .5, anchor='lm')
             else:
-                text(d, x, y+2.25, positions[0], .55)
-                text(d, x+1.1, y-1.3, positions[1], .5, anchor='lm')
+                side = x+(1.55 if kind == 'guard' else 1.1)
+                text(d, side, y+1.45, positions[0], .5, anchor='lm')
+                text(d, side, y-1.3, positions[1], .5, anchor='lm')
         if kind == 'guard':
             d.rounded_rectangle((*px(x-1.35, y-1.9), *px(x+1.35, y+1.9)), radius=.3*S, outline=(150, 40, 34), width=5)
 
@@ -1012,7 +1010,7 @@ def make_switch_panel(panel):
 # --------------------------------------------------------------------- pedestal
 def make_pedestal():
     W, H = 768, 1024
-    img = noisy_background(W, H, (71, 69, 69), amp=2.2, coarse=2.8, seed=63, streaks=1.2)
+    img = noisy_background(W, H, (70, 73, 76), amp=2.2, coarse=2.8, seed=63, streaks=1.2)
     d = ImageDraw.Draw(img)
     white = (212, 217, 220, 255)
     grey = (158, 165, 171, 255)
@@ -1022,28 +1020,26 @@ def make_pedestal():
         d.line([(12, y), (W - 12, y)], fill=(30, 35, 41, 255), width=4)
         d.line([(12, y + 4), (W - 12, y + 4)], fill=(92, 99, 107, 255), width=1)
     d.line([(W // 2, 130), (W // 2, H - 20)], fill=(30, 35, 41, 255), width=4)
-    # Slot recesses under the speedbrake and flap handles.
-    d.rounded_rectangle((105, 300, 165, 760), radius=26, fill=(16, 19, 23, 255), outline=(115, 121, 127, 255), width=3)
-    d.rounded_rectangle((603, 300, 663, 760), radius=26, fill=(16, 19, 23, 255), outline=(115, 121, 127, 255), width=3)
-    for y in range(320, 760, 44):
-        d.line([(122, y), (148, y)], fill=(92, 99, 106, 255), width=2)
-        d.line([(620, y), (646, y)], fill=(92, 99, 106, 255), width=2)
-    # Labels.
-    label(d, (135, 270), 'SPEED', 24, white, 'arialbd.ttf')
-    label(d, (135, 296), 'BRAKE', 24, white, 'arialbd.ttf')
-    label(d, (250, 270), 'FLIGHT', 24, white, 'arialbd.ttf')
-    label(d, (250, 296), 'SPOILER', 24, white, 'arialbd.ttf')
-    label(d, (633, 270), 'FLAP', 24, white, 'arialbd.ttf')
-    label(d, (530, 270), 'FLAP', 22, grey, 'arialbd.ttf')
-    for y, txt in ((318, 'UP'), (472, '1'), (534, '2'), (598, '5'), (664, '10'), (728, '15'), (792, '25'), (856, '30'), (920, '40')):
-        label(d, (572, y), txt, 22, white, 'arialbd.ttf')
-        label(d, (696, y), txt, 22, white, 'arialbd.ttf')
-    # Throttle quadrant centre plate.
-    d.rounded_rectangle((282, 420, 486, 780), radius=16, fill=(48, 53, 60, 255), outline=(116, 122, 128, 255), width=3)
-    label(d, (384, 455), 'THRUST', 22, white, 'arialbd.ttf')
-    label(d, (384, 482), 'LEVERS', 20, grey, 'arialbd.ttf')
-    label(d, (384, 742), 'A/T', 22, white, 'arialbd.ttf')
-    label(d, (384, 768), 'DISENGAGE', 18, white, 'arialbd.ttf')
+    # Slots of the speed brake and flap levers, with the scale outboard of each as on the aircraft.
+    def across(y): return W/2 + y*W/52
+    def down(x): return H/2 - (x-1426)*H/78
+    top, bottom = down(L.HANDLE_FORWARD+3), down(L.HANDLE_FORWARD-L.HANDLE_TRAVEL-3)
+    for side in (-1, 1):
+        c = across(side*L.HANDLE_Y)
+        d.rounded_rectangle((c-22, top, c+22, bottom), radius=20, fill=(16, 19, 23, 255), outline=(115, 121, 127, 255), width=3)
+    c = across(-L.HANDLE_Y)
+    label(d, (c, top-46), 'SPEED', 22, white, 'arialbd.ttf')
+    label(d, (c, top-22), 'BRAKE', 22, white, 'arialbd.ttf')
+    for share, txt in ((0, 'DOWN'), (.12, 'ARM'), (.62, 'FLT'), (1, 'UP')):
+        y = down(L.HANDLE_FORWARD-share*L.HANDLE_TRAVEL)
+        d.line([(c-34, y), (c-24, y)], fill=white, width=3)
+        label(d, (c-60, y), txt, 16, white, 'arialbd.ttf')
+    c = across(L.HANDLE_Y)
+    label(d, (c, top-22), 'FLAP', 24, white, 'arialbd.ttf')
+    for share, txt in ((0, 'UP'), (.07, '1'), (.13, '2'), (.19, '5'), (.25, '10'), (.44, '15'), (.62, '25'), (.75, '30'), (1, '40')):
+        y = down(L.HANDLE_FORWARD-share*L.HANDLE_TRAVEL)
+        d.line([(c+24, y), (c+34, y)], fill=white, width=3)
+        label(d, (c+52, y), txt, 18, white, 'arialbd.ttf')
     # Forward radio/trim lip.
     d.rounded_rectangle((40, 915, 728, 1004), radius=12, fill=(44, 49, 56, 255), outline=(110, 116, 122, 255), width=2)
     label(d, (384, 946), 'STAB TRIM', 22, white, 'arialbd.ttf')

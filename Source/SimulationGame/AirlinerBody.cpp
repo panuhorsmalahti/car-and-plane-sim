@@ -1,5 +1,6 @@
 #include "Airliner.h"
 #include "AirframeHinges.h"
+#include "Camera/CameraComponent.h"
 #include "McpLayout.h"
 #include "VehicleArt.h"
 #include "SimGameMode.h"
@@ -113,13 +114,14 @@ void AAirliner::BuildJet()
         return Finish.StartsWith(TEXT("scr:")) || Finish==TEXT("tex:OVERHEAD") || Finish==TEXT("tex:IRS") || Finish==TEXT("tex:GLAREL") ||
             Finish==TEXT("tex:GLARER") || Finish==TEXT("tex:QUAD") || Finish==TEXT("tex:AFT");
     });
-    FlapHandle = Art.Mount(TEXT("FlapHandle"),Hull,{1418.99,16.86,63.88});
-    SpoilerHandle = Art.Mount(TEXT("SpoilerHandle"),Hull,{1438.46,-16.86,65.04});
+    FlapHandle = Art.Mount(TEXT("FlapHandle"),Hull,{1436,11.4,64.9});
+    SpoilerHandle = Art.Mount(TEXT("SpoilerHandle"),Hull,{1437,-11.4,64.95});
     for (double Side : {-1.,1.})
     {
-        FuelHandles.Add(Art.Mount(TEXT("FuelHandle"),Hull,{1408,Side*2.8,66.6}));
-        TrimWheels.Add(Art.Mount(Side<0 ? TEXT("TrimWheelL") : TEXT("TrimWheelR"),Hull,{1421,Side*11.4,58}));
+        FuelHandles.Add(Art.Mount(Side<0 ? TEXT("FuelHandleL") : TEXT("FuelHandleR"),Hull,{1408,Side*2.8,66.6}));
+        TrimWheels.Add(Art.Mount(Side<0 ? TEXT("TrimWheelL") : TEXT("TrimWheelR"),Hull,{1421,Side*16.95,58}));
     }
+    Tiller = Art.Mount(TEXT("Tiller"),Hull,{1470,-83.4,91});
     DownLocks = Art.Mount(TEXT("DownLocks"),Hull,{1491,19,106});
     ThrustLevers = Art.Mount(TEXT("ThrustLevers"),Hull,{1421,0,66});
     if (FApp::CanEverRender())
@@ -133,7 +135,7 @@ void AAirliner::BuildJet()
             Lamp->SetMobility(EComponentMobility::Movable);
             Lamp->SetIntensityUnits(ELightUnits::Candelas);
             Lamp->SetIntensity(.38f);
-            Lamp->SetLightColor(FLinearColor(1.f,.72f,.45f));
+            Lamp->SetLightColor(FLinearColor(1.f,.86f,.70f));
             Lamp->SetAttenuationRadius(72.f);
             Lamp->SetSourceRadius(5.f);
             Lamp->SetCastShadows(false);
@@ -213,8 +215,9 @@ void AAirliner::BuildJet()
     Surfaces.Parts(Outside);
     for (const auto& Fan : Fans) Outside.Add(Fan);
     Hull->GetChildrenComponents(true,All);
+    // The camera's own prop, a blue box the editor draws, is not part of the deck.
     for (USceneComponent* Part : All)
-        if ((Part->IsA<UMeshComponent>() || Part->IsA<UTextRenderComponent>()) && !Outside.Contains(Part)) DeckParts.Add(Part);
+        if (!(Part->GetAttachParent() && Part->GetAttachParent()->IsA<UCameraComponent>()) && (Part->IsA<UMeshComponent>() || Part->IsA<UTextRenderComponent>()) && !Outside.Contains(Part)) DeckParts.Add(Part);
 }
 
 void AAirliner::UpdateDeck(double Seconds)
@@ -234,6 +237,7 @@ void AAirliner::UpdateDeck(double Seconds)
     UpdatePedestal();
     GearHandle->SetRelativeLocation({1491,19,Controls.gear>.5 ? 77. : 99.});
     DownLocks->SetVisibility(Power && State.gear>.99);
+    if (Tiller) Tiller->SetRelativeRotation(FRotator(State.onGround ? -Controls.yaw*95. : 0.,0,0));
     ThrustLevers->SetRelativeRotation(FRotator(-Controls.throttle*38.,0,0));
     if (BodyMesh) BodyMesh->SetScalarParameterValueOnMaterials(TEXT("Power"),Power ? 1.f : 0.f);
     for (auto& Display : InstrumentsText) Display->SetVisibility(Power);

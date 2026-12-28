@@ -593,6 +593,21 @@ void AFilm::InspectJet()
     Below(TEXT("jet_winglet"),{-250,-2500,420},{-520,-1720,160},38,1);
     Below(TEXT("jet_tail"),{-900,-1900,420},{-1700,0,440},58,1);
     Below(TEXT("jet_door"),{1500,-900,120},{1200,-180,100},44,1);
+    // The flight deck, from where the photographs in References were taken.
+    auto Panel = [=,this](const TCHAR* Name,FVector From,FVector To,double Fov)
+    {
+        Add(Name,.6,[=,this](double) { Look(Side(*Jet,From),Side(*Jet,To),Fov); }).Begin = [this] { while (!Jet->Inside()) Jet->ChangeView(); Mine(); };
+    };
+    Panel(TEXT("panel_full"),{1290,0,152},{1520,0,62},78);
+    Panel(TEXT("panel_wide"),{1300,0,172},{1500,0,70},104);
+    Panel(TEXT("panel_main"),{1400,0,122},{1540,0,86},84);
+    Panel(TEXT("panel_pedestal"),{1330,0,150},{1430,0,40},76);
+    Panel(TEXT("panel_overhead"),{1330,0,100},{1400,0,200},84);
+    Panel(TEXT("panel_left"),{1370,40,130},{1430,-150,80},84);
+    Panel(TEXT("panel_right"),{1370,-40,130},{1430,150,80},84);
+    Panel(TEXT("panel_aft"),{1480,0,130},{1250,0,80},88);
+    Panel(TEXT("panel_yoke"),{1370,-52,130},{1470,-52,70},70);
+    Panel(TEXT("panel_eye"),{1385,-52,128},{1540,-40,100},84);
     // Configured for landing: flaps, slats, spoilers and a turn to the left.
     auto Dirty = [=,this](const TCHAR* Name,FVector From,FVector To,double Fov)
     {

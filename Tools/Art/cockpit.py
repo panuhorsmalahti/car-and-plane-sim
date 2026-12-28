@@ -12,8 +12,8 @@ import overhead_layout as O
 paint.update({
     'trim:cockpit': (.074, .083, .095, 0., .60),
     'trim:glareshield': (.0045, .0052, .0062, 0., .95),
-    'trim:sidewall': (.150, .168, .185, 0., .68),
-    'trim:carpet': (.011, .019, .038, 0., .95),
+    'trim:sidewall': (.215, .222, .222, 0., .68),
+    'trim:carpet': (.026, .029, .033, 0., .95),
     'trim:seat': (.026, .043, .076, 0., .9),
     'trim:sheepskin': (.31, .31, .32, 0., 1.),
     'trim:rubber': (.008, .009, .011, 0., .82),
@@ -39,7 +39,7 @@ paint.update({
 for _name in ('trim:cockpit', 'trim:sidewall', 'trim:carpet', 'trim:seat', 'trim:glareshield',
               'ck_black', 'ck_darkmetal', 'ck_metal', 'ck_btn'):
     _r, _g, _b, *_rest = paint[_name]
-    paint[_name] = (_r*1.14, _g, _b*.80, *_rest)
+    paint[_name] = (_r*1.03, _g, _b*.94, *_rest)
 
 # Textured display glass (scr:) and printed/illuminated decals (tex:).
 # Values: tint RGB, metal, roughness, emissive gain/glow, glazing density.
@@ -252,6 +252,8 @@ def build_glareshield():
     wbox('trim:glareshield', (1513, 0, 141.7), (68, 178, 3.6), 1.65)
     wbox('trim:rubber', (1488, 0, 142.3), (24, 126, 2.4), 1.1)
     wbox('ck_black', (1489, 0, 122.6), (8, 175, 1.6), .6)
+    # The hollow under the hood is closed at the back.
+    wbox('trim:glareshield', (1511, 0, 125), (24, 178, 9), .5)
     for side in (-1, 1):
         wing = V((MCP_C.x, side * 75, MCP_C.z))
         obox('trim:glareshield', wing + X * 4, Y, MCP_U, (28, 15, 8), 2)
@@ -274,6 +276,12 @@ def build_glareshield():
             keycap(c + Y*((i-3)*2.8) - MCP_U*4.5, title, 2.43)
         for y, title in ((-2,'FPV'), (2,'MTRS')):
             keycap(c + Y*y + MCP_U*3.4, title, 2.6)
+
+
+def print_on(m, p, text, h, right=Y, up=Z):
+    """Dark print on a bright surface. Hairlines would drown in the light around them, so the strokes are heavier."""
+    pts, faces = heavy_letters(text, .022, 1.08)
+    add(m, [V(p) + h*(v.x*right + v.y*up) for v in pts], faces, out=up.cross(right))
 
 
 def fastener(p, normal=-X):
@@ -508,24 +516,27 @@ def build_pedestal():
         wbox('ck_black', (qx, s * 3.1, qz + .18), (45.0, 1.6, .7), .25)
         # Engine start levers on their own plate, aft of the thrust levers.
         disc('ck_metal', (1408.0, s*2.8, 66.4), Z, 1.35, .7, 16)
-        part('FuelHandle')
+        part('FuelHandleL' if s<0 else 'FuelHandleR')
         line('ck_steel', [(0, 0, 0), (.7, 0, 3.6)], .42, 8)
         line('ck_black', [(.7, 0, 3.6), (1.2, 0, 5.6)], .7, 10)
-        wbox('ck_grip', (1.45, 0, 6.8), (1.5, 2.9, 2.6), .55)
-        label('ck_black', (.66, 0, 6.8), '1' if s<0 else '2', 1.5)
+        wbox('ivory', (1.45, s*.5, 6.8), (1.5, 4.1, 2.1), .6)
+        print_on('ck_black', (.6, s*.5, 6.8), '1' if s<0 else '2', 1.4)
         part('FlightDeck')
         # Tall thrust levers with the wide grey A/T disengage grips and reverser levers.
         part('ThrustLevers')
         y = s*3.1
         line('ck_metal', [(0, y, 0), (-3.5, y, 12), (-6, y, 20)], 1.25, 12)
-        wbox('ck_grip', (-6, y, 21.5), (3.6, 4.6, 4.4), 1.4)
-        wbox('ck_grip', (-6.2, y, 25), (4.6, 5.9, 3.4), 1.3)
-        disc('ck_black', (-6, s*5.75, 21.5), Y, .95, .5, 20)
-        label('ck_black', (-8.54, y, 25.9), '1' if s<0 else '2', 1.7)
-        label('ck_black', (-8.54, y, 24.5), 'A/T', .8)
-        label('ck_black', (-8.54, y, 23.6), 'DISENGAGE', .62)
-        line('ck_metal', [(-2, y, 9), (1.2, y, 17), (.6, y, 24)], .62)
-        wbox('ck_grip', (.4, y, 25), (2.2, 4.4, 2.2), .9)
+        # Flat arms that carry a cross handle reaching outboard, and the go-around button beneath it.
+        obox('ivory', (-4.9, y, 18.5), Y, (-.22, 0, 1), (2.5, 11, 2.9), .5)
+        roll = [(0, .3), (.25, 1.5), (.8, 1.95), (3.2, 2.05), (6.6, 1.9), (7.4, 1.5), (7.75, .4)]
+        lathe('ivory', (-6.2, s*.45, 24.6), s*Y, roll, 32)
+        obox('ivory', (-7.4, s*4.3, 24.5), Y, Z, (6.2, 3.3, 1.9), .8)
+        disc('ck_black', (-6.4, s*4.75, 20.6), Y, .8, .7, 20)
+        for text, z, size in (('1' if s<0 else '2', 25.3, 1.35), ('A/T', 24.2, .72), ('DISENGAGE', 23.35, .62)):
+            print_on('ck_black', (-8.46, s*4.3, z), text, size)
+        # Reverse levers hinge on the front of the arms and stand a little higher.
+        obox('ivory', (-1.6, y, 21.5), Y, (.05, 0, 1), (1.6, 11, 1.3), .4)
+        lathe('ivory', (-1.3, s*.9, 27.2), s*Y, [(0, .2), (.2, .9), (.6, 1.1), (4.2, 1.1), (4.7, .8), (4.9, .2)], 24)
         part('FlightDeck')
     wbox('ck_black', (1408.6, 0, 65.4), (10.5, 11.5, 1.6), .4)
     for s in (-1, 1):
@@ -542,7 +553,11 @@ def build_pedestal():
         for i in range(-5, 6):
             a = i*.125
             pos = V((qx+15.03*sin(a), side*7, 56.5+15.03*cos(a)))
-            line('white', [pos-Y, pos+Y], .07, 5)
+            line('white', [pos-Y*.55, pos+Y*.55], .06, 5)
+        # The take-off range of the stabiliser, in green beside the index.
+        for i in range(-3, 4):
+            a = -.1 + i*.055
+            obox('ck_green', (qx+15.0*sin(a), side*8.6, 56.5+15.0*cos(a)), Y, (cos(a), 0, -sin(a)), (.75, .86, .16))
         for y in (14, 23):
             for x in (1402, 1418, 1431, 1452):
                 fastener(C + fwd*(x-C.x) + Y*side*y + N*.15, N)
@@ -555,18 +570,16 @@ def build_pedestal():
         for k in range(4):
             wbox('ck_btn', (1446-k*.55, side*20.8, 67.44), (.13, 4.3-k*.32, .04))
 
-    # Locations follow the slot centre lines at x=135 and 633 in T_PEDESTAL.
-    for side, v, title in ((-1, .34, 'SPD BRK'), (1, .59, 'FLAP')):
-        base = C + fwd*((.5-v)*78) + Y*(side*249/768*52)
-        top = base + Z*12 - X*2
-        wbox('ck_black', base, (4, 3.7, 1.4), .54)
+    # Locations follow the slot centre lines in T_PEDESTAL.
+    for side, title in ((-1, 'SPD BRK'), (1, 'FLAP')):
         part('FlapHandle' if side>0 else 'SpoilerHandle')
-        top = top-base
         base = V((0,0,0))
+        top = Z*12 - X*2
+        wbox('ck_black', base, (4, 2.9, 1.4), .54)
         line('ck_metal', [base, top], .77, 12)
         line('ck_ridge', [base+Z*2, top], .61, 10)
         wbox('ivory', top, (3.8, 6, 2.4), .66)
-        label('ck_black', top+Z*1.24, title, 1.17, Y, X)
+        print_on('ck_black', top+Z*1.3, title, 1.0, Y, X)
         disc('ck_metal', top+Y*side*3, Y, .61, .38, 12)
     part('FlightDeck')
     # Stabiliser trim wheels: large black wheels with a white index stripe.
@@ -577,24 +590,29 @@ def build_pedestal():
         disc('ck_black', pos + V((0, s * 1.56, 0)), Y, 11.4, .3, 48)
         ring('ck_black', pos + V((0, s * 1.6, 0)), Y, 11.6, .5, 48)
         disc('ck_metal', pos + V((0, s * 1.8, 0)), Y, 2.2, .6, 24)
-        for i in range(48):
-            a = i * tau / 48
-            P = pos + V((13.62 * cos(a), 0, 13.62 * sin(a)))
-            box('ck_black', P, (.55, 3.05, .55), .12, (0, -a, 0))
-        for i in range(9):
-            a = pi/2 - .42 + i * .105
-            for r in (13.95,):
-                box('white', pos + V((r * cos(a), 0, r * sin(a))), (.22, 3.15, 1.55), 0, (0, -a, 0))
-            P = pos + V((12.4 * cos(a), s * 1.74, 12.4 * sin(a)))
-            box('white', P, (2.1, .12, 1.35), 0, (0, -a, 0))
+        for e in (-1.2, 1.2):
+            ring('ck_black', pos + Y*e, Y, 13.45, .42, 64)
+        for i in range(12):
+            a = pi/2 - .33 + i * .06
+            box('white', pos + V((13.68 * cos(a), 0, 13.68 * sin(a))), (.12, 2.1, .84), 0, (0, -a, 0))
+            for face in (-1, 1):
+                box('white', pos + V((12.7 * cos(a), face * 1.54, 12.7 * sin(a))), (1.3, .1, .80), 0, (0, -a, 0))
+        # Fold-out crank, stowed in the outer face.
+        obox('ck_darkmetal', (6.4, s*1.75, 0), X, Z, (7.5, 1.7, .5), .2)
     part('FlightDeck')
     # Fire switches and radio tuning panel behind the thrust levers.
+    wbox('trim:cockpit', (1384, 0, 64.6), (10, 38, 3.4), .6)
+    for y in (-17.6, -5, 5, 17.6):
+        for x in (1380.4, 1387.6):
+            fastener(V((x, y, 66.35)), Z)
     for y, name in ((-10,'1'), (0,'APU'), (10,'2')):
-        wbox('ck_black', (1384, y, 65), (8, 6, 4), .7)
-        wbox('red', (1384, y, 67.6), (7.5, 3.4, 2), .58)
-        label('white', (1384, y, 68.64), name, 1.35, Y, X)
-        for d in (-1,1):
-            line('ck_steel', [(1381, y+d*2.7, 67), (1387, y+d*2.7, 67)], .22)
+        wbox('ck_black', (1384, y, 66.5), (7.4, 3.9, .7), .3)
+        wbox('red', (1384, y, 68.1), (6.6, 2.5, 3.0), .7)
+        if len(name)==1:
+            label('white', (1384, y, 69.71), name, 2.3, Y, X)
+        else:
+            for i, letter in enumerate(name):
+                label('white', (1386-i*2, y, 69.71), letter, 1.7, Y, X)
 
 # ------------------------------------------------------------------------ yokes
 def build_yoke_columns():
@@ -627,7 +645,9 @@ def build_yoke_columns():
         for dy, title in zip((-18,-9,0,9,18), ('MAIN PANEL','BACKGROUND','AFDS','INBD DU','OUTBD DU')):
             base = V((1478, cy+dy, 75))
             label('white', base-X*.1+Z*3.35, title, 1.04)
-            knob('FlightDeck', base, Y, Z, 1.56, 2, dy*3, 'ck_ridge')
+            # Four of these turn; build_switch_panel puts them here.
+            if title not in (('MAIN PANEL', 'BACKGROUND') if s < 0 else ('INBD DU', 'OUTBD DU')):
+                knob('FlightDeck', base, Y, Z, 1.56, 2, dy*3, 'ck_ridge')
             for i in range(-4, 5):
                 d = Y*sin(i*.54)+Z*cos(i*.54)
                 line('white', [base-X*.08+d*2, base-X*.08+d*2.37], .065, 5)
@@ -682,7 +702,7 @@ def build_yoke():
     obox('paper', (-3.55, 0, -2.1), Y, Z, (10, 17, .55), .26)
     for i, title in enumerate(('BEFORE TAKEOFF', 'FLAPS    SET', 'TRIM    SET', 'AFTER TAKEOFF',
                                'GEAR     UP', 'FLAPS    UP', 'LANDING', 'GEAR    DOWN', 'FLAPS    SET')):
-        label('ck_black', (-3.86, 0, 2.4-i*1.04), title, .84)
+        print_on('ck_black', (-3.93, 0, 2.7-i*1.2), title, 1.0)
     # Spring clip across the top edge and clamping knob at the bottom.
     obox('ck_steel', (-3.82, 0.0, 5.15), RGT, UPV, (5.8, 1.55, .5), .22)
     obox('ck_darkmetal', (-3.92, 0.0, 4.6), RGT, UPV, (3.4, 1.5, .42), .18)
@@ -782,17 +802,21 @@ def build_shell():
     # Window frames, pillars, roof and side walls.
     for s in (-1, 1):
         # Side wall below the sliding window.
-        obox('trim:sidewall', (1412.0, s * 91.0, 86.5), X, Z, (222.0, 105.0, 4.0), 2.4)
+        obox('trim:sidewall', (1401.5, s * 91.0, 86.5), X, Z, (243.0, 111.0, 4.0), 2.4)
         # Smooth window sill and lower side console.
         obox('trim:sidewall', (1470.0, s * 86.5, 135.6), X, Z, (122.0, 7.0, 4.2), 1.4)
         line('trim:cockpit', [(1306.0, s * 88.9, 132.0), (1452.0, s * 88.9, 132.0)], .6, 6)
-        line('trim:cockpit', [(1416.0, s * 88.9, 96.0), (1416.0, s * 88.9, 136.0)], .6, 6)
         obox('trim:cockpit', (1410.0, s * 84.5, 71.0), X, Z, (86.0, 24.0, 10.0), 2.2)
         obox('trim:glareshield', (1410.0, s * 80.6, 83.6), X, Z, (62.0, 3.6, 7.4), 1.4)
         # Armrest pad on the side console.
         obox('trim:glareshield', (1408.0, s * 81.0, 86.0), X, Z, (52.0, 4.0, 9.5), 1.6)
         # Side wall above the window up to the roof cove.
-        obox('trim:sidewall', (1408.0, s * 84.0, 185.0), X, Z, (228.0, 4.0, 18.0), 2.4)
+        obox('trim:sidewall', (1401.0, s * 84.0, 185.0), X, Z, (242.0, 4.0, 18.0), 2.4)
+        # Behind the crew the wall runs up to the roof; the aft side window sits ahead of it.
+        obox('trim:sidewall', (1313.0, s * 88.6, 160.0), X, Z, (66.0, 58.0, 4.0), 1.2)
+        line('ck_darkmetal', [(1346.0, s * 88.0, 134.0), (1346.0, s * 86.6, 181.0)], 2.25, 16)
+        line('ck_darkmetal', [(1346.0, s * 87.4, 138.4), (1428.0, s * 87.4, 138.0)], 1.3, 12)
+        line('trim:sidewall', [(1344.0, s * 86.2, 177.0), (1428.0, s * 86.2, 177.0)], 2.1, 10)
         # Slanted sliding-window framing.
         #   rear post
         line('ck_darkmetal', [(1428.0, s * 88.5, 134.0), (1428.0, s * 87.0, 181.0)], 2.25, 16)
@@ -817,12 +841,6 @@ def build_shell():
             x = 1323.0 + k * 9.6
             shoulder.append([lip(x, s, j / 5) for j in range(6)])
         grid('trim:glareshield', shoulder, out=Z)
-        # Recessed map stowage.
-        wbox('trim:cockpit', (1446, s*87, 105), (48, 3.2, 27), 1.3)
-        wbox('trim:rubber', (1446, s*85.2, 105), (43, 1.2, 22), .5)
-        for k in range(3):
-            wbox('paper', (1445+k, s*(84.3-k*.31), 103-k), (36, .3, 19), .12)
-        wbox('trim:cockpit', (1446, s*82, 99), (46, 5, 15), 1.4)
         # Raised sidewall equipment panel with circuit breakers and selector knobs.
         face_r = -s * X
         obox('trim:cockpit', (1382.0, s * 88.35, 114.0), face_r, UPV, (54.0, 29.0, 1.3), 2.0)
@@ -844,9 +862,9 @@ def build_shell():
     line('trim:glareshield', [(1498.0, -70.0, 181.8), (1496.0, 0.0, 183.5), (1498.0, 70.0, 181.8)], 4.2, 16)
     line('trim:sidewall', [(1501.5, -68.0, 180.0), (1499.5, 0.0, 181.7), (1501.5, 68.0, 180.0)], 1.7, 10)
     # Roof lining and coves.
-    obox('trim:sidewall', (1370.0, 0.0, 194.0), X, Y, (176.0, 172.0, 5.0), 3.0)
+    obox('trim:sidewall', (1368.0, 0.0, 194.0), X, Y, (182.0, 172.0, 5.0), 3.0)
     for s in (-1, 1):
-        obox('trim:sidewall', (1388.0, s * 80.0, 190.0), X, UPV, (190.0, 13.0, 10.0), 2.5)
+        obox('trim:sidewall', (1381.0, s * 80.0, 190.0), X, UPV, (204.0, 13.0, 10.0), 2.5)
     # Parked wipers, rubber seals and upper roof return at the windshield.
     for side in (-1, 1):
         rail = [(1537, side*y, 143.5+.018*y) for y in range(0, 80, 5)]
@@ -883,7 +901,7 @@ def build_shell():
     obox('screen', cb + V((-2.5, 0, 0)), RGT, UPV, (3.8, 2.3, .12), .2)
     label('white', cb + V((-2.05, 0, -2.1)), 'STBY COMPASS', .62)
     # Floor covering under the pedestal and seats.
-    obox('trim:carpet', (1392.0, 0.0, 31.0), X, Y, (216.0, 176.0, 3.0), .8)
+    obox('trim:carpet', (1404.0, 0.0, 31.0), X, Y, (252.0, 184.0, 3.0), .8)
     build_linings()
     # Crew seats: low cushions, backs and headrests kept clear of the eye point.
     for s in (-1, 1):
@@ -903,11 +921,13 @@ def build_shell():
         fleece((1294.5, sy, 139.0), normal, RGT, back_up, (3.6, 13.0, 13.0))
         # Shoulder and lap straps with their buckle.
         for side in (-1, 1):
-            strap = [face + back_up*31 + Y*side*9 + normal*4.6, face + back_up*6 + Y*side*7 + normal*5.2,
-                     V((1308.0, sy + side*4, 67.5)), V((1330.0, sy + side*2, 66.6))]
-            line('trim:glareshield', strap, 1.25, 8)
-        disc('ck_metal', (1331.0, sy, 67.4), Z, 3.1, 1.6, 24)
-        disc('red', (1331.0, sy, 68.4), Z, 1.2, .5, 20)
+            down = [face + back_up*up + Y*side*wide + normal*5.5 for up, wide in ((32, 9), (20, 8.4), (6, 7.2), (-8, 6), (-20, 5))]
+            strap = down + [V((1313.0, sy + side*4, 70.0)), V((1330.0, sy + side*2.2, 68.4))]
+            for a, b in zip(strap, strap[1:]):
+                along = (b-a).normalized()
+                obox('trim:glareshield', (a+b)*.5, Y, along, (3.6, (b-a).length+.5, .5), .2)
+        disc('ck_metal', (1331.0, sy, 68.9), Z, 3.1, 1.6, 24)
+        disc('red', (1331.0, sy, 69.9), Z, 1.2, .5, 20)
         # Placard on the aisle side of the backrest.
         card = face + Y*(-s)*27.6 + back_up*8
         obox('paper', card, normal, back_up, (7.0, 22.0, .5), .2)
@@ -918,7 +938,64 @@ def build_shell():
             obox('trim:cockpit', (1340.0, ay, 73.0), X, UPV, (45.0, 6.0, 5.0), 2.0)
             obox('trim:glareshield', (1352.0, ay, 77.0), X, UPV, (30.0, 4.0, 7.0), 1.8)
         # Rear equipment wall behind the seats.
-    obox('trim:sidewall', (1280.0, 0.0, 100.0), RGT, UPV, (184.0, 136.0, 5.0), 3.0)
+    obox('trim:sidewall', (1280.0, 0.0, 113.0), RGT, UPV, (184.0, 166.0, 5.0), 3.0)
+    build_aft()
+
+
+def build_aft():
+    """The wall behind the seats: the door to the cabin between the two circuit breaker panels."""
+    front = 1282.6
+    line('ck_darkmetal', [(front, -31, 33), (front, -31, 178), (front, -27, 182), (front, 27, 182), (front, 31, 178), (front, 31, 33)], .7, 8)
+    obox('trim:sidewall', (front, 0, 106), Y, Z, (56, 142, 1.6), 3)
+    disc('ck_black', (front+1, 0, 152), X, 1.5, .8, 24)
+    ring('ck_metal', (front+1.2, 0, 152), X, 1.6, .3, 24)
+    obox('ck_darkmetal', (front+1.2, 21, 98), Y, Z, (6, 15, 1.4), 1)
+    line('ck_steel', [(front+1.5, 21, 101), (front+5, 21, 101), (front+5, 13, 100)], .8, 12)
+    obox('paper', (front+.9, 0, 134), Y, Z, (17, 9, .3), .1)
+    for k, words in enumerate(('KEEP DOOR LOCKED', 'DURING FLIGHT')):
+        print_on('ck_red', (front+1.15, 0, 135.6-k*3.2), words, 1.35, -Y, Z)
+    for z in (52, 160):
+        for y in (-29.5, 29.5):
+            wbox('ck_metal', (front+.6, y, z), (1.4, 3, 9), .4)
+    for s in (-1, 1):
+        obox('trim:cockpit', (front+.2, s*61, 121), Y, Z, (47, 116, 1.6), 1)
+        for row_ in range(5):
+            top = 173 - row_*22.5
+            obox('ck_darkmetal', (front+1.0, s*61, top-9.5), Y, Z, (43, 20.4, .5), .5)
+            for y in (-20, 20):
+                for z in (top-1, top-18):
+                    fastener(V((front+1.35, s*61+y, z)), X)
+            for i in range(12):
+                for j in range(4):
+                    if (i*7+j*5+row_*3) % 11 == 0:
+                        continue
+                    p = V((front+1.25, s*61-17.6+i*3.2, top-3-j*4.4))
+                    disc('ck_metal', p, X, .75, .3, 10)
+                    disc('ck_black', p+X*.5, X, .5, 1, 10)
+                    line('white', [p+X*.06-Z*1.5-Y*.8, p+X*.06-Z*1.5+Y*.8], .07, 4)
+
+
+def build_tiller():
+    """Nose wheel steering on the captain's sidewall, about its hub."""
+    part('Tiller')
+    disc('ck_black', (0, 0, 0), Y, 3.1, 2.6, 32)
+    disc('ck_darkmetal', (0, 1.5, 0), Y, 1.7, .6, 24)
+    rim = [(9.4*cos(radians(a)), 1.0, 9.4*sin(radians(a))) for a in range(-60, 241, 10)]
+    line('ck_black', rim, 1.35, 14)
+    for a in (90, 215, -35):
+        line('ck_black', [(2*cos(radians(a)), .4, 2*sin(radians(a))), (9.2*cos(radians(a)), 1.0, 9.2*sin(radians(a)))], 1.1, 12)
+    box('white', (0, 2.4, 9.5), (.7, .12, 1.7))
+    part('FlightDeck')
+    disc('trim:cockpit', (1470, -87.6, 91), Y, 6.2, 3, 40)
+    disc('ck_darkmetal', (1470, -85.6, 91), Y, 2.2, 2.4, 24)
+    # The same place on the right is blanked off.
+    disc('trim:sidewall', (1470, 88.6, 91), Y, 11, 1.2, 48)
+    ring('ck_darkmetal', (1470, 88.0, 91), Y, 11, .22, 48)
+    for s in (-1, 1):
+        # Hand microphone on its clip, and a cup holder at the end of the console.
+        obox('ck_black', (1424, s*78.2, 73), X, Z, (4.6, 8.5, 3), 1.2)
+        disc('ck_darkmetal', (1424, s*76.5, 74.4), Y, 1.4, .4, 20)
+        line('ck_black', [(1424, s*78, 69), (1422, s*77.4, 62), (1417, s*77.8, 57), (1412, s*78.4, 60), (1410, s*79, 66)], .55, 10)
 
 
 def build_visor(m, s):
@@ -952,4 +1029,5 @@ def build_cockpit():
     build_pedestal()
     build_yoke_columns()
     build_shell()
+    build_tiller()
     build_yoke()

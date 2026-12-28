@@ -521,8 +521,8 @@ void AAirliner::UpdateOverhead()
 void AAirliner::UpdatePedestal()
 {
     const double Flaps = Controls.flaps;
-    FlapHandle->SetRelativeLocation({1436.-Flaps*45,16.86,64.9-Flaps*2.7});
-    SpoilerHandle->SetRelativeLocation({1438.46-Controls.spoilers*34,-16.86,65.04-Controls.spoilers*2.02});
+    FlapHandle->SetRelativeLocation({1437.-Flaps*28,11.4,64.95-Flaps*1.66});
+    SpoilerHandle->SetRelativeLocation({1437.-Controls.spoilers*28,-11.4,64.95-Controls.spoilers*1.66});
     for (int I=0;I<2;++I)
     {
         FuelHandles[I]->SetRelativeRotation(FRotator(Requested[I] ? 0 : 53,0,0));

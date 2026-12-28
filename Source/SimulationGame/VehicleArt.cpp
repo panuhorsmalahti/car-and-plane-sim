@@ -386,7 +386,9 @@ bool FVehicleArt::Bake() const
             Build.bUseFullPrecisionUVs = Build.bUseHighPrecisionTangentBasis = true;
             Build.bGenerateLightmapUVs = false;
             FMeshNaniteSettings Fine = Mesh->GetNaniteSettings();
-            Fine.bEnabled = !bClear;
+            // Small parts with fine print on them: Nanite would thin the letters out a metre away.
+            static const FName Printed[] = {TEXT("YokeClip"),TEXT("FlapHandle"),TEXT("SpoilerHandle"),TEXT("ThrustLevers"),TEXT("FuelHandleL"),TEXT("FuelHandleR")};
+            Fine.bEnabled = !bClear && !MakeArrayView(Printed).Contains(FName(Layer));
             // Gauge lettering and paint reflections need more than the usual detail.
             Fine.PositionPrecision = 6;
             Fine.NormalPrecision = 12;

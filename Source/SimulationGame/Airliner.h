@@ -199,6 +199,8 @@ private:
     UPROPERTY()
     TObjectPtr<USceneComponent> FlapHandle;
     UPROPERTY()
+    TObjectPtr<USceneComponent> Tiller;
+    UPROPERTY()
     TObjectPtr<USceneComponent> SpoilerHandle;
     UPROPERTY()
     TArray<TObjectPtr<USceneComponent>> FuelHandles;
