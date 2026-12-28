@@ -29,8 +29,8 @@ namespace AirframeHinge
     inline const FVector MainGearL(-240.0000, -287.0000, -30.0000);
     inline const FVector MainGearR(-240.0000, 287.0000, -30.0000);
     inline const FVector NoseDoorAxis(0.9912, 0.0000, 0.1327);
-    inline const FVector NoseDoorL(1322.0000, -30.0000, -94.0749);
-    inline const FVector NoseDoorR(1322.0000, 30.0000, -94.0749);
+    inline const FVector NoseDoorL(1322.0000, -30.0000, -93.8920);
+    inline const FVector NoseDoorR(1322.0000, 30.0000, -93.8920);
     inline const FVector NoseGear(1340.0000, 0.0000, -25.0000);
     inline const FVector Rudder(-1883.7498, 0.0000, 293.5000);
     inline const FVector RudderAxis(-0.3622, 0.0000, 0.9321);
