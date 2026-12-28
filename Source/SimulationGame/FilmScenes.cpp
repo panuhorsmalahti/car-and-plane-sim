@@ -667,3 +667,47 @@ void AFilm::InspectCar()
     View(TEXT("cab_feet"),{0,34,40},{70,34,0},70,100,true);
     for (auto& Shot : Shots) Shot.Settle = .5;
 }
+
+void AFilm::InspectWorld()
+{
+    // The same few places at any hour (?Hour=22) and in any weather (-FilmRain).
+    const bool Wet = FParse::Param(FCommandLine::Get(),TEXT("FilmRain"));
+    Road = Route({{Column(0)+1500,Row(12)},{Column(4)+200,Row(12)}},175,900);
+    auto Place = [=,this](const TCHAR* Name,FTransform Spot,FVector From,FVector To,double Fov,bool Within=false)
+    {
+        auto& Shot = Add(Name,.1,[=,this](double)
+        {
+            const FTransform& Body = Car->GetActorTransform();
+            Look(Body.TransformPosition(From),Body.TransformPosition(To),Fov);
+        });
+        Shot.Settle = Wet ? 4 : 1.5;
+        Shot.Begin = [=,this]
+        {
+            Driving = false;
+            Game->Weather.Mode = Wet ? FSummerWeather::Shower : FSummerWeather::Clear;
+            Game->Weather.Rain = Game->Weather.Wetness = Wet ? 1 : 0;
+            Car->PlaceAt(Spot);
+            Car->Held = true;
+            while (Car->Inside()!=Within) Car->NextView();
+            Mine();
+            if (Within) GetCameraComponent()->PostProcessSettings.AutoExposureBias += .9f;
+        };
+    };
+    auto On = [this](int32 I) { const FVector D = Road[I+2]-Road[I]; return FTransform(FRotator(0,D.Rotation().Yaw,0),Road[I]+FVector(0,0,62)); };
+    const FTransform Street = On(150);
+    const FTransform Apron(FRotator(0,150,0),FVector(3200,Helsinki::Stand-2600,62));
+    const FTransform Runway(FRotator(0,0,0),FVector(-15500,Helsinki::Runway,62));
+    const double Y = 200000;
+    const FTransform Motorway(FRotator(0,(FVector(Helsinki::RoadX(Y+100),Y+100,0)-FVector(Helsinki::RoadX(Y-100),Y-100,0)).Rotation().Yaw,0),FVector(Helsinki::RoadX(Y)-265,Y,62));
+    Place(TEXT("street"),Street,{-900,-260,150},{700,-60,60},60);
+    Place(TEXT("streetfront"),Street,{620,-250,40},{0,0,20},46);
+    Place(TEXT("apron"),Apron,{-1100,-500,260},{500,0,120},62);
+    Place(TEXT("runway"),Runway,{-900,0,320},{4000,0,-60},60);
+    Place(TEXT("motorway"),Motorway,{-800,0,240},{1500,0,20},60);
+    Place(TEXT("rear"),Motorway,{-520,-240,60},{0,0,10},46);
+    Place(TEXT("cabin"),Motorway,{-45,34,68},{70,32,52},82,true);
+    Place(TEXT("lake"),FTransform(FRotator(0,180,0),FVector(FLakeRoad::JunctionX+12500,FLakeRoad::Y-240,62)),{-900,-200,260},{2000,0,0},60);
+    Place(TEXT("sky"),Runway,{0,0,150},{-600,-900,650},80);
+    // The aircraft in front of its hangar.
+    Place(TEXT("jet"),Apron,{600,-2600,320},{-3000,2400,300},62);
+}

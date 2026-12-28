@@ -249,6 +249,24 @@ void FSettingsMenu::Build(ASimGameMode& Game)
         {
             if (Mode.IsValid()) Mode->Weather.Mode = FSummerWeather::EMode((Mode->Weather.Mode+Direction+4)%4);
         }});
+    FItem Time{TEXT("Time of day (F5 steps)"),
+        [Mode] { return Mode.IsValid() ? Mode->Clock.Text() : FString(); },
+        [Mode](int32 Direction)
+        {
+            if (Mode.IsValid()) Mode->Clock.Set(FMath::RoundToFloat(Mode->Clock.Goal()*2)/2+Direction*.5f);
+        }};
+    Time.Fraction = [Mode] { return Mode.IsValid() ? FMath::Fmod(Mode->Clock.Hour,24.f)/24 : 0.f; };
+    Time.SetFraction = [Mode](float Along) { if (Mode.IsValid()) Mode->Clock.Set(FMath::Min(Along*24,23.99f)); };
+    Play.Items.Add(Time);
+    Play.Items.Add({TEXT("Clock speed"),
+        [] { const float R = FSimSettings::Get().TimeRate; return R<=0 ? FString(TEXT("Stopped")) : FString::Printf(TEXT("%.0f x"),R); },
+        [](int32 Direction)
+        {
+            const TArray<float> Rates = {0,1,10,30,60,120};
+            const int32 Index = FMath::Max(0,Rates.IndexOfByKey(FSimSettings::Get().TimeRate));
+            FSimSettings::Get().TimeRate = Rates[FMath::Clamp(Index+Direction,0,Rates.Num()-1)];
+            Keep();
+        }});
     Play.Items.Add(Switch(TEXT("Frame rate display (F7)"),
         [Mode] { return Mode.IsValid() && Mode->ShowStats; },
         [Mode] { if (Mode.IsValid()) Mode->ShowStats = !Mode->ShowStats; }));

@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "SummerWeather.h"
+#include "SunClock.h"
 #include "LakeRoad.h"
 #include "RaceTrack.h"
 #include "MainMenu.h"
@@ -23,6 +24,7 @@ public:
     FLakeRoad Lake;
     FRaceTrack Track;
     FSummerWeather Weather;
+    FSunClock Clock;
     bool ShowStats = false;
     bool ColdStart = false;
     // Start the 737 set up for departure, seen from the captain's seat.
@@ -38,6 +40,7 @@ public:
 
 private:
     void CycleWeather() { Weather.Cycle(); }
+    void StepClock() { Clock.Step(); }
 public:
     // Testing shortcut: put the player on foot beside the 737's forward left door.
     void TeleportToAircraft();
@@ -69,6 +72,11 @@ private:
     UPROPERTY()
     TObjectPtr<class UDirectionalLightComponent> Sunlight;
     UPROPERTY()
+    TObjectPtr<class UDirectionalLightComponent> Moonlight;
+    // What every material can ask about the world: rain, wind, darkness (Tools/Art/material_graph.py).
+    UPROPERTY()
+    TObjectPtr<class UMaterialParameterCollection> WorldState;
+    UPROPERTY()
     TObjectPtr<class USkyLightComponent> Ambient;
     UPROPERTY()
     TObjectPtr<class UExponentialHeightFogComponent> Haze;
@@ -84,7 +92,7 @@ private:
     UPROPERTY()
     TObjectPtr<class APostProcessVolume> Grade;
     FLawn Sward;
-    float SkyBlend = 0;
+    float SkyBlend = 0, SkyTurn = 0;
     void BuildDaylight();
     void UpdateDaylight();
     UPROPERTY()

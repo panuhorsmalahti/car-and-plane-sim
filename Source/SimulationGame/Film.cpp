@@ -80,6 +80,7 @@ void AFilm::BeginPlay()
     else if (Scene==TEXT("inspect")) Inspect();
     else if (Scene==TEXT("jet")) InspectJet();
     else if (Scene==TEXT("car")) InspectCar();
+    else if (Scene==TEXT("world")) InspectWorld();
     FString Only;
     if (FParse::Value(FCommandLine::Get(),TEXT("FilmShots="),Only,false))
     {
@@ -90,7 +91,7 @@ void AFilm::BeginPlay()
     // The best the engine has, for this run only: the player's levels go back before the engine saves them.
     Levels = Scalability::GetQualityLevels();
     // Except for the inspections, which show what the player gets.
-    const bool Checking = Scene==TEXT("inspect") || Scene==TEXT("jet") || Scene==TEXT("car");
+    const bool Checking = Scene==TEXT("inspect") || Scene==TEXT("jet") || Scene==TEXT("car") || Scene==TEXT("world");
     if (!Checking || FParse::Param(FCommandLine::Get(),TEXT("FilmBest")))
     {
         Scalability::FQualityLevels Best;

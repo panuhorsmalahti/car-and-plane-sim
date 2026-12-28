@@ -76,6 +76,7 @@ private:
     void Fly();
     void Inspect();
     void InspectJet();
+    void InspectWorld();
     void InspectCar();                             // stills for checking models and effects, not in the film
     void Key(FKey Button);
     ASkyline* Car = nullptr;

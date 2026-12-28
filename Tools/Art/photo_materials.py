@@ -5,20 +5,22 @@ Surfaces are projected from world space, so procedural meshes need no UVs. The a
 around one half: each object keeps its own Color.
 """
 from pathlib import Path
+import os
+import sys
 import unreal as u
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from material_graph import *
 
-ROOT, PHOTO = '/Game/Environment', '/Game/Environment/Photo'
+PHOTO = '/Game/Environment/Photo'
 SOURCE = Path(u.Paths.project_dir()).resolve() / 'Intermediate' / 'Photo'
-assets, graph, P = u.EditorAssetLibrary, u.MaterialEditingLibrary, u.MaterialProperty
-tools = u.AssetToolsHelpers.get_asset_tools()
-S = u.MaterialSamplerType
 C = u.TextureCompressionSettings
 
 
 def bring(file, compression, srgb=False, clamp=False):
     name = 'T_' + file.split('.')[0]
     path = f'{PHOTO}/{name}'
-    if not (SOURCE / file).exists():
+    # Pictures are imported once. Set PHOTO_IMPORT=1 after making new ones.
+    if not (SOURCE / file).exists() or (assets.does_asset_exist(path) and not os.environ.get('PHOTO_IMPORT')):
         return assets.load_asset(path)
     task = u.AssetImportTask()
     for key, value in dict(filename=str(SOURCE / file), destination_path=PHOTO, destination_name=name,
@@ -36,7 +38,6 @@ def bring(file, compression, srgb=False, clamp=False):
     return texture
 
 
-maps = {}
 for surface in ('Tarmac', 'Lawn', 'Render', 'Concrete', 'Bricks', 'Bark'):
     maps[surface] = (bring(f'{surface}_D.png', C.TC_BC7), bring(f'{surface}_N.png', C.TC_NORMALMAP),
                      bring(f'{surface}_M.png', C.TC_MASKS))
@@ -44,118 +45,26 @@ skies = {name: bring(f'Sky{name}.exr', C.TC_HDR_COMPRESSED, clamp=True) for name
 for name in ('Clear', 'Overcast'):
     bring(f'Light{name}.hdr', None)
 patches = assets.load_asset(f'{ROOT}/T_Patches')
-F1, F2, F3 = (getattr(u.CustomMaterialOutputType, f'CMOT_FLOAT{n}') for n in (1, 2, 3))
-
-
-class Graph:
-    def __init__(self, name, folder=ROOT, usage=(), **props):
-        path = f'{folder}/{name}'
-        self.mat = assets.load_asset(path) if assets.does_asset_exist(path) else tools.create_asset(
-            name, folder, u.Material, u.MaterialFactoryNew())
-        graph.delete_all_material_expressions(self.mat)
-        for key, value in props.items():
-            self.mat.set_editor_property(key, value)
-        for key in usage:
-            self.mat.set_editor_property('used_with_' + key, True)
-        self.count = 0
-
-    def node(self, cls, **props):
-        self.count += 1
-        made = graph.create_material_expression(self.mat, getattr(u, 'MaterialExpression' + cls),
-                                                -1600 + self.count % 8 * 190, self.count // 8 * 220)
-        for key, value in props.items():
-            made.set_editor_property(key, value)
-        return made
-
-    def link(self, source, target, pin):
-        out = ''
-        if isinstance(source, tuple):
-            source, out = source
-        assert graph.connect_material_expressions(source, out, target, pin), (pin, out)
-
-    def code(self, text, kind, **inputs):
-        made = self.node('Custom', code=text, output_type=kind)
-        pins = []
-        for name in inputs:
-            pin = u.CustomInput()
-            pin.set_editor_property('input_name', name)
-            pins.append(pin)
-        made.set_editor_property('inputs', pins)
-        for name, source in inputs.items():
-            self.link(source, made, name)
-        return made
-
-    def scalar(self, name, value):
-        return self.node('ScalarParameter', parameter_name=name, default_value=value)
-
-    def color(self, *rgb):
-        return self.node('VectorParameter', parameter_name='Color', default_value=u.LinearColor(*rgb, 1))
-
-    def plane(self, size, turn=0.):
-        """World coordinates on the ground in units of the picture."""
-        world = self.node('WorldPosition')
-        flat = self.node('ComponentMask', r=True, g=True, b=False, a=False)
-        self.link(world, flat, '')
-        uv = self.node('Divide', const_b=size)
-        self.link(flat, uv, 'A')
-        if not turn:
-            return uv
-        return self.code(f'float s,c; sincos({turn},s,c); return float2(UV.x*c-UV.y*s,UV.x*s+UV.y*c);', F2, UV=uv)
-
-    def tap(self, texture, uv, kind):
-        made = self.node('TextureSample', texture=texture, sampler_type=kind,
-                         sampler_source=u.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS)
-        self.link(uv, made, 'UVs')
-        return made
-
-    def photo(self, surface, uv):
-        d, n, m = maps[surface]
-        return (self.tap(d, uv, S.SAMPLERTYPE_LINEAR_COLOR), self.tap(n, uv, S.SAMPLERTYPE_NORMAL),
-                self.tap(m, uv, S.SAMPLERTYPE_MASKS))
-
-    def box(self, size, where=None):
-        """Coordinates on whichever axis plane the surface faces, upright on walls."""
-        return self.code('''
-float3 A = abs(N);
-float3 Q = P/Size;
-return A.z > .62 ? Q.xy : A.x > A.y ? float2(Q.y,-Q.z) : float2(Q.x,-Q.z);
-''', F2, P=where or self.node('WorldPosition'), N=self.node('VertexNormalWS'), Size=self.node('Constant', r=size))
-
-    def bend(self, relief, strength):
-        """World normal from a relief picture laid with box()."""
-        return self.code('''
-float3 A = abs(N);
-float3 U = A.z > .62 || A.x <= A.y ? float3(1,0,0) : float3(0,1,0);
-float3 V = A.z > .62 ? float3(0,1,0) : float3(0,0,-1);
-return normalize(N*R.z + (U*R.x + V*R.y)*Strength);
-''', F3, N=self.node('VertexNormalWS'), R=(relief, 'RGB'), Strength=self.node('Constant', r=strength))
-
-    def out(self, **outputs):
-        for name, source in outputs.items():
-            pin = ''
-            if isinstance(source, tuple):
-                source, pin = source
-            if isinstance(source, (int, float)):
-                source = self.node('Constant', r=source)
-            assert graph.connect_material_property(source, pin, getattr(P, 'MP_' + name)), name
-
-    def save(self):
-        graph.layout_material_expressions(self.mat)
-        assert assets.save_loaded_asset(self.mat, False)
-        u.log('PHOTO material ' + self.mat.get_name())
 
 
 PLAIN = dict(tangent_space_normal=False)
 MASK, LIN = S.SAMPLERTYPE_MASKS, S.SAMPLERTYPE_LINEAR_COLOR
 
-# The sky all around: a photograph, crossfaded to an overcast one with the weather, and the real sun disc.
+# The sky all around. By day a photograph, crossfaded to an overcast one with the weather. The picture turns with
+# the sun. As the sun gets low only its clouds are kept, over a sky in the colours Daylight.cpp gives for the hour.
 g = Graph('M_Sky', shading_model=u.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
 view = g.code('return normalize(P-Eye);', F3, P=g.node('WorldPosition'), Eye=g.node('CameraPositionWS'))
 cover = g.scalar('Cover', 0.)
+
+
+def way(name, x, y, z, w=0.):
+    return g.node('VectorParameter', parameter_name=name, default_value=u.LinearColor(x, y, z, w))
+
+
 uv = g.code('''
 float Up = acos(clamp(D.z,-1,1))/PI;
-return float2(frac(atan2(D.y,D.x)/(2*PI)+.75), min(Up/.515625,.998));
-''', F2, D=view)
+return float2(frac(atan2(D.y,D.x)/(2*PI)+.75-Turn), min(Up/.515625,.998));
+''', F2, D=view, Turn=g.scalar('Turn', 0.))
 look = []
 for name in ('Clear', 'Overcast'):
     tap = g.node('TextureSample', texture=skies[name], sampler_type=LIN, mip_value_mode=u.TextureMipValueMode.TMVM_MIP_LEVEL)
@@ -163,13 +72,41 @@ for name in ('Clear', 'Overcast'):
     g.link(g.node('Constant', r=0), tap, 'MipLevel')
     look.append((tap, 'RGB'))
 sky = g.code('''
-float3 S = lerp(A,B,smoothstep(0,1,Cover))*Level;
 float C = dot(D,normalize(Sun.xyz));
-// Half a degree of sun, soft at the edge, gone behind cloud.
-S += smoothstep(.99996,.999985,C)*float3(1,.93,.82)*90*Level*pow(saturate(1-Cover*1.6),3);
+float3 Photo = lerp(A,B,smoothstep(0,1,Cover));
+float Up = saturate(D.z);
+// The same sky without its daylight: air by height, the glow over the sun, and clouds lit from one side.
+float3 Air = lerp(Low.rgb,High.rgb,pow(Up,.42));
+float2 Flat = normalize(D.xy+1e-5), Toward = normalize(Sun.xy+1e-5);
+float Side = saturate(dot(Flat,Toward)*.5+.5);
+Air += Glow.rgb*pow(Side,5)*exp(-Up*5.5);
+Air += Glow.rgb*.8*pow(saturate(C),90);
+float Light = dot(Photo,float3(.25,.6,.15));
+float Cloud = lerp(smoothstep(.62,1.02,A.r/max(A.b,1e-4)),1,smoothstep(.1,.8,Cover));
+float3 Lit = (lerp(Low.rgb,High.rgb,.55)*1.25+Glow.rgb*(.10+.55*pow(Side,4))*exp(-Up*2.2)+Moon.w*.05)*clamp(Light,.35,1.5);
+// Stars, each somewhere in its own cell of the sky, fainter ones far more common.
+float3 Q = D*170, Cell = floor(Q);
+float3 H = frac(sin(float3(dot(Cell,float3(127.1,311.7,74.7)),dot(Cell,float3(269.5,183.3,246.1)),dot(Cell,float3(113.5,271.9,124.6))))*43758.5453);
+float Spot = saturate(1-length(Q-Cell-.2-.6*H)*7.5);
+float Star = Spot*Spot*(pow(H.x,26)*2.6+pow(H.y,9)*.16)*Stars*saturate(Up*5);
+float3 Night = Air+Star*lerp(float3(1,.86,.7),float3(.75,.87,1),H.z);
+// The moon, a little larger than life, three quarters full.
+float3 M = normalize(Moon.xyz), Right = normalize(cross(float3(0,0,1),M)), Top = cross(M,Right);
+float2 Disc = float2(dot(D,Right),dot(D,Top))/.0068;
+float R = length(Disc), Face = step(0,dot(D,M))*(1-smoothstep(.93,1.,R));
+float3 Ball = float3(Disc,sqrt(saturate(1-R*R)));
+float Phase = saturate(dot(Ball,normalize(float3(.62,.18,.70)))*1.7);
+float Sea = .72+.28*sin(Disc.x*5.1+sin(Disc.y*4.3)*1.4)*sin(Disc.y*3.7+1.1);
+Night = lerp(Night,float3(1,.96,.88)*1.5*Phase*Sea+Air,Face*saturate(Moon.w*3));
+Night += float3(.6,.72,1)*.10*Moon.w*pow(saturate(dot(D,M)),260);
+float3 S = lerp(lerp(Night,Lit,Cloud),min(Photo,lerp(8,1000,Day))*Level,Day);
+// Half a degree of sun, soft at the edge, gone behind cloud, red when low.
+float Clear = pow(saturate(1-Cover*1.6),3)*lerp(1-.8*Cloud,1,Day);
+S += smoothstep(.99996,.999985,C)*Disk.rgb*Clear;
 return S;
-''', F3, A=look[0], B=look[1], Cover=cover, D=view, Level=g.scalar('Level', .35),
-             Sun=g.node('VectorParameter', parameter_name='Sun', default_value=u.LinearColor(-.6, -.28, .74, 0)))
+''', F3, A=look[0], B=look[1], Cover=cover, D=view, Level=g.scalar('Level', .35), Day=g.scalar('Day', 1.), Stars=g.scalar('Stars', 0.),
+             Sun=way('Sun', -.6, -.28, .74), Moon=(way('Moon', .5, .5, .5), 'RGBA'), Low=way('Low', .5, .6, .8), High=way('High', .1, .2, .5),
+             Glow=way('Glow', 0, 0, 0), Disk=way('Disk', 42, 39, 34))
 g.out(EMISSIVE_COLOR=sky)
 g.save()
 

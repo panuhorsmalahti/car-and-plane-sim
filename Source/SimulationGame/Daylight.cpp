@@ -17,6 +17,8 @@
 #include "Scalability.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 
 // Light, sky, air and lens. A photographed high dynamic range sky (Tools/Art/photo_assets.py) is the backdrop
 // and lights the world; the sun in it is replaced by a real light at the same place in the sky.
@@ -24,7 +26,7 @@
 // the light of a clear sky on level ground.
 namespace
 {
-    constexpr float ClearSky = .47f, CloudySky = .68f, SunLevel = 11.f;
+    constexpr float ClearSky = .47f, CloudySky = .68f;
     // The backdrop is a sheet at an unreachable distance. Above the photographed clouds the computed sky takes over.
     constexpr double BackdropCeiling = 210000;
 }
@@ -36,7 +38,6 @@ void ASimGameMode::BuildDaylight()
     auto* Sun = World->SpawnActor<ADirectionalLight>(FVector(0,0,900),FRotator(-47.9,25,0));
     Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
     Sunlight = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
-    Sunlight->SetIntensity(SunLevel);
     Sunlight->SetLightColor(FLinearColor(1.f,.962f,.905f));
     Sunlight->SetLightSourceAngle(.53f);
     // Traced in screen space where the shadow map is too coarse: under cars, sills, tyres and window frames.
@@ -45,9 +46,19 @@ void ASimGameMode::BuildDaylight()
     Sunlight->SetEnableLightShaftBloom(true);
     Sunlight->SetBloomScale(.035f);
     Sunlight->SetBloomThreshold(.6f);
+    // The moon takes over once the sun has gone. Only one of the two shines at a time.
+    auto* Moon = World->SpawnActor<ADirectionalLight>(FVector(0,0,950),FRotator(-35,0,0));
+    Moonlight = CastChecked<UDirectionalLightComponent>(Moon->GetLightComponent());
+    Moonlight->SetMobility(EComponentMobility::Movable);
+    Moonlight->SetLightColor(FLinearColor(.60f,.74f,1.f));
+    Moonlight->SetLightSourceAngle(.53f);
+    Moonlight->SetAtmosphereSunLight(false);
+    Moonlight->ContactShadowLength = .045f;
+    Moonlight->SetVisibility(false);
     auto* Atmosphere = NewObject<USkyAtmosphereComponent>(Sun);
     Atmosphere->RegisterComponent();
 
+    WorldState = LoadObject<UMaterialParameterCollection>(nullptr,TEXT("/Game/Environment/MPC_World.MPC_World"));
     SkyLight[0] = LoadObject<UTextureCube>(nullptr,TEXT("/Game/Environment/Photo/T_LightClear.T_LightClear"));
     SkyLight[1] = LoadObject<UTextureCube>(nullptr,TEXT("/Game/Environment/Photo/T_LightOvercast.T_LightOvercast"));
     Ambient = World->SpawnActor<ASkyLight>(FVector(0,0,600),FRotator::ZeroRotator)->GetLightComponent();
@@ -113,8 +124,6 @@ void ASimGameMode::BuildDaylight()
         Backdrop->SetWorldScale3D(FVector(160000));
         Backdrop->RegisterComponent();
         SkyLook = Backdrop->CreateDynamicMaterialInstance(0,Base);
-        const FVector Way = -Sunlight->GetForwardVector();
-        SkyLook->SetVectorParameterValue(TEXT("Sun"),FLinearColor(Way.X,Way.Y,Way.Z,0));
     }
     Clouds = NewObject<UVolumetricCloudComponent>(Sun);
     Clouds->SetMobility(EComponentMobility::Movable);
@@ -130,9 +139,35 @@ void ASimGameMode::UpdateDaylight()
 {
     if (!Haze) return;
     const float Cover = FMath::Min(1.f,Weather.Rain+.7f*Weather.Mist);
-    const float Level = FMath::Lerp(ClearSky,CloudySky,Cover);
-    Sunlight->SetIntensity(SunLevel*(1-.95f*Cover));
+    const FSunClock::FLook Look = Clock.Look();
+    const FVector Way = Clock.Sun(), Moon = Clock.Moon();
+    const float Dark = Clock.Dark(), High = Clock.Height();
+    // How much of the photographed daylight is left. Its own sun sat at 48 degrees.
+    const float Day = FMath::SmoothStep(16.f,34.f,High);
+    auto Peak = [](const FLinearColor& C) { return FMath::Max3(C.R,C.G,C.B); };
+    const float Share = Peak(Look.Shade)/ClearSky;                      // light from the sky, against a clear afternoon
+    const float Level = FMath::Lerp(ClearSky,CloudySky,Cover)*Share;
+    const float SunPeak = Peak(Look.Sun);
+    Sunlight->SetWorldRotation((-Way).Rotation());
+    Sunlight->SetVisibility(High>-.5f);
+    Sunlight->SetIntensity(SunPeak*(1-.95f*Cover)*FMath::Clamp((High+.5f)/2,0.f,1.f));
+    if (SunPeak>0) Sunlight->SetLightColor(Look.Sun/SunPeak);
+    const float Moonshine = FMath::Clamp((-1.5f-High)/6,0.f,1.f)*FMath::Clamp(float(Moon.Z)*5,0.f,1.f);
+    Moonlight->SetWorldRotation((-Moon).Rotation());
+    Moonlight->SetVisibility(High<=-1.5f && Cover<.98f);
+    Moonlight->SetIntensity(.34f*Moonshine*(1-.96f*Cover));
     Ambient->SetIntensity(Level);
+    Ambient->SetLightColor(Look.Shade/Peak(Look.Shade));
+    if (WorldState)
+    {
+        auto* State = GetWorld()->GetParameterCollectionInstance(WorldState);
+        const FVector Wind = Weather.Wind(4);
+        State->SetScalarParameterValue(TEXT("Wetness"),Weather.Wetness);
+        State->SetScalarParameterValue(TEXT("Rain"),Weather.Rain);
+        State->SetScalarParameterValue(TEXT("Dark"),FMath::Max(Dark,.8f*FMath::Clamp(Cover*1.4f-.5f,0.f,1.f)));
+        State->SetVectorParameterValue(TEXT("Wind"),FLinearColor(Wind.X,Wind.Y,Wind.Z,.25f+.75f*FMath::Max(Weather.Rain,FMath::Min(1.f,float(Wind.Size2D())/12))));
+        State->SetVectorParameterValue(TEXT("Shade"),Look.Shade*(Level/Peak(Look.Shade)));
+    }
     // Filtering a new blend for reflections takes a moment, so it moves in steps.
     const float Step = FMath::RoundToFloat(Cover*16)/16;
     if (Step!=SkyBlend && SkyLight[0] && SkyLight[1])
@@ -145,8 +180,9 @@ void ASimGameMode::UpdateDaylight()
     Haze->SetFogDensity(.0008f+.030f*Weather.Rain+.16f*Weather.Mist);
     Haze->SetFogHeightFalloff(.0075f+.04f*Weather.Rain+.65f*Weather.Mist);
     // The colours of the photographed horizon.
-    Haze->SetFogInscatteringColor(FMath::Lerp(FLinearColor(.86f,1.f,1.27f),FLinearColor(.60f,.64f,.71f),Cover)*Level*.92f);
-    Haze->SetDirectionalInscatteringColor(FLinearColor(1.f,.86f,.66f)*(.55f*Level*(1-Cover)));
+    const FLinearColor Clear = FMath::Lerp(Look.Low*1.05f,FLinearColor(.86f,1.f,1.27f)*Level*.92f,Day);
+    Haze->SetFogInscatteringColor(FMath::Lerp(Clear,FMath::Lerp(Look.Shade/Peak(Look.Shade),FLinearColor(.88f,.94f,1.04f),Day)*(.63f*Level),Cover));
+    Haze->SetDirectionalInscatteringColor(FMath::Lerp(Look.Glow*.55f,FLinearColor(1.f,.86f,.66f)*(.55f*Level),Day)*(1-Cover));
     Haze->SetDirectionalInscatteringExponent(9);
     Haze->SetDirectionalInscatteringStartDistance(20000);
     Haze->SetFogMaxOpacity(FMath::Lerp(.93f,1.f,Cover));
@@ -156,10 +192,10 @@ void ASimGameMode::UpdateDaylight()
         // The highest level of Global illumination traces light through the scene (Lumen), at about twice the cost of a frame.
         // Below it the sky light is blocked by distance fields and the screen reflects itself.
         const bool Trace = (Scalability::GetQualityLevels().GlobalIlluminationQuality>=4);
-        auto& Look = Grade->Settings;
-        Look.bOverride_DynamicGlobalIlluminationMethod = Look.bOverride_ReflectionMethod = true;
-        Look.DynamicGlobalIlluminationMethod = Trace ? EDynamicGlobalIlluminationMethod::Lumen : EDynamicGlobalIlluminationMethod::None;
-        Look.ReflectionMethod = Trace ? EReflectionMethod::Lumen : EReflectionMethod::ScreenSpace;
+        auto& Lens = Grade->Settings;
+        Lens.bOverride_DynamicGlobalIlluminationMethod = Lens.bOverride_ReflectionMethod = true;
+        Lens.DynamicGlobalIlluminationMethod = Trace ? EDynamicGlobalIlluminationMethod::Lumen : EDynamicGlobalIlluminationMethod::None;
+        Lens.ReflectionMethod = Trace ? EReflectionMethod::Lumen : EReflectionMethod::ScreenSpace;
         const float Blur = FSimSettings::Get().MotionBlur;
         Grade->Settings.bOverride_MotionBlurAmount = true;
         Grade->Settings.MotionBlurAmount = .7f*Blur;
@@ -167,15 +203,27 @@ void ASimGameMode::UpdateDaylight()
     if (!SkyLook) return;
     SkyLook->SetScalarParameterValue(TEXT("Cover"),Cover);
     SkyLook->SetScalarParameterValue(TEXT("Level"),Level);
+    SkyLook->SetScalarParameterValue(TEXT("Day"),FMath::Lerp(Day,FMath::SmoothStep(-6.f,6.f,High),Cover));
+    SkyLook->SetScalarParameterValue(TEXT("Stars"),FMath::Clamp((-3-High)/5,0.f,1.f)*(1-Cover));
+    const float Turned = FMath::FindDeltaAngleDegrees(FSunClock::PhotoYaw,float(Way.Rotation().Yaw));
+    SkyLook->SetScalarParameterValue(TEXT("Turn"),Turned/360);
+    auto Paint = [this](const TCHAR* Name,FLinearColor Value,float W=0) { Value.A = W; SkyLook->SetVectorParameterValue(Name,Value); };
+    Paint(TEXT("Sun"),FLinearColor(Way.X,Way.Y,Way.Z));
+    Paint(TEXT("Moon"),FLinearColor(Moon.X,Moon.Y,Moon.Z),Moonshine*(1-Cover));
+    Paint(TEXT("High"),Look.High); Paint(TEXT("Low"),Look.Low); Paint(TEXT("Glow"),Look.Glow);
+    Paint(TEXT("Disk"),FMath::Lerp(Look.Sun*9,FLinearColor(1.f,.93f,.82f)*(90*Level),Day));
+    // The map of light turns with the picture, in steps, as filtering it takes a moment.
+    const float Around = FMath::GridSnap(Turned,6.f);
+    if (Around!=SkyTurn) { SkyTurn = Around; Ambient->SetSourceCubemapAngle(Around); }
     const auto* PC = GetWorld()->GetFirstPlayerController();
     if (PC && PC->PlayerCameraManager) Sward.Follow(*this,PC->PlayerCameraManager->GetCameraLocation());
-    const bool High = PC && PC->PlayerCameraManager && PC->PlayerCameraManager->GetCameraLocation().Z>BackdropCeiling;
-    if (Backdrop->GetVisibleFlag()==High)
+    const bool Above = PC && PC->PlayerCameraManager && PC->PlayerCameraManager->GetCameraLocation().Z>BackdropCeiling && Dark<.99f;
+    if (Backdrop->GetVisibleFlag()==Above)
     {
-        Backdrop->SetVisibility(!High);
-        Clouds->SetVisibility(High);
+        Backdrop->SetVisibility(!Above);
+        Clouds->SetVisibility(Above);
     }
-    if (High)
+    if (Above)
     {
         Clouds->SetLayerBottomAltitude(2.4f-1.6f*Cover);
         Clouds->SetLayerHeight(.65f+2.f*Cover);

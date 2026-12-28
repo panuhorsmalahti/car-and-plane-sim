@@ -51,6 +51,7 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     ColdStart = UGameplayStatics::HasOption(Options,TEXT("Cold"));
     RaceStart = UGameplayStatics::HasOption(Options,TEXT("Race"));
     Depart = UGameplayStatics::HasOption(Options,TEXT("Depart"));
+    if (const FString Hour = UGameplayStatics::ParseOption(Options,TEXT("Hour")); !Hour.IsEmpty()) Clock.Set(FCString::Atof(*Hour));
     Surface = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Surface.M_Surface"));
     UWorld* World = GetWorld();
     if (!MapName.EndsWith(TEXT("Entry"))) return;
@@ -219,6 +220,7 @@ void ASimGameMode::BeginPlay()
         EnableInput(PC);
         InputComponent->BindKey(EKeys::F7,IE_Pressed,this,&ASimGameMode::ToggleStats);
         InputComponent->BindKey(EKeys::F6,IE_Pressed,this,&ASimGameMode::CycleWeather);
+        InputComponent->BindKey(EKeys::F5,IE_Pressed,this,&ASimGameMode::StepClock);
         InputComponent->BindKey(EKeys::F8,IE_Pressed,this,&ASimGameMode::TeleportToAircraft);
         InputComponent->BindKey(EKeys::F9,IE_Pressed,this,&ASimGameMode::TeleportToTrack);
         BindMenuKeys();
@@ -443,6 +445,7 @@ void ASimGameMode::Tick(float Seconds)
         if (auto* Player = UGameplayStatics::GetPlayerPawn(this,0))
             Lake.Stream(RegionActor,Cube,TreeShape,Surface,Player->GetActorLocation(),Seconds);
     Weather.Advance(Seconds);
+    Clock.Advance(Seconds,FSimSettings::Get().TimeRate);
     UpdateDaylight();
 }
 
@@ -689,8 +692,8 @@ void ASimHUD::DrawWeather(const FSummerWeather& Sky,bool Readout)
     }
     if (!Readout) return;
     DrawRect(FLinearColor(0,.01f,.03f,.78f),W-363,20,343,51);
-    DrawText(FString::Printf(TEXT("F6  %s     Rain %.0f%%     Wet %.0f%%     Wind %.1f m/s"),
-        Sky.Name(),Sky.Rain*100,Sky.Wetness*100,Wind.Size2D()),FLinearColor::White,W-352,29);
+    DrawText(FString::Printf(TEXT("F5  %s   F6  %s   Rain %.0f%%   Wet %.0f%%   Wind %.0f m/s"),
+        *GetWorld()->GetAuthGameMode<ASimGameMode>()->Clock.Text(),Sky.Name(),Sky.Rain*100,Sky.Wetness*100,Wind.Size2D()),FLinearColor::White,W-352,29);
     DrawText(FString::Printf(TEXT("Surface   %.0f C     %.0f hPa     Humidity %.0f%%"),
         Sky.TemperatureC(),Sky.PressureHpa(),Sky.HumidityPct()),FLinearColor(.67f,.85f,1),W-352,47);
 }
