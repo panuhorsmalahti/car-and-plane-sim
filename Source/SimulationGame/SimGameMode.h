@@ -7,6 +7,7 @@
 #include "SunClock.h"
 #include "Lamps.h"
 #include "Rainfall.h"
+#include "Surroundings.h"
 #include "LakeRoad.h"
 #include "RaceTrack.h"
 #include "MainMenu.h"
@@ -105,7 +106,10 @@ private:
     UPROPERTY()
     FRainfall Rainfall;
     friend struct FRainfall;
-    FDelegateHandle EachFrame;
+    UPROPERTY()
+    FSurroundings Surroundings;
+    friend struct FSurroundings;
+    FDelegateHandle EachFrame, AfterFrame;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void BuildLamplight(TFunctionRef<void(FVector,FVector)> Metal);
     void StreetLamp(FVector At,FVector Over,bool City);

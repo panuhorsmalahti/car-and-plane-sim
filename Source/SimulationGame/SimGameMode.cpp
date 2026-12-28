@@ -234,8 +234,11 @@ void ASimGameMode::BeginPlay()
     // Rain goes where the camera ended up, so it is placed after everything has moved.
     EachFrame = FWorldDelegates::OnWorldPostActorTick.AddWeakLambda(this,[this](UWorld* World,ELevelTick,float Dt)
     {
-        if (World==GetWorld()) Rainfall.Update(*this,World->IsPaused() ? 0.f : Dt);
+        if (World!=GetWorld()) return;
+        Rainfall.Update(*this,World->IsPaused() ? 0.f : Dt);
+        Surroundings.Update(*this,World->IsPaused() ? 0.f : Dt);
     });
+    AfterFrame = FWorldDelegates::OnWorldTickEnd.AddWeakLambda(this,[this](UWorld* World,ELevelTick,float) { if (World==GetWorld()) Surroundings.Draw(World); });
     FSimSettings::Get().Load();
     FSimSettings::Get().Apply();
     FSimSettings::UpgradeGraphics();
@@ -245,6 +248,7 @@ void ASimGameMode::BeginPlay()
 void ASimGameMode::EndPlay(const EEndPlayReason::Type Reason)
 {
     FWorldDelegates::OnWorldPostActorTick.Remove(EachFrame);
+    FWorldDelegates::OnWorldTickEnd.Remove(AfterFrame);
     Super::EndPlay(Reason);
 }
 

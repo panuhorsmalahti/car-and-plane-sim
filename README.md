@@ -224,7 +224,7 @@ The game renders with DirectX 12 Shader Model 6, virtual shadow maps and Nanite 
 
 - **Light:** two photographed skies (HDRI), clear and overcast, light the scene and form the backdrop, blended by the weather. The sun is aligned with the photograph. Above about 2.1 km the view changes to volumetric clouds. Below that the clouds are a photograph and do not drift.
 - **Materials:** asphalt, concrete, plaster, brick, bark and turf use scanned colour, normal, roughness and occlusion maps projected in world space. Car paint and trim get a faint ripple and gloss variation.
-- **Shade and reflections:** contact shadows, distance-field sky occlusion and screen-space reflections. **Graphics > Global illumination** at Cinematic switches on Lumen lighting and reflections. In an earlier test that roughly halved the frame rate.
+- **Shade and reflections:** contact shadows, distance-field sky occlusion and screen-space reflections. Beyond the edge of the screen, paint, glass and wet roads mirror views of the world caught along the way (`Surroundings.cpp`), taken again when the hour or the weather changes. **Graphics > Global illumination** at Cinematic switches on Lumen lighting and reflections. In an earlier test that roughly halved the frame rate.
 - **Camera:** filmic tone curve, local exposure, bloom, vignette, light grain, height fog, temporal super resolution and motion blur. **Graphics > Motion blur** sets its strength. It is off on the flight deck.
 - **Grass:** blades grow within about 35 m of the camera, except on paving, water and crops. **Graphics > Foliage** at its lowest level removes them from the next start.
 

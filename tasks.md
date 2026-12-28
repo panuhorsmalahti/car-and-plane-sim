@@ -13,7 +13,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [x] **Tyre spray and dust:** water mist on wet roads, dust and grass off the road, for every vehicle.
 - [x] **Wet surfaces everywhere:** rain also darkens and glosses car paint, concrete, roofs, bark and grass.
 - [x] **Tree wind:** trunks, branches and leaves sway with the simulated wind (only the grass moves now).
-- [ ] **Vehicle reflections:** reflect surroundings beyond the screen without Lumen, using reflection captures or a capture around the car.
+- [x] **Vehicle reflections:** reflect surroundings beyond the screen without Lumen, using reflection captures or a capture around the car.
 
 ## Priority 2: clear improvement
 

@@ -102,7 +102,9 @@ Night += float3(.6,.72,1)*.10*Moon.w*pow(saturate(dot(D,M)),260);
 float3 S = lerp(lerp(Night,Lit,Cloud),min(Photo,lerp(8,1000,Day))*Level,Day);
 // Half a degree of sun, soft at the edge, gone behind cloud, red when low.
 float Clear = pow(saturate(1-Cover*1.6),3)*lerp(1-.8*Cloud,1,Day);
-S += smoothstep(.99996,.999985,C)*Disk.rgb*Clear;
+// The sun itself is a light: in views caught for reflections it would shine twice.
+S += smoothstep(.99996,.999985,C)*Disk.rgb*Clear*(1-View.RenderingReflectionCaptureMask);
+if (View.RenderingReflectionCaptureMask>0) S = min(S,4);
 return S;
 ''', F3, A=look[0], B=look[1], Cover=cover, D=view, Level=g.scalar('Level', .35), Day=g.scalar('Day', 1.), Stars=g.scalar('Stars', 0.),
              Sun=way('Sun', -.6, -.28, .74), Moon=(way('Moon', .5, .5, .5), 'RGBA'), Low=way('Low', .5, .6, .8), High=way('High', .1, .2, .5),
