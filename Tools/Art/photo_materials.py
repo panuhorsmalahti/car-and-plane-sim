@@ -200,6 +200,8 @@ assert assets.save_loaded_asset(mesh, False)
 g = Graph('M_Slabs', two_sided=True, **PLAIN)
 near = g.photo('Concrete', g.plane(300.))
 grit = g.photo('Render', g.plane(430., .5))
+# Sand and pinholes, for eyes close to the ground. The mip maps even it out further away.
+sand = g.photo('Concrete', g.plane(37., 1.1))
 stain = [(g.tap(patches, g.plane(size, turn), MASK), 'R') for size, turn in ((1700., .3), (7300., 1.4))]
 joint = g.code('''
 float2 E = abs(frac(UV)-.5);
@@ -210,11 +212,11 @@ water = g.soak()
 pool = g.code('return smoothstep(0,.09,(1-S1*.55-S2*.45)*1.05+J*.25-.62+W*.16)*saturate(W*2);', F1, S1=stain[0], S2=stain[1], J=joint, W=water)
 rings = g.code(SOAK + 'float K = saturate(1.3-Depth/2600); return K>0 ? Water.Rings(P.xy,T,Rain)*K : 0;', F2, P=g.node('WorldPosition'), T=g.node('Time'),
                Rain=g.world('Rain'), Depth=g.node('PixelDepth'))
-g.soaked(g.code('return Color*A*2*lerp(1,B*2,.6)*(.72+.56*S1)*(.8+.4*S2)*(1-.6*J);', F3, Color=g.color(.21, .22, .23),
-                A=(near[0], 'RGB'), B=(grit[0], 'RGB'), S1=stain[0], S2=stain[1], J=joint),
+g.soaked(g.code('return Color*A*2*lerp(1,B*2,.6)*lerp(1,C*2,.45)*(.72+.56*S1)*(.8+.4*S2)*(1-.6*J);', F3, Color=g.color(.21, .22, .23),
+                A=(near[0], 'RGB'), B=(grit[0], 'RGB'), C=(sand[0], 'RGB'), S1=stain[0], S2=stain[1], J=joint),
          g.code('return saturate(.55+.5*(M-.5)+.25*S+.1*J);', F1, M=(grit[2], 'G'), S=stain[0], J=joint),
          g.code('return max(W,Pool*1.5);', F1, W=water, Pool=pool), .42, .07, .35)
-g.out(NORMAL=g.code('return normalize(float3(N.xy+(A.xy*.8+B.xy*.9)*(1-Pool)*(1-.4*W)+R*(.10*Pool+.03*W),N.z));', F3, A=(near[1], 'RGB'), B=(grit[1], 'RGB'),
+g.out(NORMAL=g.code('return normalize(float3(N.xy+(A.xy*.8+B.xy*.9+C.xy*.6)*(1-Pool)*(1-.4*W)+R*(.10*Pool+.03*W),N.z));', F3, A=(near[1], 'RGB'), B=(grit[1], 'RGB'), C=(sand[1], 'RGB'),
                     N=g.node('VertexNormalWS'), Pool=pool, W=water, R=rings))
 g.save()
 
@@ -321,12 +323,15 @@ return Color*lerp(float3(.80,.86,.9),float3(1.30,1.12,.85),Q)*(.72+.5*Clump);
     g.save()
 
 # Window glass: a dark room behind a sharp reflection, no two panes hung quite alike.
-g = Graph('M_Glazing', usage=('nanite', 'instanced_static_meshes'), **PLAIN)
+# Panes sit a little askew. Seen from so far that one is smaller than a pixel, the tilt becomes a blur: glass that does not twinkle.
+g = Graph('M_Glazing', usage=('nanite', 'instanced_static_meshes'), normal_curvature_to_roughness=True, **PLAIN)
 world, normal = g.node('WorldPosition'), g.node('VertexNormalWS')
 cell = g.code('float3 K=floor((P+N*3)/float3(130,130,320)); return frac(sin(float3(dot(K,float3(12.9,78.2,37.7)),dot(K,float3(39.3,11.1,83.1)),dot(K,float3(73.1,52.2,9.1))))*4375.5);',
               F3, P=world, N=normal)
+far = g.code('return saturate(max(length(ddx(P)),length(ddy(P)))/90-.25);', F1, P=world)
 g.out(BASE_COLOR=g.code('return Color*(.10+.28*R.x)+(R.z>.72 ? float3(.17,.155,.13) : 0);', F3, Color=g.color(.09, .16, .22), R=cell),
-      NORMAL=g.code('return normalize(N+(R-.5)*.022);', F3, N=normal, R=cell), ROUGHNESS=.04, METALLIC=0., SPECULAR=1.,
+      NORMAL=g.code('return normalize(N+(R-.5)*.022*(1-Far));', F3, N=normal, R=cell, Far=far),
+      ROUGHNESS=g.code('return lerp(.04,.13,Far);', F1, Far=far), METALLIC=0., SPECULAR=1.,
       # After dark somebody is at home behind about a third of them: ceiling lamps, curtains, a television.
       EMISSIVE_COLOR=g.code('''
 float2 Q = float2(abs(N.x)>abs(N.y) ? L.y : L.x, L.z)/50;

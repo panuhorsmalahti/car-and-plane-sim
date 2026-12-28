@@ -428,6 +428,14 @@ The rendered test checks the wheelbase and tracks and captures `R34BodyFront.png
 
 `./Build.ps1 -TestDrive` also checks the steering wheel, gear lever, pedals and oil temperature, and captures `Cabin*.png` views. The cabin is hand-built from the reference photos, so shapes, leather grain, stitching and labels are approximations. The door cards, console and switches follow the photos part by part: the driver and passenger doors differ, and the trim has a projected leather grain (`M_Trim`, texture `T_R34_GRAIN`). The controls added for appearance, such as the window switches, hazard switch and door handles, do not operate.
 
+Vehicle surfaces up close:
+
+- **Grain:** `Tools/Art/trim.py` makes leather and plastic (`M_Trim`) and fabrics (`M_Cloth`). Two sizes of grain are measured on the mesh itself, and fade before they get smaller than a pixel. Tyres, castings and concrete have a fine layer of their own.
+- **Cloth:** seats, carpet, mats, headliner and sheepskin catch light where they are seen edge on.
+- **Brushed metal:** brake discs, wheel lips, the console plate and the 737's engine lips stretch their highlights across the lines. The engine does not draw this on Nanite meshes, so those parts have separate `_Brushed` meshes.
+- **Occlusion:** the `VehicleMeshes` commandlet works out how open each point is to the light, and from which side. It stores this in the vertex colours: green, and blue with alpha; red stays crash damage. Rerun it after exporting a model.
+- **Calm highlights:** curved edges and distant window glass turn blurrier instead of sparkling.
+
 Run `SimulationGame.exe --test-drive` for the rendered driving and cabin checks, including fuel and coolant gauge tracking and odometer distance. The test saves R34Cabin.png and R34CabinConsole.png in `Saved/Screenshots/WindowsEditor`.
 
 Press **C** once from the 737 chase camera for the left seat. The flight deck was rebuilt towards the **United Boeing 737-824 N35204** flight deck photographed on 28 November 2024 ([JetPhotos 11631903](https://www.jetphotos.com/photo/11631903)):

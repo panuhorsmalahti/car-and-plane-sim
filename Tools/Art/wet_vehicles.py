@@ -253,6 +253,71 @@ return saturate(Old.rgb*lerp(1,lerp(.80,1.10,Square*Square)*max(.45,1+Flash),Met
               BASE_COLOR=g.code('return Old*lerp(1,.62,Wet*saturate(R*1.6-.4));', F3, Old=had['BASE_COLOR'], R=had['ROUGHNESS'], Wet=water))
     assert assets.save_loaded_asset(g.mat, False)
 
+# Small things sit in the shade of what is around them, and curved edges a pixel wide do not sparkle (all the vehicle materials).
+# Brushed and turned metal stretches its highlights across the lines; the engine does that on meshes without Nanite.
+for path in ('M_R34Paint', 'M_Coachwork', 'M_WheelPBR', 'M_Decal', 'M_Window'):
+    g = Old('/Game/Vehicles/' + path)
+    g.mat.set_editor_property('normal_curvature_to_roughness', True)
+    if path in ('M_Coachwork', 'M_WheelPBR', 'M_Decal') and not g.had('AMBIENT_OCCLUSION'):
+        light, _ = g.nearby()
+        g.out(AMBIENT_OCCLUSION=light)
+    if path in ('M_Coachwork', 'M_WheelPBR') and 'BrushAxis' not in map(str, graph.get_vector_parameter_names(g.mat)):
+        place, normal = g.exact()
+        axis = g.node('VectorParameter', parameter_name='BrushAxis', default_value=u.LinearColor(1, 0, 0, 0))
+        middle = g.node('VectorParameter', parameter_name='BrushAt', default_value=u.LinearColor(0, 0, 0, 0))
+        # The way the lines run, and how far across them this point lies.
+        lines = g.code('''
+if (Much<.01) return float4(1,0,0,0);
+float Flip = Kind>1.5 && P.y<0 ? -1 : 1; float3 Q = P*float3(1,Flip,1)-At;
+float3 T = Kind>.5 ? cross(Axis,Q) : Axis-N*dot(Axis,N); T.y *= Kind>.5 ? Flip : 1;
+float Across = Kind>.5 ? length(Q-Axis*dot(Q,Axis))+dot(Q,Axis) : dot(P,cross(N,T));
+return float4(normalize(T+1e-5),Across);
+''', F4, P=place, N=normal, Axis=(axis, 'RGB'), Much=(axis, 'A'), At=(middle, 'RGB'), Kind=(middle, 'A'))
+        streak = g.code('''
+if (Much<.01) return 0;
+float Foot = fwidth(Way.w), Sum = 0;
+for (int I=0; I<3; ++I)
+{
+  float Size = I==0 ? .11 : I==1 ? .038 : .014, X = Way.w/Size, F = frac(X), C = floor(X)+I*57;
+  Sum += (lerp(frac(sin(C*12.9898)*43758.5453),frac(sin((C+1)*12.9898)*43758.5453),F*F*(3-2*F))-.5)*saturate(1.4-Foot/(Size*.6));
+}
+return Sum*Much;
+''', F1, Way=lines, Much=(axis, 'A'))
+        turned = g.node('Transform', transform_source_type=u.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
+                        transform_type=u.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+        g.link(g.code('return Way.xyz;', F3, Way=lines), turned, '')
+        rough = g.had('ROUGHNESS')
+        g.out(TANGENT=turned, ANISOTROPY=(axis, 'A'), ROUGHNESS=g.code('return clamp(Old+S*.16,.04,1);', F1, Old=rough, S=streak))
+    if path == 'M_WheelPBR' and 'Pores' not in map(str, graph.get_scalar_parameter_names(g.mat)):
+        # The skin of rubber and castings: pores of half a millimetre, gone before they are smaller than a pixel.
+        pores = g.scalar('Pores', .10)
+        place, _ = g.exact()
+        slope = g.code('''
+struct FSkin
+{
+  float Hash(float3 P) { P = frac(P*.1031); P += dot(P,P.zyx+31.32); return frac((P.x+P.y)*P.z); }
+  float At(float3 P)
+  {
+    float3 I = floor(P), F = frac(P); F = F*F*(3-2*F); float2 E = float2(0,1);
+    return lerp(lerp(lerp(Hash(I),Hash(I+E.yxx),F.x),lerp(Hash(I+E.xyx),Hash(I+E.yyx),F.x),F.y),
+                lerp(lerp(Hash(I+E.xxy),Hash(I+E.yxy),F.x),lerp(Hash(I+E.xyy),Hash(I+E.yyy),F.x),F.y),F.z);
+  }
+} Skin;
+float Foot = max(length(ddx(P)),length(ddy(P))); float3 Sum = 0; float2 E = float2(.2,0);
+for (int I=0; I<2; ++I)
+{
+  float Size = I ? .17 : .05, Seen = saturate(1.6-Foot/(Size*.45)); if (Seen<=0) continue;
+  float3 Q = P/Size; float H = Skin.At(Q);
+  Sum += (float3(Skin.At(Q+E.xyy),Skin.At(Q+E.yxy),Skin.At(Q+E.yyx))-H)/E.x*Seen;
+}
+return Sum*Pores*(1-Metal*.7);
+''', F3, P=place, Pores=pores, Metal=g.had('METALLIC'))
+        flat = g.node('Transform', transform_source_type=u.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
+                      transform_type=u.MaterialVectorCoordTransform.TRANSFORM_TANGENT)
+        g.link(slope, flat, '')
+        g.out(NORMAL=g.code('return normalize(float3(N.xy-S.xy,N.z));', F3, N=g.had('NORMAL'), S=flat))
+    assert assets.save_loaded_asset(g.mat, False)
+
 # Tyres and wheels.
 g = Old('/Game/Vehicles/M_WheelPBR')
 rough, base = g.had('ROUGHNESS'), g.had('BASE_COLOR')

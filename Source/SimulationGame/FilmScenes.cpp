@@ -759,6 +759,13 @@ void AFilm::InspectCar()
     View(TEXT("tail"),{-360,-150,55},{-200,-40,20},40,55);
     View(TEXT("glass"),{150,-330,120},{-10,0,45},40,150);
     View(TEXT("cab_dash"),{-60,0,68},{70,5,38},80,100,true);
+    // Close to the materials of the cabin.
+    View(TEXT("cab_sill"),{-5,30,72},{40,78,38},62,100,true);
+    View(TEXT("cab_sill2"),{-5,30,72},{40,78,38},62,10,true);
+    View(TEXT("cab_lever"),{5,18,58},{42,0,18},48,100,true);
+    View(TEXT("cab_cloth"),{30,20,60},{-32,38,30},50,190,true);
+    View(TEXT("cab_floor"),{-5,36,45},{65,34,-12},62,190,true);
+    View(TEXT("disc"),{190,-190,0},{131,-78,-26},16,235);
     View(TEXT("cab_driver"),{-45,34,68},{70,30,40},76,100,true);
     View(TEXT("cab_passenger"),{-20,-20,66},{60,-45,48},62,100,true);
     View(TEXT("cab_gauges"),{-16,34,62},{45,33,45},46,100,true);

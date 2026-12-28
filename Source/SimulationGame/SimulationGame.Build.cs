@@ -15,6 +15,6 @@ public class SimulationGame : ModuleRules
             "ChaosVehicles", "ChaosVehiclesCore", "Chaos", "ProceduralMeshComponent", "AudioExtensions", "SlateCore"
         });
         // VehicleMeshes.cpp builds static meshes.
-        if (Target.bBuildEditor) PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "MeshDescription", "StaticMeshDescription" });
+        if (Target.bBuildEditor) PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "MeshDescription", "StaticMeshDescription", "GeometryCore" });
     }
 }

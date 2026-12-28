@@ -165,10 +165,12 @@ def build_door(s):
         pad=span(x,-64,pad_end,5)
         ledge=span(x,pad_end,61,4)*(1-pad)
         arm=max(pad,ledge*(.82 if driver else .45))
+        seam=low(x)
         bottom=[(29,3),(31,5.6),(34,6.4),(40.5,6.2),(42,6.1-5*pocket),(47,6-4.8*pocket),
                 (52.5,5.8-4.4*pocket),(54,5.6+.9*pocket*(1-arm))]
         rest=[(54,5.6+.9*pocket*(1-arm)),(54.8,5.6+4.4*arm),(56.2,5.6+6.2*pad+4*ledge*driver),
-              (59.2,5.6+6.6*arm),(61.2,5.6+5.8*arm),(61.8,5.4+2.6*arm),(low(x),5.3)]
+              # Always below the seam with the insert, or the top of the armrest folds back under itself.
+              (min(59.2,seam-2.1),5.6+6.6*arm),(min(61.2,seam-.7),5.6+5.8*arm),(min(61.8,seam-.2),5.4+2.6*arm),(seam,5.3)]
         h=high(x);t=top(x)
         upper=[(h,5.4),(h+.5,6.6),(h+2,7.6),(max(h+3,80.5),9),(max(h+3.6,t-4.5),9.6),(t-1.8,8.2),(t-.4,4),(t,1.5)]
         return bottom,rest,upper

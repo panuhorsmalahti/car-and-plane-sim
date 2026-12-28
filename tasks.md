@@ -39,13 +39,13 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 ## Priority 3: worthwhile detail
 
 - [ ] **Asphalt relief:** parallax or Nanite displacement for stones, joints and cracks seen up close.
-- [ ] **Detail normal maps:** fine grain on seats, dashboards, tyres and concrete that holds up at zoom.
-- [ ] **Anisotropic metal:** brushed console trim, brake discs, wheel faces and engine lips.
+- [x] **Detail normal maps:** fine grain on seats, dashboards, tyres and concrete that holds up at zoom.
+- [x] **Anisotropic metal:** brushed console trim, brake discs, wheel faces and engine lips.
 - [x] **Paint finish:** metallic flake and slight orange peel under the existing clear coat.
-- [ ] **Cloth sheen:** seat fabric, sheepskin and carpet that catch light at grazing angles.
-- [ ] **Specular anti-aliasing:** calm shimmer on fine trim, mesh grilles and distant glass.
-- [ ] **Cabin shadow artefacts:** remove the dotted shadow on the Skyline's door top, and tune shadow bias.
-- [ ] **Cabin occlusion:** baked occlusion and bent normals for the car cabin and flight deck, to ground small parts without Lumen.
+- [x] **Cloth sheen:** seat fabric, sheepskin and carpet that catch light at grazing angles.
+- [x] **Specular anti-aliasing:** calm shimmer on fine trim, mesh grilles and distant glass.
+- [x] **Cabin shadow artefacts:** smooth shadow edges on the seats, and no ragged light along the Skyline's door armrests (that one was a fold in the model).
+- [x] **Cabin occlusion:** baked occlusion and bent normals for the car cabin and flight deck, to ground small parts without Lumen.
 - [ ] **Area lights indoors:** rect lights with real units and colour temperatures in the garage and hangars.
 - [ ] **Physical exposure:** real light units and exposure values, with eye adaptation between cabin, tunnel, day and night.
 - [ ] **Colour grading:** compare the current curve with AgX or ACES, and grade each weather and time of day.

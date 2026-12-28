@@ -9,7 +9,10 @@
 #include "ProceduralMeshComponent.h"
 #include "Serialization/MemoryReader.h"
 #if WITH_EDITOR
+#include "Async/ParallelFor.h"
+#include "MeshAdapter.h"
 #include "Misc/PackageName.h"
+#include "Spatial/MeshAABBTree3.h"
 #include "StaticMeshAttributes.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
@@ -18,6 +21,13 @@
 namespace
 {
     constexpr const TCHAR* BakeFolder = TEXT("/Game/Vehicles/Meshes/");
+    // Fabrics, whose fibres catch the light where they are seen edge on.
+    bool Woven(const FString& Finish)
+    {
+        static const TSet<FString> Fabrics = {TEXT("trim:r34suede"),TEXT("trim:r34headliner"),TEXT("trim:r34carpet"),TEXT("trim:r34mat"),
+            TEXT("trim:carpet"),TEXT("trim:seat"),TEXT("trim:sheepskin"),TEXT("trim:glareshield")};
+        return Fabrics.Contains(Finish);
+    }
     FString StampFile(const FString& Model) { return FPaths::ProjectContentDir()/TEXT("Vehicles/Meshes")/(Model+TEXT(".stamp")); }
 }
 
@@ -91,6 +101,7 @@ UMaterialInterface* FVehicleArt::Family(const FSurface& S)
         bScreen ? TEXT("/Game/Vehicles/M_Screen.M_Screen") :
         bDecal ? TEXT("/Game/Vehicles/M_Decal.M_Decal") :
         bMasonry ? TEXT("/Game/Environment/M_Surface.M_Surface") :
+        Woven(S.FinishKey) ? TEXT("/Game/Vehicles/M_Cloth.M_Cloth") :
         S.Density>0 ? TEXT("/Game/Vehicles/M_Window.M_Window") :
         S.Grain ? TEXT("/Game/Vehicles/M_Trim.M_Trim") :
         TEXT("/Game/Vehicles/M_Coachwork.M_Coachwork"));
@@ -102,6 +113,12 @@ bool FVehicleArt::Clear(const FSurface& S)
 {
     const auto* Base = Family(S);
     return Base && IsTranslucentBlendMode(*Base);
+}
+
+FVehicleArt::EKind FVehicleArt::Kind(const FSurface& S)
+{
+    static const TSet<FString> Lined = {TEXT("pbr:WHEEL_ROTOR"),TEXT("wheel_lip"),TEXT("r34satin"),TEXT("air_lip")};
+    return Clear(S) ? Glass : Lined.Contains(S.FinishKey) ? Brushed : Solid;
 }
 
 bool FVehicleArt::Rained(FName Layer) const
@@ -144,6 +161,16 @@ TArray<FProcMeshTangent> FVehicleArt::Tangents(const FSurface& S)
 void FVehicleArt::Dress(const FSurface& S,UMaterialInstanceDynamic& Material,bool Outside) const
 {
     if (Outside) Material.SetScalarParameterValue(TEXT("Outside"),1);
+    if (Kind(S)==Brushed)
+    {
+        // Lines run round an axis on turned parts, and along it on the plate of the console.
+        const bool Lip = S.FinishKey==TEXT("air_lip"), Plate = S.FinishKey==TEXT("r34satin");
+        Material.SetVectorParameterValue(TEXT("BrushAxis"),Lip || Plate ? FLinearColor(1,0,0,Lip ? .55f : .7f) : FLinearColor(0,1,0,S.FinishKey==TEXT("wheel_lip") ? .5f : .45f));
+        // Ground smooth, unlike the castings and the rubber.
+        Material.SetScalarParameterValue(TEXT("Pores"),0);
+        // The two engines mirror each other.
+        Material.SetVectorParameterValue(TEXT("BrushAt"),Lip ? FLinearColor(0,575,-112,2) : FLinearColor(0,0,0,Plate ? 0 : 1));
+    }
     const bool bPaint = S.FinishKey==TEXT("r34:paint");
     const bool bMirror = S.FinishKey==TEXT("mirror:glass");
     const bool bScreen = S.FinishKey.StartsWith(TEXT("scr:"));
@@ -207,6 +234,20 @@ void FVehicleArt::Dress(const FSurface& S,UMaterialInstanceDynamic& Material,boo
             Material.SetScalarParameterValue(TEXT("Bump"),.02f);
             Material.SetScalarParameterValue(TEXT("Specular"),.3f);
         }
+        if (Woven(S.FinishKey))
+        {
+            // Light held in the fibres at the edge of sight: how strong it is, and how coarse the cloth. Its colour is a paler shade of the cloth.
+            struct FCloth { const TCHAR* Finish; float Sheen, Fuzz, Weave; };
+            static const FCloth Cloths[] = {{TEXT("trim:r34suede"),.35f,1.7f,.11f},{TEXT("trim:r34headliner"),.3f,1.2f,.09f},{TEXT("trim:r34carpet"),.35f,1.6f,.28f},
+                {TEXT("trim:r34mat"),.3f,1.6f,.24f},{TEXT("trim:carpet"),.35f,1.5f,.28f},{TEXT("trim:seat"),.4f,1.6f,.13f},{TEXT("trim:sheepskin"),.6f,1.1f,.5f},{TEXT("trim:glareshield"),.1f,1.f,.09f}};
+            for (const FCloth& Cloth : Cloths)
+                if (S.FinishKey==Cloth.Finish)
+                {
+                    Material.SetScalarParameterValue(TEXT("Sheen"),Cloth.Sheen);
+                    Material.SetScalarParameterValue(TEXT("Weave"),Cloth.Weave);
+                    Material.SetVectorParameterValue(TEXT("Fuzz"),FLinearColor(S.Tint.R*Cloth.Fuzz,S.Tint.G*Cloth.Fuzz,S.Tint.B*Cloth.Fuzz)+FLinearColor(.004f,.004f,.004f,0));
+                }
+        }
         if (S.FinishKey==TEXT("trim:sheepskin"))
         {
             // Curly pile: a deep, matte grain.
@@ -219,9 +260,9 @@ void FVehicleArt::Dress(const FSurface& S,UMaterialInstanceDynamic& Material,boo
     }
 }
 
-FString FVehicleArt::MeshPath(FName Layer,bool bClear) const
+FString FVehicleArt::MeshPath(FName Layer,int32 Sort) const
 {
-    const FString Name = TEXT("SM_")+Model+TEXT("_")+Layer.ToString()+(bClear ? TEXT("_Glass") : TEXT(""));
+    const FString Name = TEXT("SM_")+Model+TEXT("_")+Layer.ToString()+(Sort==Glass ? TEXT("_Glass") : Sort==Brushed ? TEXT("_Brushed") : TEXT(""));
     return BakeFolder+Name+TEXT(".")+Name;
 }
 
@@ -232,22 +273,22 @@ TArray<UMeshComponent*> FVehicleArt::MountRigid(FName Layer,USceneComponent* Par
 {
     TArray<UMeshComponent*> Made;
     if (!Baked) return Made;
-    TArray<const FSurface*> Kinds[2];
-    for (const auto& S : Surfaces) if (S.Layer==Layer) Kinds[Clear(S)].Add(&S);
-    UStaticMesh* Shapes[2] = {};
-    for (int32 K=0; K<2; ++K)
-        if (Kinds[K].Num())
+    TArray<const FSurface*> Sorted[Kinds];
+    for (const auto& S : Surfaces) if (S.Layer==Layer) Sorted[Kind(S)].Add(&S);
+    UStaticMesh* Shapes[Kinds] = {};
+    for (int32 K=0; K<Kinds; ++K)
+        if (Sorted[K].Num())
         {
-            Shapes[K] = LoadObject<UStaticMesh>(nullptr,*MeshPath(Layer,K==1));
-            if (!Shapes[K] || Shapes[K]->GetStaticMaterials().Num()!=Kinds[K].Num()) return Made;
+            Shapes[K] = LoadObject<UStaticMesh>(nullptr,*MeshPath(Layer,K));
+            if (!Shapes[K] || Shapes[K]->GetStaticMaterials().Num()!=Sorted[K].Num()) return Made;
         }
-    UStaticMeshComponent* Parts[2] = {};
-    for (int32 K=0; K<2; ++K)
+    UStaticMeshComponent* Parts[Kinds] = {};
+    for (int32 K=0; K<Kinds; ++K)
     {
         if (!Shapes[K]) continue;
         auto* Part = NewObject<UStaticMeshComponent>(Parent->GetOwner(),MakeUniqueObjectName(Parent->GetOwner(),UStaticMeshComponent::StaticClass(),Layer));
-        // Glass rides on the solid part of its layer.
-        if (K==1 && Parts[0]) Part->SetupAttachment(Parts[0]);
+        // The others ride on the first part of the layer.
+        if (Made.Num()) Part->SetupAttachment(Made[0]);
         else
         {
             Part->SetupAttachment(Parent);
@@ -256,16 +297,16 @@ TArray<UMeshComponent*> FVehicleArt::MountRigid(FName Layer,USceneComponent* Par
         Part->SetMobility(EComponentMobility::Movable);
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Part->SetStaticMesh(Shapes[K]);
-        Part->bAffectDistanceFieldLighting = K==0;
+        Part->bAffectDistanceFieldLighting = K==Solid;
         Parts[K] = Part;
         Made.Add(Part);
     }
     const bool Outside = Rained(Layer);
-    int32 Next[2] = {}, Section = 0;
+    int32 Next[Kinds] = {}, Section = 0;
     for (const auto& S : Surfaces)
     {
         if (S.Layer!=Layer) continue;
-        const int32 K = Clear(S), Slot = Next[K]++;
+        const int32 K = Kind(S), Slot = Next[K]++;
         if (Like) Parts[K]->SetMaterial(Slot,Like->GetMaterial(Section));
         else if (auto* Material = UMaterialInstanceDynamic::Create(Family(S),Parts[K]))
         {
@@ -319,17 +360,107 @@ UProceduralMeshComponent* FVehicleArt::MountSoft(FName Layer,USceneComponent* Pa
 }
 
 #if WITH_EDITOR
+TMap<const FVehicleArt::FSurface*,TArray<FColor>> FVehicleArt::Occlusion() const
+{
+    using namespace UE::Geometry;
+    TMap<const FSurface*,TArray<FColor>> Shade;
+    if (Model==TEXT("Cathedral")) return Shade;
+    // Layers that stand still together shade each other. The rest move, and only shade themselves.
+    static const TArray<TSet<FName>> Still = {{TEXT("Body"),TEXT("Coachwork")},{TEXT("Body"),TEXT("Windshield"),TEXT("WheelsUp")}};
+    const int32 Which = Model==TEXT("Airliner");
+    TSet<FName> Layers;
+    for (const auto& S : Surfaces) Layers.Add(S.Layer);
+    TArray<TSet<FName>> Groups;
+    for (const FName Layer : Layers) if (!Still[Which].Contains(Layer)) Groups.Add({Layer});
+    Groups.Add(Still[Which]);
+    // Directions spread evenly over the half sphere, thicker towards the middle as light counts there.
+    constexpr int32 Rays = 40;
+    FVector Fan[Rays];
+    for (int32 I=0; I<Rays; ++I)
+    {
+        const double R = FMath::Sqrt((I+.5)/Rays), A = I*2.399963;
+        Fan[I] = FVector(R*FMath::Cos(A),R*FMath::Sin(A),FMath::Sqrt(FMath::Max(0.,1-R*R)));
+    }
+    for (const auto& Group : Groups)
+    {
+        const bool Cabin = Which==0 || !Group.Contains(TEXT("Body"));
+        const double Reach = Cabin ? 24 : 70;
+        TArray<FVector3d> Points;
+        TArray<FIndex3i> Faces;
+        TArray<const FSurface*> Mine;
+        for (const auto& S : Surfaces)
+        {
+            if (!Group.Contains(S.Layer) || Clear(S)) continue;
+            Mine.Add(&S);
+            const int32 Base = Points.Num();
+            Points.Append(S.Positions);
+            for (int32 I=0; I<S.Indices.Num(); I+=3)
+            {
+                const FIndex3i T(Base+S.Indices[I],Base+S.Indices[I+1],Base+S.Indices[I+2]);
+                if (FVector::CrossProduct(Points[T.B]-Points[T.A],Points[T.C]-Points[T.A]).SizeSquared()>1e-10) Faces.Add(T);
+            }
+        }
+        if (Faces.IsEmpty()) continue;
+        TTriangleMeshAdapter<double> Shape;
+        Shape.IsTriangle = [&](int32 I) { return Faces.IsValidIndex(I); };
+        Shape.IsVertex = [&](int32 I) { return Points.IsValidIndex(I); };
+        Shape.MaxTriangleID = Shape.TriangleCount = [&] { return Faces.Num(); };
+        Shape.MaxVertexID = Shape.VertexCount = [&] { return Points.Num(); };
+        Shape.GetChangeStamp = [] { return uint64(1); };
+        Shape.GetTriangle = [&](int32 I) { return Faces[I]; };
+        Shape.GetVertex = [&](int32 I) { return Points[I]; };
+        const TMeshAABBTree3<TTriangleMeshAdapter<double>> Tree(&Shape,true);
+        for (const FSurface* S : Mine)
+        {
+            auto& Colours = Shade.Add(S);
+            Colours.SetNumUninitialized(S->Positions.Num());
+            ParallelFor(S->Positions.Num(),[&](int32 I)
+            {
+                const FVector N = S->Normals[I].GetSafeNormal(UE_SMALL_NUMBER,FVector::UpVector);
+                FVector U, V;
+                N.FindBestAxisVectors(U,V);
+                // Each point turns the fan its own way, so that no pattern repeats.
+                const double Turn = FMath::Frac(FMath::Sin(S->Positions[I].Dot(FVector(12.9898,78.233,37.719)))*43758.5453)*UE_TWO_PI;
+                const FVector X = U*FMath::Cos(Turn)+V*FMath::Sin(Turn), Y = N.Cross(X);
+                double Open = 0;
+                FVector Way = N*.001;
+                for (const FVector& F : Fan)
+                {
+                    const FVector D = X*F.X+Y*F.Y+N*F.Z;
+                    IMeshSpatial::FQueryOptions Near;
+                    Near.MaxDistance = Reach;
+                    double T = Reach;
+                    int32 Hit = INDEX_NONE;
+                    const bool Shut = Tree.FindNearestHitTriangle(FRay3d(S->Positions[I]+N*.12+D*.02,D),T,Hit,Near) && T<Reach;
+                    const double Lit = Shut ? FMath::Pow(T/Reach,.7) : 1;
+                    Open += Lit/Rays;
+                    Way += D*Lit;
+                }
+                Way.Normalize();
+                // The way the light comes in, folded into a square. (1,1) is kept for meshes without any of this.
+                FVector2D Oct = FVector2D(Way.X,Way.Y)/(FMath::Abs(Way.X)+FMath::Abs(Way.Y)+FMath::Abs(Way.Z));
+                if (Way.Z<0) Oct = FVector2D((1-FMath::Abs(Oct.Y))*(Oct.X<0 ? -1 : 1),(1-FMath::Abs(Oct.X))*(Oct.Y<0 ? -1 : 1));
+                auto Byte = [](double A,int32 Most) { return uint8(FMath::Clamp(FMath::RoundToInt32(A*255),0,Most)); };
+                // Skins that lie on one another see nothing; leave them some light.
+                Colours[I] = FColor(255,Byte(FMath::Max(Open,.12),255),Byte(Oct.X*.5+.5,254),Byte(Oct.Y*.5+.5,254));
+            });
+        }
+    }
+    return Shade;
+}
+
 bool FVehicleArt::Bake() const
 {
+    const auto Shade = Occlusion();
     TSet<FName> Layers;
     for (const auto& S : Surfaces) Layers.Add(S.Layer);
     for (const FName Layer : Layers)
-        for (const bool bClear : {false,true})
+        for (int32 Sort=0; Sort<Kinds; ++Sort)
         {
             TArray<const FSurface*> Parts;
-            for (const auto& S : Surfaces) if (S.Layer==Layer && Clear(S)==bClear) Parts.Add(&S);
+            for (const auto& S : Surfaces) if (S.Layer==Layer && Kind(S)==Sort) Parts.Add(&S);
             if (Parts.IsEmpty()) continue;
-            const FString Path = MeshPath(Layer,bClear), Package = FPackageName::ObjectPathToPackageName(Path);
+            const FString Path = MeshPath(Layer,Sort), Package = FPackageName::ObjectPathToPackageName(Path);
             auto* Holder = CreatePackage(*Package);
             Holder->FullyLoad();
             auto* Mesh = FindObject<UStaticMesh>(Holder,*FPackageName::GetShortName(Package));
@@ -348,6 +479,7 @@ bool FVehicleArt::Bake() const
                 const FPolygonGroupID Group = Shape.CreatePolygonGroup();
                 Kit.GetPolygonGroupMaterialSlotNames()[Group] = Slot;
                 const auto Bent = Tangents(S);
+                const auto* Shades = Shade.Find(&S);
                 TArray<FVertexInstanceID> Corners;
                 TMap<FVector3f,FVertexID> Points;
                 Corners.Reserve(S.Positions.Num());
@@ -368,7 +500,7 @@ bool FVehicleArt::Bake() const
                     Kit.GetVertexInstanceNormals()[Corner] = N;
                     Kit.GetVertexInstanceTangents()[Corner] = T;
                     Kit.GetVertexInstanceBinormalSigns()[Corner] = Bent.Num() && Bent[I].bFlipTangentY ? -1.f : 1.f;
-                    Kit.GetVertexInstanceColors()[Corner] = FVector4f(1,1,1,1);
+                    Kit.GetVertexInstanceColors()[Corner] = Shades ? FVector4f(FLinearColor((*Shades)[I])) : FVector4f(1,1,1,1);
                     Kit.GetVertexInstanceUVs().Set(Corner,0,S.UVs.Num()==S.Positions.Num() ? FVector2f(S.UVs[I]) : FVector2f::ZeroVector);
                     Corners.Add(Corner);
                 }
@@ -388,7 +520,7 @@ bool FVehicleArt::Bake() const
             FMeshNaniteSettings Fine = Mesh->GetNaniteSettings();
             // Small parts with fine print on them: Nanite would thin the letters out a metre away.
             static const FName Printed[] = {TEXT("YokeClip"),TEXT("FlapHandle"),TEXT("SpoilerHandle"),TEXT("ThrustLevers"),TEXT("FuelHandleL"),TEXT("FuelHandleR")};
-            Fine.bEnabled = !bClear && !MakeArrayView(Printed).Contains(FName(Layer));
+            Fine.bEnabled = Sort==Solid && !MakeArrayView(Printed).Contains(FName(Layer));
             // Gauge lettering and paint reflections need more than the usual detail.
             Fine.PositionPrecision = 6;
             Fine.NormalPrecision = 12;

@@ -161,6 +161,28 @@ class Graph:
                  ROUGHNESS=self.code(f'return lerp(Old,min(Old,{gloss}),saturate(W*1.1));', F1, Old=rough, W=water),
                  SPECULAR=self.code(f'return lerp({specular},.5,W);', F1, W=water))
 
+    def exact(self):
+        """Place and normal in the mesh's own axes, in cm. LocalPosition is worked out from the place in the world, and rounds
+        to about a third of a millimetre at the airport: too coarse for grain, which then breaks up into dashes."""
+        made = []
+        for name in ('PreSkinnedPosition', 'PreSkinnedNormal'):
+            across = self.node('VertexInterpolator')
+            self.link(self.node(name), across, '')
+            made.append(across)
+        return made
+
+    def nearby(self):
+        """How open each point is to the light, 0 to 1, and the way it comes in, in the mesh's own axes (zero if unknown).
+        FVehicleArt::Occlusion bakes both into the vertex colours; red is crash damage."""
+        shade = self.node('VertexColor')
+        way = self.code('''
+if (B>.998 && A>.998) return 0;
+float2 O = float2(B,A)*2-1; float3 D = float3(O,1-abs(O.x)-abs(O.y));
+if (D.z<0) D.xy = (1-abs(D.yx))*float2(D.x<0 ? -1 : 1,D.y<0 ? -1 : 1);
+return normalize(D);
+''', F3, B=(shade, 'B'), A=(shade, 'A'))
+        return (shade, 'G'), way
+
     def scalar(self, name, value):
         return self.node('ScalarParameter', parameter_name=name, default_value=value)
 

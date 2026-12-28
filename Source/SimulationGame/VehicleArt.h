@@ -37,7 +37,14 @@ private:
     FString Model;
     uint32 Stamp = 0;            // checksum of the .vmesh
     bool Baked = false;          // the static meshes were made from this very file
-    FString MeshPath(FName Layer,bool Clear) const;
+    // Glass is sorted by itself, and the engine draws brushed metal only on meshes without Nanite: each has its own mesh.
+    enum EKind { Solid, Glass, Brushed, Kinds };
+    static EKind Kind(const FSurface& S);
+    FString MeshPath(FName Layer,int32 Kind) const;
+#if WITH_EDITOR
+    // What is near each point and shuts out the light: a colour per vertex, for Tools/Art/material_graph.py to read.
+    TMap<const FSurface*,TArray<FColor>> Occlusion() const;
+#endif
     static class UMaterialInterface* Family(const FSurface& S);
     static bool Clear(const FSurface& S);
     bool Rained(FName Layer) const;
