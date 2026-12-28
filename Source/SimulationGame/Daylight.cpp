@@ -162,7 +162,8 @@ void ASimGameMode::UpdateDaylight()
     if (WorldState)
     {
         auto* State = GetWorld()->GetParameterCollectionInstance(WorldState);
-        const FVector Wind = Weather.Wind(4);
+        // Calm air for flying still carries a light breeze through the leaves.
+        const FVector Wind = Weather.Wind(4)+FVector(-1.9,.8,0)*(1+.35*FMath::Sin(Weather.Clock*.21)*FMath::Sin(Weather.Clock*.077));
         State->SetScalarParameterValue(TEXT("Wetness"),Weather.Wetness);
         State->SetScalarParameterValue(TEXT("Rain"),Weather.Rain);
         State->SetScalarParameterValue(TEXT("Dark"),LampLevel);
@@ -187,7 +188,6 @@ void ASimGameMode::UpdateDaylight()
     Haze->SetDirectionalInscatteringExponent(9);
     Haze->SetDirectionalInscatteringStartDistance(20000);
     Haze->SetFogMaxOpacity(FMath::Lerp(.93f,1.f,Cover));
-    if (Pavement) Pavement->SetScalarParameterValue(TEXT("Wetness"),Weather.Wetness);
     if (Grade)
     {
         // The highest level of Global illumination traces light through the scene (Lumen), at about twice the cost of a frame.

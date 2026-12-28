@@ -1,4 +1,5 @@
 #include "Lamps.h"
+#include "SimGameMode.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Engine/StaticMesh.h"
@@ -210,8 +211,8 @@ void UCarLamps::Fit(const TArray<TPair<FName,UMaterialInstanceDynamic*>>& Finish
             Halos.Add({Glow->Put(Origin+At,FLinearColor::Black,Size,Way,Facing),Kind,Side,Colour});
         };
         const FVector Ahead(1,0,0), Behind(-1,0,0);
-        Halo(Dip,{208,S*66,64},Ahead,LampKinds[Dip].Lit*2.6f,24,.92f);
-        Halo(High,{213,S*52,63},Ahead,LampKinds[High].Lit*4.f,30,.97f);
+        Halo(Dip,{208,S*66,64},Ahead,LampKinds[Dip].Lit*2.2f,17,.92f);
+        Halo(High,{213,S*52,63},Ahead,LampKinds[High].Lit*3.4f,22,.97f);
         Halo(Tail,{-234,S*66,74},Behind,LampKinds[Tail].Lit*.5f,12,.8f);
         Halo(Tail,{-235,S*47,74},Behind,LampKinds[Tail].Lit*.4f,10,.8f);
         Halo(Brake,{-234,S*66,74},Behind,LampKinds[Brake].Lit*1.6f,24,.8f);
@@ -258,9 +259,9 @@ void UCarLamps::Fit(const TArray<TPair<FName,UMaterialInstanceDynamic*>>& Finish
     Behind->SetMobility(EComponentMobility::Movable);
     Behind->SetIntensityUnits(ELightUnits::Candelas);
     Behind->SetAttenuationRadius(900);
-    Behind->SetSourceRadius(30);
+    Behind->SetSourceRadius(4);
     Behind->SetCastShadows(false);
-    Behind->SetSpecularScale(.4f);
+    Behind->SetSpecularScale(.05f);
     Behind->SetVisibility(false);
     Behind->RegisterComponent();
     Rear.Add(Behind);
@@ -302,7 +303,10 @@ void UCarLamps::Set(const FState& State,float Dt)
         Part.Look->SetScalarParameterValue(TEXT("Glow"),FMath::Max(.05f*(1-Share),Kind.Bright*Part.Share*Share));
     }
     if (!Glow) return;
-    for (const FHalo& Halo : Halos) Glow->Shine(Halo.Card,Halo.Colour*Power(Halo.Side,Halo.Kind));
+    // The eye is dazzled less by day.
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    const float Adapted = Game ? FMath::Lerp(.35f,1.f,Game->Clock.Dark()) : 1.f;
+    for (const FHalo& Halo : Halos) Glow->Shine(Halo.Card,Halo.Colour*(Power(Halo.Side,Halo.Kind)*Adapted));
     for (int32 I=0; I<Beams.Num(); ++I)
     {
         auto Of = [&](int32 K) { return Beams.Num()>1 ? Power(I,K) : (Power(0,K)+Power(1,K))*.5f; };

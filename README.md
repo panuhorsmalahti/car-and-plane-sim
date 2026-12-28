@@ -21,9 +21,15 @@ Manual changes blend over roughly three seconds. Auto blends over twenty seconds
 
 - **Driving** feeds road water into the [tyre model](#tyres). Glossy patches show where water collects. The tire model uses the regional wetness value across the entire driving surface.
 - **Flying** uses JSBSim wind, vertical gusts, pressure, temperature and relative humidity. Full wetness reduces available wheel braking by 35% above 5 knots. Guided circuits steer against crosswinds on takeoff and rollout.
-- **Visuals** use a volumetric cloud layer, height fog, sun and sky lighting, screen-space rain and windshield beads. Roof checks suppress rain under shelter. The pavement material source is in `Tools/Art/photo_materials.py`.
+- **Visuals** use a volumetric cloud layer, height fog, sun and sky lighting, and rain that falls through the world: streaks and splashes lit by lamps, rings in the puddles, wet walls, roofs, bark and grass, beads on paintwork and drops that run down the glass or are blown up it. Roofs keep the rain off, from a height map traced around the camera (`Source/SimulationGame/Rainfall.cpp`). Tyres raise spray on wet roads and dust on dry grass. Trees sway with the wind.
+- **Wipers:** **V** turns the Skyline's wipers through automatic, off, slow and fast. In the 737 use the WIPER L and WIPER R knobs overhead.
+- **Materials** come from `photo_materials.py`, `rain_materials.py` and `wet_vehicles.py` in `Tools/Art`.
 
-This is a synthetic summer front over the whole map. Timings and grip coefficients are gameplay approximations. The simulation currently keeps summer daylight and omits local storm cells, individual puddle depths, hydroplaning, working wipers and winter conditions.
+This is a synthetic summer front over the whole map. Timings and grip coefficients are gameplay approximations. The simulation currently omits local storm cells, individual puddle depths, hydroplaning and winter conditions.
+
+## Time of day
+
+Press **F5** to step the clock through the day. The sun follows its path over Helsinki in summer, with sunset colours, moonlight and stars. Street, airport and window lights come on at dusk. Start with `?Hour=22` in the map options for a given hour.
 
 ### Weather checks
 
@@ -71,7 +77,7 @@ Careless driving does damage too. Letting the clutch up in too low a gear over-r
 
 The numbers are estimates for a road car, not crash test data. The collision shape stays the same size as the body crumples, so a wrecked nose stops a little short of the wall. The engine bay behind torn panels is not modelled.
 
-`./Build.ps1 -TestDamage` or `.\SimulationGame.exe --test-damage` runs eleven crashes and a hard landing. The rendered run saves `Damage*.png`. `Tools/Art/damage_materials.py` rebuilds the car paint, trim and glass materials together with their damaged look; run it instead of `materials.py` and `skyline_paint.py`.
+`./Build.ps1 -TestDamage` or `.\SimulationGame.exe --test-damage` runs eleven crashes and a hard landing. The rendered run saves `Damage*.png`. `Tools/Art/wet_vehicles.py` rebuilds the car paint, trim and glass materials together with their damaged and wet looks; run it instead of `materials.py`, `skyline_paint.py` and `damage_materials.py`.
 
 ## Engine sound
 
@@ -152,6 +158,9 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 |---|---|
 | W / S | Throttle / brake |
 | A / D | Steer left / right |
+| L / K | Headlamps automatic, on, off / main beam |
+| Z / X / B | Left signal / right signal / hazard lights |
+| V | Wipers automatic, off, slow, fast |
 | Esc | Open or close the main menu. It pauses the game and frees the mouse for other windows |
 | Q / E | Shift down / up through R, N and gears 1–6 |
 | Space | Hold the rear handbrake |

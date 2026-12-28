@@ -8,11 +8,11 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [x] **Vehicle lights:** working head, tail, brake and indicator lamps on the Skyline, rivals and traffic, with beam patterns (IES or light functions).
 - [x] **Airport and street lights:** emissive runway, taxiway, apron and road lamps that light their surroundings at night.
 - [ ] **Static meshes for vehicles:** replace procedural meshes, so that vehicles get Nanite, distance fields and Lumen lighting.
-- [ ] **Rain in the world:** replace the rain drawn on the HUD with lit particles, splashes and ripples in puddles.
-- [ ] **Drops on glass:** refracting, running drops on windscreens, with working Skyline wipers.
-- [ ] **Tyre spray and dust:** water mist on wet roads, dust and grass off the road, for every vehicle.
-- [ ] **Wet surfaces everywhere:** rain also darkens and glosses car paint, concrete, roofs, bark and grass.
-- [ ] **Tree wind:** trunks, branches and leaves sway with the simulated wind (only the grass moves now).
+- [x] **Rain in the world:** replace the rain drawn on the HUD with lit particles, splashes and ripples in puddles.
+- [x] **Drops on glass:** refracting, running drops on windscreens, with working Skyline wipers.
+- [x] **Tyre spray and dust:** water mist on wet roads, dust and grass off the road, for every vehicle.
+- [x] **Wet surfaces everywhere:** rain also darkens and glosses car paint, concrete, roofs, bark and grass.
+- [x] **Tree wind:** trunks, branches and leaves sway with the simulated wind (only the grass moves now).
 - [ ] **Vehicle reflections:** reflect surroundings beyond the screen without Lumen, using reflection captures or a capture around the car.
 
 ## Priority 2: clear improvement

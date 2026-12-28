@@ -864,6 +864,14 @@ def build_shell():
         line('trim:cockpit', [(1428, side*88, 176), (1452, side*82, 178),
                               (1498, side*69, 181)], 3.8, 12)
     wbox('trim:sidewall', (1476, 0, 189), (48, 151, 9), 3.2)
+    # The panes, for the rain: the windshield and the sliding windows.
+    part('DeckGlass')
+    for s in (-1, 1):
+        for corners, face in ((((1533, 1, 140), (1539, 78, 140.5), (1506.5, 1, 183.2), (1498.5, 68.5, 181.5)), X),
+                              (((1428.5, 87.8, 138), (1538, 78, 140.5), (1428.5, 86.6, 178), (1498.5, 68.6, 181.5)), s * Y)):
+            a, b, c, d = (V((x, s * y, z)) for x, y, z in corners)
+            grid('deck:glass', [[a.lerp(b, i / 16).lerp(c.lerp(d, i / 16), j / 12) for i in range(17)] for j in range(13)], out=face)
+    part('FlightDeck')
     # Center windshield post and standby compass.
     post_bottom = V((1532.0, 0.0, 140.0))
     post_top = V((1506.0, 0.0, 183.2))

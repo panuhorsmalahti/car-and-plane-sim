@@ -175,6 +175,7 @@ UProceduralMeshComponent* FRaceTrack::Build(AActor* Owner,UStaticMesh* Cube,UMat
         Group->SetStaticMesh(Kind);
         Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Group->SetCullDistances(600000,700000);
+        Group->SetWorldPositionOffsetDisableDistance(16000);
         Woods.Add(Group);
     }
     FRandomStream Thin(1967);

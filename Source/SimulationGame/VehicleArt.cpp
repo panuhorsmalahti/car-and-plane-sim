@@ -10,6 +10,7 @@ bool FVehicleArt::Read(const FString& Name)
 {
     const FString File = FPaths::ProjectContentDir()/TEXT("Vehicles")/(Name+TEXT(".vmesh"));
     TArray<uint8> Bytes, Payload;
+    Model = Name;
     if (!FFileHelper::LoadFileToArray(Bytes,*File) || Bytes.Num()<5) return false;
     int32 Size = 0;
     FMemory::Memcpy(&Size,Bytes.GetData(),4);
@@ -65,6 +66,13 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
     Mesh->SetRelativeLocationAndRotation(Position,Rotation);
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Mesh->RegisterComponent();
+    // What rain falls on. The rest is inside the cabin.
+    static const TSet<FName> Aloft = {TEXT("Body"),TEXT("Windshield"),TEXT("Rudder"),TEXT("Fan"),TEXT("NoseGear"),TEXT("NoseDoorL"),TEXT("NoseDoorR"),
+        TEXT("MainGearL"),TEXT("MainGearR"),TEXT("WheelsUp"),TEXT("WiperL"),TEXT("WiperR"),TEXT("DeckGlass")};
+    static const TCHAR* const Wings[] = {TEXT("Flap"),TEXT("Slat"),TEXT("Spoiler"),TEXT("GroundSpoiler"),TEXT("Aileron"),TEXT("Elevator")};
+    const FString Part = Layer.ToString();
+    bool Outside = Model==TEXT("Airliner") ? Aloft.Contains(Layer) : Model==TEXT("Traffic") || Layer==TEXT("Coachwork");
+    if (Model==TEXT("Airliner") && !Part.EndsWith(TEXT("Handle"))) for (const TCHAR* Wing : Wings) Outside |= Part.StartsWith(Wing);
     int Section = 0;
     for (const auto& S : Surfaces)
     {
@@ -113,6 +121,7 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
         if (auto* Material = Mesh->CreateDynamicMaterialInstance(Section,Base))
         {
             if (OutMaterials) OutMaterials->Emplace(FName(*S.FinishKey),Material);
+            if (Outside) Material->SetScalarParameterValue(TEXT("Outside"),1);
             if (bWheelPbr)
             {
                 const FString TextureName = S.FinishKey.RightChop(4);

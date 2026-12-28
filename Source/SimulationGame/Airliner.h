@@ -7,6 +7,7 @@
 #include "GearRig.h"
 #include "AirframeRig.h"
 #include "TyreTrace.h"
+#include "WetGlass.h"
 #include "Airliner.generated.h"
 
 class AWalker;
@@ -186,6 +187,8 @@ private:
     TArray<TObjectPtr<class UTextRenderComponent>> OverheadText;
     UPROPERTY()
     TObjectPtr<USceneComponent> Wipers[2];
+    FWiper WiperStrokes[2];
+    FWetGlass DeckGlass;
     UPROPERTY()
     TArray<TObjectPtr<class UPointLightComponent>> AircraftLights;
     TArray<FName> AircraftLightKeys;

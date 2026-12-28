@@ -34,7 +34,7 @@ way = g.node('Transform', transform_source_type=u.MaterialVectorCoordTransformSo
 g.link(g.node('Constant3Vector', constant=u.LinearColor(1, 0, 0, 0)), way, '')
 SIZE = '''
 float Far = max(length(O),1);
-float Own = Size*(1+1.2*Rain);
+float Own = Size*(1+.5*Rain);
 float Half = max(Own,Far*.0021);
 '''
 g.out(WORLD_POSITION_OFFSET=g.code(SIZE + '''

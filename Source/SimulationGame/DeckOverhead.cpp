@@ -1,4 +1,5 @@
 #include "Airliner.h"
+#include "SimGameMode.h"
 #include "OverheadLayout.h"
 #include "VehicleArt.h"
 #include "Lamps.h"
@@ -484,16 +485,18 @@ void AAirliner::UpdateOverhead()
     }
     for (int32 I=0;I<OverheadText.Num();++I)
         OverheadText[I]->SetText(FText::FromString(WindowText(OverheadWindows[I].Name)));
+    const float WiperDt = GetWorld()->GetDeltaSeconds();
+    if (const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>())
+        DeckGlass.Update(WiperStrokes,float(FMath::Max(double(State.knots),0.)*.514444),Game->Falling().Covered(GetActorLocation()) ? 0.f : Game->Weather.Rain,WiperDt);
     for (int32 Side=0;Side<2;++Side)
     {
         if (!Wipers[Side]) continue;
         const int32 Speed = Power ? Setting(Side ? TEXT("WIPER R") : TEXT("WIPER L")) : 0;
         // Intermittent sweeps once every five seconds; low and high run continuously.
-        const double Period = Speed==1 ? 5 : Speed==2 ? 1.6 : 1;
-        const double Phase = FMath::Fmod(FlightSeconds,Period)/(Speed==1 ? 1.4 : Period);
-        const double Sweep = Speed && Phase<1 ? (1-FMath::Cos(Phase*2*UE_DOUBLE_PI))*.5*62 : 0;
+        WiperStrokes[Side].Step(Speed,WiperDt);
+        const double Sweep = WiperStrokes[Side].Sweep()*52;
         const FVector Hub(1539,Side ? 69 : -69,145);
-        const FQuat Turn(FVector(-.45,0,.89).GetSafeNormal(),FMath::DegreesToRadians(Side ? Sweep : -Sweep));
+        const FQuat Turn(FVector(.786,0,.618).GetSafeNormal(),FMath::DegreesToRadians(Side ? -Sweep : Sweep));
         Wipers[Side]->SetRelativeLocationAndRotation(Hub-Turn.RotateVector(Hub),Turn);
     }
     for (int32 I=0;I<AircraftLights.Num();++I)

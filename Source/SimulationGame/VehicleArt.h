@@ -22,4 +22,5 @@ private:
         TArray<int32> Indices;
     };
     TArray<FSurface> Surfaces;
+    FString Model;
 };

@@ -329,6 +329,7 @@ void ASkyline::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::Z,IE_Pressed,this,&ASkyline::SignalLeft);
     Input->BindKey(EKeys::X,IE_Pressed,this,&ASkyline::SignalRight);
     Input->BindKey(EKeys::B,IE_Pressed,this,&ASkyline::FlipHazard);
+    Input->BindKey(EKeys::V,IE_Pressed,this,&ASkyline::CycleWipers);
     Input->BindKey(EKeys::E,IE_Pressed,this,&ASkyline::Up);
     Input->BindKey(EKeys::Q,IE_Pressed,this,&ASkyline::Down);
     Input->BindKey(EKeys::C,IE_Pressed,this,&ASkyline::View);
@@ -661,6 +662,22 @@ void ASkyline::Tick(float DeltaSeconds)
     DistanceKm += FMath::Abs(Drive->GetForwardSpeed())*DeltaSeconds/100000.f;
     UpdateInstruments();
     UpdateLamps(DeltaSeconds);
+    if (const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>())
+    {
+        const FVector Wind = Game->Weather.Wind(2);
+        const bool Dry = Game->Falling().Covered(GetActorLocation());
+        Wipers.Update(WiperLever,Systems.Running,float(FVector::DotProduct(GetVelocity()/100-Wind,GetActorForwardVector())),
+            Dry ? 0.f : Game->Weather.Rain,Dry ? 0.f : Game->Weather.Wetness,DeltaSeconds);
+        for (int32 I=0; I<4 && I<Drive->GetNumWheels(); ++I)
+        {
+            const FWheelStatus& Wheel = Drive->GetWheelState(I);
+            if (!Wheel.bInContact || Wheel.ContactPoint.IsNearlyZero()) continue;
+            // Spinning wheels throw as much as rolling ones. Wet ground holds its dust.
+            const float Spin = FMath::Max(0.f,Wheel.SlipMagnitude)*.6f, Wet = Dry ? 0.f : Game->Weather.Wetness;
+            Trace->Fling(Wheel.ContactPoint,GetVelocity(),GetVelocity().Size()+Spin,Wet*(1-.6f*Soft[I]),Soft[I]*FMath::Max(0.f,1-2.5f*Wet),
+                I<2 ? .75f : 1.f,SprayDue[I],DeltaSeconds);
+        }
+    }
     for (int32 I=0; I<Wheels.Num() && I<Drive->Wheels.Num(); ++I)
     {
         auto* Wheel = Drive->Wheels[I].Get();

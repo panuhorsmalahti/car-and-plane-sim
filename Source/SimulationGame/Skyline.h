@@ -6,6 +6,7 @@
 #include "RoadSystems.h"
 #include "R34SuspensionRig.h"
 #include "TyreTrace.h"
+#include "WetGlass.h"
 #include "Skyline.generated.h"
 
 class UChaosWheeledVehicleMovementComponent;
@@ -53,6 +54,8 @@ public:
     bool MainBeam = false, Hazard = false;
     int32 Signal = 0;            // -1 left, 1 right
     bool HeadlampsLit() const;
+    int32 WiperLever = FSkylineWipers::Automatic;
+    FSkylineWipers Wipers;
     // New bodywork and running gear; Patch only makes it drive again.
     void Repair();
     void PatchUp();
@@ -110,6 +113,8 @@ private:
     void SignalLeft() { Signal = Signal<0 ? 0 : -1; SignalTurned = 0; }
     void SignalRight() { Signal = Signal>0 ? 0 : 1; SignalTurned = 0; }
     void FlipHazard() { Hazard = !Hazard; }
+    void CycleWipers() { WiperLever = (WiperLever+1)%4; }
+    float SprayDue[4] = {};
     float SignalTurned = 0;
     void UpdateLamps(float Dt);
     UPROPERTY()

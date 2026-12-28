@@ -17,7 +17,7 @@ SCALARS = dict(
 VECTORS = dict(
     Wind=(3, 1, 0, 0),              # metres a second; W is the strength of gusts
     Shade=(.4, .45, .5, 0),         # light from the sky, for things that light themselves
-    Grid=(0, 0, 2000, 0),           # corner and width of the map of roofs around the camera, height it is relative to
+    Grid=(0, 0, 10240, 0),           # corner and width of the map of roofs around the camera, height it is relative to
     BoxAt=(0, 0, -100000, 0),       # the vehicle around the player: middle, then axes with half sizes
     BoxX=(1, 0, 0, 1), BoxY=(0, 1, 0, 1), BoxZ=(0, 0, 1, 1),
 )
@@ -47,6 +47,46 @@ def collection():
 
 
 state = collection()
+
+
+def roof_map():
+    """Height of whatever is highest over each square around the camera, drawn by FRainfall. Rain stops there."""
+    path = f'{ROOT}/T_Roofs'
+    made = assets.load_asset(path) if assets.does_asset_exist(path) else tools.create_asset(
+        'T_Roofs', ROOT, u.TextureRenderTarget2D, u.TextureRenderTargetFactoryNew())
+    for key, value in dict(size_x=128, size_y=128, render_target_format=u.TextureRenderTargetFormat.RTF_R32F,
+                           clear_color=u.LinearColor(-100000, 0, 0, 0), address_x=u.TextureAddress.TA_CLAMP,
+                           address_y=u.TextureAddress.TA_CLAMP, auto_generate_mips=False).items():
+        made.set_editor_property(key, value)
+    assert assets.save_loaded_asset(made, False)
+    return made
+
+
+roofs = roof_map()
+# Water on a surface: how much there is, given which way it faces, and what that does to its colour and gloss.
+SOAK = '''
+struct FWater
+{
+  float On(float3 N,float Wet,float Open) { return Wet*Open*lerp(.40,1,saturate(N.z*1.4))*smoothstep(-.35,.05,N.z); }
+  float Hash(float2 P) { float3 Q = frac(float3(P.xyx)*.1031); Q += dot(Q,Q.yzx+33.33); return frac((Q.x+Q.y)*Q.z); }
+  // Rings where drops land, as a slope. Each square has one drop at a time, never twice in the same place.
+  float2 Rings(float2 P,float T,float Rain)
+  {
+    float2 Sum = 0;
+    for (int I=0; I<3; ++I)
+    {
+      float2 Q = P/(17+I*6)+I*float2(3.7,8.1), Cell = floor(Q);
+      float Own = Hash(Cell+I*17), Clock = T*(1.35+.3*I)+Own*7, Turn = floor(Clock), Age = frac(Clock);
+      float2 Mid = .3+.4*float2(Hash(Cell+Turn*1.7),Hash(Cell+Turn*2.3+9));
+      float2 D = frac(Q)-Mid; float R = length(D)+1e-4;
+      float Wave = sin((R-Age*.42)*70)*smoothstep(.075,.0,abs(R-Age*.38))*(1-Age)*(1-Age);
+      Sum += D/R*Wave*step(Hash(Cell*1.3+Turn),Rain*.95);
+    }
+    return Sum;
+  }
+};
+FWater Water;
+'''
 
 
 class Graph:
@@ -92,6 +132,29 @@ class Graph:
         made.set_editor_property('collection', state)
         made.set_editor_property('parameter_name', name)
         return made
+
+    def open(self, where=None):
+        """1 under the sky, 0 under a roof."""
+        where = where or self.node('WorldPosition')
+        grid = self.world('Grid')
+        uv = self.code('return (P.xy-G.xy)/G.z;', F2, P=where, G=grid)
+        roof = self.node('TextureSample', texture=roofs, sampler_type=S.SAMPLERTYPE_LINEAR_COLOR,
+                         sampler_source=u.SamplerSourceMode.SSM_CLAMP_WORLD_GROUP_SETTINGS, mip_value_mode=u.TextureMipValueMode.TMVM_MIP_LEVEL)
+        self.link(uv, roof, 'UVs')
+        self.link(self.node('Constant', r=0), roof, 'MipLevel')
+        return self.code('return any(abs(UV-.5)>.49) ? 1 : 1-saturate((Roof-(P.z-G.w)-30)/40);', F1, UV=uv, Roof=(roof, 'R'), P=where, G=grid)
+
+    def soak(self, normal=None):
+        """How much water lies on this point, 0 to 1."""
+        return self.code(SOAK + 'return Water.On(N,Wet,Open);', F1, N=normal or self.node('VertexNormalWS'), Wet=self.world('Wetness'), Open=self.open())
+
+    def soaked(self, color, rough, water, porous, gloss, specular):
+        """Outputs for a surface under rain: porous ones darken, and all of them shine."""
+        if isinstance(rough, float):
+            rough = self.node('Constant', r=rough)
+        self.out(BASE_COLOR=self.code(f'return Old*lerp(1,{1-porous},saturate(W*1.25));', F3, Old=color, W=water),
+                 ROUGHNESS=self.code(f'return lerp(Old,min(Old,{gloss}),saturate(W*1.1));', F1, Old=rough, W=water),
+                 SPECULAR=self.code(f'return lerp({specular},.5,W);', F1, W=water))
 
     def scalar(self, name, value):
         return self.node('ScalarParameter', parameter_name=name, default_value=value)

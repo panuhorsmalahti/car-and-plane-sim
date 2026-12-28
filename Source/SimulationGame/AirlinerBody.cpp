@@ -94,6 +94,13 @@ void AAirliner::BuildJet()
     auto* Skin = Art.Mount(TEXT("Body"),Hull);
     BodyMesh = Art.Mount(TEXT("FlightDeck"),Hull,FVector::ZeroVector,FRotator::ZeroRotator,&Mats);
     Windshield = Art.Mount(TEXT("Windshield"),Hull);
+    {
+        TArray<TPair<FName,UMaterialInstanceDynamic*>> Panes;
+        Art.Mount(TEXT("DeckGlass"),Hull,FVector::ZeroVector,FRotator::ZeroRotator,&Panes);
+        DeckGlass.Fit(Panes,{TEXT("deck:glass")},{1535,140.5},{-.618,.786},1400);
+        const FVector4f Reach[2] = {FVector4f(-69,1,6,60),FVector4f(69,1,6,60)};
+        DeckGlass.SetWipers(Reach,{1.f,-1.f},0,52);
+    }
     Rig.Build(Art,Wheels);
     Surfaces.Build(Art,Hull);
     BeaconLens = Art.Mount(TEXT("BeaconLit"),Hull);

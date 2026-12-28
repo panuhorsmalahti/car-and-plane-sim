@@ -91,7 +91,12 @@ void ASimGameMode::BuildHelsinki()
     auto* Windows = Batch({0.031f,0.104f,0.159f});
     auto* Metal = Batch({0.39f,0.43f,0.46f});
     auto* Sign = Batch({0.005f,0.064f,0.235f});
-    for (auto* Foliage : {Pine,Spruce,Birch}) Foliage->SetCullDistances(600000,700000);
+    for (auto* Foliage : {Pine,Spruce,Birch})
+    {
+        Foliage->SetCullDistances(600000,700000);
+        // They stand still where the swaying is too small to see.
+        Foliage->SetWorldPositionOffsetDisableDistance(16000);
+    }
     for (auto* Detail : {Wood,Hull}) Detail->SetCullDistances(110000,150000);
     Windows->SetCullDistances(400000,500000);
     // Brickwork and window glass have their own materials.

@@ -6,6 +6,7 @@
 #include "SummerWeather.h"
 #include "SunClock.h"
 #include "Lamps.h"
+#include "Rainfall.h"
 #include "LakeRoad.h"
 #include "RaceTrack.h"
 #include "MainMenu.h"
@@ -28,6 +29,7 @@ public:
     FSunClock Clock;
     // 1 when street lamps and headlamps are lit.
     float LampsLit() const { return LampLevel; }
+    const FRainfall& Falling() const { return Rainfall; }
     int32 LampsShining() const { return Lamplight.Lit(); }
     bool ShowStats = false;
     bool ColdStart = false;
@@ -100,6 +102,11 @@ private:
     void BuildDaylight();
     UPROPERTY()
     FLamplight Lamplight;
+    UPROPERTY()
+    FRainfall Rainfall;
+    friend struct FRainfall;
+    FDelegateHandle EachFrame;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void BuildLamplight(TFunctionRef<void(FVector,FVector)> Metal);
     void StreetLamp(FVector At,FVector Over,bool City);
     float LampLevel = 0;

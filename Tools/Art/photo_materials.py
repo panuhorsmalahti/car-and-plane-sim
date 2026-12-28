@@ -137,8 +137,8 @@ float Far = saturate((Depth-900)/7000);
 float2 S = A.xy*(1.35-1.2*Far)+B.xy*.55;
 return normalize(float3(N.xy+S,max(N.z,.2)));
 ''', F3, A=(near[1], 'RGB'), B=(wide[1], 'RGB'), Depth=dist, N=g.node('VertexNormalWS'))
-g.out(BASE_COLOR=grass, NORMAL=relief, SPECULAR=.22, AMBIENT_OCCLUSION=(near[2], 'R'),
-      ROUGHNESS=g.code('return lerp(.72,.97,M);', F1, M=(near[2], 'G')))
+g.out(NORMAL=relief, AMBIENT_OCCLUSION=(near[2], 'R'))
+g.soaked(grass, g.code('return lerp(.72,.97,M);', F1, M=(near[2], 'G')), g.soak(), .38, .46, .22)
 g.save()
 
 # Blades of grass around the camera, in the colours of the turf below them. They sink into it with distance.
@@ -154,12 +154,16 @@ return Turf*lerp(.62,1.55,Up)*(.85+.3*R)*lerp(float3(1,1,1),float3(1.05,1.0,.9),
 sway = g.code('''
 float Far = distance(P,Eye);
 float Sink = smoothstep(Reach*.62,Reach*.97,Far);
-float2 W = float2(sin(T*1.9+P.x*.011+P.y*.007),cos(T*1.6+P.y*.013))*.5+float2(sin(T*4.3+P.x*.06),0)*.18;
+float Speed = length(Wind.xy); float2 Way = Wind.xy/max(Speed,.1);
+// Gusts roll over the turf with the wind.
+float Gust = .5+.5*sin(dot(P.xy,Way)*.006-T*(1.2+Speed*.18))*sin(dot(P.xy,float2(-Way.y,Way.x))*.0043+T*.4);
+float2 W = float2(sin(T*1.9+P.x*.011+P.y*.007),cos(T*1.6+P.y*.013))*.35+float2(sin(T*4.3+P.x*.06),0)*.18;
+W += Way*min(Speed,14)*.16*(.25+Gust*Wind.w*1.3);
 float Up = saturate(L.z/10);
 return float3(W*Up*Up*1.6,-L.z*Sink);
-''', F3, P=g.node('WorldPosition'), Eye=g.node('CameraPositionWS'), L=local, T=g.node('Time'), Reach=g.scalar('Reach', 3500.))
-g.out(BASE_COLOR=blade, SUBSURFACE_COLOR=g.code('return C*float3(.9,1,.5)*.55;', F3, C=blade), ROUGHNESS=.62, SPECULAR=.25,
-      WORLD_POSITION_OFFSET=sway, NORMAL=g.code('return normalize(N*float3(1,1,abs(N.z)>.01?sign(N.z):1)+float3(0,0,.6));', F3, N=g.node('VertexNormalWS')))
+''', F3, P=g.node('WorldPosition'), Eye=g.node('CameraPositionWS'), L=local, T=g.node('Time'), Reach=g.scalar('Reach', 3500.), Wind=g.world('Wind'))
+g.soaked(blade, .62, g.world('Wetness'), .30, .30, .25)
+g.out(SUBSURFACE_COLOR=g.code('return C*float3(.9,1,.5)*.55;', F3, C=blade), WORLD_POSITION_OFFSET=sway, NORMAL=g.code('return normalize(N*float3(1,1,abs(N.z)>.01?sign(N.z):1)+float3(0,0,.6));', F3, N=g.node('VertexNormalWS')))
 g.save()
 grass_look = g.mat
 path = f'{ROOT}/SM_Grass'
@@ -194,11 +198,16 @@ float2 E = abs(frac(UV)-.5);
 float W = max(fwidth(UV.x),fwidth(UV.y));
 return smoothstep(.4965-W,.4985,max(E.x,E.y))*saturate(1-W*14);
 ''', F1, UV=g.plane(500.))
-g.out(BASE_COLOR=g.code('return Color*A*2*lerp(1,B*2,.6)*(.72+.56*S1)*(.8+.4*S2)*(1-.6*J);', F3, Color=g.color(.21, .22, .23),
-                        A=(near[0], 'RGB'), B=(grit[0], 'RGB'), S1=stain[0], S2=stain[1], J=joint),
-      NORMAL=g.code('return normalize(float3(N.xy+A.xy*.8+B.xy*.9,N.z));', F3, A=(near[1], 'RGB'), B=(grit[1], 'RGB'),
-                    N=g.node('VertexNormalWS')),
-      ROUGHNESS=g.code('return saturate(.55+.5*(M-.5)+.25*S+.1*J);', F1, M=(grit[2], 'G'), S=stain[0], J=joint), SPECULAR=.35)
+water = g.soak()
+pool = g.code('return smoothstep(0,.09,(1-S1*.55-S2*.45)*1.05+J*.25-.62+W*.16)*saturate(W*2);', F1, S1=stain[0], S2=stain[1], J=joint, W=water)
+rings = g.code(SOAK + 'float K = saturate(1.3-Depth/2600); return K>0 ? Water.Rings(P.xy,T,Rain)*K : 0;', F2, P=g.node('WorldPosition'), T=g.node('Time'),
+               Rain=g.world('Rain'), Depth=g.node('PixelDepth'))
+g.soaked(g.code('return Color*A*2*lerp(1,B*2,.6)*(.72+.56*S1)*(.8+.4*S2)*(1-.6*J);', F3, Color=g.color(.21, .22, .23),
+                A=(near[0], 'RGB'), B=(grit[0], 'RGB'), S1=stain[0], S2=stain[1], J=joint),
+         g.code('return saturate(.55+.5*(M-.5)+.25*S+.1*J);', F1, M=(grit[2], 'G'), S=stain[0], J=joint),
+         g.code('return max(W,Pool*1.5);', F1, W=water, Pool=pool), .42, .07, .35)
+g.out(NORMAL=g.code('return normalize(float3(N.xy+(A.xy*.8+B.xy*.9)*(1-Pool)*(1-.4*W)+R*(.10*Pool+.03*W),N.z));', F3, A=(near[1], 'RGB'), B=(grit[1], 'RGB'),
+                    N=g.node('VertexNormalWS'), Pool=pool, W=water, R=rings))
 g.save()
 
 # Asphalt: the scan, broad wear, and water that gathers in the low spots first.
@@ -206,7 +215,9 @@ g = Graph('M_Pavement', two_sided=True, **PLAIN)
 near = g.photo('Tarmac', g.plane(190.))
 wide = g.photo('Tarmac', g.plane(1130., .7))
 stain = [(g.tap(patches, g.plane(size, turn), MASK), 'R') for size, turn in ((900., .2), (3100., 1.2), (14300., 2.1))]
-wet = g.scalar('Wetness', 0.)
+wet = g.soak()
+rings = g.code(SOAK + 'float K = saturate(1.3-Depth/2600); return K>0 ? Water.Rings(P.xy,T,Rain)*K : 0;', F2, P=g.node('WorldPosition'), T=g.node('Time'),
+               Rain=g.world('Rain'), Depth=g.node('PixelDepth'))
 dist = g.node('PixelDepth')
 pool = g.code('''
 // Low ground fills first; the stones stand out of a shallow film.
@@ -224,8 +235,8 @@ return lerp(T,T*.55,Pool);
 float Far = saturate((Depth-500)/5000);
 float2 S = A.xy*(1.25-.9*Far)+B.xy*.45;
 S *= lerp(1,.45,saturate(Wet));
-return normalize(float3(N.xy+S*(1-Pool),N.z));
-''', F3, A=(near[1], 'RGB'), B=(wide[1], 'RGB'), Wet=wet, Pool=pool, Depth=dist, N=g.node('VertexNormalWS')),
+return normalize(float3(N.xy+S*(1-Pool)+R*(.11*Pool+.035*saturate(Wet)),N.z));
+''', F3, A=(near[1], 'RGB'), B=(wide[1], 'RGB'), Wet=wet, Pool=pool, Depth=dist, N=g.node('VertexNormalWS'), R=rings),
       ROUGHNESS=g.code('return lerp(lerp(lerp(.70,.96,M)-.12*S,.34,saturate(Wet)),.045,Pool);', F1, M=(near[2], 'G'), S=stain[1],
                        Wet=wet, Pool=pool),
       SPECULAR=.42, AMBIENT_OCCLUSION=(near[2], 'R'))
@@ -236,18 +247,53 @@ for name, usage in (('M_Paint', ('nanite', 'instanced_static_meshes')), ('M_Surf
     g = Graph(name, usage=usage, two_sided=name == 'M_Surface', **PLAIN)
     near = g.photo('Render', g.box(260.))
     stain = (g.tap(patches, g.box(1900.), MASK), 'R')
-    g.out(BASE_COLOR=g.code('return Color*lerp(1,A*2,.28)*(.92+.18*S);', F3, Color=g.color(.3, .3, .3), A=(near[0], 'RGB'), S=stain),
-          NORMAL=g.bend(near[1], 1.1), SPECULAR=.4,
-          ROUGHNESS=g.code('return saturate(.62+.45*(M-.5)+.15*S);', F1, M=(near[2], 'G'), S=stain))
+    # Rain runs down walls in streaks and darkens the render; flat roofs hold a film of it.
+    water = g.code('return W*(N.z>.5 ? 1 : saturate(.25+S*1.5));', F1, W=g.soak(), S=stain, N=g.node('VertexNormalWS'))
+    g.out(NORMAL=g.bend(near[1], 1.1))
+    g.soaked(g.code('return Color*lerp(1,A*2,.28)*(.92+.18*S);', F3, Color=g.color(.3, .3, .3), A=(near[0], 'RGB'), S=stain),
+             g.code('return saturate(.62+.45*(M-.5)+.15*S);', F1, M=(near[2], 'G'), S=stain), water, .34, .16, .4)
     g.save()
 
 # Brickwork.
 g = Graph('M_Brick', usage=('nanite', 'instanced_static_meshes'), **PLAIN)
 near = g.photo('Bricks', g.box(230.))
 stain = (g.tap(patches, g.box(2300.), MASK), 'R')
-g.out(BASE_COLOR=g.code('return Color*A*2.1*(.75+.5*S);', F3, Color=g.color(.37, .103, .052), A=(near[0], 'RGB'), S=stain),
-      NORMAL=g.bend(near[1], 1.25), ROUGHNESS=(near[2], 'G'), AMBIENT_OCCLUSION=(near[2], 'R'), SPECULAR=.35)
+g.out(NORMAL=g.bend(near[1], 1.25), AMBIENT_OCCLUSION=(near[2], 'R'))
+g.soaked(g.code('return Color*A*2.1*(.75+.5*S);', F3, Color=g.color(.37, .103, .052), A=(near[0], 'RGB'), S=stain), (near[2], 'G'),
+         g.code('return W*saturate(.3+S*1.4);', F1, W=g.soak(), S=stain), .40, .30, .35)
 g.save()
+
+# Trees in the wind. Each leans and swings as a whole, its boughs lag behind, and the leaves flutter. The meshes are one
+# unit tall, scaled up by the instance.
+SWAY = '''
+float Speed = length(Wind.xy); float2 Way = Wind.xy/max(Speed,.1);
+float High = max(P.z-Foot.z,0), Tall = High/max(L.z,.02), Own = frac(dot(Foot.xy,float2(.00137,.00211)))*6.28;
+float Gust = .5+.5*sin(dot(Foot.xy,Way)*.0009-T*(.35+Speed*.03)+Own*.15)*sin(T*.23+Own);
+float Force = min(Speed,16)*(.35+Gust*Wind.w);
+float Beat = T*(2.6-.9*saturate(Tall/1800))+Own;
+float Up = pow(saturate(L.z),1.6);
+float3 Move = 0;
+Move.xy = Way*Force*Tall*.0026*Up*(1+.55*sin(Beat))+float2(-Way.y,Way.x)*Force*Tall*.0007*Up*sin(Beat*.83+1.3);
+Move.z = -length(Move.xy)*.12;
+float Out = length(L.xy);
+'''
+BOUGH = SWAY + '''
+float Turn = atan2(L.y,L.x), Bough = sin(T*3.3+Own+Turn*3+L.z*19)*.6+sin(T*5.1+Turn*5+L.z*31)*.4;
+Move.z += Bough*Out*Tall*.010*min(Force,9);
+float3 Seed = floor(L*float3(23,23,17));
+float2 Flut = sin(T*float2(8.3,9.7)+dot(Seed,float3(3.1,5.7,7.3)))*min(Force,9)*.30*saturate(Out*6);
+Move.xy += Flut; Move.z += Flut.x*.6;
+return Move;
+'''
+
+
+def windy(g, code, local):
+    foot = g.node('TransformPosition', transform_source_type=u.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE,
+                  transform_type=u.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+    g.link(g.node('Constant3Vector', constant=u.LinearColor(0, 0, 0, 0)), foot, '')
+    return g.code(code, F3, P=g.node('WorldPosition', world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS),
+                  Foot=foot, L=local, T=g.node('Time'), Wind=g.world('Wind'))
+
 
 # Pine and spruce bark, wrapped around the trunk of a tree one metre tall.
 for name, rgb, share in (('M_TreeBark', (.17, .095, .058), 1.), ('M_TreeBirchBark', (.62, .60, .53), .45)):
@@ -257,10 +303,12 @@ for name, rgb, share in (('M_TreeBark', (.17, .095, .058), 1.), ('M_TreeBirchBar
     near = g.photo('Bark', around)
     shade = g.node('PerInstanceRandom')
     band = '1' if share == 1 else 'lerp(.16,1,smoothstep(.10,.32,frac(sin(floor(L.z*1.9)*12.99)*437.5)+abs(frac(L.z*1.9)-.5)))'
-    g.out(BASE_COLOR=g.code(f'return Color*lerp(1,A*2,{share})*(.75+.6*R)*{band};', F3, Color=g.color(*rgb), A=(near[0], 'RGB'), R=shade, L=local),
+    g.soaked(g.code(f'return Color*lerp(1,A*2,{share})*(.75+.6*R)*{band};', F3, Color=g.color(*rgb), A=(near[0], 'RGB'), R=shade, L=local),
+             (near[2], 'G'), g.world('Wetness'), .42, .42, .2)
+    g.out(WORLD_POSITION_OFFSET=windy(g, SWAY + 'return Move;', local),
           NORMAL=g.code('float3 U=normalize(cross(float3(0,0,1),N)+1e-4); return normalize(N*R.z+(U*R.x-float3(0,0,1)*R.y)*1.4);', F3,
                         N=g.node('VertexNormalWS'), R=(near[1], 'RGB')),
-          ROUGHNESS=(near[2], 'G'), AMBIENT_OCCLUSION=(near[2], 'R'), SPECULAR=.2)
+          AMBIENT_OCCLUSION=(near[2], 'R'))
     g.save()
 
 # Crowns: light comes through the leaves, and no two trees are the same green.
@@ -272,7 +320,9 @@ float Q = frac(R*7.31);
 float Clump = frac(sin(dot(floor(L*float3(23,23,17)),float3(12.9,78.2,37.7)))*4375.5);
 return Color*lerp(float3(.80,.86,.9),float3(1.30,1.12,.85),Q)*(.72+.5*Clump);
 ''', F3, Color=g.color(*rgb), R=g.node('PerInstanceRandom'), L=g.node('LocalPosition'))
-    g.out(BASE_COLOR=tone, SUBSURFACE_COLOR=g.code('return C*float3(%s,%s,%s)*1.15;' % through, F3, C=tone), ROUGHNESS=.58, SPECULAR=.28,
+    g.soaked(tone, .58, g.world('Wetness'), .22, .24, .28)
+    g.out(SUBSURFACE_COLOR=g.code('return C*float3(%s,%s,%s)*1.15;' % through, F3, C=tone),
+          WORLD_POSITION_OFFSET=windy(g, BOUGH, g.node('LocalPosition')),
           # The authored crown normal on back faces too.
           NORMAL=g.code('return float3(0,0,F);', F3, F=g.node('TwoSidedSign')))
     g.save()
@@ -289,11 +339,13 @@ def ripple(size, turn, x, y):
 
 
 gust = (g.tap(patches, g.plane(23000., .8), MASK), 'R')
-g.out(NORMAL=g.code('''
+g.out(NORMAL=g.code(SOAK + '''
 float Far = saturate(Depth/60000);
 float2 S = (A.xy*.42+B.xy*.30+C.xy*.5)*(.45+.9*G)*lerp(.55,.22,Far);
+float K = saturate(1.2-Depth/3000);
+if (K>0) S += Water.Rings(P.xy,T,Rain)*K*.16;
 return normalize(float3(S,1));
-''', F3, A=ripple(1700., 0, .021, .008), B=ripple(530., .9, -.013, .027), C=ripple(9100., 1.9, .004, .003), G=gust, Depth=g.node('PixelDepth')),
+''', F3, P=g.node('WorldPosition'), T=g.node('Time'), Rain=g.world('Rain'), A=ripple(1700., 0, .021, .008), B=ripple(530., .9, -.013, .027), C=ripple(9100., 1.9, .004, .003), G=gust, Depth=g.node('PixelDepth')),
       BASE_COLOR=g.code('return Color*float3(.55,.34,.26);', F3, Color=g.color(.016, .132, .225)),
       ROUGHNESS=g.code('return lerp(.05,.17,saturate(Depth/70000))+.08*G;', F1, Depth=g.node('PixelDepth'), G=gust), SPECULAR=.255)
 g.save()

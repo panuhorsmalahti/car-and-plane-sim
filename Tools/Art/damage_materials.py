@@ -189,7 +189,7 @@ return saturate(smoothstep(1,.1,R+(.5-Cloud)*.9)*Cloud*1.5)*Thick*.62;
 fade = g.node(u.MaterialExpressionDepthFade, fade_distance_default=30.)
 g.wire(shape, fade, 'Opacity')
 g.output(fade, P.MP_OPACITY)
-g.output(g.custom('return lerp(.82,.035,Dark);', F3, Dark=dark), P.MP_BASE_COLOR)
+g.output(g.custom('return Dark>1.5 ? float3(.33,.26,.175)*(1.1-.5*frac(Dark)) : lerp(.82,.035,Dark);', F3, Dark=dark), P.MP_BASE_COLOR)
 g.output(g.node(u.MaterialExpressionConstant, r=1.), P.MP_ROUGHNESS)
 assert assets.save_loaded_asset(mat, False)
 u.log('Damage materials saved')

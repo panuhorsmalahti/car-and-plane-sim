@@ -17,7 +17,9 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
     // Size is the final width in cm, Thick 0 to 1, Tone 0 white to 1 black.
-    void Smoke(FVector At,FVector Speed,float Size,float Life,float Thick,float Tone=.04f);
+    void Smoke(FVector At,FVector Speed,float Size,float Life,float Thick,float Tone=.04f,float Lift=45);
+    // Water or dust off a turning tyre. Speed in cm/s, Water and Dust 0 to 1, Scale 1 for a car.
+    void Fling(FVector At,FVector Going,float Speed,float Water,float Dust,float Scale,float& Due,float Dt);
     void Rubber(FVector From,FVector To,float Width);
 
     // Nose and main bogies of a 737: how fast each turns, in m/s at the tread.
@@ -25,6 +27,7 @@ public:
     {
         double Spin[3] = {};
         FVector Last[3];
+        float SprayDue[3] = {};
         bool Down[3] = {};
         bool Known = false;
         // For the sound: how far each tread lags behind the road, 0 to 1, and how many bogies have touched down.
@@ -39,7 +42,7 @@ public:
     int32 RubberCount() const;
 
 private:
-    struct FPuff { FVector At, Speed; float Size, Age, Life, Thick, Tone, Turn; };
+    struct FPuff { FVector At, Speed; float Size, Age, Life, Thick, Tone, Turn, Lift; };
     TArray<FPuff> Puffs;
     int32 Made = 0, NextRubber = 0;
     void Prepare();

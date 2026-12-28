@@ -1,5 +1,6 @@
 #include "Film.h"
 #include "Airliner.h"
+#include "EngineUtils.h"
 #include "CarDamage.h"
 #include "Helsinki.h"
 #include "HelsinkiTraffic.h"
@@ -680,13 +681,14 @@ void AFilm::InspectWorld()
             const FTransform& Body = Car->GetActorTransform();
             Look(Body.TransformPosition(From),Body.TransformPosition(To),Fov);
         });
-        Shot.Settle = Wet ? 4 : 1.5;
+        Shot.Settle = Wet ? 4.6 : 1.5;
         Shot.Begin = [=,this]
         {
             Driving = false;
             Game->Weather.Mode = Wet ? FSummerWeather::Shower : FSummerWeather::Clear;
             Game->Weather.Rain = Game->Weather.Wetness = Wet ? 1 : 0;
             Car->PlaceAt(Spot);
+            Car->Pilot = {};
             Car->Repair();
             Car->Held = true;
             while (Car->Inside()!=Within) Car->NextView();
@@ -709,6 +711,44 @@ void AFilm::InspectWorld()
     Place(TEXT("cabin"),Motorway,{-45,34,68},{70,32,52},82,true);
     Place(TEXT("lake"),FTransform(FRotator(0,180,0),FVector(FLakeRoad::JunctionX+12500,FLakeRoad::Y-240,62)),{-900,-200,260},{2000,0,0},60);
     Place(TEXT("sky"),Runway,{0,0,150},{-600,-900,650},80);
+    // On the move: spray behind the car, and drops and wipers from the seat.
+    auto Run = [=,this](const TCHAR* Name,FVector From,FVector To,double Fov,bool Within,bool Grass)
+    {
+        auto& Shot = Add(Name,.1,[=,this](double)
+        {
+            const FTransform& Body = Car->GetActorTransform();
+            Look(Body.TransformPosition(From),Body.TransformPosition(To),Fov);
+        });
+        Shot.Settle = 6.4;
+        Shot.Begin = [=,this]
+        {
+            Driving = false;
+            Game->Weather.Mode = Wet ? FSummerWeather::Shower : FSummerWeather::Clear;
+            Game->Weather.Rain = Game->Weather.Wetness = Wet ? 1 : 0;
+            // The runway is long and straight; the grass lies beside it.
+            Car->PlaceAt(FTransform(FRotator(0,0,0),FVector(20000,Helsinki::Runway+(Grass ? 6500 : 0),62)));
+            Car->Repair();
+            Car->Held = false;
+            Car->Pilot = {true,1,0,0};
+            while (Car->Inside()!=Within) Car->NextView();
+            Mine();
+            if (Within) GetCameraComponent()->PostProcessSettings.AutoExposureBias += .9f;
+        };
+    };
+    Run(TEXT("spray"),{-1300,-420,170},{200,0,40},50,false,false);
+    Run(TEXT("wipe"),{-45,34,68},{70,32,56},82,true,false);
+    Run(TEXT("dust"),{-1300,-420,170},{200,0,40},50,false,true);
+    // From the captain's seat, with the left wiper going.
+    Place(TEXT("deck"),Apron,FVector::ZeroVector,FVector(1000,0,0),70);
+    Shots.Last().Frame = [this](double)
+    {
+        if (!Jet) for (TActorIterator<AAirliner> It(GetWorld()); It; ++It) Jet = *It;
+        if (!Jet) return;
+        Jet->SetSetting(TEXT("WIPER L"),2);
+        Jet->SetActorLocation({9500,Helsinki::Stand+6500,Jet->GetActorLocation().Z});
+        const FTransform& Body = Jet->GetActorTransform();
+        Look(Body.TransformPosition({1385,-53,150}),Body.TransformPosition({1600,-40,140}),78);
+    };
     // The aircraft in front of its hangar.
     Place(TEXT("jet"),Apron,{900,3800,260},{500,-1500,250},66);
 }

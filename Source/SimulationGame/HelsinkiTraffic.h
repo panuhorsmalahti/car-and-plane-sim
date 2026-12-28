@@ -70,6 +70,7 @@ private:
         UBoxComponent* Body = nullptr;
         USceneComponent* Wheels[4] = {};
         double Distance = 0, Speed = 0, Cruise = 0, Accumulated = 0, Turn = 0;
+        float Spray[2] = {};
         double Slowing = 0;             // seconds the brake lamps stay on
         double Nose = 0;                // how far ahead the lamps are
         TArray<UMaterialInstanceDynamic*> Bulbs, Tails;

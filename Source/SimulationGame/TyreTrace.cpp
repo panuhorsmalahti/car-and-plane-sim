@@ -47,11 +47,33 @@ void UTyreTrace::EndPlay(const EEndPlayReason::Type Reason)
 
 int32 UTyreTrace::RubberCount() const { return Marks ? Marks->GetInstanceCount() : 0; }
 
-void UTyreTrace::Smoke(FVector At,FVector Speed,float Size,float Life,float Thick,float Tone)
+void UTyreTrace::Smoke(FVector At,FVector Speed,float Size,float Life,float Thick,float Tone,float Lift)
 {
     ++Made;
-    if (Puffs.Num()>=320) Puffs.RemoveAt(0,1,EAllowShrinking::No);
-    Puffs.Add({At,Speed,Size,0,Life,Thick,FMath::Clamp(Tone+FMath::FRandRange(-.03f,.03f),0.f,1.f),FMath::FRandRange(0.f,UE_TWO_PI)});
+    if (Puffs.Num()>=640) Puffs.RemoveAt(0,1,EAllowShrinking::No);
+    Puffs.Add({At,Speed,Size,0,Life,Thick,Tone>1.5f ? Tone+FMath::FRandRange(0.f,.4f) : FMath::Clamp(Tone+FMath::FRandRange(-.03f,.03f),0.f,1.f),
+        FMath::FRandRange(0.f,UE_TWO_PI),Lift});
+}
+
+void UTyreTrace::Fling(FVector At,FVector Going,float Speed,float Water,float Dust,float Scale,float& Due,float Dt)
+{
+    // Little below 25 km/h, a dense mist behind the wheels at motorway speed.
+    const float Pace = Speed/100;
+    const float Mist = Water*FMath::Pow(FMath::Clamp((Pace-5)/24,0.f,1.f),1.2f), Dirt = Dust*FMath::Clamp((Pace-3)/16,0.f,1.f);
+    const float Most = FMath::Max(Mist,Dirt);
+    if (Most<.03f) { Due = 0; return; }
+    Due -= Dt;
+    for (int32 I=0; I<4 && Due<=0; ++I)
+    {
+        Due += FMath::Lerp(.085f,.032f,Most);
+        const bool Wet = Mist>=Dirt;
+        const FVector Spot = At-Going*(FMath::FRand()*Dt)-Going.GetSafeNormal()*28*Scale+FMath::VRand()*12*Scale+FVector(0,0,(Wet ? 24 : 16)*Scale);
+        const FVector Throw = Going*(Wet ? FMath::FRandRange(.45f,.62f) : FMath::FRandRange(.15f,.3f))+FMath::VRand()*(60+Pace*4)+FVector(0,0,(Wet ? 90 : 55)+Pace*3);
+        const float Size = Scale*(Wet ? FMath::Lerp(150.f,430.f,Mist) : FMath::Lerp(160.f,420.f,Dirt))*FMath::FRandRange(.7f,1.25f);
+        Smoke(Spot,Throw,Size,Wet ? FMath::FRandRange(.8f,1.4f)+1.1f*Mist : FMath::FRandRange(1.6f,3.2f),
+            Wet ? .28f+.62f*Mist : .14f+.42f*Dirt,Wet ? .06f : 2.f,Wet ? -70.f : 18.f);
+    }
+    Due = FMath::Max(Due,-.05f);
 }
 
 void UTyreTrace::Rubber(FVector From,FVector To,float Width)
@@ -91,6 +113,8 @@ void UTyreTrace::Roll(FLandingGear& Gear,const FTransform& Body,double Speed,boo
             continue;
         }
         At.Z = Ground+2.2;
+        if (const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>(); Game && Game->Weather.Wetness>.02f)
+            Fling(At,Way*Speed*100,Speed*100,Game->Weather.Wetness,0,I==2 ? 1.7f : 2.9f,Gear.SprayDue[I],Dt);
         const double Slip = Speed-Gear.Spin[I];
         Gear.Slip[I] = float(FMath::Clamp((Slip-2)/55,0.,1.));
         if (!Gear.Down[I] && Slip>4)
@@ -133,7 +157,7 @@ void UTyreTrace::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunct
         FPuff& P = Puffs[I];
         if ((P.Age += Dt)>P.Life) { Puffs.RemoveAt(I,1,EAllowShrinking::No); continue; }
         P.Speed = Wind+(P.Speed-Wind)*FMath::Exp(-1.9*Dt);
-        P.Speed.Z += 45*Dt;
+        P.Speed.Z += P.Lift*Dt;
         P.At += P.Speed*Dt;
         P.At.Z = FMath::Max(P.At.Z,3.);
     }

@@ -231,10 +231,21 @@ void ASimGameMode::BeginPlay()
             else Car->PlaceAt(Track.Pose(-8,-310,62));
         }
     }
+    // Rain goes where the camera ended up, so it is placed after everything has moved.
+    EachFrame = FWorldDelegates::OnWorldPostActorTick.AddWeakLambda(this,[this](UWorld* World,ELevelTick,float Dt)
+    {
+        if (World==GetWorld()) Rainfall.Update(*this,World->IsPaused() ? 0.f : Dt);
+    });
     FSimSettings::Get().Load();
     FSimSettings::Get().Apply();
     FSimSettings::UpgradeGraphics();
     if (UGameplayStatics::HasOption(OptionsString,TEXT("Film"))) GetWorld()->SpawnActor<AFilm>();
+}
+
+void ASimGameMode::EndPlay(const EEndPlayReason::Type Reason)
+{
+    FWorldDelegates::OnWorldPostActorTick.Remove(EachFrame);
+    Super::EndPlay(Reason);
 }
 
 void ASimGameMode::BindMenuKeys()
@@ -579,7 +590,7 @@ void ASimHUD::DrawHUD()
         if (Preferences.ControlHints)
         {
             DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,890,40);
-            DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Brake  Mouse Look  L Lights  K Main beam  Z/X Signal  C View  R Reset  F8 737  F9 Track  N Map  Esc Menu  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
+            DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Brake  Mouse Look  L Lights  K Main beam  Z/X Signal  V Wipers  C View  R Reset  F8 737  F9 Track  N Map  Esc Menu  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
         }
         const FVector P = Car->GetActorLocation();
         // The garage is about 1 km south-west of Hangar 01; join the airport
@@ -648,52 +659,7 @@ void ASimHUD::DrawWeather(const FSummerWeather& Sky,bool Readout)
     FRotator Look;
     PlayerOwner->GetPlayerViewPoint(Eye,Look);
     const FVector Wind = Sky.Wind(Eye.Z*.01);
-    const float W = Canvas->SizeX, H = Canvas->SizeY;
-    if (Sky.Rain>0 && Eye.Z<160000)
-    {
-        APawn* Pawn = PlayerOwner->GetPawn();
-        const auto* Car = Cast<ASkyline>(Pawn);
-        const auto* Jet = Cast<AAirliner>(Pawn);
-        const bool Glass = (Car && Car->Inside()) || (Jet && Jet->Inside());
-        FCollisionQueryParams Query(SCENE_QUERY_STAT(RainCover),false,Pawn);
-        if (!GetWorld()->LineTraceTestByChannel(Eye,Eye+FVector(0,0,5000),ECC_Visibility,Query))
-        {
-            FRandomStream Drops(737);
-            const float T = GetWorld()->GetTimeSeconds();
-            const float Drift = FVector::DotProduct(Wind,FRotationMatrix(Look).GetUnitAxis(EAxis::Y))
-                *(Glass ? .015f : .065f);
-            const double LocalRain = Sky.Rain*FMath::Clamp((160000.-Eye.Z)/80000.,0.,1.);
-            // Canvas lines ignore alpha. Batch tapered drops with translucent vertex colours.
-            FCanvasTriangleItem Streaks(FVector2D::ZeroVector,FVector2D::ZeroVector,FVector2D::ZeroVector,GWhiteTexture);
-            Streaks.BlendMode = SE_BLEND_Translucent;
-            Streaks.TriangleList.Reset(650);
-            for (int I=0; I<650*LocalRain; ++I)
-            {
-                const float Speed = Drops.FRandRange(.7f,1.6f);
-                const float Phase = FMath::Frac(Drops.FRand()+T*Speed*(Glass ? .32f : 1.4f));
-                const float X = W*FMath::Frac(1+Drops.FRand()+Phase*Drift);
-                const float Y = H*Phase;
-                if (Glass)
-                {
-                    if (Y>H*(Jet ? .39f : .52f) || X<W*.12f || X>W*.88f) continue;
-                    DrawRect(FLinearColor(.01f,.03f,.05f,.22f),X,Y,2,Speed*2);
-                    DrawRect(FLinearColor(.84f,.93f,1,.5f),X,Y,1.3f,1);
-                }
-                else
-                {
-                    const float Length = Speed*H*.016f;
-                    auto& Drop = Streaks.TriangleList.AddDefaulted_GetRef();
-                    Drop.V0_Pos = FVector2D(X,Y);
-                    Drop.V1_Pos = FVector2D(X+Drift*Length*W/H,Y+Length);
-                    Drop.V2_Pos = Drop.V1_Pos+FVector2D(1.45f*FMath::Max(1.f,H/720),0);
-                    Drop.V0_UV = Drop.V1_UV = Drop.V2_UV = FVector2D::ZeroVector;
-                    Drop.V0_Color = FLinearColor(.66f,.8f,1,.025f);
-                    Drop.V1_Color = Drop.V2_Color = FLinearColor(.66f,.8f,1,.19f*Speed);
-                }
-            }
-            if (!Streaks.TriangleList.IsEmpty()) Canvas->DrawItem(Streaks);
-        }
-    }
+    const float W = Canvas->SizeX;
     if (!Readout) return;
     DrawRect(FLinearColor(0,.01f,.03f,.78f),W-363,20,343,51);
     DrawText(FString::Printf(TEXT("F5  %s   F6  %s   Rain %.0f%%   Wet %.0f%%   Wind %.0f m/s"),

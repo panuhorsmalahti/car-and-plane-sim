@@ -170,6 +170,10 @@ void AHelsinkiTraffic::AdvanceCars(double FrameTime,double Wetness,const TArray<
         if (Travel<Car.Speed*Dt) Car.Speed = 0;
         Car.Distance = Wrap(D+Travel);
         Place(Car);
+        if (!Distant && Wetness>.02f && Trace && FVector::DistSquared(Viewer,CarPosition(I))<FMath::Square(16000.))
+            for (int32 W=0; W<2; ++W)
+                if (const USceneComponent* Hub = Car.Wheels[2+W])
+                    Trace->Fling(Hub->GetComponentLocation()-FVector(0,0,30),Car.Body->GetForwardVector()*Car.Speed,float(Car.Speed),Wetness,0,.95f,Car.Spray[W],float(Dt));
         if (!Distant)
         {
             Car.Turn = FMath::Fmod(Car.Turn+FMath::RadiansToDegrees(Travel/31.6),360.);
@@ -245,7 +249,10 @@ void AHelsinkiTraffic::LightCars(float Lit)
         const FCar& Car = Cars[Near[I].Value];
         const FTransform& Body = Car.Body->GetComponentTransform();
         CarBeams[I]->SetWorldLocationAndRotation(Body.TransformPosition({Car.Nose,0,2}),Body.GetRotation()*FQuat(FRotator(-5,1.5,0)));
-        CarBeams[I]->SetIntensity(3200*Lit*FMath::Clamp(float((22000-Near[I].Key)/6000),0.f,1.f));
+        // One that has closed up behind the player would light the whole cabin.
+        const float Room = FMath::Square(FMath::Clamp(float(Near[I].Key/1800),.2f,1.f));
+        CarBeams[I]->SetCastShadows(I<2);
+        CarBeams[I]->SetIntensity(3200*Lit*Room*FMath::Clamp(float((22000-Near[I].Key)/6000),0.f,1.f));
     }
 }
 
