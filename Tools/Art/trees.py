@@ -113,11 +113,11 @@ def spruce(seed=1):
 def spray(t, r, root, way, span, normal):
     """A twig in needles: a flat brush with a ragged edge."""
     flat = way.cross(Vector((r.uniform(-.35, .35), r.uniform(-.35, .35), 1))).normalized()
-    half = .0050 + span * .085
-    pairs = 7
+    half = .0052 + span * .10
+    pairs = 4
     for k in range(pairs):
-        a, b = root + way * span * (k / pairs), root + way * span * ((k + 1.7) / pairs)
-        wide = half * (1.12 - .13 * k) * r.uniform(.8, 1.2)
+        a, b = root + way * span * (k / pairs), root + way * span * ((k + 1.35) / pairs)
+        wide = half * (1.12 - .22 * k) * r.uniform(.8, 1.2)
         for s in (-1, 1):
             t.face('Needles', [a, a.lerp(b, .72) + flat * s * wide + Vector((0, 0, -.12 * wide)), b], [normal + flat * s * .25] * 3)
 
