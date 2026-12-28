@@ -550,6 +550,7 @@ void AFilm::Inspect()
             for (double X=-300000; X<-90000; X+=1700)
                 if (FUndergrowth::Ground(*Game,{X,Y})==FUndergrowth::Forest && FUndergrowth::Ground(*Game,{X+3500,Y})==FUndergrowth::Forest && FUndergrowth::Ground(*Game,{X-2500,Y})==FUndergrowth::Forest) { In = {X,Y}; break; }
         Spot(TEXT("wild_forest"),FVector(In,150),FVector(In.X+1500,In.Y+350,60),70);
+        Spot(TEXT("shafts"),FVector(In,150),FVector(In,190)+FVector(FVector2D(Game->Clock.Sun()).GetSafeNormal()*1000,0),75);
         const int32 K = Game->Lake.Path.Num()/3;
         const FVector A = Game->Lake.Path[K], T = (Game->Lake.Path[K+1]-A).GetSafeNormal(), N = T^FVector::UpVector;
         Spot(TEXT("wild_verge"),A+N*250+FVector(0,0,130),A+T*1500+N*1150+FVector(0,0,20),66);
@@ -560,6 +561,9 @@ void AFilm::Inspect()
         const FTransform Pose = Game->Track.Pose(900,0,0);
         Spot(TEXT("wild_circuit"),Pose.TransformPosition({0,-200,160}),Pose.TransformPosition({2500,1500,150}),66);
     }
+    // The sky on the way up through the clouds, and their shade on the land.
+    for (int32 Km10 : {3,8,11,14,19,27,45})
+        Spot(*FString::Printf(TEXT("sky_%d"),Km10),{-60000,150000,Km10*10000.},{40000,250000,Km10*10000.-(Km10>20 ? 35000. : 6000.)},75);
     const FVector Church(56000,-58400,0);
     Add(TEXT("church"),2,[=,this](double T) { Look(Church+FVector(-9500,-3600+1500*T,900),Church+FVector(0,0,2000),52); }).Begin = [this] { Mine(); };
     Add(TEXT("steps"),1,[=,this](double) { Look(Church+FVector(-6500,2600,170),Church+FVector(0,0,1900),66); }).Begin = [this] { Mine(); };
@@ -719,7 +723,7 @@ void AFilm::InspectCar()
 void AFilm::InspectWorld()
 {
     // The same few places at any hour (?Hour=22) and in any weather (-FilmRain).
-    const bool Wet = FParse::Param(FCommandLine::Get(),TEXT("FilmRain"));
+    const bool Wet = FParse::Param(FCommandLine::Get(),TEXT("FilmRain")), Misty = FParse::Param(FCommandLine::Get(),TEXT("FilmMist"));
     Road = Route({{Column(0)+1500,Row(12)},{Column(4)+200,Row(12)}},175,900);
     auto Place = [=,this](const TCHAR* Name,FTransform Spot,FVector From,FVector To,double Fov,bool Within=false)
     {
@@ -733,7 +737,7 @@ void AFilm::InspectWorld()
         {
             Driving = false;
             Game->Weather.Mode = Wet ? FSummerWeather::Shower : FSummerWeather::Clear;
-            Game->Weather.Rain = Game->Weather.Wetness = Wet ? 1 : 0;
+            Game->Weather.Rain = Game->Weather.Wetness = Wet ? 1 : 0; if (Misty) { Game->Weather.Mist = 1; Game->Weather.Mode = FSummerWeather::Fog; }
             Car->PlaceAt(Spot);
             Car->Pilot = {};
             Car->Repair();
@@ -771,7 +775,7 @@ void AFilm::InspectWorld()
         {
             Driving = false;
             Game->Weather.Mode = Wet ? FSummerWeather::Shower : FSummerWeather::Clear;
-            Game->Weather.Rain = Game->Weather.Wetness = Wet ? 1 : 0;
+            Game->Weather.Rain = Game->Weather.Wetness = Wet ? 1 : 0; if (Misty) { Game->Weather.Mist = 1; Game->Weather.Mode = FSummerWeather::Fog; }
             // The runway is long and straight; the grass lies beside it.
             Car->PlaceAt(FTransform(FRotator(0,0,0),FVector(20000,Helsinki::Runway+(Grass ? 6500 : 0),62)));
             Car->Repair();

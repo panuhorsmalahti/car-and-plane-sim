@@ -13,10 +13,15 @@ SCALARS = dict(
     Wetness=0,      # water on open ground, 0 to 1
     Rain=0,         # falling now, 0 to 1
     Dark=0,         # 1 when lamps and windows are lit
+    Overcast=0,     # how closed the cloud layer is, 0 to 1
+    Aloft=0,        # 0 under the photographed sky, 1 among real clouds
 )
 VECTORS = dict(
     Wind=(3, 1, 0, 0),              # metres a second; W is the strength of gusts
     Shade=(.4, .45, .5, 0),         # light from the sky, for things that light themselves
+    Drift=(0, 0, 0, 0),             # how far the clouds have moved, in cm
+    SunWay=(0, 0, 1, 0),            # towards the light
+    Shadow=(150000, 0, 0, 0),       # height the cloud shade falls from, and how dark it is
     Grid=(0, 0, 10240, 0),           # corner and width of the map of roofs around the camera, height it is relative to
     BoxAt=(0, 0, -100000, 0),       # the vehicle around the player: middle, then axes with half sizes
     BoxX=(1, 0, 0, 1), BoxY=(0, 1, 0, 1), BoxZ=(0, 0, 1, 1),

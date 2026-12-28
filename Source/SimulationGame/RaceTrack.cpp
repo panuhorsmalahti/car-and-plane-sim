@@ -19,7 +19,7 @@ namespace
     const TCHAR* RecordKey = TEXT("AhvenistoBest");
     // Automated laps must not become the player's record.
     // Half a car and a little, to stay within the road.
-    constexpr double Clear = 135;
+    constexpr double KeepClear = 135;
     bool Automated() { return GIsAutomationTesting || FCString::Strifind(FCommandLine::Get(),TEXT("Automation ")); }
 }
 
@@ -135,19 +135,19 @@ UProceduralMeshComponent* FRaceTrack::Build(AActor* Owner,UStaticMesh* Cube,UMat
     {
         // Place across and along, half the width, and the wear with the racing line, as VehicleMesh::FPanelMesh::Lay gives them.
         TArray<FVector2D> At, Wide, Wear;
-        if (Pair.Key==Asphalt || Pair.Key==White || Pair.Key==Red)
+        if (Pair.Key==VehicleMesh::Asphalt || Pair.Key==VehicleMesh::White || Pair.Key==VehicleMesh::Red)
         {
             const auto& Fast = RacingLine();
             for (const FVector& P : Pair.Value.Points)
             {
                 const FPlace Here = Locate(P);
-                const bool Lap = Here.Away<Here.Half+(Pair.Key==Asphalt ? 30 : 250);
+                const bool Lap = Here.Away<Here.Half+(Pair.Key==VehicleMesh::Asphalt ? 30 : 250);
                 At.Emplace(Here.Lateral/100,Here.S);
                 Wide.Emplace(Lap ? Here.Half/100 : 1000,0);
                 Wear.Emplace(Lap ? RaceCircuit : Unworn,Fast[FMath::FloorToInt(Here.S)%Path.Num()]/100);
             }
         }
-        if (Pair.Key==Field || Pair.Key==Water)
+        if (Pair.Key==VehicleMesh::Field || Pair.Key==VehicleMesh::Water)
         {
             // Deep in the woods everywhere.
             At.SetNumZeroed(Pair.Value.Points.Num());
@@ -236,7 +236,7 @@ const TArray<double>& FRaceTrack::RacingLine() const
         Middle.Add(FVector2D(Path[K]));
         const FVector2D Along = FVector2D(Path[(K+3)%N]-Path[(K-3+N)%N]).GetSafeNormal();
         Right.Emplace(-Along.Y,Along.X);
-        Room.Add(Half[K]-Clear);
+        Room.Add(Half[K]-KeepClear);
         Off.Add(0);
     }
     auto At = [&](int32 I) { I = (I+M)%M; return Middle[I]+Right[I]*Off[I]; };

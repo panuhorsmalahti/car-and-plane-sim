@@ -237,7 +237,7 @@ void UCarLamps::Fit(const TArray<TPair<FName,UMaterialInstanceDynamic*>>& Finish
         Beam->SetAttenuationRadius(17000);
         Beam->SetSourceRadius(5);
         Beam->SetCastShadows(Count>1);
-        Beam->SetVolumetricScatteringIntensity(1.5f);
+        Beam->SetVolumetricScatteringIntensity(.07f);
         Beam->SetVisibility(false);
         if (Pattern)
         {

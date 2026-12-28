@@ -240,6 +240,8 @@ The game renders with DirectX 12 Shader Model 6, virtual shadow maps and Nanite 
 - **Camera:** filmic tone curve, local exposure, bloom, vignette, light grain, height fog, temporal super resolution and motion blur. **Graphics > Motion blur** sets its strength. It is off on the flight deck.
 - **Roads:** cracks, sealed cracks, trenches, wheel paths, oil, manhole covers, tyre rubber on the runway and the racing line, worn paint and broken edges on gravel verges, all from where a point lies on its road (`Tools/Art/road_materials.py`).
 - **Plants:** spruces, pines and birches are modelled down to their needles and leaves. Tall grass, lupins, flowers, ferns, bilberry, bushes, reeds, stones and dead wood grow within about 130 m of the camera where the ground suits them (`Undergrowth.cpp`).
+- **Clouds:** cloud shade drifts over the land with the wind. On the way up the photographed sky gives way to volumetric clouds in the same places, which you can fly through and above (`sky_materials.py`).
+- **Air:** mist, rain and low sun are lit in depth, so headlights cut beams and trees throw shafts (Shadows at High or above).
 - **Water:** ripples and whitecaps follow the wind; shallows show the bottom, foam gathers along the shore and small waves run up a wet beach (`water_material.py`).
 - **Grass:** blades grow within about 35 m of the camera, except on paving, water and crops, and thinly in woods. **Graphics > Foliage** at its lowest level removes them from the next start.
 

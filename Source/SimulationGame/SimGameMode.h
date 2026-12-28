@@ -100,6 +100,9 @@ private:
     TObjectPtr<class UTextureCube> SkyLight[2];
     UPROPERTY()
     TObjectPtr<class APostProcessVolume> Grade;
+    FVector2D CloudDrift = FVector2D(120000,-340000);
+    double DriftAt = 0;
+    float Aloft = 0;
     FLawn Sward;
     FUndergrowth Wild;
     float SkyBlend = 0, SkyTurn = 0;

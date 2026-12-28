@@ -27,8 +27,6 @@
 namespace
 {
     constexpr float ClearSky = .47f, CloudySky = .68f;
-    // The backdrop is a sheet at an unreachable distance. Above the photographed clouds the computed sky takes over.
-    constexpr double BackdropCeiling = 210000;
 }
 
 void ASimGameMode::BuildDaylight()
@@ -79,6 +77,11 @@ void ASimGameMode::BuildDaylight()
     Air->SetActorLocation(FVector::ZeroVector);
     Haze = Air->GetComponent();
     Haze->SetMobility(EComponentMobility::Movable);
+    // The nearest 160 metres are lit in depth, so that trees and lamps cut beams into mist, rain and the low sun.
+    Haze->SetVolumetricFog(true);
+    Haze->SetVolumetricFogDistance(16000);
+    Haze->SetVolumetricFogScatteringDistribution(.55f);
+    Haze->SetVolumetricFogAlbedo(FColor(236,240,246));
 
     auto* Lens = World->SpawnActor<APostProcessVolume>();
     Lens->bUnbound = true;
@@ -127,9 +130,13 @@ void ASimGameMode::BuildDaylight()
     }
     Clouds = NewObject<UVolumetricCloudComponent>(Sun);
     Clouds->SetMobility(EComponentMobility::Movable);
-    Clouds->SetMaterial(LoadObject<UMaterialInterface>(nullptr,
-        TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst")));
-    Clouds->SetViewSampleCountScale(.5f);
+    Clouds->SetMaterial(LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Clouds.M_Clouds")));
+    Clouds->SetViewSampleCountScale(2.f);
+    if (auto* Shade = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_CloudShade.M_CloudShade")))
+    {
+        Sunlight->SetLightFunctionMaterial(Shade);
+        Sunlight->SetLightFunctionFadeDistance(3000000.f);
+    }
     Clouds->SetVisibility(false);
     Clouds->RegisterComponent();
     UpdateDaylight();
@@ -167,6 +174,29 @@ void ASimGameMode::UpdateDaylight()
         State->SetScalarParameterValue(TEXT("Wetness"),Weather.Wetness);
         State->SetScalarParameterValue(TEXT("Rain"),Weather.Rain);
         State->SetScalarParameterValue(TEXT("Dark"),LampLevel);
+        // The photograph is the sky of someone on the ground. On the way up it gives way to clouds with a place in the world,
+        // the same ones whose shade drifts over the land.
+        const auto* Viewer = GetWorld()->GetFirstPlayerController();
+        const double Height_ = Viewer && Viewer->PlayerCameraManager ? Viewer->PlayerCameraManager->GetCameraLocation().Z : 0;
+        const double Base = FMath::Lerp(155000.,90000.,double(Cover));
+        Aloft = FMath::SmoothStep(float(Base*.50),float(Base*.85),float(Height_));
+        const FVector High_ = Weather.Wind(900);
+        const double Now = GetWorld()->GetTimeSeconds();
+        CloudDrift += FVector2D(High_.X-6,High_.Y+5)*100*FMath::Clamp(Now-DriftAt,0.,1.);
+        DriftAt = Now;
+        State->SetScalarParameterValue(TEXT("Overcast"),Cover);
+        State->SetScalarParameterValue(TEXT("Aloft"),Aloft);
+        State->SetVectorParameterValue(TEXT("Drift"),FLinearColor(float(CloudDrift.X),float(CloudDrift.Y),0));
+        State->SetVectorParameterValue(TEXT("SunWay"),FLinearColor(Way.X,Way.Y,Way.Z));
+        State->SetVectorParameterValue(TEXT("Shadow"),FLinearColor(float(Base),(.80f*(1-Cover)*FMath::Clamp(High/12,0.f,1.f)),(1.1f+1.1f*Cover)*100000));
+        if (Clouds)
+        {
+            Clouds->SetLayerBottomAltitude(float(Base/100000));
+            Clouds->SetLayerHeight(1.1f+1.1f*Cover);
+            // Shown empty behind the loading screen, so that their shaders are ready before the first climb.
+            const bool Show = Aloft>0 || Now<4;
+            if (Clouds->GetVisibleFlag()!=Show) Clouds->SetVisibility(Show);
+        }
         State->SetVectorParameterValue(TEXT("Wind"),FLinearColor(Wind.X,Wind.Y,Wind.Z,.25f+.75f*FMath::Max(Weather.Rain,FMath::Min(1.f,float(Wind.Size2D())/12))));
         State->SetVectorParameterValue(TEXT("Shade"),Look.Shade*(Level/Peak(Look.Shade)));
     }
@@ -187,6 +217,8 @@ void ASimGameMode::UpdateDaylight()
     Haze->SetDirectionalInscatteringColor(FMath::Lerp(Look.Glow*.55f,FLinearColor(1.f,.86f,.66f)*(.55f*Level),Day)*(1-Cover));
     Haze->SetDirectionalInscatteringExponent(9);
     Haze->SetDirectionalInscatteringStartDistance(20000);
+    // Morning and evening air holds dew and dust that the low sun picks out.
+    Haze->SetVolumetricFogExtinctionScale(1+9*FMath::Clamp(1-FMath::Abs(High-5)/11,0.f,1.f)*(1-Cover));
     Haze->SetFogMaxOpacity(FMath::Lerp(.93f,1.f,Cover));
     if (Grade)
     {
@@ -221,16 +253,5 @@ void ASimGameMode::UpdateDaylight()
     {
         Sward.Follow(*this,PC->PlayerCameraManager->GetCameraLocation());
         Wild.Follow(*this,PC->PlayerCameraManager->GetCameraLocation());
-    }
-    const bool Above = PC && PC->PlayerCameraManager && PC->PlayerCameraManager->GetCameraLocation().Z>BackdropCeiling && Dark<.99f;
-    if (Backdrop->GetVisibleFlag()==Above)
-    {
-        Backdrop->SetVisibility(!Above);
-        Clouds->SetVisibility(Above);
-    }
-    if (Above)
-    {
-        Clouds->SetLayerBottomAltitude(2.4f-1.6f*Cover);
-        Clouds->SetLayerHeight(.65f+2.f*Cover);
     }
 }

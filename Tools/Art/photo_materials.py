@@ -99,6 +99,12 @@ float Phase = saturate(dot(Ball,normalize(float3(.62,.18,.70)))*1.7);
 float Sea = .72+.28*sin(Disc.x*5.1+sin(Disc.y*4.3)*1.4)*sin(Disc.y*3.7+1.1);
 Night = lerp(Night,float3(1,.96,.88)*1.5*Phase*Sea+Air,Face*saturate(Moon.w*3));
 Night += float3(.6,.72,1)*.10*Moon.w*pow(saturate(dot(D,M)),260);
+// Up among the real clouds the photographed ones make way for the clear blue behind them.
+float Steep = saturate(asin(clamp(D.z,-1,1))/.52);
+float3 Blue = lerp(lerp(float3(.70,.80,1.04),float3(.22,.34,.74),smoothstep(.05,.62,Steep)),float3(.115,.185,.47),smoothstep(.55,1.0,Steep));
+Blue = lerp(Blue,float3(.62,.70,.86),smoothstep(0,-.10,D.z));
+Photo = lerp(Photo,Blue,Aloft);
+Cloud *= 1-Aloft;
 float3 S = lerp(lerp(Night,Lit,Cloud),min(Photo,lerp(8,1000,Day))*Level,Day);
 // Half a degree of sun, soft at the edge, gone behind cloud, red when low.
 float Clear = pow(saturate(1-Cover*1.6),3)*lerp(1-.8*Cloud,1,Day);
@@ -106,7 +112,7 @@ float Clear = pow(saturate(1-Cover*1.6),3)*lerp(1-.8*Cloud,1,Day);
 S += smoothstep(.99996,.999985,C)*Disk.rgb*Clear*(1-View.RenderingReflectionCaptureMask);
 if (View.RenderingReflectionCaptureMask>0) S = min(S,4);
 return S;
-''', F3, A=look[0], B=look[1], Cover=cover, D=view, Level=g.scalar('Level', .35), Day=g.scalar('Day', 1.), Stars=g.scalar('Stars', 0.),
+''', F3, A=look[0], B=look[1], Cover=cover, D=view, Aloft=g.world('Aloft'), Level=g.scalar('Level', .35), Day=g.scalar('Day', 1.), Stars=g.scalar('Stars', 0.),
              Sun=way('Sun', -.6, -.28, .74), Moon=(way('Moon', .5, .5, .5), 'RGBA'), Low=way('Low', .5, .6, .8), High=way('High', .1, .2, .5),
              Glow=way('Glow', 0, 0, 0), Disk=way('Disk', 42, 39, 34))
 g.out(EMISSIVE_COLOR=sky)

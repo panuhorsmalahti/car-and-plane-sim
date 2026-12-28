@@ -19,8 +19,8 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 
 - [ ] **Hardware ray tracing option:** ray-traced reflections, shadows and global illumination for cards that support it.
 - [ ] **Lumen tuning:** check noise, leaks and cost in the cabin, flight deck, garage and hangar, then offer it below Cinematic.
-- [ ] **Cloud shadows:** let drifting cloud shade cross the ground, matched to the sky.
-- [ ] **Clouds you can fly through:** join the photographed sky and the volumetric layer without a visible switch at height.
+- [x] **Cloud shadows:** let drifting cloud shade cross the ground, matched to the sky.
+- [x] **Clouds you can fly through:** join the photographed sky and the volumetric layer without a visible switch at height.
 - [x] **Water:** waves, foam, shoreline and depth-based colour for the lakes and the sea.
 - [x] **Road wear decals:** cracks, patches, oil stains, rubbered-in racing line, worn paint and manholes.
 - [ ] **Dirt and wear on vehicles:** dirt, brake dust and fine scratches that build up with driving, and streaks on the 737.
@@ -29,7 +29,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [ ] **Roadside and airport props:** signs, fences, barriers, bins, ground vehicles, stands and trackside clutter.
 - [ ] **Building detail:** modular facades with real depth, bevelled edges, balconies, roof equipment and entrances.
 - [ ] **Heat shimmer:** behind the jet engines, over exhausts and above hot tarmac.
-- [ ] **Volumetric fog and light shafts:** low sun through trees, and lamp beams in mist and rain.
+- [x] **Volumetric fog and light shafts:** low sun through trees, and lamp beams in mist and rain.
 - [ ] **Better smoke and fire:** Niagara smoke, sparks and flames that are lit, soft at surfaces and carried by the wind.
 - [ ] **Camera feel:** speed-dependent field of view, lag, look into corners, and shake from road, kerbs, crashes and touchdown (adjustable).
 - [ ] **Controller rumble:** tyre slip, kerbs, gear shifts, crashes and touchdown.
