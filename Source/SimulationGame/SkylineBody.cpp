@@ -24,8 +24,9 @@ void ASkyline::BuildBody()
     // Design ride height: hub at -22, tire squashed by its static deflection.
     const FVector Road(0,0,-22-(32.66f-R34Suspension::StaticTireDeflection));
     TArray<TPair<FName,UMaterialInstanceDynamic*>> Materials;
-    auto* Coachwork = Art.Mount(TEXT("Coachwork"),Chassis,Road,FRotator::ZeroRotator,&Materials);
-    auto* Fittings = Art.Mount(TEXT("Body"),Chassis,Road,FRotator::ZeroRotator,&Materials);
+    TArray<UMeshComponent*> Rigid[2];
+    auto* Coachwork = Art.MountSoft(TEXT("Coachwork"),Chassis,Road,FRotator::ZeroRotator,&Materials,&Rigid[0]);
+    auto* Fittings = Art.MountSoft(TEXT("Body"),Chassis,Road,FRotator::ZeroRotator,&Materials,&Rigid[1]);
     if (Paint.A>0)
         for (const auto& Pair : Materials)
             if (Pair.Key==FName(TEXT("r34:paint"))) Pair.Value->SetVectorParameterValue(TEXT("Tint"),Paint);
@@ -75,6 +76,8 @@ void ASkyline::BuildBody()
     TArray<UProceduralMeshComponent*> Glass;
     for (const auto& Surface : MirrorSurfaces) Glass.Add(Surface);
     Damage->Fit({Coachwork,Fittings},Glass,Road);
+    Damage->Cover(Coachwork,Rigid[0]);
+    Damage->Cover(Fittings,Rigid[1]);
     for (int32 I=0;I<Drive->WheelSetups.Num();++I)
     {
         const FChaosWheelSetup& Hub = Drive->WheelSetups[I];

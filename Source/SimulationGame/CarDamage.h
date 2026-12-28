@@ -86,6 +86,8 @@ public:
     void DrawHud(class AHUD& Hud,float X,float Y) const;
 
     // The deformable skin, the mirror glass and where the model's origin sits on the chassis.
+    // The undamaged static copy of a skin, shown until the first dent.
+    void Cover(UProceduralMeshComponent* Skin,const TArray<class UMeshComponent*>& Rigid);
     void Fit(const TArray<UProceduralMeshComponent*>& Skins,const TArray<UProceduralMeshComponent*>& Mirrors,FVector Origin);
     // A contact with something solid. Speeds in m/s, world space positions.
     void Strike(double Speed,double Sliding,const FVector& Point,const FVector& Normal,bool Ground,double Closing);
@@ -116,6 +118,8 @@ private:
     };
     TArray<FPanel> Panels;
     TArray<TWeakObjectPtr<UProceduralMeshComponent>> MirrorGlass;
+    TMap<TWeakObjectPtr<UProceduralMeshComponent>,TArray<TWeakObjectPtr<UMeshComponent>>> Covers;
+    void Bare(UProceduralMeshComponent* Skin,bool Dented);
     FVector Offset = FVector::ZeroVector;
 
 

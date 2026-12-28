@@ -1,6 +1,6 @@
 #include "R34SuspensionRig.h"
 #include "VehicleArt.h"
-#include "ProceduralMeshComponent.h"
+#include "Components/MeshComponent.h"
 
 namespace
 {

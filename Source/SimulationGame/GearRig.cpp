@@ -1,6 +1,6 @@
 #include "GearRig.h"
 #include "AirframeHinges.h"
-#include "ProceduralMeshComponent.h"
+#include "Components/MeshComponent.h"
 #include "VehicleArt.h"
 
 void FGearRig::Build(const FVehicleArt& Art,USceneComponent* Parent)

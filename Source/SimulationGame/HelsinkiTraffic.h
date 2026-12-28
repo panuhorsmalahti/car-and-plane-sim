@@ -33,7 +33,7 @@ private:
         FGearRig Gear;
         double GearDown = 1, Flaps = .75;
         FAirframeRig Surfaces;
-        TArray<TWeakObjectPtr<UProceduralMeshComponent>> Fans;
+        TArray<TWeakObjectPtr<UMeshComponent>> Fans;
         class UAirframeSound* Airframe = nullptr;
         double Distance = 0, Height = 0, Bank = 0;
         bool Abort = false;

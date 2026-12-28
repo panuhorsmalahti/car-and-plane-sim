@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 
-class UProceduralMeshComponent;
+class UMeshComponent;
 class FVehicleArt;
 
 // Landing gear of the 737. The nose leg swings forwards between two doors; the main legs swing inwards, each with a
@@ -19,5 +19,5 @@ struct FGearRig
     static double Doors(double Down) { return FMath::SmoothStep(0.,.16,Down); }
 
 private:
-    TWeakObjectPtr<UProceduralMeshComponent> Nose, Main[2], NoseDoor[2], Stowed;
+    TWeakObjectPtr<UMeshComponent> Nose, Main[2], NoseDoor[2], Stowed;
 };

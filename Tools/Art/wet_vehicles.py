@@ -192,4 +192,10 @@ return saturate(Old*Clear+S.z*(.05+.22*Rim*Rim*Rim)+Film);
 ''', F1, Old=had['OPACITY'], Clear=clear, S=drops, Wet=water, Rain=g.world('Rain'), Ago=wiped),
       )
 assert assets.save_loaded_asset(g.mat, False)
+# The vehicles are Nanite meshes (VehicleMeshes.cpp).
+for path in [f'/Game/Vehicles/M_{n}' for n in ('R34Paint', 'Coachwork', 'Decal', 'WheelPBR', 'Trim', 'Screen')] + ['/Game/Environment/M_Surface']:
+    solid = assets.load_asset(path)
+    if not solid.get_editor_property('used_with_nanite'):
+        solid.set_editor_property('used_with_nanite', True)
+        assert assets.save_loaded_asset(solid, False)
 u.log('Wet vehicle materials saved')

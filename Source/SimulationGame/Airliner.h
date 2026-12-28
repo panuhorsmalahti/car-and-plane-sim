@@ -257,7 +257,7 @@ private:
     void ToggleCircuit();
     void ToggleSpeed();
     UPROPERTY()
-    TObjectPtr<class UProceduralMeshComponent> BodyMesh;
+    TObjectPtr<class UMeshComponent> BodyMesh;
     UPROPERTY()
     TObjectPtr<USceneComponent> ThrustLevers;
     UPROPERTY()

@@ -16,7 +16,7 @@ void ASkyline::BuildMirrors(const FVehicleArt& Art,FVector Road)
     for (const FR34MirrorDefinition& Definition : R34Mirrors)
     {
         TArray<TPair<FName,UMaterialInstanceDynamic*>> Materials;
-        auto* Surface = Art.Mount(Definition.Layer,GetRootComponent(),Road+Definition.Origin,
+        auto* Surface = Art.MountSoft(Definition.Layer,GetRootComponent(),Road+Definition.Origin,
             Definition.Rotation,&Materials);
         Surface->SetCastShadow(false);
         MirrorSurfaces.Add(Surface);

@@ -214,7 +214,7 @@ void AAirliner::BuildJet()
     for (const auto& Fan : Fans) Outside.Add(Fan);
     Hull->GetChildrenComponents(true,All);
     for (USceneComponent* Part : All)
-        if ((Part->IsA<UProceduralMeshComponent>() || Part->IsA<UTextRenderComponent>()) && !Outside.Contains(Part)) DeckParts.Add(Part);
+        if ((Part->IsA<UMeshComponent>() || Part->IsA<UTextRenderComponent>()) && !Outside.Contains(Part)) DeckParts.Add(Part);
 }
 
 void AAirliner::UpdateDeck(double Seconds)

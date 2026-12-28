@@ -161,6 +161,19 @@ void UCarDamage::Fit(const TArray<UProceduralMeshComponent*>& Skins,const TArray
         }
 }
 
+void UCarDamage::Cover(UProceduralMeshComponent* Skin,const TArray<UMeshComponent*>& Rigid)
+{
+    for (auto* Part : Rigid) Covers.FindOrAdd(Skin).Add(Part);
+}
+
+void UCarDamage::Bare(UProceduralMeshComponent* Skin,bool Dented)
+{
+    const auto* Rigid = Covers.Find(Skin);
+    if (!Rigid) return;
+    Skin->SetVisibility(Dented);
+    for (const auto& Part : *Rigid) if (Part.IsValid()) Part->SetVisibility(!Dented);
+}
+
 void UCarDamage::EndPlay(const EEndPlayReason::Type Reason)
 {
     // The pieces lie in the world, not on the car.
@@ -650,6 +663,7 @@ void UCarDamage::Show()
         Done.Add(Panel.Mesh.Get(),&Already);
         // One section handed back in place rebuilds bounds and render data for the whole mesh.
         if (!Already) Panel.Mesh->SetProcMeshSection(Panel.Section,*Panel.Mesh->GetProcMeshSection(Panel.Section));
+        Bare(Panel.Mesh.Get(),true);
     }
 }
 
@@ -686,6 +700,7 @@ void UCarDamage::Repair()
         Panel.Dirty = true;
     }
     Show();
+    for (const auto& Pair : Covers) if (Pair.Key.IsValid()) Bare(Pair.Key.Get(),false);
     for (auto& Glass : MirrorGlass) if (Glass.IsValid()) Glass->SetVisibility(true);
     for (AActor* Piece : Debris) if (Piece) Piece->Destroy();
     Debris.Reset();

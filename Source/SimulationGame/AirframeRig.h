@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 
-class UProceduralMeshComponent;
+class UMeshComponent;
 class FVehicleArt;
 
 // The 737's moving surfaces, each a part of its own: flaps that run out behind the wing as they drop, slats, spoilers,
@@ -24,7 +24,7 @@ private:
     enum EKind { FlapIn, FlapOut, Slat, Spoiler, GroundSpoiler, Aileron, Elevator, Rudder };
     struct FSurface
     {
-        TWeakObjectPtr<UProceduralMeshComponent> Mesh;
+        TWeakObjectPtr<UMeshComponent> Mesh;
         EKind Kind;
         double Side;
         FVector Hinge, Axis;

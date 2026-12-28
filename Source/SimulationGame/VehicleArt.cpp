@@ -1,10 +1,25 @@
 #include "VehicleArt.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
+#include "MaterialShared.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/Compression.h"
 #include "Misc/FileHelper.h"
 #include "ProceduralMeshComponent.h"
 #include "Serialization/MemoryReader.h"
+#if WITH_EDITOR
+#include "Misc/PackageName.h"
+#include "StaticMeshAttributes.h"
+#include "UObject/Package.h"
+#include "UObject/SavePackage.h"
+#endif
+
+namespace
+{
+    constexpr const TCHAR* BakeFolder = TEXT("/Game/Vehicles/Meshes/");
+    FString StampFile(const FString& Model) { return FPaths::ProjectContentDir()/TEXT("Vehicles/Meshes")/(Model+TEXT(".stamp")); }
+}
 
 bool FVehicleArt::Read(const FString& Name)
 {
@@ -12,6 +27,10 @@ bool FVehicleArt::Read(const FString& Name)
     TArray<uint8> Bytes, Payload;
     Model = Name;
     if (!FFileHelper::LoadFileToArray(Bytes,*File) || Bytes.Num()<5) return false;
+    Stamp = FCrc::MemCrc32(Bytes.GetData(),Bytes.Num());
+    FString Known;
+    Baked = FFileHelper::LoadFileToString(Known,*StampFile(Name)) && Known.TrimStartAndEnd()==FString::Printf(TEXT("%08x"),Stamp);
+    if (!Baked && !IsRunningCommandlet()) UE_LOG(LogTemp,Warning,TEXT("The static meshes of %s are out of date. Run the VehicleMeshes commandlet."),*Name);
     int32 Size = 0;
     FMemory::Memcpy(&Size,Bytes.GetData(),4);
     if (Size<8 || Size>128*1024*1024) return false;
@@ -57,15 +76,36 @@ bool FVehicleArt::Read(const FString& Name)
     return !Reader.IsError() && Reader.AtEnd();
 }
 
-UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent,FVector Position,FRotator Rotation,
-    TArray<TPair<FName,UMaterialInstanceDynamic*>>* OutMaterials) const
+UMaterialInterface* FVehicleArt::Family(const FSurface& S)
 {
-    auto* Mesh = NewObject<UProceduralMeshComponent>(Parent->GetOwner(),MakeUniqueObjectName(
-        Parent->GetOwner(),UProceduralMeshComponent::StaticClass(),Layer));
-    Mesh->SetupAttachment(Parent);
-    Mesh->SetRelativeLocationAndRotation(Position,Rotation);
-    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Mesh->RegisterComponent();
+    const bool bPaint = S.FinishKey==TEXT("r34:paint");
+    const bool bMirror = S.FinishKey==TEXT("mirror:glass");
+    const bool bScreen = S.FinishKey.StartsWith(TEXT("scr:"));
+    const bool bDecal = S.FinishKey.StartsWith(TEXT("tex:"));
+    const bool bMasonry = S.FinishKey.StartsWith(TEXT("plaster")) || S.FinishKey==TEXT("granite");
+    const bool bWheelPbr = S.FinishKey.StartsWith(TEXT("pbr:"));
+    auto* Base = LoadObject<UMaterialInterface>(nullptr,
+        bPaint ? TEXT("/Game/Vehicles/M_R34Paint.M_R34Paint") :
+        bMirror ? TEXT("/Game/Vehicles/M_RearView.M_RearView") :
+        bWheelPbr ? TEXT("/Game/Vehicles/M_WheelPBR.M_WheelPBR") :
+        bScreen ? TEXT("/Game/Vehicles/M_Screen.M_Screen") :
+        bDecal ? TEXT("/Game/Vehicles/M_Decal.M_Decal") :
+        bMasonry ? TEXT("/Game/Environment/M_Surface.M_Surface") :
+        S.Density>0 ? TEXT("/Game/Vehicles/M_Window.M_Window") :
+        S.Grain ? TEXT("/Game/Vehicles/M_Trim.M_Trim") :
+        TEXT("/Game/Vehicles/M_Coachwork.M_Coachwork"));
+    if (!Base) UE_LOG(LogTemp,Error,TEXT("Vehicle material missing for finish %s"),*S.FinishKey);
+    return Base;
+}
+
+bool FVehicleArt::Clear(const FSurface& S)
+{
+    const auto* Base = Family(S);
+    return Base && IsTranslucentBlendMode(*Base);
+}
+
+bool FVehicleArt::Rained(FName Layer) const
+{
     // What rain falls on. The rest is inside the cabin.
     static const TSet<FName> Aloft = {TEXT("Body"),TEXT("Windshield"),TEXT("Rudder"),TEXT("Fan"),TEXT("NoseGear"),TEXT("NoseDoorL"),TEXT("NoseDoorR"),
         TEXT("MainGearL"),TEXT("MainGearR"),TEXT("WheelsUp"),TEXT("WiperL"),TEXT("WiperR"),TEXT("DeckGlass")};
@@ -73,125 +113,295 @@ UProceduralMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent
     const FString Part = Layer.ToString();
     bool Outside = Model==TEXT("Airliner") ? Aloft.Contains(Layer) : Model==TEXT("Traffic") || Layer==TEXT("Coachwork");
     if (Model==TEXT("Airliner") && !Part.EndsWith(TEXT("Handle"))) for (const TCHAR* Wing : Wings) Outside |= Part.StartsWith(Wing);
+    return Outside;
+}
+
+TArray<FProcMeshTangent> FVehicleArt::Tangents(const FSurface& S)
+{
+    TArray<FProcMeshTangent> Tangents;
+    const bool bWheelPbr = S.FinishKey.StartsWith(TEXT("pbr:"));
+    // The cylindrical tread and planar sidewall/rotor UV charts have
+    // analytic tangents. Use the exported smooth normals and these
+    // tangents so the PBR normal maps rotate with the wheel.
+    const bool bMetal = S.FinishKey.StartsWith(TEXT("pbr:WHEEL_SUSP"));
+    if (bWheelPbr)
+    {
+        Tangents.Reserve(S.Positions.Num());
+        for (int32 I=0;I<S.Positions.Num();++I)
+        {
+            const FVector P = S.Positions[I], N = S.Normals[I].GetSafeNormal();
+            const bool Tread = S.FinishKey==TEXT("pbr:WHEEL_TREAD");
+            const bool Sidewall = S.FinishKey==TEXT("pbr:WHEEL_SIDE");
+            const FVector U = bMetal ? FVector::ForwardVector : Tread ? FVector(-P.Z,0,P.X) : FVector(Sidewall && P.Y<0 ? -1 : 1,0,0);
+            const FVector V = bMetal ? FVector::UpVector : Tread ? FVector(0,1,0) : FVector(0,0,-1);
+            const FVector T = (U-N*FVector::DotProduct(N,U)).GetSafeNormal();
+            Tangents.Emplace(T,FVector::DotProduct(FVector::CrossProduct(N,T),V)<0);
+        }
+    }
+    return Tangents;
+}
+
+void FVehicleArt::Dress(const FSurface& S,UMaterialInstanceDynamic& Material,bool Outside) const
+{
+    if (Outside) Material.SetScalarParameterValue(TEXT("Outside"),1);
+    const bool bPaint = S.FinishKey==TEXT("r34:paint");
+    const bool bMirror = S.FinishKey==TEXT("mirror:glass");
+    const bool bScreen = S.FinishKey.StartsWith(TEXT("scr:"));
+    const bool bDecal = S.FinishKey.StartsWith(TEXT("tex:"));
+    const bool bMasonry = S.FinishKey.StartsWith(TEXT("plaster")) || S.FinishKey==TEXT("granite");
+    const bool bWheelPbr = S.FinishKey.StartsWith(TEXT("pbr:"));
+    if (bWheelPbr)
+    {
+        const FString TextureName = S.FinishKey.RightChop(4);
+        for (const TPair<FString,FString>& Map : {
+            TPair<FString,FString>(TEXT("Surface"),TEXT("")),
+            TPair<FString,FString>(TEXT("NormalMap"),TEXT("_N")),
+            TPair<FString,FString>(TEXT("RoughMap"),TEXT("_R"))})
+        {
+            const FString Name = TEXT("T_")+TextureName+Map.Value;
+            const FString Path = FString::Printf(TEXT("/Game/Vehicles/Textures/%s.%s"),*Name,*Name);
+            if (auto* Texture = LoadObject<UTexture2D>(nullptr,*Path))
+                Material.SetTextureParameterValue(FName(*Map.Key),Texture);
+            else
+                UE_LOG(LogTemp,Error,TEXT("Wheel texture missing: %s"),*Path);
+        }
+        Material.SetScalarParameterValue(TEXT("Metal"),S.Metal);
+    }
+    else if (bMasonry) Material.SetVectorParameterValue(TEXT("Color"),S.Tint);
+    else if (bScreen || bDecal)
+    {
+        const FString TextureName = S.FinishKey.StartsWith(TEXT("scr:ND_")) ? TEXT("ND") :
+            S.FinishKey.StartsWith(TEXT("scr:PFD_")) ? TEXT("PFD") : S.FinishKey.RightChop(4);
+        const FString TexturePath = FString::Printf(TEXT("/Game/Vehicles/Textures/T_%s.T_%s"),*TextureName,*TextureName);
+        if (auto* Texture = LoadObject<UTexture2D>(nullptr,*TexturePath))
+            Material.SetTextureParameterValue(TEXT("Surface"),Texture);
+        else
+            UE_LOG(LogTemp,Error,TEXT("Flight deck texture missing: %s"),*TexturePath);
+        Material.SetVectorParameterValue(TEXT("Tint"),S.Tint);
+        Material.SetScalarParameterValue(TEXT("Rough"),S.Roughness);
+        Material.SetScalarParameterValue(TEXT("Metal"),S.Metal);
+        Material.SetScalarParameterValue(TEXT("Glow"),S.Glow);
+        if (bScreen)
+        {
+            Material.SetScalarParameterValue(TEXT("Gain"),S.Glow>0 ? S.Glow : 1.6f);
+            Material.SetScalarParameterValue(TEXT("Power"),1.f);
+        }
+    }
+    else if (!bMirror)
+    {
+        Material.SetVectorParameterValue(TEXT("Tint"),S.Tint);
+        if (!S.Grain) Material.SetScalarParameterValue(TEXT("Metal"),S.Metal);
+        // R34 leather and dash plastics have a much finer grain than the flight deck.
+        else if (S.FinishKey.StartsWith(TEXT("trim:r34")))
+        {
+            const bool Carpet = S.FinishKey.EndsWith(TEXT("carpet"));
+            const bool Cloth = S.FinishKey.EndsWith(TEXT("suede")) || S.FinishKey.EndsWith(TEXT("headliner"));
+            Material.SetScalarParameterValue(TEXT("Grain"),Carpet ? .8f : .12f);
+            Material.SetScalarParameterValue(TEXT("Specular"),Carpet || Cloth ? .1f : .2f);
+            // Depth in cm of the moulded leather pebble.
+            Material.SetScalarParameterValue(TEXT("Bump"),Carpet ? .08f : Cloth ? .012f : .028f);
+        }
+        if (S.FinishKey==TEXT("trim:sidewall") || S.FinishKey==TEXT("trim:cockpit"))
+        {
+            Material.SetScalarParameterValue(TEXT("Grain"),.18f);
+            Material.SetScalarParameterValue(TEXT("Bump"),.02f);
+            Material.SetScalarParameterValue(TEXT("Specular"),.3f);
+        }
+        if (S.FinishKey==TEXT("trim:sheepskin"))
+        {
+            // Curly pile: a deep, matte grain.
+            Material.SetScalarParameterValue(TEXT("Bump"),.55f);
+            Material.SetScalarParameterValue(TEXT("Specular"),.08f);
+        }
+        Material.SetScalarParameterValue(TEXT("Rough"),S.Roughness);
+        if (S.Density>0) Material.SetScalarParameterValue(TEXT("Density"),S.Density);
+        else if (!S.Grain) Material.SetScalarParameterValue(TEXT("Glow"),S.Glow);
+    }
+}
+
+FString FVehicleArt::MeshPath(FName Layer,bool bClear) const
+{
+    const FString Name = TEXT("SM_")+Model+TEXT("_")+Layer.ToString()+(bClear ? TEXT("_Glass") : TEXT(""));
+    return BakeFolder+Name+TEXT(".")+Name;
+}
+
+bool FVehicleArt::Glassy(const UMeshComponent& Mesh) { return Mesh.GetNumMaterials()>0 && Mesh.GetMaterial(0) && IsTranslucentBlendMode(*Mesh.GetMaterial(0)); }
+
+TArray<UMeshComponent*> FVehicleArt::MountRigid(FName Layer,USceneComponent* Parent,FVector Position,FRotator Rotation,
+    FFinishes* OutMaterials,const UMeshComponent* Like) const
+{
+    TArray<UMeshComponent*> Made;
+    if (!Baked) return Made;
+    TArray<const FSurface*> Kinds[2];
+    for (const auto& S : Surfaces) if (S.Layer==Layer) Kinds[Clear(S)].Add(&S);
+    UStaticMesh* Shapes[2] = {};
+    for (int32 K=0; K<2; ++K)
+        if (Kinds[K].Num())
+        {
+            Shapes[K] = LoadObject<UStaticMesh>(nullptr,*MeshPath(Layer,K==1));
+            if (!Shapes[K] || Shapes[K]->GetStaticMaterials().Num()!=Kinds[K].Num()) return Made;
+        }
+    UStaticMeshComponent* Parts[2] = {};
+    for (int32 K=0; K<2; ++K)
+    {
+        if (!Shapes[K]) continue;
+        auto* Part = NewObject<UStaticMeshComponent>(Parent->GetOwner(),MakeUniqueObjectName(Parent->GetOwner(),UStaticMeshComponent::StaticClass(),Layer));
+        // Glass rides on the solid part of its layer.
+        if (K==1 && Parts[0]) Part->SetupAttachment(Parts[0]);
+        else
+        {
+            Part->SetupAttachment(Parent);
+            Part->SetRelativeLocationAndRotation(Position,Rotation);
+        }
+        Part->SetMobility(EComponentMobility::Movable);
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetStaticMesh(Shapes[K]);
+        Part->bAffectDistanceFieldLighting = K==0;
+        Parts[K] = Part;
+        Made.Add(Part);
+    }
+    const bool Outside = Rained(Layer);
+    int32 Next[2] = {}, Section = 0;
+    for (const auto& S : Surfaces)
+    {
+        if (S.Layer!=Layer) continue;
+        const int32 K = Clear(S), Slot = Next[K]++;
+        if (Like) Parts[K]->SetMaterial(Slot,Like->GetMaterial(Section));
+        else if (auto* Material = UMaterialInstanceDynamic::Create(Family(S),Parts[K]))
+        {
+            Parts[K]->SetMaterial(Slot,Material);
+            Dress(S,*Material,Outside);
+            if (OutMaterials) OutMaterials->Emplace(FName(*S.FinishKey),Material);
+        }
+        ++Section;
+    }
+    for (auto* Part : Parts) if (Part) Part->RegisterComponent();
+    return Made;
+}
+
+UMeshComponent* FVehicleArt::Mount(FName Layer,USceneComponent* Parent,FVector Position,FRotator Rotation,FFinishes* OutMaterials) const
+{
+    const auto Made = MountRigid(Layer,Parent,Position,Rotation,OutMaterials,nullptr);
+    return Made.Num() ? Made[0] : MountSoft(Layer,Parent,Position,Rotation,OutMaterials);
+}
+
+UProceduralMeshComponent* FVehicleArt::MountSoft(FName Layer,USceneComponent* Parent,FVector Position,FRotator Rotation,
+    FFinishes* OutMaterials,TArray<UMeshComponent*>* Rigid) const
+{
+    auto* Mesh = NewObject<UProceduralMeshComponent>(Parent->GetOwner(),MakeUniqueObjectName(
+        Parent->GetOwner(),UProceduralMeshComponent::StaticClass(),Layer));
+    Mesh->SetupAttachment(Parent);
+    Mesh->SetRelativeLocationAndRotation(Position,Rotation);
+    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->RegisterComponent();
+    const bool Outside = Rained(Layer);
     int Section = 0;
     for (const auto& S : Surfaces)
     {
         if (S.Layer!=Layer) continue;
-        // Finish names carry their material family: scr: animated screens,
-        // tex: printed or emissive decals, trim: grain-shaded polymer/leather.
-        const bool bPaint = S.FinishKey==TEXT("r34:paint");
-        const bool bMirror = S.FinishKey==TEXT("mirror:glass");
-        const bool bScreen = S.FinishKey.StartsWith(TEXT("scr:"));
-        const bool bDecal = S.FinishKey.StartsWith(TEXT("tex:"));
-        const bool bMasonry = S.FinishKey.StartsWith(TEXT("plaster")) || S.FinishKey==TEXT("granite");
-        const bool bWheelPbr = S.FinishKey.StartsWith(TEXT("pbr:"));
-        auto* Base = LoadObject<UMaterialInterface>(nullptr,
-            bPaint ? TEXT("/Game/Vehicles/M_R34Paint.M_R34Paint") :
-            bMirror ? TEXT("/Game/Vehicles/M_RearView.M_RearView") :
-            bWheelPbr ? TEXT("/Game/Vehicles/M_WheelPBR.M_WheelPBR") :
-            bScreen ? TEXT("/Game/Vehicles/M_Screen.M_Screen") :
-            bDecal ? TEXT("/Game/Vehicles/M_Decal.M_Decal") :
-            bMasonry ? TEXT("/Game/Environment/M_Surface.M_Surface") :
-            S.Density>0 ? TEXT("/Game/Vehicles/M_Window.M_Window") :
-            S.Grain ? TEXT("/Game/Vehicles/M_Trim.M_Trim") :
-            TEXT("/Game/Vehicles/M_Coachwork.M_Coachwork"));
-        if (!Base) UE_LOG(LogTemp,Error,TEXT("Vehicle material missing for finish %s"),*S.FinishKey);
         static const TArray<FVector2D> NoUVs;
-        // The cylindrical tread and planar sidewall/rotor UV charts have
-        // analytic tangents. Use the exported smooth normals and these
-        // tangents so the PBR normal maps rotate with the wheel.
-        TArray<FProcMeshTangent> Tangents;
-        const bool bMetal = S.FinishKey.StartsWith(TEXT("pbr:WHEEL_SUSP"));
-        if (bWheelPbr)
-        {
-            Tangents.Reserve(S.Positions.Num());
-            for (int32 I=0;I<S.Positions.Num();++I)
-            {
-                const FVector P = S.Positions[I], N = S.Normals[I].GetSafeNormal();
-                const bool Tread = S.FinishKey==TEXT("pbr:WHEEL_TREAD");
-                const bool Sidewall = S.FinishKey==TEXT("pbr:WHEEL_SIDE");
-                const FVector U = bMetal ? FVector::ForwardVector : Tread ? FVector(-P.Z,0,P.X) : FVector(Sidewall && P.Y<0 ? -1 : 1,0,0);
-                const FVector V = bMetal ? FVector::UpVector : Tread ? FVector(0,1,0) : FVector(0,0,-1);
-                const FVector T = (U-N*FVector::DotProduct(N,U)).GetSafeNormal();
-                Tangents.Emplace(T,FVector::DotProduct(FVector::CrossProduct(N,T),V)<0);
-            }
-        }
         Mesh->CreateMeshSection(Section,S.Positions,S.Indices,S.Normals,
-            S.UVs.Num()==S.Positions.Num() ? S.UVs : NoUVs,{},Tangents,false);
-        if (auto* Material = Mesh->CreateDynamicMaterialInstance(Section,Base))
+            S.UVs.Num()==S.Positions.Num() ? S.UVs : NoUVs,{},Tangents(S),false);
+        if (auto* Material = Mesh->CreateDynamicMaterialInstance(Section,Family(S)))
         {
             if (OutMaterials) OutMaterials->Emplace(FName(*S.FinishKey),Material);
-            if (Outside) Material->SetScalarParameterValue(TEXT("Outside"),1);
-            if (bWheelPbr)
-            {
-                const FString TextureName = S.FinishKey.RightChop(4);
-                for (const TPair<FString,FString>& Map : {
-                    TPair<FString,FString>(TEXT("Surface"),TEXT("")),
-                    TPair<FString,FString>(TEXT("NormalMap"),TEXT("_N")),
-                    TPair<FString,FString>(TEXT("RoughMap"),TEXT("_R"))})
-                {
-                    const FString Name = TEXT("T_")+TextureName+Map.Value;
-                    const FString Path = FString::Printf(TEXT("/Game/Vehicles/Textures/%s.%s"),*Name,*Name);
-                    if (auto* Texture = LoadObject<UTexture2D>(nullptr,*Path))
-                        Material->SetTextureParameterValue(FName(*Map.Key),Texture);
-                    else
-                        UE_LOG(LogTemp,Error,TEXT("Wheel texture missing: %s"),*Path);
-                }
-                Material->SetScalarParameterValue(TEXT("Metal"),S.Metal);
-            }
-            else if (bMasonry) Material->SetVectorParameterValue(TEXT("Color"),S.Tint);
-            else if (bScreen || bDecal)
-            {
-                const FString TextureName = S.FinishKey.StartsWith(TEXT("scr:ND_")) ? TEXT("ND") :
-                    S.FinishKey.StartsWith(TEXT("scr:PFD_")) ? TEXT("PFD") : S.FinishKey.RightChop(4);
-                const FString TexturePath = FString::Printf(TEXT("/Game/Vehicles/Textures/T_%s.T_%s"),*TextureName,*TextureName);
-                if (auto* Texture = LoadObject<UTexture2D>(nullptr,*TexturePath))
-                    Material->SetTextureParameterValue(TEXT("Surface"),Texture);
-                else
-                    UE_LOG(LogTemp,Error,TEXT("Flight deck texture missing: %s"),*TexturePath);
-                Material->SetVectorParameterValue(TEXT("Tint"),S.Tint);
-                Material->SetScalarParameterValue(TEXT("Rough"),S.Roughness);
-                Material->SetScalarParameterValue(TEXT("Metal"),S.Metal);
-                Material->SetScalarParameterValue(TEXT("Glow"),S.Glow);
-                if (bScreen)
-                {
-                    Material->SetScalarParameterValue(TEXT("Gain"),S.Glow>0 ? S.Glow : 1.6f);
-                    Material->SetScalarParameterValue(TEXT("Power"),1.f);
-                }
-            }
-            else if (!bMirror)
-            {
-                Material->SetVectorParameterValue(TEXT("Tint"),S.Tint);
-                if (!S.Grain) Material->SetScalarParameterValue(TEXT("Metal"),S.Metal);
-                // R34 leather and dash plastics have a much finer grain than the flight deck.
-                else if (S.FinishKey.StartsWith(TEXT("trim:r34")))
-                {
-                    const bool Carpet = S.FinishKey.EndsWith(TEXT("carpet"));
-                    const bool Cloth = S.FinishKey.EndsWith(TEXT("suede")) || S.FinishKey.EndsWith(TEXT("headliner"));
-                    Material->SetScalarParameterValue(TEXT("Grain"),Carpet ? .8f : .12f);
-                    Material->SetScalarParameterValue(TEXT("Specular"),Carpet || Cloth ? .1f : .2f);
-                    // Depth in cm of the moulded leather pebble.
-                    Material->SetScalarParameterValue(TEXT("Bump"),Carpet ? .08f : Cloth ? .012f : .028f);
-                }
-                if (S.FinishKey==TEXT("trim:sidewall") || S.FinishKey==TEXT("trim:cockpit"))
-                {
-                    Material->SetScalarParameterValue(TEXT("Grain"),.18f);
-                    Material->SetScalarParameterValue(TEXT("Bump"),.02f);
-                    Material->SetScalarParameterValue(TEXT("Specular"),.3f);
-                }
-                if (S.FinishKey==TEXT("trim:sheepskin"))
-                {
-                    // Curly pile: a deep, matte grain.
-                    Material->SetScalarParameterValue(TEXT("Bump"),.55f);
-                    Material->SetScalarParameterValue(TEXT("Specular"),.08f);
-                }
-                Material->SetScalarParameterValue(TEXT("Rough"),S.Roughness);
-                if (S.Density>0) Material->SetScalarParameterValue(TEXT("Density"),S.Density);
-                else if (!S.Grain) Material->SetScalarParameterValue(TEXT("Glow"),S.Glow);
-            }
+            Dress(S,*Material,Outside);
         }
         ++Section;
     }
     ensureMsgf(Section>0,TEXT("Missing vehicle layer %s"),*Layer.ToString());
+    if (Rigid)
+    {
+        *Rigid = MountRigid(Layer,Parent,Position,Rotation,nullptr,Mesh);
+        if (Rigid->Num()) Mesh->SetVisibility(false);
+    }
     return Mesh;
 }
+
+#if WITH_EDITOR
+bool FVehicleArt::Bake() const
+{
+    TSet<FName> Layers;
+    for (const auto& S : Surfaces) Layers.Add(S.Layer);
+    for (const FName Layer : Layers)
+        for (const bool bClear : {false,true})
+        {
+            TArray<const FSurface*> Parts;
+            for (const auto& S : Surfaces) if (S.Layer==Layer && Clear(S)==bClear) Parts.Add(&S);
+            if (Parts.IsEmpty()) continue;
+            const FString Path = MeshPath(Layer,bClear), Package = FPackageName::ObjectPathToPackageName(Path);
+            auto* Holder = CreatePackage(*Package);
+            Holder->FullyLoad();
+            auto* Mesh = FindObject<UStaticMesh>(Holder,*FPackageName::GetShortName(Package));
+            if (!Mesh) Mesh = NewObject<UStaticMesh>(Holder,*FPackageName::GetShortName(Package),RF_Public|RF_Standalone);
+            Mesh->SetNumSourceModels(1);
+            FMeshDescription Shape;
+            FStaticMeshAttributes Kit(Shape);
+            Kit.Register();
+            Kit.GetVertexInstanceUVs().SetNumChannels(1);
+            TArray<FStaticMaterial> Slots;
+            for (int32 K=0; K<Parts.Num(); ++K)
+            {
+                const FSurface& S = *Parts[K];
+                const FName Slot(*FString::Printf(TEXT("S%02d"),K));
+                Slots.Emplace(Family(S),Slot,Slot);
+                const FPolygonGroupID Group = Shape.CreatePolygonGroup();
+                Kit.GetPolygonGroupMaterialSlotNames()[Group] = Slot;
+                const auto Bent = Tangents(S);
+                TArray<FVertexInstanceID> Corners;
+                TMap<FVector3f,FVertexID> Points;
+                Corners.Reserve(S.Positions.Num());
+                for (int32 I=0; I<S.Positions.Num(); ++I)
+                {
+                    const FVector3f P(S.Positions[I]);
+                    FVertexID* Known = Points.Find(P);
+                    if (!Known)
+                    {
+                        Known = &Points.Add(P,Shape.CreateVertex());
+                        Kit.GetVertexPositions()[*Known] = P;
+                    }
+                    const FVertexInstanceID Corner = Shape.CreateVertexInstance(*Known);
+                    const FVector3f N = FVector3f(S.Normals[I]).GetSafeNormal(UE_SMALL_NUMBER,FVector3f::UpVector);
+                    FVector3f T(Bent.Num() ? Bent[I].TangentX : FVector::ForwardVector);
+                    T = (T-N*(N|T)).GetSafeNormal(1e-4f,FVector3f::ZeroVector);
+                    if (T.IsZero()) T = (FVector3f::RightVector-N*N.Y).GetSafeNormal();
+                    Kit.GetVertexInstanceNormals()[Corner] = N;
+                    Kit.GetVertexInstanceTangents()[Corner] = T;
+                    Kit.GetVertexInstanceBinormalSigns()[Corner] = Bent.Num() && Bent[I].bFlipTangentY ? -1.f : 1.f;
+                    Kit.GetVertexInstanceColors()[Corner] = FVector4f(1,1,1,1);
+                    Kit.GetVertexInstanceUVs().Set(Corner,0,S.UVs.Num()==S.Positions.Num() ? FVector2f(S.UVs[I]) : FVector2f::ZeroVector);
+                    Corners.Add(Corner);
+                }
+                for (int32 I=0; I<S.Indices.Num(); I+=3)
+                {
+                    const FVertexInstanceID Triangle[] = {Corners[S.Indices[I]],Corners[S.Indices[I+1]],Corners[S.Indices[I+2]]};
+                    const FVertexID A = Shape.GetVertexInstanceVertex(Triangle[0]), B = Shape.GetVertexInstanceVertex(Triangle[1]), C = Shape.GetVertexInstanceVertex(Triangle[2]);
+                    if (A!=B && B!=C && C!=A) Shape.CreateTriangle(Group,Triangle);
+                }
+            }
+            Mesh->SetStaticMaterials(Slots);
+            auto& Build = Mesh->GetSourceModel(0).BuildSettings;
+            Build.bRecomputeNormals = Build.bRecomputeTangents = false;
+            Build.bRemoveDegenerates = true;
+            Build.bUseFullPrecisionUVs = Build.bUseHighPrecisionTangentBasis = true;
+            Build.bGenerateLightmapUVs = false;
+            FMeshNaniteSettings Fine = Mesh->GetNaniteSettings();
+            Fine.bEnabled = !bClear;
+            // Gauge lettering and paint reflections need more than the usual detail.
+            Fine.PositionPrecision = 6;
+            Fine.NormalPrecision = 12;
+            Mesh->SetNaniteSettings(Fine);
+            *Mesh->CreateMeshDescription(0) = MoveTemp(Shape);
+            Mesh->CommitMeshDescription(0);
+            Mesh->SetLightMapCoordinateIndex(0);
+            Mesh->Build(true);
+            Mesh->PostEditChange();
+            Holder->MarkPackageDirty();
+            FSavePackageArgs Save;
+            Save.TopLevelFlags = RF_Public|RF_Standalone;
+            if (!UPackage::SavePackage(Holder,Mesh,*FPackageName::LongPackageNameToFilename(Package,FPackageName::GetAssetPackageExtension()),Save)) return false;
+            UE_LOG(LogTemp,Display,TEXT("Vehicle mesh %s: %d finishes"),*Package,Slots.Num());
+        }
+    return FFileHelper::SaveStringToFile(FString::Printf(TEXT("%08x"),Stamp),*StampFile(Model));
+}
+#endif

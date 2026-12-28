@@ -12,7 +12,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "EngineUtils.h"
-#include "ProceduralMeshComponent.h"
+#include "Components/MeshComponent.h"
 
 namespace
 {

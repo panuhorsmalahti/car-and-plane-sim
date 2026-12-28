@@ -7,7 +7,7 @@
 #include "Lamps.h"
 #include "Components/SpotLightComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "ProceduralMeshComponent.h"
+#include "Components/MeshComponent.h"
 #include "Algo/BinarySearch.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
