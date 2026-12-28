@@ -108,6 +108,7 @@ private:
     FLawn Sward;
     FUndergrowth Wild;
     float SkyBlend = 0, SkyTurn = 0;
+    int32 LightKind = -1;
     struct FHotJet { FVector At, Way; float Length, Strength; };
     TArray<FHotJet> Jets;
     UPROPERTY()

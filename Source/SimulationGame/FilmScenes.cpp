@@ -572,6 +572,8 @@ void AFilm::Inspect()
     Spot(TEXT("prop_corner"),{-50400+300,-7000-4200*2+250,210},{-50400+2200,-7000-4200*2+380,170},60);
     Spot(TEXT("prop_gate"),{38000+3000,Helsinki::Stand+6800,420},{38000+3300,Helsinki::Stand+2000,300},80);
     Spot(TEXT("prop_ramp"),{38000+7200+5600,Helsinki::Stand+4100,200},{38000+7200+2600,Helsinki::Stand+2700,150},72);
+    Spot(TEXT("garage"),{Helsinki::HomeX+340,Helsinki::HomeY+120,165},{Helsinki::HomeX+900,Helsinki::HomeY-250,110},86);
+    Spot(TEXT("garage_out"),{Helsinki::HomeX+880,Helsinki::HomeY-420,170},{Helsinki::HomeX+300,Helsinki::HomeY+60,130},86);
     Spot(TEXT("prop_hangar"),{2900,Helsinki::Stand+300,190},{-2600,Helsinki::Stand-1500,560},85);
     Spot(TEXT("prop_hangar2"),{-2900,Helsinki::Stand-1900,190},{300,Helsinki::Stand+2300,260},85);
     Spot(TEXT("prop_apron"),{-9000,Helsinki::Stand-2600,260},{-5000,Helsinki::Stand-4200,150},75);

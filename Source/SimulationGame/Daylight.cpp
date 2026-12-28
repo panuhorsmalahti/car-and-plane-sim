@@ -108,6 +108,8 @@ void ASimGameMode::BuildDaylight()
     SET(ScreenSpaceReflectionIntensity,100.f); SET(ScreenSpaceReflectionQuality,75.f); SET(ScreenSpaceReflectionMaxRoughness,.45f);
     SET(MotionBlurMax,2.5f); SET(MotionBlurTargetFPS,30); SET(MotionBlurPerObjectSize,.3f);
     SET(LumenSceneLightingQuality,1.f); SET(LumenSceneViewDistance,20000.f); SET(LumenMaxTraceDistance,12000.f);
+    // Rooms seen at a daylight exposure would be black without more than one honest bounce.
+    SET(LumenDiffuseColorBoost,1.7f); SET(LumenSkylightLeaking,.05f); SET(LumenFullSkylightLeakingDistance,1500.f);
     SET(LumenMaxRoughnessToTraceReflections,.36f);
 #undef SET
 
@@ -258,9 +260,20 @@ void ASimGameMode::UpdateDaylight()
     Haze->SetFogMaxOpacity(FMath::Lerp(.93f,1.f,Cover));
     if (Grade)
     {
-        // The highest level of Global illumination traces light through the scene (Lumen), at about twice the cost of a frame.
-        // Below it the sky light is blocked by distance fields and the screen reflects itself.
-        const bool Trace = (Scalability::GetQualityLevels().GlobalIlluminationQuality>=4);
+        // Lumen traces light through the scene, at about twice the cost of a frame. Without it the sky light is blocked by
+        // distance fields and the screen reflects itself. The highest level of Global illumination always has it.
+        const int32 Kind = FMath::RoundToInt(FSimSettings::Get().Light);
+        const bool Trace = Kind>0 || Scalability::GetQualityLevels().GlobalIlluminationQuality>=4;
+        if (Kind!=LightKind)
+        {
+            LightKind = Kind;
+            // Rays from the graphics card see the true shape and material of what they hit. They need a start with r.RayTracing on.
+            auto Set = [](const TCHAR* Name,int32 Value) { if (auto* C = IConsoleManager::Get().FindConsoleVariable(Name)) C->Set(Value,ECVF_SetByCode); };
+            const bool Rays = Kind==2 && FSimSettings::TracesRays();
+            Set(TEXT("r.Lumen.HardwareRayTracing"),Rays);
+            Set(TEXT("r.Lumen.HardwareRayTracing.LightingMode"),Rays ? 2 : 0);
+            Set(TEXT("r.RayTracing.Shadows"),Rays);
+        }
         auto& Lens = Grade->Settings;
         Lens.bOverride_DynamicGlobalIlluminationMethod = Lens.bOverride_ReflectionMethod = true;
         Lens.DynamicGlobalIlluminationMethod = Trace ? EDynamicGlobalIlluminationMethod::Lumen : EDynamicGlobalIlluminationMethod::None;

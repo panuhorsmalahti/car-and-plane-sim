@@ -1,8 +1,10 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "AeroModel.h"
+#include "Helsinki.h"
 #include "Misc/AutomationTest.h"
 #include "Skyline.h"
 #include "R34Suspension.h"
+#include "Helsinki.h"
 #include "SimGameMode.h"
 #include "Components/BoxComponent.h"
 #include "Engine/Engine.h"
@@ -55,7 +57,7 @@ bool FAeroTest::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCoastTest, "Simulation.Drive.Coast",
     EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
 
-// Coasts the real car down the course straight and checks that it slows and
+// Coasts the real car down the runway and checks that it slows and
 // settles on its tyres as the aerodynamic model says.
 class FCoastDown final : public IAutomationLatentCommand
 {
@@ -81,7 +83,7 @@ public:
         {
             if (T<3) return false;
             Move->SetTargetGear(0,true);
-            Car->SetActorLocationAndRotation({-30000,14000,Car->GetActorLocation().Z},FRotator::ZeroRotator,
+            Car->SetActorLocationAndRotation({10000,Helsinki::Runway,Car->GetActorLocation().Z},FRotator::ZeroRotator,
                 false,nullptr,ETeleportType::TeleportPhysics);
             Chassis->SetPhysicsLinearVelocity({5500,0,0});
             Step = 1;
@@ -107,7 +109,7 @@ public:
         const float Pressed = Carried-Mass*9.81f;
         Test.AddInfo(FString::Printf(TEXT("Coasting %.0f to %.0f km/h: slowing %.3f m/s2 (model %.3f), tyres carry %+.0f N over weight (downforce %.0f N)"),
             First*3.6f,Last*3.6f,Slowing,Expected,Pressed,Down));
-        Test.TestTrue(TEXT("Still fast and on the straight"),Last>45 && Car->GetActorLocation().X<32000);
+        Test.TestTrue(TEXT("Still fast and on asphalt"),Last>45 && Car->OnGrass()<.01f);
         Test.TestTrue(TEXT("Air and rolling resistance slow the car"),FMath::Abs(Slowing-Expected)<Expected*.2f);
         Test.TestTrue(TEXT("Downforce reaches the tyres"),Down>500 && FMath::Abs(Pressed-Down)<Down*.35f);
         return true;

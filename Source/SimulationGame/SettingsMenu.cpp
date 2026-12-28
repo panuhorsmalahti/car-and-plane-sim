@@ -190,6 +190,20 @@ void FSettingsMenu::Build(ASimGameMode& Game)
             User()->SetResolutionScaleValueEx(Scale);
             Commit();
         }});
+    Graphics.Items.Add({TEXT("Bounced light"),
+        []
+        {
+            const int32 Kind = FMath::RoundToInt(FSimSettings::Get().Light);
+            if (Kind==2 && FSimSettings::CanTraceRays()) return FString(FSimSettings::TracesRays() ? TEXT("Ray tracing") : TEXT("Ray tracing (restart)"));
+            return FString(Kind>=1 || User()->GetGlobalIlluminationQuality()>=4 ? TEXT("Lumen") : TEXT("Sky light"));
+        },
+        [](int32 Direction)
+        {
+            // Ray tracing is only offered to cards that have it. The launcher switches it on at the next start.
+            auto& Wanted = FSimSettings::Get();
+            Wanted.Light = float(FMath::Clamp(FMath::RoundToInt(Wanted.Light)+Direction,0,FSimSettings::CanTraceRays() ? 2 : 1));
+            Wanted.Save();
+        }});
     Graphics.Items.Add({TEXT("Render scale"),
         [] { return FString::Printf(TEXT("%.0f %%"),RenderScale()); },
         [](int32 Direction)

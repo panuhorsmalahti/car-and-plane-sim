@@ -17,8 +17,8 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 
 ## Priority 2: clear improvement
 
-- [ ] **Hardware ray tracing option:** ray-traced reflections, shadows and global illumination for cards that support it.
-- [ ] **Lumen tuning:** check noise, leaks and cost in the cabin, flight deck, garage and hangar, then offer it below Cinematic.
+- [x] **Hardware ray tracing option:** ray-traced reflections, shadows and global illumination for cards that support it (the option and the start-up are in; still to be seen and tuned on such a card).
+- [x] **Lumen tuning:** check noise, leaks and cost in the cabin, flight deck, garage and hangar, then offer it below Cinematic.
 - [x] **Cloud shadows:** let drifting cloud shade cross the ground, matched to the sky.
 - [x] **Clouds you can fly through:** join the photographed sky and the volumetric layer without a visible switch at height.
 - [x] **Water:** waves, foam, shoreline and depth-based colour for the lakes and the sea.

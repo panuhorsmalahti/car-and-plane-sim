@@ -1,4 +1,6 @@
 #include "SimSettings.h"
+#include "RenderUtils.h"
+#include "RHI.h"
 #include "Engine/Engine.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Misc/App.h"
@@ -27,7 +29,7 @@ template<typename VisitorType> void FSimSettings::Visit(FSimSettings& S,VisitorT
     V(TEXT("DriverFov"),S.DriverFov); V(TEXT("ChaseFov"),S.ChaseFov);
     V(TEXT("WalkFov"),S.WalkFov); V(TEXT("CockpitFov"),S.CockpitFov);
     V(TEXT("Hud"),S.Hud); V(TEXT("Radar"),S.Radar); V(TEXT("ControlHints"),S.ControlHints); V(TEXT("Mph"),S.Mph);
-    V(TEXT("Mirrors"),S.Mirrors); V(TEXT("Gamma"),S.Gamma); V(TEXT("MotionBlur"),S.MotionBlur);
+    V(TEXT("Mirrors"),S.Mirrors); V(TEXT("Gamma"),S.Gamma); V(TEXT("MotionBlur"),S.MotionBlur); V(TEXT("Light"),S.Light);
     V(TEXT("ViewSpeed"),S.ViewSpeed); V(TEXT("ViewTurn"),S.ViewTurn); V(TEXT("ViewShake"),S.ViewShake); V(TEXT("Rumble"),S.Rumble);
     V(TEXT("RearWing"),S.RearWing); V(TEXT("TimeRate"),S.TimeRate); V(TEXT("RaceLaps"),S.RaceLaps);
     V(TEXT("Damage"),S.Damage); V(TEXT("CarPanels"),S.CarPanels);
@@ -56,6 +58,9 @@ void FSimSettings::Save() const
     Visit(Copy,Write);
     GConfig->Flush(false,GGameUserSettingsIni);
 }
+
+bool FSimSettings::CanTraceRays() { return GRHISupportsRayTracing; }
+bool FSimSettings::TracesRays() { return IsRayTracingEnabled(); }
 
 void FSimSettings::Apply() const
 {
