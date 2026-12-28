@@ -1,7 +1,7 @@
 """Import the photographed sky and surfaces made by photo_assets.py and build the materials that use them.
 
 Run with UnrealEditor-Cmd -run=pythonscript. Every surface has albedo, normal, roughness and occlusion.
-Surfaces are projected from world space, so procedural meshes need no UVs. The albedo maps hold multipliers
+Roads are in road_materials.py. Surfaces are projected from world space, so procedural meshes need no UVs. The albedo maps hold multipliers
 around one half: each object keeps its own Color.
 """
 from pathlib import Path
@@ -210,38 +210,6 @@ g.soaked(g.code('return Color*A*2*lerp(1,B*2,.6)*(.72+.56*S1)*(.8+.4*S2)*(1-.6*J
          g.code('return max(W,Pool*1.5);', F1, W=water, Pool=pool), .42, .07, .35)
 g.out(NORMAL=g.code('return normalize(float3(N.xy+(A.xy*.8+B.xy*.9)*(1-Pool)*(1-.4*W)+R*(.10*Pool+.03*W),N.z));', F3, A=(near[1], 'RGB'), B=(grit[1], 'RGB'),
                     N=g.node('VertexNormalWS'), Pool=pool, W=water, R=rings))
-g.save()
-
-# Asphalt: the scan, broad wear, and water that gathers in the low spots first.
-g = Graph('M_Pavement', two_sided=True, **PLAIN)
-near = g.photo('Tarmac', g.plane(190.))
-wide = g.photo('Tarmac', g.plane(1130., .7))
-stain = [(g.tap(patches, g.plane(size, turn), MASK), 'R') for size, turn in ((900., .2), (3100., 1.2), (14300., 2.1))]
-wet = g.soak()
-rings = g.code(SOAK + 'float K = saturate(1.3-Depth/2600); return K>0 ? Water.Rings(P.xy,T,Rain)*K : 0;', F2, P=g.node('WorldPosition'), T=g.node('Time'),
-               Rain=g.world('Rain'), Depth=g.node('PixelDepth'))
-dist = g.node('PixelDepth')
-pool = g.code('''
-// Low ground fills first; the stones stand out of a shallow film.
-float Low = 1-(S1*.30+S2*.45+S3*.25);
-float Level = Low*1.15+(.5-H)*.16-.60+Wet*.20;
-return smoothstep(.0,.075,Level)*saturate(Wet*2);
-''', F1, S1=stain[0], S2=stain[1], S3=stain[2], H=(near[2], 'B'), Wet=wet)
-g.out(BASE_COLOR=g.code('''
-float Far = saturate((Depth-700)/6000);
-float3 T = Color*lerp(A*2,1,Far*.7)*lerp(1,B*2,.45)*(.70+.6*S2)*(.80+.4*S3)*float3(1.10,1.0,.90)*1.12;
-T *= lerp(1,.50,saturate(Wet*1.3));
-return lerp(T,T*.55,Pool);
-''', F3, A=(near[0], 'RGB'), B=(wide[0], 'RGB'), S2=stain[1], S3=stain[2], Color=g.color(.05, .055, .06), Wet=wet, Pool=pool, Depth=dist),
-      NORMAL=g.code('''
-float Far = saturate((Depth-500)/5000);
-float2 S = A.xy*(1.25-.9*Far)+B.xy*.45;
-S *= lerp(1,.45,saturate(Wet));
-return normalize(float3(N.xy+S*(1-Pool)+R*(.11*Pool+.035*saturate(Wet)),N.z));
-''', F3, A=(near[1], 'RGB'), B=(wide[1], 'RGB'), Wet=wet, Pool=pool, Depth=dist, N=g.node('VertexNormalWS'), R=rings),
-      ROUGHNESS=g.code('return lerp(lerp(lerp(.70,.96,M)-.12*S,.34,saturate(Wet)),.045,Pool);', F1, M=(near[2], 'G'), S=stain[1],
-                       Wet=wet, Pool=pool),
-      SPECULAR=.42, AMBIENT_OCCLUSION=(near[2], 'R'))
 g.save()
 
 # Painted and rendered surfaces: the finish of everything that has only a colour.

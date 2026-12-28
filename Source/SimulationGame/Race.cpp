@@ -41,7 +41,7 @@ bool ARace::Begin(ASkyline& Player)
 {
     if (!Track().Ready()) return false;
     LapCount = FMath::Clamp(FMath::RoundToInt(FSimSettings::Get().RaceLaps),1,20);
-    PlanLine();
+    Line = Track().RacingLine();
     for (int32 I=0; I<=int32(UE_ARRAY_COUNT(Field)); ++I)
     {
         // The painted slots alternate from side to side, eight metres apart.
@@ -98,39 +98,6 @@ double ARace::Around(double Metres) const
     const double N = Track().Path.Num();
     Metres = FMath::Fmod(Metres,N);
     return Metres>N/2 ? Metres-N : Metres<-N/2 ? Metres+N : Metres;
-}
-
-void ARace::PlanLine()
-{
-    // Bend the line as little as the road allows: every node moves sideways to where a
-    // smooth curve through its neighbours would pass, within the road.
-    const auto& Path = Track().Path;
-    const int32 N = Path.Num(), Every = 5, M = N/Every;
-    TArray<FVector2D> Middle, Right;
-    TArray<double> Room, Off;
-    for (int32 I=0; I<M; ++I)
-    {
-        const int32 K = I*N/M;
-        Middle.Add(FVector2D(Path[K]));
-        const FVector2D Along = FVector2D(Path[(K+3)%N]-Path[(K-3+N)%N]).GetSafeNormal();
-        Right.Emplace(-Along.Y,Along.X);
-        Room.Add(Track().Half[K]-Wide);
-        Off.Add(0);
-    }
-    auto At = [&](int32 I) { I = (I+M)%M; return Middle[I]+Right[I]*Off[I]; };
-    for (int32 Pass=0; Pass<5000; ++Pass)
-        for (int32 I=0; I<M; ++I)
-        {
-            const FVector2D Smooth = (4*(At(I-1)+At(I+1))-At(I-2)-At(I+2))/6;
-            Off[I] = FMath::Clamp(FMath::Lerp(Off[I],(Smooth-Middle[I])|Right[I],1.3),-Room[I],Room[I]);
-        }
-    Line.SetNum(N);
-    for (int32 K=0; K<N; ++K)
-    {
-        const double T = double(K)*M/N;
-        const int32 I = FMath::FloorToInt(T);
-        Line[K] = FMath::CubicInterp(Off[I%M],(Off[(I+1)%M]-Off[(I-1+M)%M])/2,Off[(I+1)%M],(Off[(I+2)%M]-Off[I%M])/2,T-I);
-    }
 }
 
 void ARace::PlanPace(FEntrant& Driver) const

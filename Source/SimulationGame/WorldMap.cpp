@@ -80,7 +80,7 @@ void FWorldMap::AddTerrain(const UProceduralMeshComponent& Mesh,const FRaceTrack
 {
     using namespace VehicleMesh;
     const TPair<EPaint,ELayer> Kinds[] = {{EPaint::Field,Field},{EPaint::Meadow,Meadow},{EPaint::Water,Water},
-        {EPaint::Concrete,Concrete},{EPaint::Asphalt,Asphalt},{EPaint::White,Paint},{EPaint::Red,Paint}};
+        {EPaint::Concrete,Concrete},{EPaint::Verge,Concrete},{EPaint::Asphalt,Asphalt},{EPaint::White,Paint},{EPaint::Red,Paint}};
     constexpr double Patch = 400;
     for (const auto& Kind : Kinds)
     {

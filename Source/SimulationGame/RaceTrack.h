@@ -25,6 +25,8 @@ struct FRaceTrack
         const TArray<UStaticMesh*>& Species,double Density);
     FPlace Locate(FVector Position) const;
     FTransform Pose(double S,double Lateral,double Height) const;
+    // Where a quick car runs, in cm right of the centreline for every metre. Worked out once.
+    const TArray<double>& RacingLine() const;
     bool Contains(FVector Position) const;
     // Ground the airport's own trees must leave free, including the access road.
     bool Occupies(FVector Position) const;
@@ -50,6 +52,7 @@ private:
     TArray<FBox> Boxes;
     TArray<FTree> Trees;
     TArray<FSign> Signs;
+    mutable TArray<double> Line;
     FBox2D Bounds = FBox2D(ForceInit);
     TArray<float> Trace, BestTrace;
     int32 Checkpoint = 0, Traced = 0;

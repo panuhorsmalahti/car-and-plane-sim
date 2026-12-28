@@ -533,6 +533,16 @@ void AFilm::Inspect()
         Game->Weather.Mode = FSummerWeather::Shower; Game->Weather.Rain = .8; Game->Weather.Wetness = 1;
     };
     Add(TEXT("dry"),1,[](double) {}).Begin = [this] { Game->Weather.Mode = FSummerWeather::Clear; Game->Weather.Rain = Game->Weather.Mist = Game->Weather.Wetness = 0; };
+    // Roads close up: the edge of a highway, a street, the runway's touchdown zone, the circuit and a field.
+    auto Spot = [this](const TCHAR* Name,FVector From,FVector To,double Fov) { Add(Name,.6,[=,this](double) { Look(From,To,Fov); }).Begin = [this] { Mine(); }; };
+    Spot(TEXT("road_edge"),{Helsinki::HomeX+20000,Helsinki::HomeY+35250,150},{Helsinki::HomeX+20900,Helsinki::HomeY+34700,0},62);
+    Spot(TEXT("road_street"),{Column(2)+900,Row(9)+60,170},{Column(2)+2400,Row(9)-60,0},64);
+    Spot(TEXT("road_runway"),{4000,Helsinki::Runway-600,700},{26000,Helsinki::Runway+300,0},60);
+    Spot(TEXT("road_field"),{-120000,250000,9000},{-160000,290000,0},64);
+    {
+        const FVector From = Game->Track.Pose(420,-300,190).GetLocation(), To = Game->Track.Pose(450,100,0).GetLocation();
+        Spot(TEXT("road_circuit"),From,To,66);
+    }
     const FVector Church(56000,-58400,0);
     Add(TEXT("church"),2,[=,this](double T) { Look(Church+FVector(-9500,-3600+1500*T,900),Church+FVector(0,0,2000),52); }).Begin = [this] { Mine(); };
     Add(TEXT("steps"),1,[=,this](double) { Look(Church+FVector(-6500,2600,170),Church+FVector(0,0,1900),66); }).Begin = [this] { Mine(); };

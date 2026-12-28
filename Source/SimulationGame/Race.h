@@ -62,7 +62,6 @@ public:
 
 private:
     const struct FRaceTrack& Track() const;
-    void PlanLine();
     void PlanPace(FEntrant& Driver) const;
     void Follow(FEntrant& Entrant,double Now);
     void Steer(int32 Index,double Seconds);

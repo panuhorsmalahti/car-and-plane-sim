@@ -4,14 +4,17 @@
 
 namespace VehicleMesh
 {
-enum EPaint { Blue, Glass, Rubber, Alloy, Red, White, Amber, DarkBlue, Asphalt, Concrete, Water, Yellow, Meadow, Grass, Field };
+enum EPaint { Blue, Glass, Rubber, Alloy, Red, White, Amber, DarkBlue, Asphalt, Concrete, Water, Yellow, Meadow, Grass, Field, Verge };
+// What a stretch of ground has been through, for the materials of Tools/Art/road_materials.py.
+enum EWear { Unworn, Road, LandingStrip, Taxiway, Street, RaceCircuit };
 const FLinearColor Palette[] = {
     {0.008f,0.055f,0.53f}, {0.011f,0.024f,0.04f}, {0.007f,0.008f,0.01f},
     {0.27f,0.29f,0.32f}, {0.85f,0.003f,0.003f}, {0.75f,0.81f,0.88f},
     {0.94f,0.18f,0.006f}, {0.004f,0.015f,0.11f},
     {0.046f,0.053f,0.065f}, {0.21f,0.23f,0.25f}, {0.016f,0.132f,0.225f},
     {0.98f,0.63f,0.04f}, {0.32f,0.36f,0.085f},
-    {0.082f,0.185f,0.046f}, {0.043f,0.108f,0.037f}
+    {0.082f,0.185f,0.046f}, {0.043f,0.108f,0.037f},
+    {0.165f,0.145f,0.118f}
 };
 
 // One section per finish. All coordinates are centimetres relative to the parent.
@@ -21,6 +24,8 @@ struct FPanelMesh
     {
         TArray<FVector> Points, Normals;
         TArray<int32> Indices;
+        // Place on the surface, half its size, and its wear; only filled by Lay.
+        TArray<FVector2D> At, Half, Wear;
     };
     FSection Sections[UE_ARRAY_COUNT(Palette)];
 
@@ -37,6 +42,32 @@ struct FPanelMesh
         S.Points.Append({A,B,C,D});
         S.Normals.Append({Normal,Normal,Normal,Normal});
         S.Indices.Append({Base,Base+2,Base+1,Base,Base+3,Base+2});
+    }
+
+    // For markings: where their middle lies on the road, how wide that is in cm, and half its length in metres if it ends.
+    struct FOn { double Side = 0, Width = 0, Half = 0; };
+    // A level rectangle from A to B that knows its own measures. Along counts on from Start for a road in pieces;
+    // whole surfaces give Start < 0 and have ends too.
+    void Lay(EPaint Paint,FVector A,FVector B,double Width,EWear Kind,double Start=-1,double Extra=0,FOn On={})
+    {
+        auto& S = Sections[Paint];
+        const FVector Way = B-A, N = (Way^FVector::UpVector).GetSafeNormal()*(Width*.5);
+        const double Long = Way.Size()/100, Across = Width/200, Off = On.Side/100;
+        const bool Whole = Start<0 && On.Half==0;
+        const double From = Whole ? -Long/2 : Start;
+        if (S.At.Num()<S.Points.Num())
+            for (auto* List : {&S.At,&S.Half,&S.Wear}) List->SetNumZeroed(S.Points.Num());
+        const int32 Base = S.Points.Num();
+        S.Points.Append({A-N,B-N,B+N,A+N});
+        S.Normals.Append({FVector::UpVector,FVector::UpVector,FVector::UpVector,FVector::UpVector});
+        S.Indices.Append({Base,Base+2,Base+1,Base,Base+3,Base+2});
+        if (((B-A)^(N))[2]<0) for (int32 I=0; I<6; I+=3) Swap(S.Indices.Last(I),S.Indices.Last(I+1));
+        S.At.Append({FVector2D(Off-Across,From),FVector2D(Off-Across,From+Long),FVector2D(Off+Across,From+Long),FVector2D(Off+Across,From)});
+        for (int32 I=0; I<4; ++I)
+        {
+            S.Half.Add(FVector2D(On.Width>0 ? On.Width/200 : Across,On.Half>0 ? On.Half : Whole ? Long/2 : 0));
+            S.Wear.Add(FVector2D(Kind,Extra));
+        }
     }
 
     void Box(EPaint Paint, FVector Center, FVector Size, FRotator Rotation = FRotator::ZeroRotator)
@@ -87,7 +118,9 @@ struct FPanelMesh
         {
             auto& S = Sections[I];
             if (S.Points.IsEmpty()) continue;
-            Mesh->CreateMeshSection(I,S.Points,S.Indices,S.Normals,{}, {}, {},false);
+            if (S.At.Num())
+                for (auto* List : {&S.At,&S.Half,&S.Wear}) List->SetNumZeroed(S.Points.Num());
+            Mesh->CreateMeshSection(I,S.Points,S.Indices,S.Normals,S.At,S.Half,S.Wear,{},{},{},false);
             auto* Finish = Mesh->CreateDynamicMaterialInstance(I,Base);
             Finish->SetVectorParameterValue(TEXT("Color"),Palette[I]);
         }

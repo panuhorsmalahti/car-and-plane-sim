@@ -66,6 +66,24 @@ void ASimGameMode::BuildHelsinki()
     {
         Strip(Shade,{X-Length/2,Y,0},{X+Length/2,Y,0},Width,Z);
     };
+    // Ground with a history: what it is, and how far along the road it lies in metres (below zero for a piece with ends).
+    auto Lay = [&](EPaint Shade,EWear Kind,FVector A,FVector B,double Width,double Z,double Start=-1,double Extra=0,FPanelMesh::FOn On={})
+    {
+        A.Z = B.Z = Z;
+        Ground.Lay(Shade,A,B,Width,Kind,Start,Extra,On);
+    };
+    // A marking on the runway, in the runway's own measures.
+    auto Mark = [&](double X,double Y,double Length,double Width)
+    {
+        Lay(White,LandingStrip,{X-Length/2,Y,0},{X+Length/2,Y,0},Width,3,(X-Length/2-150000)/100,0,{Runway-Y,6000,1700});
+    };
+    // A carriageway on its verges.
+    auto Lane = [&](FVector A,FVector B,double Width,double Verge_,double Z,double Start)
+    {
+        const FVector T = (B-A).GetSafeNormal()*30;
+        Lay(Verge,Road,A-T,B+T,Verge_,Z-.7,FMath::Max(0.,Start-.3));
+        Lay(Asphalt,Road,A-T,B+T,Width,Z,FMath::Max(0.,Start-.3));
+    };
     for (int I=-20; I<20; ++I)
         for (int J=-20; J<20; ++J)
             Rect(Grass,I*100000.+50000,J*100000.+50000,100000,100000,-3);
@@ -212,18 +230,19 @@ void ASimGameMode::BuildHelsinki()
         Part(Sign,P+FVector(0,0,375),{18,590,154},Yaw);
         Text(P+FVector(0,0,375)+Front*11,Yaw,55,Label);
     };
+    double Metres = 1;
     for (int I=1; I<Path.Num(); ++I)
     {
         const FVector A = Path[I-1], B = Path[I], T=(B-A).GetSafeNormal(), N=T^FVector::UpVector;
         const double Yaw = T.Rotation().Yaw;
-        Strip(Concrete,A-T*40,B+T*40,1520,0.6);
-        Strip(Asphalt,A-T*40,B+T*40,1260,1.3);
-        Strip(White,A,A+(B-A)*0.43,14,2);
+        Lane(A,B,1260,1560,1.3,Metres);
+        Lay(White,Road,A,A+(B-A)*0.43,14,2,Metres,0,{0,1260});
+        Metres += (B-A).Size()/100;
         for (double S : {-1.,1.})
         {
             // The circuit's access road opens the east side.
             const bool Turning = S>0 && Track.Ready() && I>=565 && I<=569;
-            if (!Turning) Strip(White,A+S*N*528-T*22,B+S*N*528+T*22,16,2);
+            if (!Turning) Lay(White,Road,A+S*N*528-T*22,B+S*N*528+T*22,16,2,Metres,0,{S*528,1260});
             if (I<Path.Num()-6 && !Turning)
             {
                 Part(Rail,(A+B)/2+S*N*762+FVector(0,0,48),{(B-A).Size()+110,18,94},Yaw);
@@ -281,11 +300,11 @@ void ASimGameMode::BuildHelsinki()
     {
         const double Y=-7000.-Row*4200;
         Rect(Concrete,-2400,Y,96000,1060,.6);
-        Rect(Asphalt,-2400,Y,96000,700,1.1);
-        for (int I=0; I<80; ++I) Rect(White,-49800.+I*1200,Y,500,12,1.8);
+        Lay(Asphalt,Street,{-50400,Y,0},{45600,Y,0},700,1.1,Row*1000.);
+        for (int I=0; I<80; ++I) Lay(White,Street,{-50050.+I*1200,Y,0},{-49550.+I*1200,Y,0},12,1.8,Row*1000.+3.5+I*12,0,{0,700});
     }
     for (int Column=0; Column<=4; ++Column)
-        Rect(Asphalt,-50400.+Column*24000,-38500,700,63000,1.2);
+        Lay(Asphalt,Street,{-50400.+Column*24000,-70000,0},{-50400.+Column*24000,-7000,0},700,1.2,Column*1300.+500);
     FRandomStream Yard(907);
     for (int I=0; I<900; ++I)
     {
@@ -325,7 +344,11 @@ void ASimGameMode::BuildHelsinki()
         // Keep the relocated home/course and its airport connector clear of random fields.
         if (X>HomeX-47000 && X<HomeX+47000 && Y>HomeY-5000 && Y<HomeY+39000) continue;
         if (X>HomeX-2000 && X<-15000 && Y>HomeY+31000 && Y<HomeY+38500) continue;
-        Rect(I%4 ? Field : Meadow,X,Y,Random.FRandRange(8500,43000),Random.FRandRange(6500,28500),I%4 ? -1.5 : -0.5);
+        {
+            // The compiler may evaluate arguments in any order; the layout stream must not depend on it.
+            const double Deep = Random.FRandRange(6500,28500), Long = Random.FRandRange(8500,43000);
+            Lay(I%4 ? Field : Meadow,Road,{X-Long/2,Y,0},{X+Long/2,Y,0},Deep,(I%4 ? -1.5 : -0.5)+I*.0004,-1,I);
+        }
         if (I%7==0 && !Lake.NearRoad({X,Y,0},9500)) Block({X,Y,0},Random.RandRange(3,10)*320,I%3==0);
     }
     for (const FVector Center : {FVector(44500,398000,1),FVector(-295000,245000,1),
@@ -343,31 +366,38 @@ void ASimGameMode::BuildHelsinki()
         }
     }
 
-    Rect(Asphalt,150000,Runway,340000,6000,1.4);
+    Lay(Verge,LandingStrip,{-20600,Runway,0},{320600,Runway,0},7100,1.0);
+    Lay(Asphalt,LandingStrip,{-20000,Runway,0},{320000,Runway,0},6000,1.4);
     Rect(Concrete,0,Stand,19400,10300,1.2);
     Rect(Concrete,63000,Runway-30000,179000,7000,1.2);
     for (double S : {-1.,1.})
     {
-        Rect(White,150000,Runway+S*2820,340000,40,3);
+        Mark(150000,Runway+S*2820,340000,40);
         for (double End : {-1.,1.})
         {
             for (int I=0; I<8; ++I)
-                Rect(White,150000+End*167500,Runway+S*(300+I*300),3400,145,3);
-            Rect(White,150000+End*140000,Runway+S*1300,5000,600,3);
+                Mark(150000+End*167500,Runway+S*(300+I*300),3400,145);
+            Mark(150000+End*140000,Runway+S*1300,5000,600);
         }
     }
-    for (int I=-2; I<=52; ++I) Rect(White,I*6000.,Runway,3000,70,3);
+    for (int I=-2; I<=52; ++I) Mark(I*6000.,Runway,3000,70);
     RunwayDetail(Region,Root,Ground);
     for (bool Return : {false,true})
     {
         auto Route = Circuit::TaxiPath(Return);
+        double Rolled = 1;
         for (size_t I=1; I<Route.size(); ++I)
         {
             FVector A=Taxi(Route[I-1].x,Route[I-1].y), B=Taxi(Route[I].x,Route[I].y);
             FVector T=(B-A).GetSafeNormal();
             if (FMath::Abs(A.Y-Runway)<1 && FMath::Abs(B.Y-Runway)<1) continue;
-            Strip(Asphalt,A-T*90,B+T*90,3300,1.35);
-            Strip(Yellow,A-T*5,B+T*5,25,3.3);
+            // Aprons have no verge.
+            const FVector Mid = (A+B)/2;
+            const bool Apron = (FMath::Abs(Mid.X)<11500 && FMath::Abs(Mid.Y-Stand)<7000) || (FMath::Abs(Mid.X-63000)<90500 && FMath::Abs(Mid.Y-Runway+30000)<3600);
+            if (!Apron) Lay(Verge,Taxiway,A-T*90,B+T*90,4100,1.05,Rolled);
+            Lay(Asphalt,Apron ? Unworn : Taxiway,A-T*90,B+T*90,3300,1.35,Rolled);
+            Lay(Yellow,Taxiway,A-T*5,B+T*5,25,3.3,Rolled,0,{0,3300});
+            Rolled += (B-A).Size()/100;
         }
     }
     // Drive-through hangar with open aircraft ends and a sliding personnel door.
@@ -399,11 +429,11 @@ void ASimGameMode::BuildHelsinki()
     Part(Sign,{1080,Stand-2527,242},{192,12,56});
     Text({1080,Stand-2536,242},-90,31,TEXT("E   /   ENTRY"));
     for (int I=-6; I<=6; ++I)
-        Rect(White,1300+I*320,Parking-825,14,585,3);
+        Lay(White,Road,{1300.+I*320,Parking-1117.5,0},{1300.+I*320,Parking-532.5,0},14,3,-1,0,{0,100000});
     Rect(White,1300,Parking-1120,3850,16,3);
-    for (int I=0; I<10; ++I) Rect(White,1300,Parking-490+I*102,380,43,3);
+    for (int I=0; I<10; ++I) Lay(White,Road,{1110,Parking-490+I*102,0},{1490,Parking-490+I*102,0},43,3,-1,0,{0,100000});
     for (int I=-5; I<=5; ++I)
-        Rect(White,Crosswalk,Parking+I*103.,380,45,3.2);
+        Lay(White,Road,{Crosswalk-190,Parking+I*103.,0},{Crosswalk+190,Parking+I*103.,0},45,3.2,-1,0,{0,100000});
     Rect(Concrete,Crosswalk,Parking,430,3100,.7);
     Rect(Concrete,300,Parking+990,5400,520,1.8);
     Board({-1570,Parking-850,0},180,TEXT("P    HANGAR  01"));
@@ -480,12 +510,12 @@ void ASimGameMode::BuildHelsinki()
     {
         const FVector A=Connector[I-1], B=Connector[I], T=(B-A).GetSafeNormal(), N=T^FVector::UpVector;
         const double Yaw=T.Rotation().Yaw;
-        Strip(Concrete,A-T*40,B+T*40,1520,0.6);
-        Strip(Asphalt,A-T*40,B+T*40,1260,1.3);
-        Strip(White,A,A+(B-A)*0.43,14,2);
+        Lane(A,B,1260,1560,1.3,Metres);
+        Lay(White,Road,A,A+(B-A)*0.43,14,2,Metres,0,{0,1260});
+        Metres += (B-A).Size()/100;
         for (double S : {-1.,1.})
         {
-            Strip(White,A+S*N*528-T*22,B+S*N*528+T*22,16,2);
+            Lay(White,Road,A+S*N*528-T*22,B+S*N*528+T*22,16,2,Metres,0,{S*528,1260});
             if (I>=3 && I<=9)
             {
                 const double Mid=0.5;
@@ -510,13 +540,13 @@ void ASimGameMode::BuildHelsinki()
     for (int I=1; I<PathWest.Num(); ++I)
     {
         const FVector A=PathWest[I-1], B=PathWest[I], T=(B-A).GetSafeNormal(), N=T^FVector::UpVector;
-        Strip(Concrete,A-T*22,B+T*22,1200,.65);
-        Strip(Asphalt,A-T*24,B+T*24,1030,1.35);
+        Lane(A,B,1030,1300,1.35,Metres);
+        Metres += (B-A).Size()/100;
         if (I<=2 || FVector::Dist2D(A,Bay)<1600) continue;
-        Strip(White,A,A+(B-A)*.4,11,2.4);
+        Lay(White,Road,A,A+(B-A)*.4,11,2.4,Metres,0,{0,1030});
         for (double S : {-1.,1.})
         {
-            Strip(White,A+S*N*468-T*12,B+S*N*468+T*12,12,2.45);
+            Lay(White,Road,A+S*N*468-T*12,B+S*N*468+T*12,12,2.45,Metres,0,{S*468,1030});
             if (I%4==0 && I>7 && FVector::Dist2D(A,Bay)>9000)
                 Tree(A+S*N*Random.FRandRange(1200,4800),I%12==0);
         }
@@ -618,13 +648,26 @@ void ASimGameMode::DressTerrain(UProceduralMeshComponent* Terrain)
     using namespace VehicleMesh;
     auto* Slabs = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Slabs.M_Slabs"));
     if (auto* Soil = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Ground.M_Ground")))
-        for (EPaint Finish : {Grass,Meadow,Field,Concrete})
+        for (EPaint Finish : {Grass,Concrete})
         {
             const bool Cast = Finish==Concrete;
             auto* Look = Terrain->CreateDynamicMaterialInstance(Finish,Cast && Slabs ? Slabs : Soil);
             Look->SetVectorParameterValue(TEXT("Color"),Palette[Finish]*(Cast ? 1.2f : .8f));
             if (!Cast) Look->SetScalarParameterValue(TEXT("Dry"),1.f);
         }
+    // Verges, crops and paint take their edges and their wear from the measures laid with them.
+    for (EPaint Finish : {Meadow,Field})
+        if (auto* Crop = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Field.M_Field")))
+            Terrain->CreateDynamicMaterialInstance(Finish,Crop)->SetVectorParameterValue(TEXT("Fill"),Palette[Finish]*.8f);
+    if (auto* Grit = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Verge.M_Verge"))) Terrain->SetMaterial(Verge,Grit);
+    if (auto* Line = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Marking.M_Marking")))
+        for (EPaint Finish : {White,Yellow,Red})
+            if (Terrain->GetProcMeshSection(Finish))
+            {
+                auto* Look = Terrain->CreateDynamicMaterialInstance(Finish,Line);
+                Look->SetVectorParameterValue(TEXT("Paint"),Palette[Finish]);
+                Look->SetVectorParameterValue(TEXT("Color"),Palette[Asphalt]);
+            }
     if (auto* Ripples = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Water.M_Water")))
         Terrain->CreateDynamicMaterialInstance(Water,Ripples)->SetVectorParameterValue(TEXT("Color"),Palette[Water]);
     if (auto* Wet = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Pavement.M_Pavement")))

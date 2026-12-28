@@ -9,6 +9,7 @@
 #include "Components/InputComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UseTarget.h"
+#include "VehicleMesh.h"
 #include "Walker.h"
 #include "Helsinki.h"
 #include "Airliner.h"
@@ -164,8 +165,11 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     BuildHelsinki();
     if (Pavement)
     {
-        Approach->GetStaticMeshComponent()->SetMaterial(0,Pavement);
-        Course->GetStaticMeshComponent()->SetMaterial(0,Pavement);
+        // These are boxes without the measures that roads carry.
+        auto* Plain = Course->GetStaticMeshComponent()->CreateDynamicMaterialInstance(0,Pavement->GetMaterial());
+        Plain->SetVectorParameterValue(TEXT("Color"),VehicleMesh::Palette[VehicleMesh::Asphalt]);
+        Plain->SetScalarParameterValue(TEXT("Roads"),0);
+        Approach->GetStaticMeshComponent()->SetMaterial(0,Plain);
     }
     Box({0,0,-115},{4000000,4000000,200},{0.095f,0.205f,0.055f})->SetActorHiddenInGame(true);
     if (UGameplayStatics::HasOption(Options,TEXT("Fly")))

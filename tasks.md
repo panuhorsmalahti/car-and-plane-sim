@@ -22,9 +22,9 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [ ] **Cloud shadows:** let drifting cloud shade cross the ground, matched to the sky.
 - [ ] **Clouds you can fly through:** join the photographed sky and the volumetric layer without a visible switch at height.
 - [ ] **Water:** waves, foam, shoreline and depth-based colour for the lakes and the sea.
-- [ ] **Road wear decals:** cracks, patches, oil stains, rubbered-in racing line, worn paint and manholes.
+- [x] **Road wear decals:** cracks, patches, oil stains, rubbered-in racing line, worn paint and manholes.
 - [ ] **Dirt and wear on vehicles:** dirt, brake dust and fine scratches that build up with driving, and streaks on the 737.
-- [ ] **Terrain blending:** soft, broken edges where asphalt, gravel, soil and grass meet.
+- [x] **Terrain blending:** soft, broken edges where asphalt, gravel, soil and grass meet.
 - [ ] **Ground cover:** bushes, tall grass, flowers, stones and forest floor, placed by simple biome rules.
 - [ ] **Roadside and airport props:** signs, fences, barriers, bins, ground vehicles, stands and trackside clutter.
 - [ ] **Building detail:** modular facades with real depth, bevelled edges, balconies, roof equipment and entrances.
@@ -33,6 +33,8 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [ ] **Better smoke and fire:** Niagara smoke, sparks and flames that are lit, soft at surfaces and carried by the wind.
 - [ ] **Camera feel:** speed-dependent field of view, lag, look into corners, and shake from road, kerbs, crashes and touchdown (adjustable).
 - [ ] **Controller rumble:** tyre slip, kerbs, gear shifts, crashes and touchdown.
+- [ ] **Trees:** real branches, twigs and needles in place of the blocky crowns.
+- [ ] **Car reflections:** remove the streaks across the flat panels.
 
 ## Priority 3: worthwhile detail
 

@@ -18,6 +18,8 @@ namespace
     const TCHAR* RecordSection = TEXT("RaceTrack");
     const TCHAR* RecordKey = TEXT("AhvenistoBest");
     // Automated laps must not become the player's record.
+    // Half a car and a little, to stay within the road.
+    constexpr double Clear = 135;
     bool Automated() { return GIsAutomationTesting || FCString::Strifind(FCommandLine::Get(),TEXT("Automation ")); }
 }
 
@@ -131,7 +133,21 @@ UProceduralMeshComponent* FRaceTrack::Build(AActor* Owner,UStaticMesh* Cube,UMat
     Shown->RegisterComponent();
     for (const auto& Pair : Seen)
     {
-        Shown->CreateMeshSection(Pair.Key,Pair.Value.Points,Pair.Value.Indices,Pair.Value.Normals,{},{},{},false);
+        // Place across and along, half the width, and the wear with the racing line, as VehicleMesh::FPanelMesh::Lay gives them.
+        TArray<FVector2D> At, Wide, Wear;
+        if (Pair.Key==Asphalt || Pair.Key==White || Pair.Key==Red)
+        {
+            const auto& Fast = RacingLine();
+            for (const FVector& P : Pair.Value.Points)
+            {
+                const FPlace Here = Locate(P);
+                const bool Lap = Here.Away<Here.Half+(Pair.Key==Asphalt ? 30 : 250);
+                At.Emplace(Here.Lateral/100,Here.S);
+                Wide.Emplace(Lap ? Here.Half/100 : 1000,0);
+                Wear.Emplace(Lap ? RaceCircuit : Unworn,Fast[FMath::FloorToInt(Here.S)%Path.Num()]/100);
+            }
+        }
+        Shown->CreateMeshSection(Pair.Key,Pair.Value.Points,Pair.Value.Indices,Pair.Value.Normals,At,Wide,Wear,{},{},{},false);
         Shown->CreateDynamicMaterialInstance(Pair.Key,Surface)->SetVectorParameterValue(TEXT("Color"),Palette[Pair.Key]);
     }
     // One continuous collision mesh under wheels, chassis and feet.
@@ -198,6 +214,40 @@ UProceduralMeshComponent* FRaceTrack::Build(AActor* Owner,UStaticMesh* Cube,UMat
         Label->RegisterComponent();
     }
     return Shown;
+}
+
+const TArray<double>& FRaceTrack::RacingLine() const
+{
+    // Bend the line as little as the road allows: every node moves sideways to where a
+    // smooth curve through its neighbours would pass, within the road.
+    if (!Line.IsEmpty() || !Ready()) return Line;
+    const int32 N = Path.Num(), Every = 5, M = N/Every;
+    TArray<FVector2D> Middle, Right;
+    TArray<double> Room, Off;
+    for (int32 I=0; I<M; ++I)
+    {
+        const int32 K = I*N/M;
+        Middle.Add(FVector2D(Path[K]));
+        const FVector2D Along = FVector2D(Path[(K+3)%N]-Path[(K-3+N)%N]).GetSafeNormal();
+        Right.Emplace(-Along.Y,Along.X);
+        Room.Add(Half[K]-Clear);
+        Off.Add(0);
+    }
+    auto At = [&](int32 I) { I = (I+M)%M; return Middle[I]+Right[I]*Off[I]; };
+    for (int32 Pass=0; Pass<5000; ++Pass)
+        for (int32 I=0; I<M; ++I)
+        {
+            const FVector2D Smooth = (4*(At(I-1)+At(I+1))-At(I-2)-At(I+2))/6;
+            Off[I] = FMath::Clamp(FMath::Lerp(Off[I],(Smooth-Middle[I])|Right[I],1.3),-Room[I],Room[I]);
+        }
+    Line.SetNum(N);
+    for (int32 K=0; K<N; ++K)
+    {
+        const double T = double(K)*M/N;
+        const int32 I = FMath::FloorToInt(T);
+        Line[K] = FMath::CubicInterp(Off[I%M],(Off[(I+1)%M]-Off[(I-1+M)%M])/2,Off[(I+1)%M],(Off[(I+2)%M]-Off[I%M])/2,T-I);
+    }
+    return Line;
 }
 
 FRaceTrack::FPlace FRaceTrack::Locate(FVector Position) const
@@ -349,8 +399,8 @@ void FRaceTrack::DrawMap(AHUD& Hud,float X,float Y,float Wide,float Tall,const T
         const FVector2D A = Spot(Path[I]), B = Spot(Path[(I+10)<Path.Num() ? I+10 : 0]);
         Hud.DrawLine(A.X,A.Y,B.X,B.Y,FLinearColor(.75f,.8f,.85f),2.5f);
     }
-    const FVector2D Line = Spot(Path[0]);
-    Hud.DrawRect(FLinearColor::White,Line.X-5,Line.Y-1,10,3);
+    const FVector2D Finish = Spot(Path[0]);
+    Hud.DrawRect(FLinearColor::White,Finish.X-5,Finish.Y-1,10,3);
     for (const auto& Car : Cars)
     {
         const FVector2D Dot = Spot(Car.Key);

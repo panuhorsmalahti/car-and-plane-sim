@@ -1,4 +1,4 @@
-// Painted markings, tyre rubber and lighting for the runway (ICAO precision approach layout, simplified).
+// Painted markings and lighting for the runway (ICAO precision approach layout, simplified).
 #include "Helsinki.h"
 #include "SimGameMode.h"
 #include "VehicleMesh.h"
@@ -13,10 +13,8 @@ void ASimGameMode::RunwayDetail(AActor* Region,USceneComponent* Root,VehicleMesh
     constexpr double Middle = 150000, Half = 170000, Edge = 2950;
     auto Rect = [&](EPaint Paint,double X,double Y,double Length,double Width,double Z)
     {
-        const FVector A(X-Length/2,Y-Width/2,Z), B(X+Length/2,Y-Width/2,Z), C(X+Length/2,Y+Width/2,Z), D(X-Length/2,Y+Width/2,Z);
-        Ground.Quad(Paint,A,B,C,D,FVector::UpVector);
+        Ground.Lay(Paint,{X-Length/2,Y,Z},{X+Length/2,Y,Z},Width,LandingStrip,(X-Length/2-Middle)/100,0,{Runway-Y,6000,1700});
     };
-    FRandomStream Skid(4218);
     for (double End : {-1.,1.})
     {
         const double Threshold = Middle+End*Half, In = -End;
@@ -45,13 +43,6 @@ void ASimGameMode::RunwayDetail(AActor* Region,USceneComponent* Root,VehicleMesh
             for (int Bar=0; Bar<3-Z; ++Bar)
                 for (double S : {-1.,1.})
                     Rect(White,Threshold+In*Zones[Z],Runway+S*(1000+Bar*240),2250,150,3);
-        // Rubber laid down by years of touchdowns.
-        for (int I=0; I<520; ++I)
-        {
-            const double Along = 36000+Skid.FRandRange(-17000,17000)+Skid.FRandRange(-9000,19000);
-            const double Side = (I%2 ? 1 : -1)*(300+Skid.FRandRange(-190,190));
-            Rect(Rubber,Threshold+In*Along,Runway+Side,Skid.FRandRange(300,2100),Skid.FRandRange(14,55),2.4+I*.0004);
-        }
     }
 
     UMaterialInterface* Glow = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Lamp.M_Lamp"));
