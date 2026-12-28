@@ -9,6 +9,8 @@ import unreal as u
 ROOT = Path(__file__).resolve().parents[2]
 TEXTURE_SRC = ROOT / 'Tools' / 'Art' / 'Textures'
 TEXTURE_DST = '/Game/Vehicles/Textures'
+# The folder also holds the car's and the scenery's textures, which have importers and settings of their own.
+COCKPIT = ('AFT', 'AUX', 'CDU', 'CLOCK', 'EICAS', 'GLARE', 'IRS', 'MCP', 'ND', 'OVERHEAD', 'PANEL', 'PEDESTAL', 'PFD', 'QUAD', 'STBY')
 
 graph = u.MaterialEditingLibrary
 assets = u.EditorAssetLibrary
@@ -18,6 +20,8 @@ props = u.MaterialProperty
 def import_textures():
     tasks = []
     for png in sorted(TEXTURE_SRC.glob('T_*.png')):
+        if not png.stem[2:].startswith(COCKPIT):
+            continue
         task = u.AssetImportTask()
         task.filename = str(png)
         task.destination_path = TEXTURE_DST
@@ -142,6 +146,9 @@ def make_decal(default_tex):
 
 
 imported = import_textures()
-make_screen(assets.load_asset(TEXTURE_DST + '/T_PFD'))
-make_decal(assets.load_asset(TEXTURE_DST + '/T_PANEL'))
+# wet_vehicles.py adds rain to these afterwards, so they are only made when missing.
+if not assets.does_asset_exist('/Game/Vehicles/M_Screen'):
+    make_screen(assets.load_asset(TEXTURE_DST + '/T_PFD'))
+if not assets.does_asset_exist('/Game/Vehicles/M_Decal'):
+    make_decal(assets.load_asset(TEXTURE_DST + '/T_PANEL'))
 u.log('Cockpit assets complete')
