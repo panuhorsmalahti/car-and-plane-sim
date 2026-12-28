@@ -26,7 +26,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [ ] **Dirt and wear on vehicles:** dirt, brake dust and fine scratches that build up with driving, and streaks on the 737.
 - [x] **Terrain blending:** soft, broken edges where asphalt, gravel, soil and grass meet.
 - [x] **Ground cover:** bushes, tall grass, flowers, stones and forest floor, placed by simple biome rules.
-- [ ] **Roadside and airport props:** signs, fences, barriers, bins, ground vehicles, stands and trackside clutter.
+- [x] **Roadside and airport props:** signs, fences, barriers, bins, ground vehicles, stands and trackside clutter.
 - [x] **Building detail:** modular facades with real depth, bevelled edges, balconies, roof equipment and entrances.
 - [ ] **Heat shimmer:** behind the jet engines, over exhausts and above hot tarmac.
 - [x] **Volumetric fog and light shafts:** low sun through trees, and lamp beams in mist and rain.

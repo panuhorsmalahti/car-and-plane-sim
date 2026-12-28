@@ -42,6 +42,9 @@ struct FRaceTrack
     // North-up outline of the lap with a coloured dot for every car.
     void DrawMap(class AHUD& Hud,float X,float Y,float Wide,float Tall,const TArray<TPair<FVector,FLinearColor>>& Cars) const;
     static FString Clock(double Seconds);
+    // The pit shelter, and which side of the start straight it is on.
+    FVector PitAt() const;
+    double PitSide() const { return Locate(PitAt()).Lateral>0 ? 1 : -1; }
 
 private:
     struct FSurface { int32 Paint = 0; bool Solid = false; TArray<FVector> Points, Normals; TArray<int32> Indices; };

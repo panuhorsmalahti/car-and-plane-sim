@@ -1,5 +1,5 @@
 """Materials and meshes of the buildings and the street furniture. Run after buildings.py and props.py, in the editor commandlet.
-Pass -only=Name,Name to import just those meshes."""
+Set ONLY=Name,Name in the environment to import just those meshes."""
 from pathlib import Path
 import sys
 import unreal as u
@@ -79,8 +79,22 @@ g.out(BASE_COLOR=g.code('return float3(.012,.014,.015);', F3), ROUGHNESS=.05, SP
       NORMAL=g.code('return normalize(N+(frac(sin(I*float3(91.7,37.3,57.1))*4375.5)-.5)*.014);', F3, N=g.node('VertexNormalWS'), I=g.node('PerInstanceRandom')))
 g.save()
 
-LOOKS = dict(Skin='M_Paint', Chimney='M_Brick', Paint='M_Prop', Metal='M_PropMetal', Lamp='M_PropLamp', Pane='M_Pane')
-only = next((a[6:].split(',') for a in sys.argv if a.startswith('-only=')), None)
+# Clear glass and wire mesh let part of what is behind through, dithered.
+g = Graph('M_PropGlass', usage=USE, blend_mode=u.BlendMode.BLEND_MASKED, dither_opacity_mask=True, **PLAIN)
+g.out(BASE_COLOR=g.code('return float3(.02,.03,.03);', F3), ROUGHNESS=.04, SPECULAR=.7,
+      OPACITY_MASK=g.code('return lerp(.40,.95,pow(1-abs(dot(C,N)),3));', F1, C=g.node('CameraVectorWS'), N=g.node('VertexNormalWS')))
+g.save()
+g = Graph('M_PropMesh', usage=USE, blend_mode=u.BlendMode.BLEND_MASKED, dither_opacity_mask=True, **PLAIN)
+g.out(BASE_COLOR=g.code('return float3(.30,.32,.33);', F3), ROUGHNESS=.42, METALLIC=.7, OPACITY_MASK=g.code('''
+float2 Q = float2(UV.x+UV.y,UV.x-UV.y)*14, W = fwidth(Q)+.001, E = abs(frac(Q)-.5);
+float2 L = smoothstep(.5-.055-W,.5-.055+W*.3,E);
+return lerp(max(L.x,L.y),.2,saturate(max(W.x,W.y)*1.4));
+''', F1, UV=g.node('TextureCoordinate')))
+g.save()
+
+LOOKS = dict(Glazing='M_PropGlass', Mesh='M_PropMesh', Skin='M_Paint', Chimney='M_Brick', Paint='M_Prop', Metal='M_PropMetal', Lamp='M_PropLamp', Pane='M_Pane')
+import os
+only = os.environ["ONLY"].split(",") if os.environ.get("ONLY") else None
 for file in sorted((ART / 'Props').glob('SM_*.fbx')):
     name = file.stem
     if only and name[3:] not in only:

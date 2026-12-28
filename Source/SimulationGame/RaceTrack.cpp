@@ -287,6 +287,12 @@ FRaceTrack::FPlace FRaceTrack::Locate(FVector Position) const
     return Place;
 }
 
+FVector FRaceTrack::PitAt() const
+{
+    for (const FSign& S : Signs) if (S.Text.EndsWith(TEXT("PIT"))) return S.At;
+    return Path[0];
+}
+
 FTransform FRaceTrack::Pose(double S,double Lateral,double Height) const
 {
     const int32 N = Path.Num();

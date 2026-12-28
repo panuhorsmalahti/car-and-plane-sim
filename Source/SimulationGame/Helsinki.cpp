@@ -1,4 +1,5 @@
 #include "Helsinki.h"
+#include "Scenery.h"
 #include "HelsinkiTraffic.h"
 #include "SimGameMode.h"
 #include "VehicleMesh.h"
@@ -150,35 +151,9 @@ void ASimGameMode::BuildHelsinki()
     Windows->SetCastShadow(false);
     // Nor do they block the sky: their distance fields are too coarse and smudge the walls around them.
     for (auto* Detail : {Frame,Windows,Metal,Rail,Sign,Slate,Wood}) Detail->bAffectDistanceFieldLighting = false;
-    // Modelled parts (Tools/Art/buildings.py and props.py), one batch for each mesh and wall finish.
-    struct FFinish { const TCHAR* Look; FLinearColor Shade; };
-    static const FFinish Finishes[] = {{TEXT("M_Brick"),{.37f,.103f,.052f}},{TEXT("M_Paint"),{.56f,.41f,.19f}},{TEXT("M_Paint"),{.42f,.45f,.46f}},{TEXT("M_Paint"),{.72f,.68f,.56f}}};
-    TArray<UMaterialInterface*> Coats;
-    for (const FFinish& Finish : Finishes)
-    {
-        auto* Base = LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Environment/%s.%s"),Finish.Look,Finish.Look));
-        auto* Coat = UMaterialInstanceDynamic::Create(Base ? Base : Surface.Get(),Region);
-        Coat->SetVectorParameterValue(TEXT("Color"),Finish.Shade);
-        Coats.Add(Coat);
-    }
-    TMap<FString,UInstancedStaticMeshComponent*> Kits;
-    auto Place = [&](const TCHAR* Name,FVector P,double Yaw=0.,int32 Coat=0,FVector Size=FVector::OneVector)
-    {
-        auto& Group = Kits.FindOrAdd(FString::Printf(TEXT("%s%d"),Name,Coat));
-        if (!Group)
-        {
-            Group = NewObject<UInstancedStaticMeshComponent>(Region);
-            Group->SetupAttachment(Root);
-            auto* Mesh = LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Environment/Props/SM_%s.SM_%s"),Name,Name));
-            ensureMsgf(Mesh,TEXT("No mesh for %s"),Name);
-            Group->SetStaticMesh(Mesh);
-            Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            Group->bAffectDistanceFieldLighting = false;
-            if (Mesh) if (const int32 Skin = Mesh->GetMaterialIndex(TEXT("Skin")); Skin>=0) Group->SetMaterial(Skin,Coats[Coat]);
-            Batches.Add(Group);
-        }
-        Group->AddInstance(FTransform(FRotator(0,Yaw,0),P,Size));
-    };
+    FScenery Scenery;
+    Scenery.Begin(Region,Surface);
+    auto Place = [&](const TCHAR* Name,FVector P,double Yaw=0.,int32 Coat=0) { Scenery.Place(Name,P,Yaw,Coat); };
     // An apartment block: a core dressed storey by storey in wall bays, with balconies, an entrance and a pitched or flat roof.
     auto Block = [&](FVector P,double H,bool RedBrick)
     {
@@ -204,6 +179,10 @@ void ASimGameMode::BuildHelsinki()
                 for (double S : {-1.,1.}) Place(TEXT("BayEnd"),P+FVector(S*1300,I*1832/3.,Z),S*-90,Coat);
             for (double S : {-1.,1.}) Place(TEXT("Downpipe"),P+FVector(S*1285,-940,Z),180);
         }
+        // By the door.
+        Place(TEXT("Rack"),P+FVector(420,-1120,0));
+        Place(TEXT("Bench"),P+FVector(-590,-1030,0),180);
+        Place(TEXT("Bin"),P+FVector(-430,-1030,0),180);
         Place(H<1400 ? TEXT("RoofGable") : TEXT("RoofFlat"),P+FVector(0,0,H+(H<1400 ? 20 : 0)),0,Coat);
     };
 
@@ -386,6 +365,16 @@ void ASimGameMode::BuildHelsinki()
     Lay(Asphalt,LandingStrip,{-20000,Runway,0},{320000,Runway,0},6000,1.4);
     Rect(Concrete,0,Stand,19400,10300,1.2);
     Rect(Concrete,63000,Runway-30000,179000,7000,1.2);
+    // The gates, and their way to the runway.
+    Rect(Concrete,77700,Stand+3900,97000,8200,1.2);
+    for (double X : {36000.,119000.})
+    {
+        Lay(Verge,Taxiway,{X,Stand+7950,0},{X,Runway-2900,0},3400,1.05,0);
+        Lay(Asphalt,Taxiway,{X,Stand+7950,0},{X,Runway-2900,0},2600,1.35,0);
+        Lay(Yellow,Taxiway,{X,Stand+5600,0},{X,Runway-3000,0},25,3.3,0,0,{0,2600});
+    }
+    Lay(Yellow,Taxiway,{34000,Stand+5600,0},{121000,Stand+5600,0},25,3.3,0,0,{0,8200});
+    for (int I=0; I<12; ++I) Lay(Yellow,Taxiway,{38000.+I*7200,Stand+3550,0},{38000.+I*7200,Stand+5600,0},20,3.3,0,0,{0,8200});
     for (double S : {-1.,1.})
     {
         Mark(150000,Runway+S*2820,340000,40);
@@ -463,11 +452,6 @@ void ASimGameMode::BuildHelsinki()
     Part(Slate,{77700,Stand-2700,1910},{93300,5750,165});
     Part(Sign,{77700,Stand-58,1210},{18200,200,1120});
     Text({77700,Stand+53,1210},90,820,TEXT("HELSINKI   /   HEL"));
-    for (int I=0; I<12; ++I)
-    {
-        Part(Metal,{38000.+I*7200,Stand+1600,545},{720,3800,420});
-        Part(Glass,{38000.+I*7200,Stand+3500,545},{930,950,520});
-    }
     Part(Facade,{21500,Stand,2400},{980,980,4800});
     Part(Glass,{21500,Stand,4900},{2250,2250,850},45);
     Part(Slate,{21500,Stand,5380},{2460,2460,140},45);
@@ -657,6 +641,8 @@ void ASimGameMode::BuildHelsinki()
         Map.AddTerrain(*Circuit_,&Track);
         Map.AddRoad(Track.Path,1100,true);
     }
+    // The circuit's ground is there now to stand things on.
+    Scenery.Furnish(Track,Lake,Path);
 }
 
 void ASimGameMode::DressTerrain(UProceduralMeshComponent* Terrain)

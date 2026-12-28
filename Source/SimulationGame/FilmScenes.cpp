@@ -567,6 +567,23 @@ void AFilm::Inspect()
     Spot(TEXT("house_yard"),House+FVector(-1700,2700,170),House+FVector(300,900,900),75);
     Spot(TEXT("house_roof"),House+FVector(-3600,-3000,3900),House+FVector(1500,200,1200),62);
     Spot(TEXT("house_pane"),House+FVector(600,-1350,170),House+FVector(450,-940,185),60);
+    // Furniture of the street, the airport and the circuit.
+    Spot(TEXT("prop_street"),{-50400+1500+3900,-7000-4200*2+260,190},{-50400+1500+5300,-7000-4200*2+640,110},70);
+    Spot(TEXT("prop_corner"),{-50400+300,-7000-4200*2+250,210},{-50400+2200,-7000-4200*2+380,170},60);
+    Spot(TEXT("prop_gate"),{38000+3000,Helsinki::Stand+6800,420},{38000+3300,Helsinki::Stand+2000,300},80);
+    Spot(TEXT("prop_ramp"),{38000+7200+5600,Helsinki::Stand+4100,200},{38000+7200+2600,Helsinki::Stand+2700,150},72);
+    Spot(TEXT("prop_hangar"),{2900,Helsinki::Stand+300,190},{-2600,Helsinki::Stand-1500,560},85);
+    Spot(TEXT("prop_hangar2"),{-2900,Helsinki::Stand-1900,190},{300,Helsinki::Stand+2300,260},85);
+    Spot(TEXT("prop_apron"),{-9000,Helsinki::Stand-2600,260},{-5000,Helsinki::Stand-4200,150},75);
+    {
+        const double Pits = Game->Track.PitSide(), Half_ = 550;
+        const FTransform Line = Game->Track.Pose(-20,0,0), Post = Game->Track.Pose(260,0,0);
+        const auto Pit = Game->Track.Locate(Game->Track.PitAt());
+        Spot(TEXT("prop_stands"),Line.TransformPosition({-3500,Pits*200,220}),Line.TransformPosition({2500,-Pits*1500,350}),70);
+        Spot(TEXT("prop_marshal"),Post.TransformPosition({-1600,0,170}),Post.TransformPosition({0,1500,150}),60);
+        Spot(TEXT("prop_pit"),Game->Track.Pose(Pit.S-42,Pit.Lateral-Pits*500,200).GetLocation(),Game->Track.PitAt()+FVector(0,0,-220),75);
+        Spot(TEXT("prop_boards"),Game->Track.Pose(126*2+10,0,170).GetLocation(),Game->Track.Pose(126*2+48,Half_*2,60).GetLocation(),64);
+    }
     // The sky on the way up through the clouds, and their shade on the land.
     for (int32 Km10 : {3,8,11,14,19,27,45})
         Spot(*FString::Printf(TEXT("sky_%d"),Km10),{-60000,150000,Km10*10000.},{40000,250000,Km10*10000.-(Km10>20 ? 35000. : 6000.)},75);
