@@ -218,6 +218,8 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     Audio.Items.Add(Volume(TEXT("Master volume"),&FSimSettings::Master));
     Audio.Items.Add(Volume(TEXT("Car engine"),&FSimSettings::Engine));
     Audio.Items.Add(Volume(TEXT("Tyre squeal"),&FSimSettings::Tires));
+    Audio.Items.Add(Volume(TEXT("Road, wind and rain in the car"),&FSimSettings::Road));
+    Audio.Items.Add(Volume(TEXT("Traffic, weather and birds"),&FSimSettings::World));
     Audio.Items.Add(Volume(TEXT("Jet engines and wind"),&FSimSettings::Jet));
 
     FPage& Controls = Pages.Add_GetRef({TEXT("Controls")});

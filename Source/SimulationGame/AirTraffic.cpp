@@ -7,6 +7,7 @@
 #include "Airliner.h"
 #include "SummerWeather.h"
 #include "AirframeSound.h"
+#include "SynthSound.h"
 #include "TurbofanSound.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
@@ -78,8 +79,8 @@ void AHelsinkiTraffic::BuildFlights()
         JetSounds.Add(Flight.Engines);
         Flight.Airframe = NewObject<UAirframeSound>(this);
         JetSounds.Add(Flight.Airframe);
-        UGameplayStatics::SpawnSoundAttached(Flight.Airframe,Flight.Root,NAME_None,FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
-        UGameplayStatics::SpawnSoundAttached(Flight.Engines,Flight.Root,NAME_None,FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
+        USynthSound::Place(Flight.Airframe,Flight.Root,1500);
+        USynthSound::Place(Flight.Engines,Flight.Root,1500);
     }
 }
 

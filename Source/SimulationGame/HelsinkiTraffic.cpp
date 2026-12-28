@@ -1,4 +1,6 @@
 #include "HelsinkiTraffic.h"
+#include "Components/AudioComponent.h"
+#include "SynthSound.h"
 #include "Helsinki.h"
 #include "SimGameMode.h"
 #include "Skyline.h"
@@ -197,6 +199,62 @@ void AHelsinkiTraffic::Tick(float Seconds)
     Walk(FMath::Min(Seconds,.1f),Game->Weather.Rain,Obstacles);
     AdvanceCars(FMath::Min(Seconds,.1f),Game->Weather.Wetness,Obstacles);
     if (FApp::CanEverRender()) LightCars(Game->LampsLit());
+    HearCars(Seconds,Game->Weather.Wetness);
+}
+
+void AHelsinkiTraffic::HearCars(float Dt,float Wetness)
+{
+    const auto* PC = GetWorld()->GetFirstPlayerController();
+    if (!PC || !PC->PlayerCameraManager || Dt<=0) return;
+    if (Voices.IsEmpty())
+        for (int32 I=0; I<5; ++I)
+        {
+            auto& Voice = Voices.AddDefaulted_GetRef();
+            Voice.Sound = NewObject<UPasserSound>(this);
+            JetSounds.Add(Voice.Sound);
+            Voice.Player = USynthSound::Place(Voice.Sound,GetRootComponent(),300);
+            if (Voice.Player) Voice.Player->SetUsingAbsoluteLocation(true);
+        }
+    const FVector Ear = PC->PlayerCameraManager->GetCameraLocation();
+    constexpr double Reach = 20000;
+    TArray<TPair<double,int32>> Near;
+    for (int32 I=0; I<Cars.Num(); ++I)
+        if (const double Far = FVector::Dist(Ear,CarPosition(I)); Far<Reach) Near.Emplace(Far,I);
+    Near.Sort([](const auto& A,const auto& B) { return A.Key<B.Key; });
+    if (Near.Num()>Voices.Num()) Near.SetNum(Voices.Num());
+    const float Shut = FSoundscape::Enclosed(GetWorld()) ? 1.f : 0.f;
+    for (auto& Voice : Voices)
+    {
+        const int32 Spot = Near.IndexOfByPredicate([&](const auto& N) { return N.Value==Voice.Car; });
+        if (Spot!=INDEX_NONE) { Near.RemoveAt(Spot); Voice.Rest = .25f; continue; }
+        Voice.Sound->Gain.Store(0.f);
+        if ((Voice.Rest -= Dt)<=0) Voice.Car = -1;
+    }
+    for (auto& Voice : Voices)
+    {
+        if (Voice.Car<0 && Near.Num())
+        {
+            Voice.Car = Near[0].Value;
+            Near.RemoveAt(0);
+            Voice.Rest = .25f;
+            Voice.Last = Cars[Voice.Car].Speed;
+            Voice.Sound->Kind.Store(FMath::Frac(Voice.Car*.618f));
+            Voice.Sound->Van.Store(Voice.Car%4==3);
+        }
+        if (Voice.Car<0 || Voice.Rest<.25f) continue;
+        const FCar& Car = Cars[Voice.Car];
+        const FVector At = CarPosition(Voice.Car);
+        const float Metres = float(FVector::Dist(Ear,At)/100);
+        if (Voice.Player) Voice.Player->SetWorldLocation(At);
+        Voice.Sound->Speed.Store(float(Car.Speed/100));
+        const double Gain = (Car.Speed-Voice.Last)/Dt;
+        Voice.Last = Car.Speed;
+        Voice.Sound->Load.Store(Gain>60 ? 1.f : Gain<-60 || Car.Speed<30 ? .06f : .32f);
+        Voice.Sound->Wet.Store(Wetness);
+        Voice.Sound->Shut.Store(Shut);
+        Voice.Sound->Distance.Store(Metres);
+        Voice.Sound->Gain.Store(FMath::Min(1.f,7/FMath::Max(Metres,1.f))*FMath::Clamp((200-Metres)/70,0.f,1.f));
+    }
 }
 
 void AHelsinkiTraffic::LightCars(float Lit)

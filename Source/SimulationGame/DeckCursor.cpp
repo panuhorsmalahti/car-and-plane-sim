@@ -1,5 +1,5 @@
 #include "Airliner.h"
-#include "CockpitSound.h"
+#include "SynthSound.h"
 #include "CduLayout.h"
 #include "McpLayout.h"
 #include "OverheadLayout.h"

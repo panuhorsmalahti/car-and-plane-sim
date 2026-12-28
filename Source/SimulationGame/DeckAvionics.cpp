@@ -1,7 +1,7 @@
 // Radio navigation, radio messages, inertial reference and flight deck audio.
 #include "Airliner.h"
 #include "Navaids.h"
-#include "CockpitSound.h"
+#include "SynthSound.h"
 #include "SimGameMode.h"
 #include "CanvasItem.h"
 #include "RenderUtils.h"
@@ -234,6 +234,15 @@ void AAirliner::UpdateAvionics(float Seconds)
     CautionSounding = Caution;
     CabinSigns = Signs;
     const bool Occupied = Inside() && IsPlayerControlled();
+    DeckAudio->Gain.Store(Occupied ? 1.f : 0.f);
+    DeckAudio->Power.Store(BusPowered());
+    DeckAudio->Air.Store(float(FMath::Max(double(State.knots),0.)*.514444));
+    const auto* World = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    DeckAudio->Rain.Store(World && !World->Falling().Covered(GetActorLocation()) ? World->Weather.Rain : 0.f);
+    float Stroke = 0;
+    for (const FWiper& Blade : WiperStrokes)
+        if (Blade.Into<Blade.Beat) Stroke = FMath::Max(Stroke,float(FMath::Abs(FMath::Sin(UE_DOUBLE_TWO_PI*Blade.Into/Blade.Beat))));
+    DeckAudio->Wipe.Store(Stroke);
     DeckAudio->Bell.Store(Occupied && FireAlarm() && !Silenced && BusPowered());
     DeckAudio->Horn.Store(Occupied && GearHorn() && !HornSilenced);
     float Static = 0;

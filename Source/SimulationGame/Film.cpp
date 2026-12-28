@@ -2,8 +2,7 @@
 #include "Airliner.h"
 #include "AirframeSound.h"
 #include "CarDamage.h"
-#include "CockpitSound.h"
-#include "CrashSound.h"
+#include "SynthSound.h"
 #include "Helsinki.h"
 #include "HelsinkiTraffic.h"
 #include "Race.h"
@@ -255,9 +254,10 @@ void AFilm::Sound(bool Keep)
         double Gain = 1;
         if (Watching && Holder==PC->GetPawn()) Gain = 1/(1+FMath::Square(FMath::Max(0.,FVector::Dist(Eye,Holder->GetActorLocation())/100-Near)/(Near*2.2)));
         Raw.Reset();
-        Source.OnGeneratePCMAudio(Raw,Count);
+        Source.OnGeneratePCMAudio(Raw,Count*Source.NumChannels);
         const int16* Samples = reinterpret_cast<const int16*>(Raw.GetData());
-        for (int32 I=0; I<FMath::Min(Count,Raw.Num()/2); ++I) Mix[I] += Samples[I]*Gain;
+        const int32 Wide = Source.NumChannels;
+        for (int32 I=0; I<FMath::Min(Count,Raw.Num()/2/Wide); ++I) Mix[I] += (Wide==2 ? .5f*(Samples[2*I]+Samples[2*I+1]) : Samples[I])*Gain;
     };
     for (TObjectIterator<USoundWaveProcedural> It; It; ++It)
     {
@@ -267,7 +267,8 @@ void AFilm::Sound(bool Keep)
         if (!Holder) continue;
         if (Source.IsA<UTurbofanSound>() || Source.IsA<UAirframeSound>()) Ask(Source,Holder,70);
         else if (Source.IsA<UCockpitSound>()) { if (!Watching && Holder==PC->GetPawn()) Ask(Source,Holder,70); }
-        else if (Source.IsA<USkylineSound>() || Source.IsA<UTireScreechSound>() || Source.IsA<UCrashSound>()) Ask(Source,Holder,9);
+        else if (Source.IsA<USkylineSound>() || Source.IsA<UTireScreechSound>() || Source.IsA<UCrashSound>() || Source.IsA<URideSound>()) Ask(Source,Holder,9);
+        else if (Source.IsA<UPasserSound>() || Source.IsA<UOutdoorSound>()) Ask(Source,nullptr,9);
     }
     if (Keep) Mixed.Append(Mix,Count);
 }

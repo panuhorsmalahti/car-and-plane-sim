@@ -26,5 +26,5 @@ private:
     TObjectPtr<UPointLightComponent> Light;
     FVector ClosedPosition = FVector::ZeroVector;
     FGarageState State;
-    bool Hangar = false;
+    bool Hangar = false, Moving = false;
 };

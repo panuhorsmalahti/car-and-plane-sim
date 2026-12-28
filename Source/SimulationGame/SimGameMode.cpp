@@ -237,6 +237,7 @@ void ASimGameMode::BeginPlay()
         if (World!=GetWorld()) return;
         Rainfall.Update(*this,World->IsPaused() ? 0.f : Dt);
         Surroundings.Update(*this,World->IsPaused() ? 0.f : Dt);
+        Soundscape.Update(*this,World->IsPaused() ? 0.f : Dt);
     });
     AfterFrame = FWorldDelegates::OnWorldTickEnd.AddWeakLambda(this,[this](UWorld* World,ELevelTick,float) { if (World==GetWorld()) Surroundings.Draw(World); });
     FSimSettings::Get().Load();

@@ -17,7 +17,7 @@ public:
         NumChannels = 1;
         Duration = INDEFINITELY_LOOPING_DURATION;
     }
-    TAtomic<float> Flaps{0.f}, Gear{0.f}, Wind{0.f}, Bump{0.f}, Cabin{0.f}, Gain{0.f};
+    TAtomic<float> Flaps{0.f}, Gear{0.f}, Wind{0.f}, Bump{0.f}, Cabin{0.f}, Gain{0.f}, Roll{0.f};
     TAtomic<float> Slip[3] = {};
     TAtomic<int32> Locks{0}, Bumps{0};
 
@@ -35,7 +35,7 @@ public:
         In.Flaps = Flaps.Load(); In.Gear = Gear.Load(); In.Wind = Wind.Load();
         for (int32 I=0; I<3; ++I) In.Slip[I] = Slip[I].Load();
         In.Locks = Locks.Load(); In.Bump = Bump.Load(); In.Bumps = Bumps.Load();
-        In.Cabin = Cabin.Load();
+        In.Cabin = Cabin.Load(); In.Roll = Roll.Load();
         // The same slider as the engines.
         In.Gain = Gain.Load()*UTurbofanSound::Volume.Load();
         Mix.SetNumUninitialized(Count,EAllowShrinking::No);

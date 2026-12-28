@@ -55,11 +55,11 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 
 ## Audio
 
-- [ ] **Road, wind and rain:** rolling noise by speed and surface, wind rush, and rain on the roof and glass.
-- [ ] **Spatial mix:** stereo placement and HRTF for vehicles and world sounds (every generator is mono now).
+- [x] **Road, wind and rain:** rolling noise by speed and surface, wind rush, and rain on the roof and glass.
+- [ ] **Spatial mix:** stereo placement and HRTF for vehicles and world sounds (sounds are panned by direction and the outdoor sound is stereo; HRTF is open).
 - [ ] **Reverb and occlusion:** garage, hangar, cabin and open air each sound different, and walls muffle what is behind them.
-- [ ] **Ambient soundscape:** birds, leaves, lake, city and airport, changing with place and weather.
-- [ ] **Footsteps and doors:** footsteps by surface, car and aircraft doors, gear lever and handbrake.
+- [ ] **Ambient soundscape:** birds, leaves, lake, city and airport, changing with place and weather (birds, leaves and rain are in; lake, city and airport are open).
+- [x] **Footsteps and doors:** footsteps by surface, car and aircraft doors, gear lever and handbrake.
 - [ ] **Dynamic mixing:** warnings and crashes briefly lower other sounds.
 
 ## Performance, to pay for the above

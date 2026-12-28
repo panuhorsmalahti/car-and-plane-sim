@@ -81,14 +81,17 @@ struct FEngineSynth
             const bool Cut = Limit>.055f;
             Heat += (Load-Heat)*Dt/1.6f;
 
-            Cycle += Rpm/120*Dt;
+            // Combustion is never quite even, so neither is the note.
+            Shiver += (White-Shiver)*.0016f;
+            Cycle += Rpm/120*Dt*(1+(.07f+.14f*(1-Turn))*Shiver);
             if (Cycle>=1) Cycle -= 1;
             int Slot = std::min(5,int(Cycle*6));
             // Runners differ in length, so the pulses do not arrive perfectly evenly.
-            if (Cycle*6-Slot<Lag[Slot]*(.6f+.8f*Turn)) Slot = (Slot+5)%6;
+            if (Cycle*6-Slot<Lag[Slot]*(.6f+.8f*Turn)+Uneven) Slot = (Slot+5)%6;
             if (Slot!=Fired)
             {
                 Fired = Slot;
+                Uneven = .014f*(.5f+.5f*Noise());
                 Fire(Slot,In,Cut);
             }
             // Blowdown, then the piston pushing the rest out over a third of the cycle.
@@ -109,7 +112,7 @@ struct FEngineSynth
             // Manifolds of slightly different length with a turbine at the end of each.
             const float SpinTo = std::clamp(Turn*(.16f+1.25f*Load)*(In.Running && !Cut ? 1.f : .4f),0.f,1.f);
             Spin += (SpinTo-Spin)*Dt/(SpinTo>Spin ? .42f : 1.25f);
-            const float Vane = .15f+.20f*Load;
+            const float Vane = .20f+.30f*Load;
             float Gas = 0;
             for (int B=0; B<2; ++B)
             {
@@ -117,14 +120,14 @@ struct FEngineSynth
                 const float P = Bank[B]-.42f*Echo;
                 Delay[B][Clock&1023] = P;
                 Turbine[B] += (P-Turbine[B])*Vane;
-                Gas += Turbine[B]*(B ? .76f : 1.f);
+                Gas += Turbine[B]*(B ? .58f : 1.f);
             }
             // Hot dense pulses steepen on their way and drag turbulence with them.
             const float Mean = (Slow += (Gas-Slow)*.002f, Gas-Slow);
             Gale += (White-Gale)*.33f;
             Draft += (Gale-Draft)*.045f;
-            const float Rush = (Gale-Draft)*std::fabs(Gas)*(.20f+.42f*Load);
-            float Wave = Mean*(1+.30f*Load*Mean)+Rush;
+            const float Rush = (Gale-Draft)*std::fabs(Gas)*(.42f+.46f*Load);
+            float Wave = Mean*(1+(.12f+.42f*Load)*Mean)+Rush;
             Wave = Wave/(1+.22f*std::fabs(Wave));
             // Front pipe and tail pipe reflect at their ends; the silencer sits between them.
             const float Back1 = (Damp1 += (Tap(Delay[2],251)-Damp1)*.30f, Damp1);
@@ -215,7 +218,7 @@ struct FEngineSynth
             S += (Pane2*.8f+S*.04f-S)*Shut;
             S *= Gain;
             // Ears and microphones give way before the loudest peaks do.
-            S = .30f*S/(1+.42f*std::fabs(S));
+            S = .27f*S/(1+.42f*std::fabs(S));
             Loud += (std::fabs(S)-Loud)*.0004f;
             Out[I] = S;
             ++Clock;
@@ -269,7 +272,7 @@ private:
         const float Slowly = std::clamp((2200-Rpm)/1400,0.f,1.f);
         const float Vary = 1+Noise()*(.045f+.12f*Slowly*(1-Load));
         const float Turn = Rpm/8000;
-        float Burn = (.32f+.06f*Turn)+(.50f+.38f*Spin)*Load;
+        float Burn = (.20f+.10f*Turn)+(.60f+.38f*Spin)*Load;
         bool Lit = In.Running && !Cut;
         if (In.Broken>.02f && Noise()*.5f+.5f<In.Broken*.4f) Lit = false;
         if (!Lit) Burn = In.Cranking ? .10f : .05f*std::min(1.f,Rpm/700);
@@ -294,7 +297,7 @@ private:
     bool WasRunning = false;
     float Rpm = 0, RpmLag = 0, Load = 0, Flare = 0, Limit = 0, Heat = 0, Cycle = 0, Knock = 0, Loud = 0;
     float Turbine[2] = {}, Slow = 0, Gale = 0, Draft = 0, Damp1 = 0, Damp2 = 0, Box1 = 0, Box2 = 0, High = 0, Edge = 0;
-    float SlowSuck = 0, Hiss = 0, Wander = 0, Whine[2] = {0,.37f}, Settle = 0, Rest = 1, Vent = 0, Flutter = 0, Crank = 0, Gear = 0;
+    float SlowSuck = 0, Hiss = 0, Wander = 0, Whine[2] = {0,.37f}, Settle = 0, Rest = 1, Vent = 0, Flutter = 0, Shiver = 0, Uneven = 0, Crank = 0, Gear = 0;
     float Floor1 = 0, Floor2 = 0, Dash = 0, Dust = 0, Murk = 0, Pane1 = 0, Pane2 = 0;
     float Gain = 0, Cabin = 0, Shut = 0, Behind = 1, Path = 0;
 };

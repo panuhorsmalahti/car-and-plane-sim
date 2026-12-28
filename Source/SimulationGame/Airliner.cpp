@@ -1,10 +1,10 @@
 #include "Airliner.h"
 #include "AirframeSound.h"
-#include "CockpitSound.h"
 #include "SimSettings.h"
 #include "SimGameMode.h"
 #include "Walker.h"
 #include "Helsinki.h"
+#include "SynthSound.h"
 #include "TurbofanSound.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -48,14 +48,11 @@ void AAirliner::BeginPlay()
     Trace = NewObject<UTyreTrace>(this);
     Trace->RegisterComponent();
     EngineSound = NewObject<UTurbofanSound>(this);
-    UGameplayStatics::SpawnSoundAttached(EngineSound,GetRootComponent(),NAME_None,
-        FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
+    USynthSound::Place(EngineSound,GetRootComponent(),2200);
     AirframeSound = NewObject<UAirframeSound>(this);
-    UGameplayStatics::SpawnSoundAttached(AirframeSound,GetRootComponent(),NAME_None,
-        FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
+    USynthSound::Place(AirframeSound,GetRootComponent(),2200);
     DeckAudio = NewObject<UCockpitSound>(this);
-    UGameplayStatics::SpawnSoundAttached(DeckAudio,GetRootComponent(),NAME_None,
-        FVector(1400,0,150),EAttachLocation::KeepRelativeOffset,true);
+    USynthSound::Place(DeckAudio,GetRootComponent(),2200);
     RestartJet();
     if (InHangar)
     {
@@ -280,6 +277,7 @@ void AAirliner::UpdateAirframeSound(const FVector& Ear,bool OnBoard,double Secon
     HeardGear = State.gear;
     for (int32 I=0; I<3; ++I) Sound.Slip[I].Store(Bogies.Slip[I]);
     Sound.Bump.Store(Bogies.Hard);
+    Sound.Roll.Store(State.onGround ? float(GetVelocity().Size2D()/100) : 0.f);
     Sound.Bumps.Store(Bogies.Touches);
 }
 

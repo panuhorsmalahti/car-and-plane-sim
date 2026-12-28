@@ -68,11 +68,14 @@ if ($Test) { Invoke-SimulationCheck 'Simulation.Garage.WalkAndUse' '/Engine/Maps
 if ($TestLake) { Invoke-SimulationCheck 'Simulation.Helsinki.Lake' '/Engine/Maps/Entry?Lake' 'LakeTest' }
 if ($TestRace) { Invoke-SimulationCheck 'Simulation.Race.Ahvenisto' '/Engine/Maps/Entry?Track?Race' 'RaceTest' }
 if ($TestMap) { Invoke-SimulationCheck 'Simulation.Map.World' '/Engine/Maps/Entry?Track' 'MapTest' }
-if ($TestDamage) { Invoke-SimulationCheck 'Simulation.Damage' '/Engine/Maps/Entry?Drive' 'DamageTest' }
+if ($TestDamage) { Invoke-SimulationCheck 'Simulation.Damage.Crush' '/Engine/Maps/Entry?Drive' 'CrushTest' }
+if ($TestDamage) { Invoke-SimulationCheck 'Simulation.Damage.Crash' '/Engine/Maps/Entry?Drive' 'CrashTest' }
 if ($TestMenu) { Invoke-SimulationCheck 'Simulation.Menu.NewGame' '/Engine/Maps/Entry' 'MenuTest' }
 if ($TestTrack) { Invoke-SimulationCheck 'Simulation.Track.Ahvenisto' '/Engine/Maps/Entry?Track' 'TrackTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.R34' '/Engine/Maps/Entry?Drive' 'DriveTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Sound.Engine' '/Engine/Maps/Entry?Drive' 'EngineSoundTest' }
+if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Sound.Effects' '/Engine/Maps/Entry?Drive' 'EffectsSoundTest' }
+if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Sound.World' '/Engine/Maps/Entry?Drive' 'WorldSoundTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Marks' '/Engine/Maps/Entry?Drive' 'MarksTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Suspension' '/Engine/Maps/Entry?Drive' 'SuspensionTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Tires' '/Engine/Maps/Entry?Drive' 'TireTest' }

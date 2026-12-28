@@ -11,6 +11,7 @@ public:
     {
         float Flaps = 0;        // 1 while the flaps run
         float Gear = 0;         // 1 while the legs move
+        float Roll = 0;         // speed on the ground, m/s
         float Wind = 0;         // air rushing past the open wells and legs, 0..1
         float Slip[3] = {};     // left main, right main, nose: how far the tread lags behind the runway, 0..1
         int Locks = 0;          // counts up at every lock or door that shuts
@@ -34,6 +35,7 @@ public:
             Flap += (In.Flaps-Flap)*(In.Flaps>Flap ? .00009f : .00016f);
             Gear += (In.Gear-Gear)*.0001f;
             Rush += (In.Wind-Rush)*.00005f;
+            Taxi += (In.Roll-Taxi)*.0002f;
             const float White = Noise();
 
             // Hydraulic motor and the long drive shaft: a whine, its gears, and a slow beat between the wings.
@@ -47,6 +49,18 @@ public:
             Low += (White-Low)*.012f;
             Lower += (Low-Lower)*.02f;
             const float Rumble = (Low-Lower)*1.15f*Rush;
+
+            // Tyres and struts on the concrete, and the nose wheel over every joint of the slabs.
+            float Ground = 0;
+            if (Taxi>.2f)
+            {
+                const float Fast = std::pow(std::min(Taxi,85.f)/70,1.2f);
+                Slab += Taxi/7.5f*Step;
+                if (Slab>=1) { Slab -= 1; SlabAge = 0; }
+                SlabAge += Step;
+                const float Joint = std::exp(-SlabAge*34)*std::sin(6.2832f*(46+18*std::exp(-SlabAge*40))*SlabAge)*(.05f+.16f*Fast);
+                Ground = (Truck[0].Run(White,58,.8f)*.75f+Truck[1].Run(White,125,.9f)*.35f)*.30f*Fast+Joint;
+            }
 
             // Up and down locks: a hard knock with a metallic ring.
             float Knock = 0;
@@ -81,8 +95,8 @@ public:
 
             // On the flight deck the tyres are far below and behind the floor; the thud comes through it.
             Floor += (Bark-Floor)*.075f;
-            const float Outside = Whine*1.25f+Pump+Rumble*.8f+Knock*.6f+Bark+Thud*.35f;
-            const float Inside = Whine*.62f+Pump*.9f+Rumble+Knock+Floor*.62f+Thud;
+            const float Outside = Whine*1.25f+Pump+Rumble*.8f+Knock*.6f+Bark+Thud*.35f+Ground*.25f;
+            const float Inside = Whine*.62f+Pump*.9f+Rumble+Knock+Floor*.62f+Thud+Ground;
             const float S = (Outside+(Inside-Outside)*Cabin)*Gain;
             Out[I] = std::tanh(S*1.1f)*.9f;
         }
@@ -115,5 +129,6 @@ private:
     float LockAge = 9, BumpAge = 9, Hard = 0, Gain = 0, Cabin = 0, Flap = 0, Gear = 0, Rush = 0, Low = 0, Lower = 0, Floor = 0;
     float P1 = 0, P2 = 0, P3 = 0, P4 = 0, P5 = 0, P6 = 0, BeatPhase = 0;
     float Slip[3] = {}, Tread[3] = {}, Wander[3] = {};
-    FBand Shaft, Latch, Rubber[3];
+    float Taxi = 0, Slab = 0, SlabAge = 9;
+    FBand Shaft, Latch, Rubber[3], Truck[2];
 };

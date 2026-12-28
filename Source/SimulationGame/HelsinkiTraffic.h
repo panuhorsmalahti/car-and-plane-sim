@@ -88,6 +88,10 @@ private:
     void AdvanceCars(double Dt, double Wetness, const TArray<FVector>& Obstacles);
     void Place(FCar& Car);
     void LightCars(float Lit);
+    // The nearest few cars are heard. A voice falls silent before it moves on to another car.
+    struct FVoice { class UPasserSound* Sound = nullptr; class UAudioComponent* Player = nullptr; int32 Car = -1; double Last = 0; float Rest = 0; };
+    TArray<FVoice> Voices;
+    void HearCars(float Dt,float Wetness);
     // Real headlamp light for the nearest few.
     UPROPERTY()
     TArray<TObjectPtr<USpotLightComponent>> CarBeams;

@@ -140,6 +140,13 @@ private:
     TObjectPtr<class USkylineSound> MotorSound;
     UPROPERTY()
     TObjectPtr<class UTireScreechSound> ScreechSound;
+    UPROPERTY()
+    TObjectPtr<class URideSound> RideSound;
+    void UpdateRide(float Dt);
+    void UseDoor();
+    float DoorAjar = 0, JoltRest = 0;
+    int32 HeardGear = 1, HeardStroke = 0, HeardStalks = -1;
+    bool HeardBlink = false, HeardBrake = true;
     void UpdateMotorSound(float Load);
     float TireScreechLevel = 0.f, ScreechPeakLevel = 0.f;
     float RoadTemperature = 25.f;

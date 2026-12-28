@@ -8,6 +8,7 @@
 #include "Lamps.h"
 #include "Rainfall.h"
 #include "Surroundings.h"
+#include "SynthSound.h"
 #include "LakeRoad.h"
 #include "RaceTrack.h"
 #include "MainMenu.h"
@@ -106,6 +107,10 @@ private:
     UPROPERTY()
     FRainfall Rainfall;
     friend struct FRainfall;
+    UPROPERTY()
+    FSoundscape Soundscape;
+    friend struct FSoundscape;
+    friend class AUseTarget;
     UPROPERTY()
     FSurroundings Surroundings;
     friend struct FSurroundings;

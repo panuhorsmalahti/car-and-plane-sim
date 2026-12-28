@@ -4,9 +4,8 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
-#include "CockpitSound.h"
-#include "CrashSound.h"
 #include "SkylineSound.h"
+#include "SynthSound.h"
 #include "TireScreechSound.h"
 #include "TurbofanSound.h"
 
@@ -23,7 +22,7 @@ FSimSettings& FSimSettings::Get()
 
 template<typename VisitorType> void FSimSettings::Visit(FSimSettings& S,VisitorType&& V)
 {
-    V(TEXT("Master"),S.Master); V(TEXT("Engine"),S.Engine); V(TEXT("Tires"),S.Tires); V(TEXT("Jet"),S.Jet);
+    V(TEXT("Master"),S.Master); V(TEXT("Engine"),S.Engine); V(TEXT("Tires"),S.Tires); V(TEXT("Jet"),S.Jet); V(TEXT("Road"),S.Road); V(TEXT("World"),S.World);
     V(TEXT("Sensitivity"),S.Sensitivity); V(TEXT("InvertY"),S.InvertY);
     V(TEXT("DriverFov"),S.DriverFov); V(TEXT("ChaseFov"),S.ChaseFov);
     V(TEXT("WalkFov"),S.WalkFov); V(TEXT("CockpitFov"),S.CockpitFov);
@@ -64,6 +63,9 @@ void FSimSettings::Apply() const
     UTireScreechSound::Volume.Store(Master*Tires);
     UTurbofanSound::Volume.Store(Master*Jet);
     UCockpitSound::Volume.Store(Master);
+    URideSound::Volume.Store(Master*Road);
+    UPasserSound::Volume.Store(Master*World);
+    UOutdoorSound::Volume.Store(Master*World);
     if (GEngine) GEngine->DisplayGamma = Gamma;
 }
 

@@ -7,6 +7,7 @@
 #include "HelsinkiTraffic.h"
 #include "SimGameMode.h"
 #include "SkylineSound.h"
+#include "SynthSound.h"
 #include "TireScreechSound.h"
 #include "GameFramework/HUD.h"
 #include "Components/AudioComponent.h"
@@ -158,11 +159,11 @@ void ASkyline::BeginPlay()
     Drive->SetUseAutomaticGears(false);
     Drive->SetTargetGear(1,true);
     MotorSound = NewObject<USkylineSound>(this);
-    UGameplayStatics::SpawnSoundAttached(MotorSound,GetRootComponent(),NAME_None,
-        FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
+    USynthSound::Place(MotorSound,GetRootComponent(),350);
     ScreechSound = NewObject<UTireScreechSound>(this);
-    UGameplayStatics::SpawnSoundAttached(ScreechSound,GetRootComponent(),NAME_None,
-        FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
+    USynthSound::Place(ScreechSound,GetRootComponent(),350);
+    RideSound = NewObject<URideSound>(this);
+    USynthSound::Place(RideSound,GetRootComponent(),350);
     BuildSkidMarks();
     Trace = NewObject<UTyreTrace>(this);
     Trace->RegisterComponent();
@@ -487,6 +488,7 @@ void ASkyline::Enter(AWalker& Walker)
     PC->Possess(this);
     Drive->SetHandbrakeInput(false);
     BlockedUntil = 0;
+    UseDoor();
 }
 
 bool ASkyline::FindExit(FVector& Location) const
@@ -554,6 +556,7 @@ void ASkyline::StepOut(FVector Location,FRotator Facing)
     Drive->SetSteeringInput(0);
     Drive->SetHandbrakeInput(true);
     MotorSound->TargetLoad.Store(0);
+    UseDoor();
     PC->Possess(Driver);
     PC->SetControlRotation(Facing);
 }
@@ -657,6 +660,7 @@ void ASkyline::Tick(float DeltaSeconds)
     }
     FeelGround();
     UpdateScreech(DeltaSeconds);
+    UpdateRide(DeltaSeconds);
     UpdateSkidMarks();
     if (GetController()) GetWorld()->GetAuthGameMode<ASimGameMode>()->Track.Time(GetActorLocation(),GetWorld()->GetTimeSeconds());
     DistanceKm += FMath::Abs(Drive->GetForwardSpeed())*DeltaSeconds/100000.f;
@@ -724,6 +728,59 @@ void ASkyline::UpdateLamps(float Dt)
     // The dials are lit from behind with the lamps.
     const float Glow = State.On ? .32f : .14f;
     for (auto& Dial : Backlit) Dial->SetScalarParameterValue(TEXT("Glow"),Glow);
+}
+
+void ASkyline::UseDoor()
+{
+    if (!RideSound) return;
+    ++RideSound->Opens;
+    DoorAjar = .75f;
+}
+
+void ASkyline::UpdateRide(float Dt)
+{
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    const auto* PC = UGameplayStatics::GetPlayerController(this,0);
+    if (!RideSound || !Game || !PC || !PC->PlayerCameraManager) return;
+    auto& Ride = *RideSound;
+    const bool Own = PC->GetPawn()==this, Dry = Game->Falling().Covered(GetActorLocation());
+    const float Metres = float(FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(),GetActorLocation())/100);
+    const bool Belted = Own && Inside();
+    Ride.Cabin.Store(Belted ? 1.f : 0.f);
+    Ride.Shut.Store(!Own && FSoundscape::Enclosed(GetWorld()) ? 1.f : 0.f);
+    Ride.Distance.Store(Belted ? 0.f : Metres);
+    Ride.Gain.Store(Dt<=0 ? 0.f : Belted ? 1.f : FMath::Min(1.f,7/FMath::Max(Metres,1.f))*FMath::Clamp((220-Metres)/80,0.f,1.f));
+    Ride.Speed.Store(float(GetVelocity().Size()/100));
+    Ride.Air.Store(float((GetVelocity()/100-Game->Weather.Wind(2)).Size()));
+    Ride.Wet.Store(Dry ? 0.f : Game->Weather.Wetness);
+    Ride.Rain.Store(Dry ? 0.f : Game->Weather.Rain);
+    Ride.Grass.Store(OnGrass());
+    const auto* Movement = CastChecked<UR34Movement>(Drive);
+    float Down = 0, Jolt = 0;
+    for (int32 I=0; I<4 && I<Drive->GetNumWheels(); ++I)
+    {
+        const FR34Corner Corner = Movement->Corner(I);
+        Down += Corner.Contact ? .25f : 0.f;
+        Jolt = FMath::Max(Jolt,FMath::Abs(Corner.Velocity));
+    }
+    Ride.Touch.Store(Down);
+    // Kerbs, joints and landings knock on the suspension.
+    JoltRest -= Dt;
+    if (Jolt>.55f && JoltRest<=0 && GetWorld()->GetTimeSeconds()>Settled) { JoltRest = .16f; Ride.Bump.Store(FMath::Clamp((Jolt-.4f)/2.2f,.05f,1.f)); }
+    if (DoorAjar>0 && (DoorAjar -= Dt)<=0) ++Ride.Slams;
+    // Rubber turning over at each end of the stroke.
+    const FWiper& Blade = Wipers.Blades[0];
+    const bool Wiping = Blade.Into<Blade.Beat;
+    Ride.Wipe.Store(Wiping ? float(FMath::Abs(FMath::Sin(UE_DOUBLE_TWO_PI*Blade.Into/Blade.Beat))) : 0.f);
+    const int32 Half = Wiping ? 1+(Blade.Into>.5*Blade.Beat) : 0;
+    if (Half!=HeardStroke) { HeardStroke = Half; ++Ride.Turns; }
+    if (Lamps && Lamps->Blinking()!=HeardBlink) { HeardBlink = !HeardBlink; ++(HeardBlink ? Ride.Ticks : Ride.Tocks); }
+    const int32 Gear = Drive->GetCurrentGear();
+    if (Gear!=HeardGear) { HeardGear = Gear; if (Own) ++Ride.Shifts; }
+    const bool Pulled = Drive->GetHandbrakeInput();
+    if (Pulled!=HeardBrake) { HeardBrake = Pulled; if (Own) ++(Pulled ? Ride.Tugs : Ride.Drops); }
+    const int32 Stalks = int32(Headlamps)+8*MainBeam+16*Hazard+32*(Signal+1)+128*WiperLever;
+    if (Stalks!=HeardStalks) { if (HeardStalks>=0) ++Ride.Knobs; HeardStalks = Stalks; }
 }
 
 void ASkyline::UpdateScreech(float DeltaSeconds)

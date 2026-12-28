@@ -89,6 +89,18 @@ The car's sound is computed from what the engine is doing, with no recordings. `
 
 It is tuned by measurement and estimates, not against a recording of a real car. **Options > Audio > Car engine** sets the volume. `./Build.ps1 -TestDrive` includes the sound checks.
 
+## Other sounds
+
+Every other sound is computed as well. Each has its own plain C++ model, built from shared parts in `SynthParts.h` (noise bands, struck bodies, drops), and `SynthSound` plays it.
+
+- **Car** (`RideSynth.h`): tread on asphalt, wind with gusts, water in the arches, rain on the roof and glass, wiper motor and blades, gear lever, handbrake ratchet, doors, stalks, flasher relay, and knocks from kerbs and landings. The cabin passes mostly the low notes.
+- **Traffic** (`PasserSynth.h`): the five nearest cars are heard, with their engine, tyres and spray, and drop in pitch as they pass. Vans knock like diesels.
+- **Crashes** (`CrashSynth.h`): a thump, sheet metal folding in many small cracks, breaking plastic, glass that keeps falling, and scraping.
+- **Flight deck** (`DeckSynth.h`): fire bell, steady gear horn, chimes, switches, cooling fans while there is power, rain on the windshield, wipers, radio static and Morse. `AirframeSynth.h` adds the wheels rolling over the slabs of the runway.
+- **Outdoors** (`OutdoorSynth.h`, stereo): rain on the ground or drumming on a roof, wind in the leaves, birds by day in fair weather, your own steps on hard ground and grass, the garage and hangar doors, and light switches. A closed cabin muffles all of it.
+
+Sounds that belong to a place come from its direction. The levels are tuned by measurement and estimates, not by ear or against recordings. **Options > Audio** has a volume for road, wind and rain in the car and one for traffic, weather and birds. `Simulation.Sound.World` drives, brakes, sits in rain and walks away while it measures each sound, and saves the mix to `Saved/SoundTest.wav`.
+
 ## Grass
 
 Off the paved surface a tyre has less than half its dry grip, less again when the grass is wet, and the ground drags on the wheels. Tyres do not squeal there; they rustle. Every wheel leaves a track: faint when rolling, torn up to mud when it spins, brakes or slides. The newest 3,000 pieces are kept. The grip values are estimates for road tyres.
@@ -111,7 +123,7 @@ Open it with **Options** in the main menu. Use the arrows or WASD to select and 
 
 - **Display:** window mode, resolution, vertical sync, frame rate limit and gamma.
 - **Graphics:** quality preset, render scale, each quality group and live car mirrors.
-- **Audio:** master, car engine, tyre and jet volume.
+- **Audio:** master, car engine, tyre, road and rain, surroundings, and jet volume.
 - **Controls:** mouse sensitivity, inverted Y and field of view for each camera.
 - **Game:** HUD, control hints, speed units, weather and frame rate display.
 - **Keys** lists the bindings. **System** restores defaults or returns to the main menu.
@@ -370,7 +382,7 @@ In the 737 captain view, look toward a panel before right-clicking. Move the cro
   - **Yokes and instruments:** autopilot disconnect, trim and push-to-talk buttons on both yokes; click any clock to start, stop and reset the chronometer; wheel over the standby altimeter to set its pressure.
   - **EFIS:** WXR (returns only in rain), STA, WPT, ARPT, DATA, POS, TERR, FPV, MTRS and the VOR1/VOR2 selectors all change the displays.
   - **Radio:** with VHF1 or VHF2 selected on an audio panel, tune 135.075 for weather information, 118.6 for the tower (which reacts to your transponder code and mode) or 121.7 for ground. NAV1 / NAV2 plays the station identifier in Morse.
-  - **Sound:** fire bell, gear horn, caution and cabin chimes and switch clicks. **IRS** selectors sit on the aft overhead; off or realigning removes attitude and map, and alignment needs a parked aircraft (about 20 seconds).
+  - **Sound:** fire bell, gear horn, caution and cabin chimes, switch clicks and equipment fans. **IRS** selectors sit on the aft overhead; off or realigning removes attitude and map, and alignment needs a parked aircraft (about 20 seconds).
   - Unheated forward windows fog up in rain, mist or freezing air, and an unheated probe gives an airspeed disagreement in heavy rain. FLT, CAB, PA and SVC on the audio panels reach the first officer, cabin crew, passenger address and ground crew.
 - On the glare shield, CMD starts or stops the guided circuit and CWS commands level flight. These are simulator shortcuts. Gear selection retains the ground lock.
 - Look down and right for engine start/cutoff switches, flaps, speed brake and thrust. Clicking the thrust levers selects idle. Clicking the speed brake latches it until the next click. The B key still extends it while held.

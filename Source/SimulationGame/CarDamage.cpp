@@ -1,5 +1,5 @@
 #include "CarDamage.h"
-#include "CrashSound.h"
+#include "SynthSound.h"
 #include "R34Suspension.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -344,8 +344,14 @@ void UCarDamage::Strike(double Speed,double Sliding,const FVector& Point,const F
         if (!Sound)
         {
             Sound = NewObject<UCrashSound>(this);
-            UGameplayStatics::SpawnSoundAttached(Sound,GetOwner()->GetRootComponent(),NAME_None,
-                FVector::ZeroVector,EAttachLocation::KeepRelativeOffset,true);
+            USynthSound::Place(Sound,GetOwner()->GetRootComponent(),350);
+        }
+        if (const auto* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+        {
+            const bool Own = PC->GetPawn()==GetOwner(), Shut = FSoundscape::Enclosed(GetWorld());
+            const float Metres = float(FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(),GetOwner()->GetActorLocation())/100);
+            Sound->Cabin.Store(Shut ? 1.f : 0.f);
+            Sound->Gain.Store(Own ? 1.f : FMath::Min(1.f,9/FMath::Max(1.f,Metres))*(Shut ? .5f : 1.f));
         }
         if (Loud)
         {

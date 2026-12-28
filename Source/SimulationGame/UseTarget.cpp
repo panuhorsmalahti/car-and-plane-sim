@@ -3,6 +3,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "SimGameMode.h"
 #include "UObject/ConstructorHelpers.h"
 
 AUseTarget::AUseTarget()
@@ -39,6 +40,7 @@ FString AUseTarget::Prompt() const
 void AUseTarget::ActivateTarget()
 {
     if (Light) Light->ToggleVisibility();
+    if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>()) Game->Soundscape.Flick();
     if (Door) State.OpenRequested = !State.OpenRequested;
 }
 
@@ -46,7 +48,17 @@ void AUseTarget::Tick(float Seconds)
 {
     Super::Tick(Seconds);
     if (!IsValid(Door.Get())) return;
-    if (State.Offset == (State.OpenRequested ? FGarageState::Travel : 0.f)) return;
+    auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    const auto* Ear = GetWorld()->GetFirstPlayerController();
+    const bool Near = Game && Ear && Ear->GetPawn() && FVector::Dist(Ear->GetPawn()->GetActorLocation(),ClosedPosition)<3500;
+    if (State.Offset == (State.OpenRequested ? FGarageState::Travel : 0.f))
+    {
+        if (Moving && Near) Game->Soundscape.DoorMoves(false);
+        Moving = false;
+        return;
+    }
+    if (Near) Game->Soundscape.DoorMoves(true);
+    Moving = true;
 
     FCollisionObjectQueryParams Occupants(ECC_Pawn);
     Occupants.AddObjectTypesToQuery(ECC_Vehicle);
