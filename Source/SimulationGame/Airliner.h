@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "CameraFeel.h"
 #include "GameFramework/Pawn.h"
 #include "Circuit.h"
 #include "DeckComputer.h"
@@ -29,7 +30,10 @@ public:
     void DrawRadio(class AHUD& Hud, float Width) const;
     // Mouse delta in PlayerInput units; also used by automated camera checks.
     void ApplyLookInput(float DeltaX, float DeltaY);
+    // A test has set the camera up for a picture: leave it alone.
+    bool Posed = false;
     void ApplyFieldOfView();
+    const FCameraFeel& Felt() const { return Feel; }
     // Scroll wheel steps: positive narrows the flight deck view.
     void ZoomView(int32 Steps);
     float GetZoom() const { return Zoom; }
@@ -250,6 +254,12 @@ private:
     FString RadioMessage(int32 Radio) const;
     void UpdateAvionics(float Seconds);
     // Fog or frost on each forward window, 0 clear to 1 opaque.
+    FCameraFeel Feel;
+    bool Flown = false;
+    float FlameDue[2] = {};
+    void UpdateHeat(float Dt);
+    double Sinking = 0;
+    void FeelMotion(float Dt);
     double WindowFog[2] = {}, SquelchUntil = 0, IgniterClock = 0;
     FString Interphone() const;
     void DrawRadioAids(class UCanvas* Canvas,int32 Side,bool Primary);

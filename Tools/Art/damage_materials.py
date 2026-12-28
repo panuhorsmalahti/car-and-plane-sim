@@ -173,23 +173,4 @@ g = Graph(mat)
 g.output(g.node(u.MaterialExpressionConstant3Vector, constant=u.LinearColor(28, 11, 2.2, 1)), P.MP_EMISSIVE_COLOR)
 assert assets.save_loaded_asset(mat, False)
 
-# Steam and smoke puffs on quads that face the camera.
-mat = load('M_Smoke', u.BlendMode.BLEND_TRANSLUCENT)
-mat.set_editor_property('translucency_lighting_mode', u.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
-g = Graph(mat)
-uv = g.node(u.MaterialExpressionTextureCoordinate)
-thick = g.node(u.MaterialExpressionPerInstanceCustomData, data_index=0)
-dark = g.node(u.MaterialExpressionPerInstanceCustomData, data_index=1)
-shape = g.custom(NOISE + '''
-float2 C = UV*2-1; float R = length(C);
-float3 Q = float3(C*2.1,Dark*9+3);
-float Cloud = Fine.At(Q)*.55+Fine.At(Q*2.3+4)*.3+Fine.At(Q*4.9)*.15;
-return saturate(smoothstep(1,.1,R+(.5-Cloud)*.9)*Cloud*1.5)*Thick*.62;
-''', F1, UV=uv, Thick=thick, Dark=dark)
-fade = g.node(u.MaterialExpressionDepthFade, fade_distance_default=30.)
-g.wire(shape, fade, 'Opacity')
-g.output(fade, P.MP_OPACITY)
-g.output(g.custom('return Dark>1.5 ? float3(.33,.26,.175)*(1.1-.5*frac(Dark)) : lerp(.82,.035,Dark);', F3, Dark=dark), P.MP_BASE_COLOR)
-g.output(g.node(u.MaterialExpressionConstant, r=1.), P.MP_ROUGHNESS)
-assert assets.save_loaded_asset(mat, False)
 u.log('Damage materials saved')

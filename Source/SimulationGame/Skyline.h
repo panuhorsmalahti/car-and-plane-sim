@@ -6,6 +6,7 @@
 #include "RoadSystems.h"
 #include "R34SuspensionRig.h"
 #include "TyreTrace.h"
+#include "CameraFeel.h"
 #include "WetGlass.h"
 #include "Skyline.generated.h"
 
@@ -78,6 +79,8 @@ public:
     float GetLookPitch() const { return LookPitch; }
     // Mouse delta in PlayerInput units; also used by automated camera checks.
     void ApplyLookInput(float DeltaX, float DeltaY);
+    // A test has set the camera up for a picture: leave it alone.
+    bool Posed = false;
     void ApplyFieldOfView();
     void RecenterLook();
     bool CanEnter(const AWalker& Walker) const;
@@ -155,6 +158,13 @@ private:
     float LookYaw = 0.f, LookPitch = 0.f;
     float LookIdle = 0;          // seconds since the mouse last moved the view
     void AimCamera(float Dt);
+    // Lag, lean, shake and the wider view at speed, and the same in the controller.
+    FCameraFeel Feel;
+    int32 FeltGear = 1;
+    void FeelMotion(float Dt);
+public:
+    const FCameraFeel& Felt() const { return Feel; }
+private:
     static constexpr float LookSensitivity = 0.25f;
     void PressClutch();
     void ReleaseClutch();

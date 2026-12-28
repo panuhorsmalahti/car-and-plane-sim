@@ -423,6 +423,54 @@ void AAirliner::Tick(float Seconds)
         Camera->SetRelativeLocation({-5550,-420,1480+Lift});
         Camera->SetRelativeRotation((FVector(0,0,105)-Camera->GetRelativeLocation()).Rotation());
     }
+    FeelMotion(Seconds);
+    UpdateHeat(Seconds);
+}
+
+void AAirliner::UpdateHeat(float Dt)
+{
+    auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    if (!Game || !FApp::CanEverRender()) return;
+    const FTransform& Body = GetActorTransform();
+    for (int32 I=0; I<2; ++I)
+    {
+        const double Side = I ? 1 : -1, N1 = I ? State.n1Right : State.n1Left;
+        // Hot core gas leaves around the plug. Reverse thrust turns only the cold fan air.
+        const float Hot = float(FMath::Clamp((State.exhaustC[I]-150)/450,0.,1.)*FMath::Clamp(N1/22,0.,1.));
+        if (Hot>.02f) Game->Warm(Body.TransformPosition(FVector(20,Side*575,-112)),-Body.GetUnitAxis(EAxis::X),float(1500+40*N1),Hot*float(.55+.0045*N1));
+        if (Burning[I]) Trace->Burn(Body.TransformPosition(FVector(120,Side*575,-30)),Body.GetUnitAxis(EAxis::X)*(State.trueKnots*51.4444),1.5f,1,FlameDue[I],FMath::Min(Dt,.1f));
+    }
+}
+
+void AAirliner::FeelMotion(float Dt)
+{
+    auto* PC = Cast<APlayerController>(GetController());
+    if (!PC) return;
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    FCameraFeel::FMotion Motion;
+    const double Fast = State.groundKnots*.514444;
+    Motion.Velocity = FVector(Fast,0,State.climbFpm*.00508);
+    Motion.Inside = View==1;
+    // Slab joints and the texture of the runway, then the air on a rough day.
+    Motion.Rough = State.onGround ? float(FMath::Clamp(Fast/75,0.,1.))*.8f : .03f+(Game ? .45f*Game->Weather.Rain*float(FMath::Clamp(1-State.height/3500,0.,1.)) : 0.f);
+    if (Controls.spoilers>.3 && !State.onGround) Motion.Rough += .18f;
+    if (State.onGround && Flown) Feel.Knock(float(FMath::Clamp(-Sinking/900,.10,1.)));
+    Flown = !State.onGround;
+    if (Flown) Sinking = State.climbFpm;
+    Feel.Advance(Motion,Dt);
+    if (Posed) return;
+    if (View==0) Camera->AddRelativeLocation(Feel.Offset*1.5);
+    if (View==1)
+    {
+        // A steady hand while an instrument is zoomed in or a switch is under the cursor.
+        const double Calm = (CursorMode || FocusedCdu!=INDEX_NONE ? 0. : 1.)/Zoom;
+        if (FocusedCdu==INDEX_NONE)
+        {
+            Camera->SetRelativeLocation(FVector(1370,-49,157)+Feel.Offset*Calm);
+            Camera->SetRelativeRotation(FRotator(CockpitBasePitch+LookPitch+Feel.Turn.Pitch*Calm,LookYaw,Feel.Turn.Roll*Calm));
+        }
+    }
+    Feel.Rumble(PC,!PC->IsPaused());
 }
 
 void AAirliner::Instruments(AHUD& Hud,float ScreenHeight) const

@@ -2,6 +2,7 @@
 #include "SimGameMode.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -34,7 +35,7 @@ void UTyreTrace::Prepare()
         Group->RegisterComponent();
         return Group;
     };
-    Cloud = Make(TEXT("/Engine/BasicShapes/Plane.Plane"),TEXT("/Game/Vehicles/M_Smoke.M_Smoke"),2);
+    Cloud = Make(TEXT("/Engine/BasicShapes/Plane.Plane"),TEXT("/Game/Vehicles/M_Smoke.M_Smoke"),4);
     Marks = Make(TEXT("/Engine/BasicShapes/Cube.Cube"),TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"),0);
     if (auto* Finish = Marks->CreateDynamicMaterialInstance(0)) Finish->SetVectorParameterValue(TEXT("Color"),FLinearColor(.010f,.010f,.012f));
 }
@@ -49,10 +50,31 @@ int32 UTyreTrace::RubberCount() const { return Marks ? Marks->GetInstanceCount()
 
 void UTyreTrace::Smoke(FVector At,FVector Speed,float Size,float Life,float Thick,float Tone,float Lift)
 {
-    ++Made;
+    if (Tone<1.5f) ++Made;
     if (Puffs.Num()>=640) Puffs.RemoveAt(0,1,EAllowShrinking::No);
+    // Smoke rolls along the ground it meets instead of sinking through it.
+    double Floor = -1e9;
+    if (FHitResult Hit; FApp::CanEverRender() && GetWorld()->LineTraceSingleByObjectType(Hit,At+FVector(0,0,30),At-FVector(0,0,900),
+        FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionQueryParams(SCENE_QUERY_STAT(Puff),false,GetOwner()))) Floor = Hit.ImpactPoint.Z;
     Puffs.Add({At,Speed,Size,0,Life,Thick,Tone>1.5f ? Tone+FMath::FRandRange(0.f,.4f) : FMath::Clamp(Tone+FMath::FRandRange(-.03f,.03f),0.f,1.f),
-        FMath::FRandRange(0.f,UE_TWO_PI),Lift});
+        FMath::FRandRange(0.f,UE_TWO_PI),Lift,FMath::FRand(),Floor});
+}
+
+void UTyreTrace::Burn(FVector At,FVector Going,float Scale,float Fierce,float& Due,float Dt)
+{
+    GlowAt = At;
+    GlowWanted = FMath::Max(GlowWanted,Fierce*Scale);
+    Due -= Dt;
+    for (int32 I=0; I<4 && Due<=0; ++I)
+    {
+        Due += .034f;
+        const FVector Spot = At-Going*(FMath::FRand()*Dt)+FMath::VRand()*22*Scale;
+        const FVector Rise = Going*FMath::FRandRange(.55f,.8f)+FVector(0,0,120*Scale)+FMath::VRand()*60*Scale;
+        Smoke(Spot,Rise,150*Scale*FMath::FRandRange(.5f,1.4f),FMath::FRandRange(.3f,.75f),.55f+.45f*Fierce,3.f,190);
+        // Soot that hangs in the air long after the flame has passed.
+        if (FMath::FRand()<.34f) Smoke(Spot+FVector(0,0,45*Scale),Rise*.8,430*Scale*FMath::FRandRange(.7f,1.3f),FMath::FRandRange(2.6f,4.6f),.45f+.4f*Fierce,.93f,120);
+    }
+    Due = FMath::Max(Due,-.05f);
 }
 
 void UTyreTrace::Fling(FVector At,FVector Going,float Speed,float Water,float Dust,float Scale,float& Due,float Dt)
@@ -70,8 +92,10 @@ void UTyreTrace::Fling(FVector At,FVector Going,float Speed,float Water,float Du
         const FVector Spot = At-Going*(FMath::FRand()*Dt)-Going.GetSafeNormal()*28*Scale+FMath::VRand()*12*Scale+FVector(0,0,(Wet ? 24 : 16)*Scale);
         const FVector Throw = Going*(Wet ? FMath::FRandRange(.45f,.62f) : FMath::FRandRange(.15f,.3f))+FMath::VRand()*(60+Pace*4)+FVector(0,0,(Wet ? 90 : 55)+Pace*3);
         const float Size = Scale*(Wet ? FMath::Lerp(150.f,430.f,Mist) : FMath::Lerp(160.f,420.f,Dirt))*FMath::FRandRange(.7f,1.25f);
+        const int32 Before = Made;
         Smoke(Spot,Throw,Size,Wet ? FMath::FRandRange(.8f,1.4f)+1.1f*Mist : FMath::FRandRange(1.6f,3.2f),
             Wet ? .28f+.62f*Mist : .14f+.42f*Dirt,Wet ? .06f : 2.f,Wet ? -70.f : 18.f);
+        Made = Before;     // spray is not smoke
     }
     Due = FMath::Max(Due,-.05f);
 }
@@ -146,6 +170,30 @@ void UTyreTrace::Roll(FLandingGear& Gear,const FTransform& Body,double Speed,boo
 void UTyreTrace::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunction* Self)
 {
     Super::TickComponent(Dt,Type,Self);
+    if (GlowWanted>0 || (Glow && Glow->IsVisible()))
+    {
+        Prepare();
+        if (!Glow && Scene)
+        {
+            Glow = NewObject<UPointLightComponent>(Scene);
+            Glow->SetupAttachment(Scene->GetRootComponent());
+            Glow->SetMobility(EComponentMobility::Movable);
+            Glow->SetIntensityUnits(ELightUnits::Unitless);
+            Glow->SetLightColor(FLinearColor(1.f,.42f,.12f));
+            Glow->SetAttenuationRadius(1400);
+            Glow->SetSourceRadius(35);
+            Glow->SetCastShadows(false);
+            Glow->RegisterComponent();
+        }
+        if (Glow)
+        {
+            const float Now = float(GetWorld()->GetTimeSeconds());
+            Glow->SetWorldLocation(GlowAt+FVector(0,0,60));
+            Glow->SetIntensity(5200*GlowWanted*(.75f+.35f*FMath::PerlinNoise1D(Now*11)+.2f*FMath::PerlinNoise1D(Now*27)));
+            Glow->SetVisibility(GlowWanted>0);
+        }
+        GlowWanted = 0;
+    }
     if (Puffs.IsEmpty() && (!Cloud || !Cloud->GetInstanceCount())) return;
     Prepare();
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
@@ -159,7 +207,13 @@ void UTyreTrace::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunct
         P.Speed = Wind+(P.Speed-Wind)*FMath::Exp(-1.9*Dt);
         P.Speed.Z += P.Lift*Dt;
         P.At += P.Speed*Dt;
-        P.At.Z = FMath::Max(P.At.Z,3.);
+        const double Radius = P.Size*(.16+.84*FMath::Pow(P.Age/P.Life,.55f))*.5;
+        if (const double Least = P.Floor+Radius*.42; P.At.Z<Least)
+        {
+            // It spreads to the sides instead.
+            P.At.Z = Least;
+            P.Speed.Z = FMath::Max(P.Speed.Z,0.);
+        }
     }
     if (!Cloud) return;
     // Blend from the back to the front.
@@ -183,6 +237,8 @@ void UTyreTrace::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunct
         const float T = P.Age/P.Life;
         const float Near = FMath::Clamp(float((FVector::Dist(Eye,P.At)-50)/200),0.f,1.f);
         Cloud->SetCustomDataValue(K,0,P.Thick*FMath::Min(1.f,T*14)*FMath::Pow(1-T,1.5f)*Near,false);
-        Cloud->SetCustomDataValue(K,1,P.Tone,K==Order.Num()-1);
+        Cloud->SetCustomDataValue(K,1,P.Tone,false);
+        Cloud->SetCustomDataValue(K,2,T,false);
+        Cloud->SetCustomDataValue(K,3,P.Seed,K==Order.Num()-1);
     }
 }

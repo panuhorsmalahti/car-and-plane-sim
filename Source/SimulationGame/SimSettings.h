@@ -11,6 +11,7 @@ struct FSimSettings
     bool Hud = true, Radar = true, ControlHints = true, Mph = false, Mirrors = true;
     bool CarPanels = false;   // tyre and damage panels beside the speed
     float Gamma = 2.2f;
+    float ViewSpeed = 1, ViewTurn = 1, ViewShake = 1, Rumble = 1;   // camera and controller feel, 0 off to 1
     float MotionBlur = .5f;  // outside the cabins, 0 off to 1
     float RaceLaps = 3;
     float Damage = 2;    // crashes: 0 off, 1 bodywork only, 2 full

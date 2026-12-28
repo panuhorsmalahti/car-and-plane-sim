@@ -32,6 +32,8 @@ public:
     FSunClock Clock;
     // 1 when street lamps and headlamps are lit.
     float LampsLit() const { return LampLevel; }
+    // A jet of hot gas this frame: its mouth, the way it blows, how far in cm, 0 to 1. The three that matter most are shown.
+    void Warm(const FVector& At,const FVector& Way,float Length,float Strength) { Jets.Add({At,Way,Length,Strength}); }
     const FRainfall& Falling() const { return Rainfall; }
     int32 LampsShining() const { return Lamplight.Lit(); }
     bool ShowStats = false;
@@ -106,6 +108,12 @@ private:
     FLawn Sward;
     FUndergrowth Wild;
     float SkyBlend = 0, SkyTurn = 0;
+    struct FHotJet { FVector At, Way; float Length, Strength; };
+    TArray<FHotJet> Jets;
+    UPROPERTY()
+    TObjectPtr<class UMaterialInstanceDynamic> Shimmer;
+    float Baked = 0;             // how hot the asphalt is, 0 to 1
+    void ShowHeat(float Sun);
     void BuildDaylight();
     UPROPERTY()
     FLamplight Lamplight;

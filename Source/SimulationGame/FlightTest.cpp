@@ -74,6 +74,7 @@ public:
             else if (PedestalStage==7)
             {
                 SeatEye = Jet->Camera->GetRelativeLocation();
+                Jet->Posed = true;
                 Jet->Camera->SetRelativeLocation({1352,0,158});
                 Jet->RecenterLook();
                 Jet->ApplyLookInput(0.f,-40.f);
@@ -100,6 +101,7 @@ public:
             else if (PedestalStage==13)
             {
                 Jet->Camera->SetFieldOfView(56);
+                Jet->Posed = false;
                 Jet->Camera->SetRelativeLocation(SeatEye);
                 Jet->RecenterLook();
                 Jet->ApplyLookInput(145.f,-135.f);

@@ -823,6 +823,37 @@ void AFilm::InspectWorld()
         const FTransform& Body = Jet->GetActorTransform();
         Look(Body.TransformPosition({1385,-53,150}),Body.TransformPosition({1600,-40,140}),78);
     };
+    // Smoke, fire and hot air.
+    auto Hurt = [this](float Engine) { Car->Damage->Engine = Engine; Car->Damage->Radiator = Engine>.7f ? 0 : .8f; Car->Systems.Coolant = 105; Car->Systems.Running = true; Car->Damage->Blows = 1; };
+    Run(TEXT("burnout"),{-700,-560,190},{0,0,40},56,false,false);
+    Shots.Last().Settle = 3.6;
+    Shots.Last().Frame = [=,this](double) { Car->Pilot = {true,1,0,1}; const FVector At = Car->GetActorLocation(); Look(At+FVector(-900,-700,220),At+FVector(0,0,60),56); };
+    Place(TEXT("steam"),Runway,{620,-330,120},{60,0,60},50);
+    Shots.Last().Settle = 5;
+    Shots.Last().Frame = [=,this](double) { Hurt(.1f); const FTransform& B = Car->GetActorTransform(); Look(B.TransformPosition({620,-330,120}),B.TransformPosition({60,0,60}),50); };
+    Place(TEXT("carfire"),Runway,{620,-330,120},{60,0,60},50);
+    Shots.Last().Settle = 5;
+    Shots.Last().Frame = [=,this](double) { Hurt(1); const FTransform& B = Car->GetActorTransform(); Look(B.TransformPosition({620,-330,120}),B.TransformPosition({60,0,70}),56); };
+    Place(TEXT("exhaust"),Runway,{-620,-150,40},{-100,-40,10},22);
+    Shots.Last().Settle = 3;
+    Place(TEXT("mirage"),Runway,{-900,-300,110},{30000,-300,110},14);
+    auto Engines = [=,this](const TCHAR* Name,FVector From,FVector To,double Fov,bool Fire)
+    {
+        Place(Name,Apron,FVector::ZeroVector,FVector(1000,0,0),70);
+        Shots.Last().Settle = 5;
+        Shots.Last().Frame = [=,this](double)
+        {
+            if (!Jet) for (TActorIterator<AAirliner> It(GetWorld()); It; ++It) Jet = *It;
+            if (!Jet) return;
+            Jet->SetActorLocation({9500,Helsinki::Stand+6500,Jet->GetActorLocation().Z});
+            const FTransform& Body = Jet->GetActorTransform();
+            if (Fire) Jet->Trace->Burn(Body.TransformPosition(FVector(120,-575,-30)),FVector::ZeroVector,1.5f,1,Jet->FlameDue[0],GetWorld()->GetDeltaSeconds());
+            else for (double Side : {-575.,575.}) Game->Warm(Body.TransformPosition(FVector(20,Side,-112)),-Body.GetUnitAxis(EAxis::X),3500,.8f);
+            Look(Body.TransformPosition(From),Body.TransformPosition(To),Fov);
+        };
+    };
+    Engines(TEXT("jetheat"),{1500,-2300,60},{-900,0,0},50,false);
+    Engines(TEXT("jetfire"),{1300,-2100,20},{0,-300,40},52,true);
     // The aircraft in front of its hangar.
     Place(TEXT("jet"),Apron,{900,3800,260},{500,-1500,250},66);
 }

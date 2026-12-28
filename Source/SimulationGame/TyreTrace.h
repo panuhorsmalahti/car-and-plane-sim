@@ -16,10 +16,12 @@ public:
     virtual void TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunction* Self) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
-    // Size is the final width in cm, Thick 0 to 1, Tone 0 white to 1 black.
+    // Size is the final width in cm, Thick 0 to 1, Tone 0 white to 1 black, 2 dust, 3 flames that turn to soot.
     void Smoke(FVector At,FVector Speed,float Size,float Life,float Thick,float Tone=.04f,float Lift=45);
     // Water or dust off a turning tyre. Speed in cm/s, Water and Dust 0 to 1, Scale 1 for a car.
     void Fling(FVector At,FVector Going,float Speed,float Water,float Dust,float Scale,float& Due,float Dt);
+    // Burning fuel: tongues of flame and the soot they leave. Scale 1 is a fire a metre wide.
+    void Burn(FVector At,FVector Going,float Scale,float Fierce,float& Due,float Dt);
     void Rubber(FVector From,FVector To,float Width);
 
     // Nose and main bogies of a 737: how fast each turns, in m/s at the tread.
@@ -42,7 +44,7 @@ public:
     int32 RubberCount() const;
 
 private:
-    struct FPuff { FVector At, Speed; float Size, Age, Life, Thick, Tone, Turn, Lift; };
+    struct FPuff { FVector At, Speed; float Size, Age, Life, Thick, Tone, Turn, Lift, Seed; double Floor; };
     TArray<FPuff> Puffs;
     int32 Made = 0, NextRubber = 0;
     void Prepare();
@@ -52,4 +54,8 @@ private:
     TObjectPtr<UInstancedStaticMeshComponent> Cloud;
     UPROPERTY()
     TObjectPtr<UInstancedStaticMeshComponent> Marks;
+    UPROPERTY()
+    TObjectPtr<class UPointLightComponent> Glow;
+    FVector GlowAt = FVector::ZeroVector;
+    float GlowWanted = 0;
 };

@@ -1,4 +1,5 @@
 #include "CarDamage.h"
+#include "TyreTrace.h"
 #include "SynthSound.h"
 #include "R34Suspension.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -817,7 +818,7 @@ void UCarDamage::Scatter(const FVector& At,const FVector& Away,int32 Count,int32
 
 void UCarDamage::Animate(float Dt)
 {
-    if (!FApp::CanEverRender() || (Shards.IsEmpty() && Puffs.IsEmpty() && !Scene)) return;
+    if (!FApp::CanEverRender() || (Shards.IsEmpty() && !Scene)) return;
     if (!Scene)
     {
         Scene = GetWorld()->SpawnActor<AActor>();
@@ -846,7 +847,6 @@ void UCarDamage::Animate(float Dt)
             Bits.Add(Make(Cube,Basic,0));
             if (auto* Finish = Bits.Last()->CreateDynamicMaterialInstance(0)) Finish->SetVectorParameterValue(TEXT("Color"),Tint);
         }
-        Smoke = Make(TEXT("/Engine/BasicShapes/Plane.Plane"),TEXT("/Game/Vehicles/M_Smoke.M_Smoke"),2);
     }
     FCollisionQueryParams Query(SCENE_QUERY_STAT(Shard),false,GetOwner());
     TArray<FTransform> Where[3];
@@ -878,37 +878,6 @@ void UCarDamage::Animate(float Dt)
             Bits[K]->ClearInstances();
             if (Where[K].Num()) Bits[K]->AddInstances(Where[K],false,true);
         }
-    const auto* PC = GetWorld()->GetFirstPlayerController();
-    if ((Puffs.Num() || Smoke->GetInstanceCount()) && PC && PC->PlayerCameraManager)
-    {
-        const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
-        TArray<FTransform> Quads;
-        TArray<FVector2f> Look;
-        for (int32 I=Puffs.Num()-1; I>=0; --I)
-        {
-            FPuff& P = Puffs[I];
-            if ((P.Age += Dt)>P.Life) { Puffs.RemoveAt(I); continue; }
-            P.Speed *= FMath::Exp(-1.6*Dt);
-            P.Speed.Z += 60*Dt;
-            P.At += P.Speed*Dt;
-            const float T = P.Age/P.Life;
-            const FVector View = Eye-P.At;
-            const double Near = Smooth(60,260,View.Size());
-            Quads.Emplace(FRotationMatrix::MakeFromZX(View,FVector::UpVector).ToQuat()*FQuat(FVector::UpVector,P.Size),
-                P.At,FVector((.45+2.4*FMath::Sqrt(T))*(.7+.05*P.Size)));
-            Look.Emplace(float(FMath::Min(1.f,T*8)*FMath::Square(1-T)*Near),P.Dark);
-        }
-        Smoke->ClearInstances();
-        if (Quads.Num())
-        {
-            Smoke->AddInstances(Quads,false,true);
-            for (int32 I=0; I<Look.Num(); ++I)
-            {
-                Smoke->SetCustomDataValue(I,0,Look[I].X,false);
-                Smoke->SetCustomDataValue(I,1,Look[I].Y,I==Look.Num()-1);
-            }
-        }
-    }
 }
 
 void UCarDamage::Advance(float Dt,float Speed,bool Running,float Coolant)
@@ -928,19 +897,21 @@ void UCarDamage::Advance(float Dt,float Speed,bool Running,float Coolant)
             }
     // Coolant boils off the exhaust side of a holed radiator; a hurt engine burns oil.
     const float Steam = Radiator>.03f && Coolant>70 ? .25f+Radiator : 0, Burn = Running && Engine>.3f ? Engine : 0;
-    const double Now = GetWorld()->GetTimeSeconds();
-    if (FApp::CanEverRender() && (Steam>0 || Burn>0) && Now>Due && Puffs.Num()<70)
+    auto* Trace = GetOwner()->FindComponentByClass<UTyreTrace>();
+    if (Trace && FApp::CanEverRender() && (Steam>0 || Burn>0))
     {
-        Due = Now+.12/FMath::Clamp(Steam+Burn,.3f,1.5f);
-        FPuff P;
-        const FVector At(FMath::FRandRange(135.,190.),FMath::FRandRange(-45.,45.),72);
-        P.At = GetOwner()->GetActorTransform().TransformPosition(At+Offset);
-        P.Speed = GetOwner()->GetVelocity()*.45+FVector(0,0,110)+FMath::VRand()*35;
-        P.Size = FMath::FRandRange(0.f,6.f);
-        P.Age = 0;
-        P.Life = FMath::FRandRange(1.3f,2.4f);
-        P.Dark = Burn>0 && FMath::FRand()<Burn/(Burn+Steam) ? .85f : 0.f;
-        Puffs.Add(P);
+        const FTransform& Body = GetOwner()->GetActorTransform();
+        const FVector Going = GetOwner()->GetVelocity();
+        if (const double Now = GetWorld()->GetTimeSeconds(); Now>Due)
+        {
+            Due = Now+.09/FMath::Clamp(Steam+Burn,.3f,1.5f);
+            const bool Oil = Burn>0 && FMath::FRand()<Burn/(Burn+Steam);
+            Trace->Smoke(Body.TransformPosition(FVector(FMath::FRandRange(135.,190.),FMath::FRandRange(-45.,45.),72)+Offset),
+                Going*.45+FVector(0,0,110)+FMath::VRand()*35,FMath::FRandRange(190.f,330.f),FMath::FRandRange(1.5f,2.9f),
+                Oil ? .75f : .5f,Oil ? .82f : 0.f,70);
+        }
+        // Oil on a hot manifold catches fire in the end.
+        if (Burn>.82f) Trace->Burn(Body.TransformPosition(FVector(150,-20,78)+Offset),Going,.55f,(Burn-.82f)/.18f*.6f+.4f,FlameDue,Dt);
     }
     Animate(Dt);
 }

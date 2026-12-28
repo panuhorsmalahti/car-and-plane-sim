@@ -112,6 +112,11 @@ void ASimGameMode::BuildDaylight()
 #undef SET
 
     if (!FApp::CanEverRender()) return;
+    if (auto* Hot = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Heat.M_Heat")))
+    {
+        Shimmer = UMaterialInstanceDynamic::Create(Hot,this);
+        Look.AddBlendable(Shimmer,0.f);
+    }
     if (auto* Base = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Sky.M_Sky")))
     {
         Backdrop = NewObject<UStaticMeshComponent>(Sun);
@@ -140,6 +145,37 @@ void ASimGameMode::BuildDaylight()
     Clouds->SetVisibility(false);
     Clouds->RegisterComponent();
     UpdateDaylight();
+}
+
+void ASimGameMode::ShowHeat(float Sun)
+{
+    const auto* PC = GetWorld()->GetFirstPlayerController();
+    if (!Shimmer || !Grade || !PC || !PC->PlayerCameraManager) { Jets.Reset(); return; }
+    const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+    // Seen size decides.
+    Jets.Sort([&](const FHotJet& A,const FHotJet& B) { return A.Strength*A.Length/(FVector::Dist(A.At,Eye)+200)>B.Strength*B.Length/(FVector::Dist(B.At,Eye)+200); });
+    static const FName At[] = {TEXT("At0"),TEXT("At1"),TEXT("At2")}, Way[] = {TEXT("Way0"),TEXT("Way1"),TEXT("Way2")};
+    bool Any = Sun>.01f;
+    for (int32 I=0; I<3; ++I)
+    {
+        const bool Has = Jets.IsValidIndex(I) && Jets[I].Strength>.01f && FVector::Dist(Jets[I].At,Eye)<Jets[I].Length*30+500;
+        FLinearColor Mouth(0,0,0,0), Blow(1,0,0,100);
+        if (Has)
+        {
+            Mouth = FLinearColor(FVector3f(Jets[I].At-Eye)); Mouth.A = Jets[I].Strength;
+            Blow = FLinearColor(FVector3f(Jets[I].Way)); Blow.A = Jets[I].Length;
+        }
+        Any |= Has;
+        Shimmer->SetVectorParameterValue(At[I],Mouth);
+        Shimmer->SetVectorParameterValue(Way[I],Blow);
+    }
+    Jets.Reset();
+    FHitResult Under;
+    const bool Known = Sun>.01f && GetWorld()->LineTraceSingleByObjectType(Under,Eye,Eye-FVector(0,0,1500),FCollisionObjectQueryParams(ECC_WorldStatic));
+    Shimmer->SetScalarParameterValue(TEXT("Ground"),Known ? Sun : 0.f);
+    Shimmer->SetScalarParameterValue(TEXT("Up"),Known ? float(Eye.Z-Under.ImpactPoint.Z) : 1e5f);
+    // Costs nothing while no hot air is in sight, and at the lowest level of effects.
+    Grade->Settings.WeightedBlendables.Array[0].Weight = Any && Scalability::GetQualityLevels().EffectsQuality>0 ? 1.f : 0.f;
 }
 
 void ASimGameMode::UpdateDaylight()
@@ -233,6 +269,10 @@ void ASimGameMode::UpdateDaylight()
         Grade->Settings.bOverride_MotionBlurAmount = true;
         Grade->Settings.MotionBlurAmount = .7f*Blur;
     }
+    // Asphalt bakes in high sun and cools within minutes under rain.
+    const float Bake = FMath::Clamp((High-22)/16,0.f,1.f)*FMath::Square(1-Cover)*(1-Weather.Wetness);
+    Baked = Baked<=0 && GetWorld()->GetTimeSeconds()<3 ? Bake : FMath::FInterpTo(Baked,Bake,GetWorld()->GetDeltaSeconds(),.05f);
+    ShowHeat(Baked);
     if (!SkyLook) return;
     SkyLook->SetScalarParameterValue(TEXT("Cover"),Cover);
     SkyLook->SetScalarParameterValue(TEXT("Level"),Level);

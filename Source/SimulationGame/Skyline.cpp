@@ -432,6 +432,39 @@ void ASkyline::AimCamera(float Dt)
     Boom->SetRelativeRotation(FRotator(Base.Pitch+LookPitch,Base.Yaw+LookYaw,0));
 }
 
+void ASkyline::FeelMotion(float Dt)
+{
+    auto* PC = Cast<APlayerController>(GetController());
+    if (!PC) return;
+    const auto* Movement = CastChecked<UR34Movement>(Drive);
+    FCameraFeel::FMotion Motion;
+    Motion.Velocity = GetActorTransform().InverseTransformVectorNoScale(GetVelocity())/100;
+    Motion.TurnRate = CastChecked<UBoxComponent>(GetRootComponent())->GetPhysicsAngularVelocityInDegrees().Z;
+    Motion.Inside = Inside();
+    Motion.Behind = ViewIndex==0;
+    const float Speed = float(Motion.Velocity.Size());
+    float Jolt = 0;
+    for (int32 I=0; I<4 && I<Drive->GetNumWheels(); ++I)
+    {
+        const FR34Tire Tire = Movement->TireState(I);
+        const FWheelStatus& Wheel = Drive->GetWheelState(I);
+        Jolt = FMath::Max(Jolt,FMath::Abs(Movement->Corner(I).Velocity));
+        if (!Wheel.bInContact) continue;
+        const float Slip = FMath::Max(FMath::Abs(Tire.SlipRatio)/Tire::PeakSlipRatio,
+            FMath::Abs(Tire.SlipAngle)/FMath::Max(1.f,float(FMath::RadiansToDegrees(Tire::PeakSlipAngle(Tire.Load)))));
+        if (Speed>1 || FMath::Abs(Wheel.SlipMagnitude)>150) Motion.Slide = FMath::Max(Motion.Slide,FMath::Clamp((Slip-1)*.8f,0.f,1.f));
+        Motion.Rough += Soft[I]*.25f*FMath::Min(1.f,Speed/14);
+    }
+    Motion.Rough = FMath::Min(1.f,Motion.Rough+.10f*FMath::Min(1.f,Speed/60));
+    // Kerbs and landings come through the suspension; it settles for a moment after the car is set down.
+    if (Jolt>.55f && GetWorld()->GetTimeSeconds()>Settled) Feel.Knock(FMath::Clamp((Jolt-.45f)*.42f,0.f,.65f));
+    if (const int32 Gear = Drive->GetCurrentGear(); Gear!=FeltGear) { FeltGear = Gear; Feel.Click(.55f); }
+    Feel.Advance(Motion,Dt);
+    Camera->SetRelativeLocationAndRotation(Feel.Offset,Feel.Turn);
+    ApplyFieldOfView();
+    Feel.Rumble(PC,!PC->IsPaused() && !PC->bShowMouseCursor);
+}
+
 void ASkyline::RecenterLook()
 {
     LookYaw = LookPitch = 0.f;
@@ -442,6 +475,8 @@ void ASkyline::View()
 {
     ViewIndex = (ViewIndex+1)%4;
     LookYaw = LookPitch = 0.f;
+    Feel.Reset();
+    Camera->SetRelativeLocationAndRotation(FVector::ZeroVector,FRotator::ZeroRotator);
     Boom->TargetArmLength = ViewArm[ViewIndex];
     Boom->SetRelativeLocation(ViewPosition[ViewIndex]);
     Boom->SetRelativeRotation(ViewRotation[ViewIndex]);
@@ -453,7 +488,7 @@ void ASkyline::View()
 void ASkyline::ApplyFieldOfView()
 {
     const auto& Preferences = FSimSettings::Get();
-    Camera->SetFieldOfView(ViewIndex==2 ? Preferences.DriverFov : ViewIndex==3 ? 59 : Preferences.ChaseFov);
+    Camera->SetFieldOfView(ViewIndex==2 ? Preferences.DriverFov+Feel.Widen : ViewIndex==3 ? 59 : Preferences.ChaseFov+Feel.Widen);
 }
 
 bool ASkyline::Stopped() const
@@ -640,7 +675,7 @@ void ASkyline::Tick(float DeltaSeconds)
             if (!PC->bShowMouseCursor) PC->GetInputMouseDelta(DeltaX,DeltaY);
             LookIdle = DeltaX || DeltaY ? 0 : LookIdle+DeltaSeconds;
             ApplyLookInput(DeltaX,DeltaY);
-            AimCamera(DeltaSeconds);
+            if (!Posed) { AimCamera(DeltaSeconds); FeelMotion(DeltaSeconds); }
         }
         if (ScreechSound) ScreechSound->TargetGain.Store(Near);
     }
@@ -666,6 +701,13 @@ void ASkyline::Tick(float DeltaSeconds)
     DistanceKm += FMath::Abs(Drive->GetForwardSpeed())*DeltaSeconds/100000.f;
     UpdateInstruments();
     UpdateLamps(DeltaSeconds);
+    if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>(); Game && Systems.Running && FApp::CanEverRender())
+    {
+        const float Work = FMath::Clamp(Drive->GetEngineRotationSpeed()/7000,0.f,1.f)*(.35f+.65f*Drive->GetThrottleInput());
+        // The gas is left behind by a moving car.
+        const FVector Blow = GetActorForwardVector()*-(900+1800*Work)-GetVelocity()*.8+FVector(0,0,160);
+        Game->Warm(GetActorTransform().TransformPosition(FVector(-229,-47,-29)),Blow.GetSafeNormal(),float(FMath::Clamp(Blow.Size()*.13,130.,420.)),.45f+.55f*Work);
+    }
     if (const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>())
     {
         const FVector Wind = Game->Weather.Wind(2);
@@ -882,6 +924,8 @@ void ASkyline::Struck(AActor*,AActor* Other,FVector Impulse,const FHitResult& Hi
     C.Ground = !Cast<ASkyline>(Other) && Hit.ImpactNormal.Z*FMath::Sign(GetActorLocation().Z-C.Point.Z)>.7;
     C.Other = Cast<ASkyline>(Other);
     Contacts.Add(C);
+    // A tap at walking pace is about 1500 N s, a heavy crash 20000.
+    if (GetWorld()->GetTimeSeconds()>Settled) Feel.Knock(float(FMath::Clamp(C.Impulse/14000,0.,1.)));
 }
 
 void ASkyline::ApplyDamage(float Dt)

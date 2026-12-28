@@ -132,18 +132,15 @@ private:
 
     // Loose pieces, glass and sparks, steam.
     struct FShard { FVector At, Speed; FRotator Turn, Spin; float Size, Age, Life; int32 Kind; };
-    struct FPuff { FVector At, Speed; float Size, Age, Life, Dark; };
     TArray<FShard> Shards;
-    TArray<FPuff> Puffs;
     void Scatter(const FVector& At,const FVector& Away,int32 Count,int32 Kind);
     void Animate(float Dt);
     double Due = 0;
+    float FlameDue = 0;
     UPROPERTY()
     TObjectPtr<AActor> Scene;
     UPROPERTY()
     TArray<TObjectPtr<UInstancedStaticMeshComponent>> Bits;
-    UPROPERTY()
-    TObjectPtr<UInstancedStaticMeshComponent> Smoke;
     UPROPERTY()
     TArray<TObjectPtr<AActor>> Debris;
     UPROPERTY()

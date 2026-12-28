@@ -64,6 +64,7 @@ public:
         {
             auto PlaceCamera = [&](FVector Position,FVector Target=FVector(133.25,74,-22))
             {
+                Car->Posed = true;
                 Car->Boom->TargetArmLength = 0;
                 Car->Boom->SetRelativeLocation(Position);
                 Car->Boom->SetRelativeRotation((Target-Position).Rotation());
@@ -136,6 +137,7 @@ public:
                 FScreenshotRequest::RequestScreenshot(TEXT("R34BodyNose.png"),false,false);
                 break;
             case 18:
+                Car->Posed = false;
                 Car->Boom->TargetArmLength=SavedArmLength;
                 Car->Boom->SetRelativeLocation(SavedArmLocation);
                 Car->Boom->SetRelativeRotation(SavedArmRotation);

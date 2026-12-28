@@ -28,11 +28,11 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [x] **Ground cover:** bushes, tall grass, flowers, stones and forest floor, placed by simple biome rules.
 - [x] **Roadside and airport props:** signs, fences, barriers, bins, ground vehicles, stands and trackside clutter.
 - [x] **Building detail:** modular facades with real depth, bevelled edges, balconies, roof equipment and entrances.
-- [ ] **Heat shimmer:** behind the jet engines, over exhausts and above hot tarmac.
+- [x] **Heat shimmer:** behind the jet engines, over exhausts and above hot tarmac.
 - [x] **Volumetric fog and light shafts:** low sun through trees, and lamp beams in mist and rain.
-- [ ] **Better smoke and fire:** Niagara smoke, sparks and flames that are lit, soft at surfaces and carried by the wind.
-- [ ] **Camera feel:** speed-dependent field of view, lag, look into corners, and shake from road, kerbs, crashes and touchdown (adjustable).
-- [ ] **Controller rumble:** tyre slip, kerbs, gear shifts, crashes and touchdown.
+- [x] **Better smoke and fire:** smoke, sparks and flames that are lit, soft at surfaces and carried by the wind.
+- [x] **Camera feel:** speed-dependent field of view, lag, look into corners, and shake from road, kerbs, crashes and touchdown (adjustable).
+- [x] **Controller rumble:** tyre slip, kerbs, gear shifts, crashes and touchdown.
 - [x] **Trees:** real branches, twigs and needles in place of the blocky crowns.
 - [ ] **Car reflections:** remove the streaks across the flat panels.
 

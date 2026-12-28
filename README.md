@@ -242,6 +242,9 @@ The game renders with DirectX 12 Shader Model 6, virtual shadow maps and Nanite 
 - **Plants:** spruces, pines and birches are modelled down to their needles and leaves. Tall grass, lupins, flowers, ferns, bilberry, bushes, reeds, stones and dead wood grow within about 130 m of the camera where the ground suits them (`Undergrowth.cpp`).
 - **Buildings:** apartment blocks are put together from modelled wall bays, balconies, entrances and roofs, with rooms behind the glass that light up at night (`kit.py`, `buildings.py`, `prop_assets.py`).
 - **Props:** signs, kerbs, guard rails, shelters, bicycles, benches, bins, grandstands, marshal posts, trackside boards, pit tools and airport ground vehicles are modelled in `props.py` and placed by rule in `Scenery.cpp`.
+- **Smoke and fire:** tyre smoke, steam, dust, spray and burning engines share one set of puffs lit from the side the sun stands on. They roll along the ground and drift with the wind (`smoke_textures.py`, `effect_materials.py`, `TyreTrace.cpp`).
+- **Hot air** shimmers behind the jet engines and the exhaust, and over asphalt around midday on clear days. Effects at Low turns it off.
+- **Camera feel:** the view widens with speed, leans with acceleration, looks into corners and shakes with kerbs, crashes and touchdowns. A controller vibrates with sliding tyres, kerbs, gear shifts, crashes and touchdown. Each has a slider under **Options > Controls** (`CameraFeel.cpp`).
 - **Clouds:** cloud shade drifts over the land with the wind. On the way up the photographed sky gives way to volumetric clouds in the same places, which you can fly through and above (`sky_materials.py`).
 - **Air:** mist, rain and low sun are lit in depth, so headlights cut beams and trees throw shafts (Shadows at High or above).
 - **Water:** ripples and whitecaps follow the wind; shallows show the bottom, foam gathers along the shore and small waves run up a wet beach (`water_material.py`).

@@ -231,6 +231,11 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     Controls.Items.Add(Degrees(TEXT("Field of view: on foot"),&FSimSettings::WalkFov));
     Controls.Items.Add(Degrees(TEXT("Field of view: flight deck"),&FSimSettings::CockpitFov));
 
+    Controls.Items.Add(Volume(TEXT("Wider view at speed"),&FSimSettings::ViewSpeed));
+    Controls.Items.Add(Volume(TEXT("Look into corners"),&FSimSettings::ViewTurn));
+    Controls.Items.Add(Volume(TEXT("Camera shake and sway"),&FSimSettings::ViewShake));
+    Controls.Items.Add(Volume(TEXT("Controller vibration"),&FSimSettings::Rumble));
+
     FPage& Play = Pages.Add_GetRef({TEXT("Game")});
     Play.Items.Add(Slider(TEXT("Race length (next race)"),&FSimSettings::RaceLaps,1,10,1,
         [](float V) { return V==1 ? FString(TEXT("1 lap")) : FString::Printf(TEXT("%.0f laps"),V); }));
