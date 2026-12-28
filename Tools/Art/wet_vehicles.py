@@ -203,8 +203,49 @@ float3 S2 = Drops.Still(UV+31,.62,Wet*.55,Foot); if (S.z<.05) S = S2;
 if (Up<.75) { float3 R = Drops.Run(UV,2.4,T*9,Rain*.55*(1-Up),Foot); if (R.z>.05) S = R; }
 return S;
 ''', F3, UV=uv, Wet=water, Rain=g.world('Rain'), N=normal, T=g.node('Time'))
-    g.out(NORMAL=g.code(TILT + 'return normalize(Old+(U*S.x+V*S.y)*.75);', F3, UV=uv, W=world, S=drops, Old=had['NORMAL'] or normal))
+    skin = had['NORMAL'] or normal
     if coat:
+        # Flakes need the place to a tenth of a millimetre. Far from the middle of the world LocalPosition is too coarse, the mesh's own is not.
+        exact = g.node('VertexInterpolator')
+        g.link(g.node('PreSkinnedPosition'), exact, '')
+        fine_uv = g.code('float3 A=abs(cross(ddx(P)*50,ddy(P)*50)); return A.z>A.x*.8 && A.z>A.y*.8 ? P.xy : A.y>A.x ? float2(P.x,-P.z) : float2(P.y,-P.z);', F2, P=exact)
+        # Sprayed lacquer dries with a faint dimple, a few millimetres across. It is gone from sight a few metres away.
+        skin = g.code(NOISE + '''
+float Foot = length(fwidth(P)); float Near = saturate(1.4-Foot*3.2);
+if (Near<=0) return Old;
+float3 Q = P*2.1; float E = .35;
+float H = Fine.At(Q)+.4*Fine.At(Q*2.3+9);
+float3 S = float3(Fine.At(Q+float3(E,0,0))+.4*Fine.At((Q+float3(E,0,0))*2.3+9),Fine.At(Q+float3(0,E,0))+.4*Fine.At((Q+float3(0,E,0))*2.3+9),Fine.At(Q+float3(0,0,E))+.4*Fine.At((Q+float3(0,0,E))*2.3+9))-H;
+return normalize(Old-(S-N*dot(S,N))*.016*Near);
+''', F3, P=exact, N=normal, Old=skin)
+    g.out(NORMAL=g.code(TILT + 'return normalize(Old+(U*S.x+V*S.y)*.75);', F3, UV=uv, W=world, S=drops, Old=skin))
+    if coat:
+        # Aluminium flakes in the colour coat, each lying at its own slant: a few face the eye and flash, and others flash as it moves.
+        # Where they are smaller than a pixel only their average is left: brighter seen square on, deeper towards the edges.
+        g.out(BASE_COLOR=g.code('''
+struct FFlake
+{
+  float3 Dice(float2 P) { float3 Q = frac(float3(P.xyx)*float3(.1031,.1030,.0973)); Q += dot(Q,Q.yxz+33.33); return frac((Q.xxy+Q.yzz)*Q.zyx); }
+  // How brightly the flake at P flashes, about nothing on average; Size is in cm.
+  float At(float2 P,float3 V,float3 N,float Size)
+  {
+    // Every size lies on a net of its own slant.
+    float2 Way; sincos(Size*31+.5,Way.x,Way.y);
+    float2 Q = float2(dot(P,Way.yx),dot(P,float2(-Way.x,Way.y)))/Size; Q.x += Dice(float2(floor(Q.y),4.2)).x*9;
+    float2 Cell = floor(Q); float3 H = Dice(Cell), Lie = Dice(Cell+51.7)-.5;
+    float Round = smoothstep(.55,.25,length(frac(Q)-.5-(H.xy-.5)*.4));
+    return Round*pow(saturate(dot(normalize(N+Lie*.95),V)),26)*3.2-.35;
+  }
+};
+FFlake Flake;
+float Foot = max(length(ddx(UV)),length(ddy(UV))), Square = saturate(dot(N,Eye));
+// Flakes never get smaller than two pixels: from further off each stands for a cluster, and flashes less.
+float Step = max(0,log2(max(Foot*2,1e-5)/.035)), Size = .035*exp2(floor(Step));
+float Flash = lerp(Flake.At(UV,Eye,N,Size),Flake.At(UV,Eye,N,Size*2),frac(Step))*.95*pow(.5,Step*.55)*saturate(4.5-Step);
+// Neither dirt, primer nor bare steel has any.
+float Metal = saturate(Metallic*1.6);
+return saturate(Old.rgb*lerp(1,lerp(.80,1.10,Square*Square)*max(.45,1+Flash),Metal));
+''', F3, Old=had['BASE_COLOR'], UV=fine_uv, N=normal, Eye=g.node('CameraVectorWS'), Metallic=g.had('METALLIC') or g.node('Constant', r=.5)))
         g.out(CUSTOM_DATA1=g.code('return lerp(Old,.03,saturate(S.z+Wet*.3));', F1, Old=had['CUSTOM_DATA1'], S=drops, Wet=water))
     else:
         # Dull parts go dark and glossy.

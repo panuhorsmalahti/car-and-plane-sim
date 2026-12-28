@@ -227,16 +227,25 @@ def sides(s):
         lip=[point(cx-RADIUS,25)]+lip+[point(cx+RADIUS,25)]
         grid(P,[[p,p-Y*s*.8-Z*.23,p-Y*s*2.7-Z*.45,p-Y*s*4.8] for p in lip],out=-Z)
         line(K,[p-Y*s*4.5 for p in lip],.35,8)
-    # Sill with a recessed shoulder, a rolled upper edge and a lower lip.
+    # Side skirt: a rounded shelf under the door that fans out into a flat, flush panel ahead of each wheel.
+    shelf=[(-EDGE_X,34.5),(-49.4,34.5),(-45,31.),(-40.5,29.1),(-35,28.5),(62,28.5),(67,29.3),(71,31.9),(72.8,34.5),(EDGE_X,34.5)]
+    def fan(x): return max(ease((-x-34)/56),ease((x-56)/38))
     rows=[]
-    for x in steps(-EDGE_X,EDGE_X,76):
-        y=curve(x,[(-EDGE_X,88.7),(-62,87.5),(58,87.5),(EDGE_X,88.7)])
-        rows.append([(x,s*(flank(x,28.4)-.4),28.4),(x,s*(flank(x,28)*.5+(y-1.2)*.5),27.6)]+[(x,s*(y+dy),z) for dy,z in ((-1.0,26.9),(0,26),(.45,25),(.5,22),(.25,21),(-.25,20.5),(-1.6,18),(-1.8,16),(-2.8,15.2),(-9,15.2))])
+    for x in steps(-EDGE_X,EDGE_X,112):
+        e,top=fan(x),interp(x,shelf)
+        y,root=87.3+1.4*e,flank(x,top)
+        row=[(x,s*(root-.6),top)]
+        for t in steps(0,1,7):
+            # Convex under the door, hollow where it runs out to the arch.
+            across=(1-e)*sin(t*pi/2)+e*(.55*t+.45*t*t*t)
+            down=(1-e)*(1-cos(t*pi/2))+e*t
+            row.append((x,s*(root+(y-root)*across),top+(25.6-top)*down))
+        rows.append(row+[(x,s*(y+dy),z) for dy,z in ((.32,25.1),(.45,24.2),(.45,21.4),(.2,20.7),(-.35,20.3),(-1.5,18),(-1.8,16),(-2.8,15.2),(-9,15.2))])
     grid(P,rows,out=s*Y)
     # Close the skirt ends where they face into the wheel wells.
     for row,out in ((rows[0],-X),(rows[-1],X)):
         add(P,row,[tuple(range(len(row)))],out=out)
-    line(K,[point(x,28.5,.05) for x in steps(-EDGE_X,EDGE_X,60)],.15,8)
+    line(K,[V((x,s*min(89.04,flank(x,interp(x,shelf))+.05),interp(x,shelf)+.05)) for x in steps(-EDGE_X+.4,EDGE_X-.4,110)],.17,8)
     # Uniform narrow shadow gaps and a body-colour perimeter on the door.
     seam=[(-57.5,91.5),(-59.2,86),(-59.8,80),(-59.6,70),(-58.4,58),(-56,48),(-52.5,40),(-49,34.6),(-45,31.2),(-40.5,29.4),(-35,28.9),
           (62,28.9),(67,29.8),(71,32.3),(73.6,37),(75.2,44),(76,54),(75.9,66),(74.4,76),(71.6,83.5),(66.5,88.8)]
@@ -250,9 +259,9 @@ def sides(s):
         # Never proud of the wings, which are the widest part of the car.
         line(K,[V((p.x,max(-89.04,min(89.04,p.y)),p.z)) for p in pts],.20,10)
     seam_line(seam)
-    # Joints of the side skirt with the wings, fore and aft of the door.
-    seam_line([(-EDGE_X+.6,34.6),(-70,34.8),(-50,34.4)])
-    seam_line([(72.6,34.9),(85,34.7),(EDGE_X-.6,34.4)])
+    # The skirt is a separate moulding, joined below the front edge of the door.
+    joint=min(rows,key=lambda r:abs(r[0][0]-62))
+    line(K,[V(p)+s*Y*.03 for p in joint[1:14]],.13,8)
     # Recessed handle with a key barrel and painted pull.
     c=point(-39.5,80.6)
     # A painted surround, the shadow of the finger recess and the pull over it.

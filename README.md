@@ -411,7 +411,7 @@ The Bayside Blue body follows the 1999 BNR34 GT-R V-spec. The exported shell mea
 
 The sides, windows, roofline and wheel openings are measured from the profile photographs: a plain door with one pressed crease, haunches that run out into it, a black sash around the glass and joints for the side skirts. `flank` in `skyline_body.py` holds that shape. The car has about 865,000 triangles in the full model with its cabin and suspension, drawn with Nanite, and 157,000 in the rivals' copy.
 
-The exterior uses a separate `Coachwork` mesh with flared arches, curved glazing, a two-stage rear wing, recessed grilles, reflector bowls, lens covers and panel seams. `M_R34Paint` uses a metallic base and an even, glossy clear coat. Screen-traced reflections are off for the whole game because they speckled the paint, so glossy surfaces reflect the sky. The mesh checks measure the shell independently from the cabin, wheels and mirrors.
+The exterior uses a separate `Coachwork` mesh with flared arches, curved glazing, a two-stage rear wing, recessed grilles, reflector bowls, lens covers and panel seams. `M_R34Paint` uses a metallic base with fine aluminium flake and a glossy clear coat with a faint orange peel (`wet_vehicles.py`). Screen-traced reflections are off for the whole game because they speckled the paint, so glossy surfaces reflect the sky. The mesh checks measure the shell independently from the cabin, wheels and mirrors.
 
 Press **C** twice from the Skyline chase camera to sit on the right. Use **J** to toggle the cabin HUD and **H** to center the view. The cabin follows the [R34 reference collection](References/README.md), especially the 1999 V-spec dashboard and seat photos.
 

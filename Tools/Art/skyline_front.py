@@ -79,6 +79,9 @@ def wing_off(u,z):
 
 FACE=[(16,-1.8),(19,-.7),(22,-.7),(26,-1.5),(31,-2.2),(37,-1.9),(42,-.6),(46,0),(50.5,0),(54,-.55)]
 MASK=[(50,0),(54,-.55),(57,-1.9),(61,-4.2),(65,-6.5),(68,-8.2),(71,-10.)]
+UPRIGHT=[(36.4,.0),(37.2,.25),(39.4,.9),(40.0,1.),(40.6,.95),(43.5,.45),(48,.0)]
+DUCT_IN,DUCT_OUT=(U1-.6,U1+4.6),(along(76.6),along(79.6))
+def blade(u): return 24.2+5.2*smooth(u,along(77),END)
 def bumper_off(u,z):
     u=abs(u)
     off=curve(min(z,54),FACE)
@@ -90,12 +93,17 @@ def bumper_off(u,z):
     mask=1-smooth(u,U1-7,U1-.5)*(1-smooth(z,55,57.8)) if u<U1 else 0
     if z>50: off=off*(1-mask)+curve(z,MASK)*mask
     window=smooth(z,19,25)*(1-smooth(z,52,59))
-    off+=1.0*window*exp(-((u-40.7)/2.4)**2)           # uprights either side of the intakes
-    channel=smooth(u,U1-1,U1+8)*(1-smooth(u,along(74),along(82)))
-    off-=2.3*channel*(1-smooth(z,38.5,40.5))*smooth(z,23.4,27.6)
+    # A bevelled frame round the mouth: it rises to a crease and falls away towards the lamps.
+    off+=1.5*window*curve(u,UPRIGHT)
+    # Duct below the indicator: a hard upper lip and outer end, and a floor that slopes out to the lip.
+    channel=smooth(u,*DUCT_IN)*(1-smooth(u,*DUCT_OUT))
+    off-=3.1*channel*(1-smooth(z,38.7,40.1))*smooth(z,24.2,28.8)
+    # The blade along the foot of the corner, sweeping up to the wheel.
+    crest=blade(u)
+    off+=1.25*smooth(u,along(76),along(83))*max(0,1-abs(z-crest)/(1.3 if z>crest else 5.))
     # Vertical scoop ahead of the wheel.
     lead=END-25+.34*(z-28)
-    off-=2.3*smooth(u,lead,lead+2.6)*(1-smooth(u,lead+3,END-1))*smooth(z,25.5,28.5)*(1-smooth(z,42,53))
+    off-=2.9*smooth(u,lead,lead+1.7)*(1-smooth(u,lead+4,END-1))*smooth(z,crest+.4,crest+3.6)*(1-smooth(z,43,53))
     return off*(1-smooth(u,END-7,END))
 
 def fillet(points,radii,n=7):
@@ -434,13 +442,17 @@ def nose():
         slots.append(cut([(47.,28.),(75.5,29.6),(74.4,36.2),(47.,35.6)],[1.6,1.2,1.4,1.4]))
         slots.append(cut([(48.,18.7),(74.,19.2),(73.,23.),(48.,23.)],.9))
     creases=[]
-    near,far=U1-1,along(82)
+    near,far=U1-1,along(80)
     # Top and foot of the recess around the upper slot.
     for s in (-1,1):
-        for z in (38.5,39.2,39.8,40.5,23.4,24.1,24.8,25.5,26.2,26.9,27.6): creases.append([(s*(near+(far-near)*i/40),z) for i in range(41)])
+        for z in (38.7,39.1,39.4,39.7,40.1,24.2,25.1,26.,27.,27.9,28.8): creases.append([(s*(near+(far-near)*i/40),z) for i in range(41)])
     for s in (-1,1):
         # Both sides of the scoop ahead of the wheel.
-        for shift in (0,.9,1.8,2.7): creases.append([(s*(END-25+.34*(z-28)+shift),z) for z in steps(26,52,22)])
+        for shift in (0,.6,1.1,1.7): creases.append([(s*(END-25+.34*(z-28)+shift),z) for z in steps(32,52,18)])
+        for u in (39.4,40.,40.6): creases.append([(s*u,z) for z in steps(19,54.2,26)])
+        # Ends of the duct, and the crest and shoulder of the blade.
+        for u in steps(*DUCT_OUT,3): creases.append([(s*u,z) for z in steps(29.4,38.2,8)])
+        for up in (0,1.3): creases.append([(s*u,blade(u)+up) for u in steps(along(83),END-.6,16)])
     loops=sheet(P,outline,holes+signals+slots,bumper_off,1.25,1.,creases=creases)
     # Top of the bumper, folded in under the lamp.
     for s in (-1,1):

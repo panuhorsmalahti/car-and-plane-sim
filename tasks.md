@@ -41,7 +41,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [ ] **Asphalt relief:** parallax or Nanite displacement for stones, joints and cracks seen up close.
 - [ ] **Detail normal maps:** fine grain on seats, dashboards, tyres and concrete that holds up at zoom.
 - [ ] **Anisotropic metal:** brushed console trim, brake discs, wheel faces and engine lips.
-- [ ] **Paint finish:** metallic flake and slight orange peel under the existing clear coat.
+- [x] **Paint finish:** metallic flake and slight orange peel under the existing clear coat.
 - [ ] **Cloth sheen:** seat fabric, sheepskin and carpet that catch light at grazing angles.
 - [ ] **Specular anti-aliasing:** calm shimmer on fine trim, mesh grilles and distant glass.
 - [ ] **Cabin shadow artefacts:** remove the dotted shadow on the Skyline's door top, and tune shadow bias.
