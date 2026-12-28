@@ -9,7 +9,7 @@ from airframe import NOSE,TAIL,AXIS,STEPS,WING,FIN,TAILPLANE,surface,angle_at,an
 paint.update({
     'air_white': (.74,.755,.77,0,.26), 'air_grey': (.36,.375,.39,0,.30), 'air_gold': (.43,.25,.055,.35,.34),
     'air_blue': (.006,.017,.125,.05,.22), 'air_wing': (.40,.42,.44,.05,.36), 'air_cowl': (.60,.615,.63,.05,.27),
-    'air_line': (.17,.175,.18,0,.5), 'air_cove': (.05,.052,.055,0,.8), 'air_edge': (.62,.64,.67,.92,.20),
+    'air_guard': (.215,.225,.24,.05,.44), 'air_line': (.17,.175,.18,0,.5), 'air_cove': (.05,.052,.055,0,.8), 'air_edge': (.62,.64,.67,.92,.20),
     'deck:glass': (.02,.03,.034,.0,.06,0,.035), 'air_glass': (.004,.006,.009,0,.05), 'air_pane': (.008,.011,.015,0,.07), 'air_hot': (.17,.155,.14,.85,.42),
     'well': (.0012,.0013,.0015,0,.95), 'beacon_off': (.16,.004,.004,0,.12), 'beacon_on': (1.,.035,.02,0,.3,60),
 })
@@ -74,7 +74,7 @@ def decal(mat,loop,side,off):
     add(mat,[mirrored(x,angle_at(x,z),side,off) for x,z in loop],[tuple(range(len(loop)))],out=side*Y)
 
 part('Windshield')
-hoop(1640,.36); hoop(1300)
+hoop(1574,.36); hoop(1300)
 part('Body')
 for x in (800,250,-520,-1060,-1500,-1800): hoop(x)
 
@@ -84,20 +84,27 @@ def corner(d,y=None,z=None):
     x=NOSE-d
     return x,angle_across(x,y) if y is not None else angle_at(x,AXIS+z)
 for side in (-1,1):
-    for tl,tr,bl,br in [
-        (corner(263,y=3.4),corner(284,y=61),corner(183,y=3.4),corner(219,y=71)),
-        (corner(291,z=68),corner(340,z=68),corner(227,z=22),corner(334,z=13)),
-        (corner(348,z=67),corner(377,z=60),corner(342,z=13),corner(405,z=25))]:
+    # Level across the top; the side panes come to a point below, under the post between them. All edges are straight.
+    for front,(tl,tr,bl,br) in ((True,((3.4,63),(83,66),(3.4,34),(94,33))),
+                                (False,((263,67),(309,68),(232,29),(294,10))),(False,((319,68),(361,68),(305,12),(369,36)))):
         def pane(u,v,lift):
-            x,a=[(1-v)*(p*(1-u)+q*u)+v*(r*(1-u)+s*u) for p,q,r,s in zip(tl,tr,bl,br)]
-            return mirrored(x,a,side,lift)
+            a,z=[(1-v)*(p*(1-u)+q*u)+v*(r*(1-u)+s*u) for p,q,r,s in zip(tl,tr,bl,br)]
+            z+=AXIS
+            if not front: return mirrored(NOSE-a,angle_at(NOSE-a,z),side,lift)
+            # Seen from ahead: where the skin is this high at this width.
+            lo,hi=100.,420.
+            for _ in range(24):
+                d=(lo+hi)/2; wide,middle,half=airframe.ring(NOSE-d)
+                if a<wide and middle+half*sqrt(1-(a/wide)**2)>z: hi=d
+                else: lo=d
+            return mirrored(NOSE-hi,angle_at(NOSE-hi,z),side,lift)
         rows=[[pane(i/20,j/14,.5) for i in range(21)] for j in range(15)]
         grid('air_glass',rows,out=Z+side*Y+X*.6)
         edge=rows[0]+[r[-1] for r in rows[1:]]+rows[-1][-2::-1]+[r[0] for r in rows[-2::-1]]
         line('alloy',edge,1.25,8)
     # Wipers parked upright beside the centre post, and the pitot probes below the windows.
-    line('black',[mirrored(NOSE-184,angle_across(NOSE-184,16),side,2.6),mirrored(NOSE-222,angle_across(NOSE-222,11),side,2.4),mirrored(NOSE-252,angle_across(NOSE-252,9),side,2.2)],.9,8)
-    for d,z in ((268,-42),(268,-60)) if side>0 else ((268,-42),):
+    line('black',[mirrored(NOSE-164,angle_across(NOSE-164,20),side,2.2),mirrored(NOSE-172,angle_across(NOSE-172,15),side,2.6),mirrored(NOSE-193,angle_across(NOSE-193,10),side,2.4)],.9,8)
+    for d,z in ((190,-29),(190,-63)) if side>0 else ((190,-29),):
         p=mirrored(NOSE-d,angle_at(NOSE-d,AXIS+z),side)
         n=(mirrored(NOSE-d,angle_at(NOSE-d,AXIS+z),side,1)-p)
         line('air_edge',[p,p+n*9+X*3,p+n*11+X*10,p+n*11+X*26],1.1,10)
@@ -228,6 +235,7 @@ FLAPS=(('FlapIn',196,512,.72),('FlapOut',640,1196,.67))
 AILERON=(1232,1600,.75)
 SLAT=(652,1660,.135,.055)
 SHROUD=.80
+GUARD=(.16,.575)
 for side,tag in ((-1,'L'),(1,'R')):
     w=Foil(WING,side)
     # Fixed skin between spanwise cuts, each with the flap, aileron or nothing behind it.
@@ -238,7 +246,11 @@ for side,tag in ((-1,'L'),(1,'R')):
         flap=moving in FLAPS
         up=SHROUD if flap else moving[2] if moving else 1.
         low=moving[3] if flap else moving[2] if moving else 1.
-        w.skin('air_wing',ys,bunch(.06,up,22),1); w.skin('air_wing',ys,bunch(.05,low,20),-1)
+        # Bare grey protective finish over the wing box, lighter paint ahead of it and behind.
+        if 230<=y1 and y0<1600:
+            w.skin('air_wing',ys,bunch(.06,GUARD[0],8),1); w.skin('air_wing',ys,span(GUARD[1],up,8),1); w.skin('air_guard',ys,span(*GUARD,12),1)
+        else: w.skin('air_wing',ys,bunch(.06,up,22),1)
+        w.skin('air_wing',ys,bunch(.05,low,20),-1)
         nose=[]
         for y in ys: nose.append([w.p(y,f,1) for f in (.06,.045,.03,.018,.009,.003,0)]+[w.p(y,f,-1) for f in (.003,.009,.018,.03,.05)])
         tube('air_edge',nose)
@@ -269,20 +281,28 @@ for side,tag in ((-1,'L'),(1,'R')):
     for f in (.16,.58): w.seam([(y,f) for y in span(200,1700,40)],1)
     for f in (.17,.60): w.seam([(y,f) for y in span(200,1700,40)],-1)
     for y in (420,860,1100,1340): w.seam([(y,f) for f in span(.17,.57,12)],-1)
+    for y in (300,420,540,700,860,1020,1180,1340,1500): w.seam([(y,f) for f in span(.17,.57,10)],1,.22)
+    for y,f in ((1240,.66),(1416,.68)): w.seam([(y,.585),(y,f+.06)],1,.22)
+    # Oval covers of the fuel tanks, one in every bay underneath.
+    for k in range(20):
+        y=690+k*47; s_=WING.at(y)
+        loop=[(y+13*cos(q),.36+21*sin(q)/s_[2]) for q in span(0,tau,14)]
+        w.seam(loop,-1,.28)
     # Flap track fairings. The rear of each belongs to the flap and drops with it.
     for y in (434,690,944):
         flap=FLAPS[0] if y<600 else FLAPS[1]
-        s_=WING.at(y); start=.34; split=flap[3]+.02; reach=1.+(46/s_[2])
+        s_=WING.at(y); start=.34; split=flap[3]+.02; reach=1.+(72/s_[2])
         def section(f,deep):
             t=(f-start)/(reach-start)
-            r=max(.02,sin(pi*min(1,t*1.25)/2)**.7*max(0,1-t**3.2)**.62)
+            # A canoe: blunt in front, fullest past the middle, drawn out to a point behind the flap.
+            r=max(.02,sin(pi*min(1,t*1.5)/2)**.62*max(0,1-max(0,(t-.42)/.58)**1.9)**.85)
             under=w.p(y,min(f,1.),-1).z
             c=V((WING.x(y,f),side*y,under+(3 if f<1 else 3+(f-1)*30)))
-            return [c+Y*15*r*cos(q)-Z*(deep*r*sin(q) if sin(q)>0 else 2*r*sin(q)) for q in span(0,tau,24)[:-1]]
-        rows=[section(f,37) for f in span(start,split,12)]
+            return [c+Y*23*r*cos(q)-Z*(deep*r*sin(q) if sin(q)>0 else 2*r*sin(q)) for q in span(0,tau,24)[:-1]]
+        rows=[section(f,48) for f in span(start,split,12)]
         tube('air_wing',rows,True)
         part(flap[0]+tag); o=hinges[flap[0]+tag]
-        rows=[[p-o for p in section(f,37)] for f in span(split+.004,reach-.002,16)]
+        rows=[[p-o for p in section(f,48)] for f in span(split+.004,reach-.002,16)]
         tube('air_wing',rows,True); add('air_cove',rows[0],[tuple(range(24))],out=X)
         part('Body')
     # Blended winglet: the tip curves up through eighty degrees.
@@ -336,46 +356,58 @@ fixed(f,'air_blue',span(268,992,18),RUDDER[2],RUDDER[0],RUDDER[1])
 mover('Rudder',f,'air_blue',RUDDER[0]+1.5,RUDDER[1]-1.5,RUDDER[2])
 rows=[]
 for k in range(25):
-    x=-1150-450*k/24
-    lead=(x+1150)/-450
-    z=top(x)+72*lead**1.6 if x>FIN.x(356,0) else 356
-    h=1.5+13*lead
+    x=-1192-420*k/24
+    lead=(x+1192)/-420
+    # A straight ramp from the crown, bending up where it meets the leading edge.
+    z=top(x)+airframe.monotone(-x,[(1192,0),(1358,45),(1511,93),(1612,142)],1)
+    h=1.2+12*lead
     rows.append([(x,-h-11*lead,top(x)-3),(x,-h*1.05,top(x)+5*lead),(x,-h*.8,z-(z-top(x))*.4),(x,-h*.35,z-1.5*lead),(x,0,z),
                  (x,h*.35,z-1.5*lead),(x,h*.8,z-(z-top(x))*.4),(x,h*1.05,top(x)+5*lead),(x,h+11*lead,top(x)-3)])
 grid('air_white',rows,out=Z)
 
+GLOBE=(-1741.6,390.3,268.2)
+CIRCLES=(24.5,46.5,66,89)
 def globe():
-    """White graticule over gold bands, cut off by the edges of the fin and the body."""
-    CX,CZ,R=-1712.,412.,248.
-    roll,tip_=-.42,.36
-    def flat(lat,lon):
-        x,y,z=cos(lat)*sin(lon),sin(lat),cos(lat)*cos(lon)
-        y,z=y*cos(tip_)-z*sin(tip_),y*sin(tip_)+z*cos(tip_)
-        if z<.02: return None
-        return CX+R*(x*cos(roll)-y*sin(roll)),CZ+R*(x*sin(roll)+y*cos(roll))
+    """Gold stripes fan out from a pole by the leading edge and white circles run round it, cut off by the fin and the body.
+    The limb, the pole and the circles were measured on the photograph of N35204."""
+    CX,CZ,R=GLOBE
+    pole=V(((-1721-CX)/R,(601-CZ)/R,0)); pole.z=sqrt(1-pole.x**2-pole.y**2)
+    east=V((-pole.y,pole.x,0)).normalized(); south=east.cross(pole)
+    def flat(away,lon):
+        p=pole*cos(away)+(east*cos(lon)+south*sin(lon))*sin(away)
+        return (CX+R*p.x,CZ+R*p.y) if p.z>0 else None
+    # The edges of the sheet, each a straight line a*x+b*z+c>0.
+    def edge(q,sign):
+        z0,z1=280.,700.; x0,x1=FIN.x(z0,q),FIN.x(z1,q); k=(x1-x0)/(z1-z0)
+        return sign,-sign*k,sign*(k*z0-x0)
+    floor=(0,1,-(top(-1700)+4))
+    zones=((False,(edge(.02,-1),edge(RUDDER[2]-.012,1),floor)),(True,(edge(RUDDER[2]+.045,-1),edge(.985,1),floor)))
+    def cut(poly,line_):
+        a,b,c_=line_; out=[]
+        side=[a*x+b*z+c_ for x,z in poly]
+        for k,p in enumerate(poly):
+            q,s0,s1=poly[k-1],side[k-1],side[k]
+            if (s0>0)!=(s1>0): t=s0/(s0-s1); out.append((q[0]+(p[0]-q[0])*t,q[1]+(p[1]-q[1])*t))
+            if s1>0: out.append(p)
+        return out
     def put(mat,cells,off):
         for cell in cells:
             if None in cell: continue
-            mx=sum(p[0] for p in cell)/4; mz=sum(p[1] for p in cell)/4
-            if mz<top(mx)+4: continue
-            q=(FIN.at(mz)[1]-mx)/FIN.at(mz)[2]
-            if not .022<q<.985 or RUDDER[2]-.012<q<RUDDER[2]+.045: continue
-            rudder=q>RUDDER[2]; part('Rudder' if rudder else 'Body')
-            o=hinges['Rudder'] if rudder else V((0,0,0))
-            for face in (1,-1):
-                pts=[V((x,face*(FIN.half(z,max(.001,min(.999,(FIN.at(z)[1]-x)/FIN.at(z)[2])))+off),z))-o for x,z in cell]
-                add(mat,pts,[(0,1,2,3)],out=Y*face)
+            for rudder,lines in zones:
+                poly=cell
+                for l in lines:
+                    if len(poly)>2: poly=cut(poly,l)
+                if len(poly)<3 or abs(sum(p[0]*q[1]-q[0]*p[1] for p,q in zip(poly,poly[1:]+poly[:1])))<.05: continue
+                part('Rudder' if rudder else 'Body')
+                o=hinges['Rudder'] if rudder else V((0,0,0))
+                for face in (1,-1):
+                    pts=[V((x,face*(FIN.half(z,max(.001,min(.999,(FIN.at(z)[1]-x)/FIN.at(z)[2])))+off),z))-o for x,z in poly]
+                    add(mat,pts,[tuple(range(len(pts)))],out=Y*face)
         part('Body')
     deg=pi/180
-    # Gold wedges between the meridians.
-    for m in range(-90,90,15):
-        for l in range(-75,90,15):
-            cells=[]
-            lat=span((l+1.6)*deg,(l+13.4)*deg,10); lon=span((m+3.4)*deg,(m+11.6)*deg,8)
-            for a,b in zip(lat,lat[1:]):
-                for c,d in zip(lon,lon[1:]): cells.append([flat(a,c),flat(a,d),flat(b,d),flat(b,c)])
-            put('air_gold',cells,.25)
-    # Lines of latitude and the limb.
+    for m in range(0,360,15):
+        away=span(7*deg,112*deg,42); lon=span((m-3.9)*deg,(m+3.9)*deg,3)
+        put('air_gold',[[flat(a,c),flat(a,d),flat(b,d),flat(b,c)] for a,b in zip(away,away[1:]) for c,d in zip(lon,lon[1:])],.25)
     def ribbon(points,width):
         cells=[]
         for a,b in zip(points,points[1:]):
@@ -383,9 +415,8 @@ def globe():
             dx,dz=b[0]-a[0],b[1]-a[1]; l=max(1e-6,sqrt(dx*dx+dz*dz)); nx,nz=-dz/l*width,dx/l*width
             cells.append([(a[0]-nx,a[1]-nz),(b[0]-nx,b[1]-nz),(b[0]+nx,b[1]+nz),(a[0]+nx,a[1]+nz)])
         put('air_white',cells,.45)
-    for l in range(-75,90,15): ribbon([flat(l*deg,q) for q in span(-pi,pi,160)],1.5)
-    for m in range(-90,91,45): ribbon([flat(q,m*deg) for q in span(-pi/2,pi/2,90)],1.1)
-    ribbon([(CX+R*cos(q),CZ+R*sin(q)) for q in span(0,tau,220)],2.4)
+    for l in CIRCLES: ribbon([flat(l*deg,q) for q in span(0,tau,140)],1.9)
+    ribbon([(CX+R*cos(q),CZ+R*sin(q)) for q in span(0,tau,200)],2.4)
 globe()
 
 # ---- Engines: CFM56-7B with its flattened intake.
