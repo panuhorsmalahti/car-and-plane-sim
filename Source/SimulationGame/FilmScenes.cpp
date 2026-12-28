@@ -561,6 +561,12 @@ void AFilm::Inspect()
         const FTransform Pose = Game->Track.Pose(900,0,0);
         Spot(TEXT("wild_circuit"),Pose.TransformPosition({0,-200,160}),Pose.TransformPosition({2500,1500,150}),66);
     }
+    // Houses, at the door and on the roofs.
+    const FVector House((25%20-10)*4800.,-9100.-4200,0);
+    Spot(TEXT("house_door"),House+FVector(-900,-1750,170),House+FVector(-150,-940,190),62);
+    Spot(TEXT("house_yard"),House+FVector(-1700,2700,170),House+FVector(300,900,900),75);
+    Spot(TEXT("house_roof"),House+FVector(-3600,-3000,3900),House+FVector(1500,200,1200),62);
+    Spot(TEXT("house_pane"),House+FVector(600,-1350,170),House+FVector(450,-940,185),60);
     // The sky on the way up through the clouds, and their shade on the land.
     for (int32 Km10 : {3,8,11,14,19,27,45})
         Spot(*FString::Printf(TEXT("sky_%d"),Km10),{-60000,150000,Km10*10000.},{40000,250000,Km10*10000.-(Km10>20 ? 35000. : 6000.)},75);

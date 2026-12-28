@@ -142,7 +142,7 @@ void ASimGameMode::BuildHelsinki()
         Part(Kind,P,{H,H,H},FMath::Fmod(H*97.,360.));
     };
     auto* Frame = Batch({0.8f,0.8f,0.76f});
-    auto* Ochre = Batch({0.62f,0.40f,0.13f});
+    auto* Ochre = Batch({0.56f,0.41f,0.19f});
     auto* Stone = Batch({0.42f,0.45f,0.46f});
     Frame->SetCullDistances(180000,220000);
     // Window trim is too small for its shadows to show.
@@ -150,66 +150,61 @@ void ASimGameMode::BuildHelsinki()
     Windows->SetCastShadow(false);
     // Nor do they block the sky: their distance fields are too coarse and smudge the walls around them.
     for (auto* Detail : {Frame,Windows,Metal,Rail,Sign,Slate,Wood}) Detail->bAffectDistanceFieldLighting = false;
-    // An apartment block: framed windows, balconies, entrance and a pitched or parapet roof.
+    // Modelled parts (Tools/Art/buildings.py and props.py), one batch for each mesh and wall finish.
+    struct FFinish { const TCHAR* Look; FLinearColor Shade; };
+    static const FFinish Finishes[] = {{TEXT("M_Brick"),{.37f,.103f,.052f}},{TEXT("M_Paint"),{.56f,.41f,.19f}},{TEXT("M_Paint"),{.42f,.45f,.46f}},{TEXT("M_Paint"),{.72f,.68f,.56f}}};
+    TArray<UMaterialInterface*> Coats;
+    for (const FFinish& Finish : Finishes)
+    {
+        auto* Base = LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/Environment/%s.%s"),Finish.Look,Finish.Look));
+        auto* Coat = UMaterialInstanceDynamic::Create(Base ? Base : Surface.Get(),Region);
+        Coat->SetVectorParameterValue(TEXT("Color"),Finish.Shade);
+        Coats.Add(Coat);
+    }
+    TMap<FString,UInstancedStaticMeshComponent*> Kits;
+    auto Place = [&](const TCHAR* Name,FVector P,double Yaw=0.,int32 Coat=0,FVector Size=FVector::OneVector)
+    {
+        auto& Group = Kits.FindOrAdd(FString::Printf(TEXT("%s%d"),Name,Coat));
+        if (!Group)
+        {
+            Group = NewObject<UInstancedStaticMeshComponent>(Region);
+            Group->SetupAttachment(Root);
+            auto* Mesh = LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Environment/Props/SM_%s.SM_%s"),Name,Name));
+            ensureMsgf(Mesh,TEXT("No mesh for %s"),Name);
+            Group->SetStaticMesh(Mesh);
+            Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Group->bAffectDistanceFieldLighting = false;
+            if (Mesh) if (const int32 Skin = Mesh->GetMaterialIndex(TEXT("Skin")); Skin>=0) Group->SetMaterial(Skin,Coats[Coat]);
+            Batches.Add(Group);
+        }
+        Group->AddInstance(FTransform(FRotator(0,Yaw,0),P,Size));
+    };
+    // An apartment block: a core dressed storey by storey in wall bays, with balconies, an entrance and a pitched or flat roof.
     auto Block = [&](FVector P,double H,bool RedBrick)
     {
         // Facade colour follows the position, so the layout stream stays as it was.
         const int Tint = FMath::Abs(FMath::RoundToInt((P.X*7+P.Y*3)/4800.))%3;
+        const int Coat = RedBrick ? 0 : Tint==0 ? 3 : Tint==1 ? 1 : 2;
         auto* Skin = RedBrick ? Brick : Tint==0 ? Facade : Tint==1 ? Ochre : Stone;
-        Part(Skin,P+FVector(0,0,H/2),{2600,1880,H});
-        Part(Slate,P+FVector(0,0,30),{2616,1896,60});
-        auto Window = [&](FVector At,bool Long,double Out,double Wide)
+        Part(Skin,P+FVector(0,0,H/2),{2600-44,1880-44,H});
+        // The plinth leaves the front door free.
+        Part(Slate,P+FVector(0,20,30),{2616,1856,60});
+        Part(Slate,P+FVector(-819,-940,30),{978,16,60});
+        Part(Slate,P+FVector(602,-940,30),{1412,16,60});
+        for (int Level=0; 30+Level*320+270<H; ++Level)
         {
-            auto Box = [&](UInstancedStaticMeshComponent* Kind,double Along,double Proud,double Up,double W,double D,double T)
+            const double Z = 30+Level*320;
+            for (int I=0; I<6; ++I)
             {
-                const FVector Offset = Long ? FVector(Along,Out*Proud,Up) : FVector(Out*Proud,Along,Up);
-                Part(Kind,At+Offset,Long ? FVector(W,D,T) : FVector(D,W,T));
-            };
-            Box(Frame,0,1,0,Wide+22,8,172);
-            Box(Windows,0,4,0,Wide,6,150);
-            Box(Frame,0,7,0,7,4,150);
-            Box(Metal,0,9,-90,Wide+34,20,8);
-        };
-        for (double Z=190; Z+110<H; Z+=320)
-        {
-            for (double S : {-1.,1.})
-            {
-                for (int I=0; I<6; ++I)
-                    Window(P+FVector(-1040.+I*416,S*940,Z),true,S,I%3==1 ? 210. : 150.);
-                for (int I=-1; I<=1; ++I) Window(P+FVector(S*1300,I*560.,Z),false,S,130);
+                const double X = (I-2.5)*1300/3;
+                Place(I%3!=1 ? TEXT("Bay") : Level ? TEXT("BayBalcony") : TEXT("BayWide"),P+FVector(X,940,Z),0,Coat);
+                Place(!Level && I==2 ? TEXT("BayEntrance") : I%3==1 ? TEXT("BayWide") : TEXT("Bay"),P+FVector(X,-940,Z),180,Coat);
             }
-            if (Z<300) continue;
-            for (double X : {-624.,624.})
-            {
-                const FVector At=P+FVector(X,940,Z-105);
-                Part(Frame,At+FVector(0,68,0),{330,136,18});
-                Part(Metal,At+FVector(0,133,62),{330,6,100});
-                for (double Side : {-162.,162.}) Part(Metal,At+FVector(Side,68,62),{6,136,100});
-            }
+            for (int I=-1; I<=1; ++I)
+                for (double S : {-1.,1.}) Place(TEXT("BayEnd"),P+FVector(S*1300,I*1832/3.,Z),S*-90,Coat);
+            for (double S : {-1.,1.}) Place(TEXT("Downpipe"),P+FVector(S*1285,-940,Z),180);
         }
-        Part(Slate,P+FVector(-208,-945,125),{190,14,250});
-        Part(Metal,P+FVector(-208,-1000,270),{320,130,14});
-        for (double X : {-1285.,1285.}) Part(Metal,P+FVector(X,-948,H/2),{14,14,H});
-        if (H<1400)
-        {
-            // Gabled roof with stepped gable ends under the two slopes.
-            for (double S : {-1.,1.})
-                Slate->AddInstance(FTransform(FRotator(0,0,S*22.8),P+FVector(0,S*500,H+225),{27.2,10.95,.18}));
-            for (int Step=0; Step<6; ++Step)
-                Part(Skin,P+FVector(0,0,H+35+Step*66),{2600,1760.-Step*310,70});
-            Part(Brick,P+FVector(620,0,H+430),{110,110,260});
-        }
-        else
-        {
-            for (double S : {-1.,1.})
-            {
-                Part(Slate,P+FVector(0,S*935,H+35),{2640,30,70});
-                Part(Slate,P+FVector(S*1305,0,H+35),{30,1900,70});
-            }
-            Part(Skin,P+FVector(-500,0,H+120),{480,420,240});
-            Part(Slate,P+FVector(-500,0,H+250),{520,460,24});
-            for (int I=0; I<3; ++I) Part(Metal,P+FVector(250+I*330.,-260.+I*260,H+55),{150,150,110});
-        }
+        Place(H<1400 ? TEXT("RoofGable") : TEXT("RoofFlat"),P+FVector(0,0,H+(H<1400 ? 20 : 0)),0,Coat);
     };
 
     // The common collision slab keeps Chaos wheels clear of seams on the bends.
