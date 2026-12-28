@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Camera/CameraActor.h"
 #include "Scalability.h"
+#include "TyreTrace.h"
 #include "Film.generated.h"
 
 class ASkyline;
@@ -85,4 +86,5 @@ private:
     class APlayerController* PC = nullptr;
     FVector Held = FVector::ZeroVector, Smooth = FVector::ZeroVector;
     float Usual = 0;
+    UTyreTrace::FLandingGear FurrowTest;
 };

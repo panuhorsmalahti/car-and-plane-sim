@@ -51,19 +51,29 @@ dug = node(u.MaterialExpressionPerInstanceCustomData, -900, 150, data_index=0)
 world = node(u.MaterialExpressionWorldPosition, -900, 300)
 wet = node(u.MaterialExpressionScalarParameter, -900, 450, parameter_name='Wetness', default_value=0.)
 
-mask = custom('''
-float Edge = saturate((1-abs(UV.y*2-1))*2.6);
-float N = Soil.Clods(World.xy);
-return Edge*(.30+.75*Dug)+(N-.5)*(1.5-.55*Dug) > .42 ? 1 : 0;
+# The quad is wider than the tyre: a rut in the middle, crushed grass either side, and clods thrown over the edge.
+SHAPE = '''
+float Off = abs(UV.y*2-1);
+float N = Soil.Clods(World.xy), Wide = Soil.At(World.xy*.021+3), Patch = Soil.At(World.xy*.055+41);
+// The rut wanders in width, and where the wheel hardly dug in the turf holds together.
+float Rut = (.40+.22*Dug+(Wide-.5)*.34)-Off;
+float Bare = Rut*2.6+(N-.5)*1.5+(Patch-.62)*(1.9-1.2*Dug)+(Dug-.45)*.8;
+'''
+mask = custom(SHAPE + '''
+float Clod = Soil.At(World.xy*.55+77);
+float Crushed = Rut+.16+(Soil.At(World.xy*.9)-.5)*.75+(Patch-.5)*.3;
+return max(Bare, max(Crushed*2.2, (Clod-.86+.05*Dug)*8*(1-Off))) > .30 ? 1 : 0;
 ''', F1, 0, UV=uv, Dug=dug, World=world)
 assert graph.connect_material_property(mask, '', P.MP_OPACITY_MASK)
 
-colour = custom('''
-float N = Soil.At(World.xy*.35), Big = Soil.At(World.xy*.03+9);
-float3 Mud = lerp(float3(.030,.019,.010),float3(.088,.058,.032),saturate(N*.7+Big*.4));
-float3 Bruised = float3(.036,.050,.016)*(.6+.7*N);
-return lerp(Bruised,Mud,saturate(Dug*1.5-.1+(Big-.5)*.5))*(1-.4*Wet);
-''', F3, 250, World=world, Dug=dug, Wet=wet)
+colour = custom(SHAPE + '''
+float Fine = Soil.At(World.xy*.35), Big = Soil.At(World.xy*.03+9), Blade = Soil.At(float2(World.x*.9,World.y*.9)+30);
+float3 Mud = lerp(float3(.052,.033,.018),float3(.150,.102,.060),saturate(Fine*.6+Big*.5));
+// Darkest at the bottom of the rut, dry crumbs on its shoulders.
+Mud *= lerp(1.25,.72,saturate(Rut*2.4));
+float3 Grass = lerp(float3(.040,.075,.018),float3(.095,.120,.036),Blade)*(.75+.5*Fine);
+return lerp(Grass,Mud,smoothstep(-.05,.45,Bare+(Blade-.5)*.7))*(1-.42*Wet);
+''', F3, 250, UV=uv, World=world, Dug=dug, Wet=wet)
 assert graph.connect_material_property(colour, '', P.MP_BASE_COLOR)
 
 rough = custom('return lerp(.95,.34+.3*Soil.At(World.xy*.2),Wet*Dug);', F1, 500, World=world, Dug=dug, Wet=wet)

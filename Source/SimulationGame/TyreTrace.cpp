@@ -1,5 +1,7 @@
 #include "TyreTrace.h"
 #include "SimGameMode.h"
+#include "Skyline.h"
+#include "EngineUtils.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -36,6 +38,8 @@ void UTyreTrace::Prepare()
         return Group;
     };
     Cloud = Make(TEXT("/Engine/BasicShapes/Plane.Plane"),TEXT("/Game/Vehicles/M_Smoke.M_Smoke"),4);
+    Haze = Cloud->CreateDynamicMaterialInstance(0);
+    Soil = Make(TEXT("/Engine/BasicShapes/Plane.Plane"),TEXT("/Game/Environment/M_Mud.M_Mud"),1);
     Marks = Make(TEXT("/Engine/BasicShapes/Cube.Cube"),TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"),0);
     if (auto* Finish = Marks->CreateDynamicMaterialInstance(0)) Finish->SetVectorParameterValue(TEXT("Color"),FLinearColor(.010f,.010f,.012f));
 }
@@ -115,6 +119,77 @@ void UTyreTrace::Rubber(FVector From,FVector To,float Width)
     }
 }
 
+void UTyreTrace::Furrow(FVector From,FVector To,float Width,float Dug)
+{
+    ++Furrows;
+    Prepare();
+    if (!Soil) return;
+    const FVector Way = To-From;
+    const FTransform Place(FRotator(0,Way.Rotation().Yaw,0),(From+To)/2,FVector((Way.Size2D()+6)/100,Width*1.7/100,1));
+    constexpr int32 Limit = 1500;
+    int32 Index = NextFurrow;
+    if (Soil->GetInstanceCount()<Limit) Index = Soil->AddInstance(Place,true);
+    else
+    {
+        Soil->UpdateInstanceTransform(Index,Place,true,true,true);
+        NextFurrow = (NextFurrow+1)%Limit;
+    }
+    Soil->SetCustomDataValue(Index,0,Dug,true);
+}
+
+namespace
+{
+    // The lower body and the cabin of the R34, from the road up. M_Smoke holds the same two boxes.
+    const FVector Hull(-8,0,54), HullHalf(226,85,38), Cabin(-32,0,100), CabinHalf(108,66,34);
+    double Box(const FVector& P,const FVector& Centre,const FVector& Half)
+    {
+        const FVector Q = (P-Centre).GetAbs()-Half;
+        return FVector(FMath::Max(Q.X,0.),FMath::Max(Q.Y,0.),FMath::Max(Q.Z,0.)).Size()+FMath::Min(FMath::Max3(Q.X,Q.Y,Q.Z),0.);
+    }
+    constexpr double RoadBelow = 54;      // from the car's origin down to the road
+}
+
+double UTyreTrace::Outside(const FVector& P) { return FMath::Min(Box(P,Hull,HullHalf),Box(P,Cabin,CabinHalf)); }
+
+void UTyreTrace::GoRound(float Dt,const FVector& Eye)
+{
+    // The car whose smoke this is, and the one that is being driven through it.
+    const ASkyline* Near[2] = {Cast<ASkyline>(GetOwner()),nullptr};
+    const auto* PC = GetWorld()->GetFirstPlayerController();
+    const auto* Mine = PC ? Cast<ASkyline>(PC->GetPawn()) : nullptr;
+    if (Mine && Mine!=Near[0]) Near[Near[0] ? 1 : 0] = Mine;
+    for (int32 C=0; C<2; ++C)
+    {
+        if (Haze)
+        {
+            const FString N = FString::FromInt(C);
+            const FTransform Body = Near[C] ? Near[C]->GetActorTransform() : FTransform::Identity;
+            const FVector At = Body.TransformPosition(FVector(0,0,-RoadBelow))-Eye, X = Body.GetUnitAxis(EAxis::X), Y = Body.GetUnitAxis(EAxis::Y);
+            Haze->SetVectorParameterValue(*(TEXT("CarAt")+N),FLinearColor(At.X,At.Y,At.Z,Near[C] ? 1 : 0));
+            Haze->SetVectorParameterValue(*(TEXT("CarX")+N),FLinearColor(X.X,X.Y,X.Z,0));
+            Haze->SetVectorParameterValue(*(TEXT("CarY")+N),FLinearColor(Y.X,Y.Y,Y.Z,0));
+        }
+        if (!Near[C]) continue;
+        const FTransform Body = Near[C]->GetActorTransform();
+        for (FPuff& P : Puffs)
+        {
+            if (P.Tone>=3 || FVector::DistSquared(P.At,Body.GetLocation())>FMath::Square(600.)) continue;
+            FVector L = Body.InverseTransformPosition(P.At)+FVector(0,0,RoadBelow);
+            const double Room = P.Size*(.16+.84*FMath::Pow(P.Age/P.Life,.55f))*.5*.5;
+            const bool Under = L.X>Cabin.X-CabinHalf.X && L.X<Cabin.X+CabinHalf.X && FMath::Abs(L.Y)<CabinHalf.Y;
+            // The shortest way out: to a side, over the top, or behind.
+            const double Side = HullHalf.Y+Room-FMath::Abs(L.Y), Back = L.X-(Hull.X-HullHalf.X)+Room, Fore = Hull.X+HullHalf.X+Room-L.X,
+                Top = (Under ? Cabin.Z+CabinHalf.Z : Hull.Z+HullHalf.Z)+Room-L.Z;
+            if (FMath::Min(FMath::Min(Side,Back),FMath::Min(Fore,Top))<=0) continue;
+            const double Least = FMath::Min3(Side,Back,Top), Step = FMath::Min(Least,(90+5*Least)*Dt);
+            if (Least==Side) L.Y += L.Y<0 ? -Step : Step;
+            else if (Least==Back) L.X -= Step;
+            else L.Z += Step;
+            P.At = Body.TransformPosition(L-FVector(0,0,RoadBelow));
+        }
+    }
+}
+
 void UTyreTrace::Roll(FLandingGear& Gear,const FTransform& Body,double Speed,bool Touching,double Ground,float Dt)
 {
     // Left main, right main, nose; contact point below the design height of the aircraft.
@@ -137,7 +212,28 @@ void UTyreTrace::Roll(FLandingGear& Gear,const FTransform& Body,double Speed,boo
             continue;
         }
         At.Z = Ground+2.2;
-        if (const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>(); Game && Game->Weather.Wetness>.02f)
+        const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+        // Off the tarmac the wheels sink in: furrows and flying earth, no rubber, smoke or squeal.
+        if (Game && !Game->Map.Firm(FVector2D(At)))
+        {
+            if (!Gear.Down[I]) { ++Gear.Touches; Gear.Hard = I==2 ? .45f : .8f; }
+            if (!Gear.Down[I] || !Gear.Soft[I]) Gear.Furrow[I] = At;
+            Gear.Slip[I] = 0;
+            Gear.Spin[I] = Speed;
+            const double Gone = FVector::Dist2D(Gear.Furrow[I],At);
+            if (Gone>4000) Gear.Furrow[I] = At;
+            else if (Gone>70)
+            {
+                for (int32 S : {-1,1}) Furrow(Gear.Furrow[I]+Across*S*(I==2 ? 20 : 43),At+Across*S*(I==2 ? 20 : 43),I==2 ? 26 : 46,.85f);
+                Gear.Furrow[I] = At;
+            }
+            Fling(At,Way*Speed*100,Speed*100,Game->Weather.Wetness*.4f,FMath::Max(0.f,1-2.5f*Game->Weather.Wetness),I==2 ? 1.5f : 2.4f,Gear.SprayDue[I],Dt);
+            Gear.Last[I] = At;
+            Gear.Down[I] = Gear.Soft[I] = true;
+            continue;
+        }
+        Gear.Soft[I] = false;
+        if (Game && Game->Weather.Wetness>.02f)
             Fling(At,Way*Speed*100,Speed*100,Game->Weather.Wetness,0,I==2 ? 1.7f : 2.9f,Gear.SprayDue[I],Dt);
         const double Slip = Speed-Gear.Spin[I];
         Gear.Slip[I] = float(FMath::Clamp((Slip-2)/55,0.,1.));
@@ -215,6 +311,7 @@ void UTyreTrace::TickComponent(float Dt,ELevelTick Type,FActorComponentTickFunct
             P.Speed.Z = FMath::Max(P.Speed.Z,0.);
         }
     }
+    GoRound(Dt,Eye);
     if (!Cloud) return;
     // Blend from the back to the front.
     TArray<int32> Order;

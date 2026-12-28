@@ -23,12 +23,15 @@ public:
     // Burning fuel: tongues of flame and the soot they leave. Scale 1 is a fire a metre wide.
     void Burn(FVector At,FVector Going,float Scale,float Fierce,float& Due,float Dt);
     void Rubber(FVector From,FVector To,float Width);
+    // A furrow in grass or soil.
+    void Furrow(FVector From,FVector To,float Width,float Dug);
 
     // Nose and main bogies of a 737: how fast each turns, in m/s at the tread.
     struct FLandingGear
     {
         double Spin[3] = {};
-        FVector Last[3];
+        FVector Last[3], Furrow[3];
+        bool Soft[3] = {};
         float SprayDue[3] = {};
         bool Down[3] = {};
         bool Known = false;
@@ -42,18 +45,27 @@ public:
     int32 PuffCount() const { return Puffs.Num(); }
     int32 PuffsMade() const { return Made; }
     int32 RubberCount() const;
+    int32 FurrowCount() const { return Furrows; }
+    // How far a point lies outside a car's body, in cm; below zero inside it. Measured in the car's own axes, up from the road.
+    static double Outside(const FVector& Local);
 
 private:
     struct FPuff { FVector At, Speed; float Size, Age, Life, Thick, Tone, Turn, Lift, Seed; double Floor; };
     TArray<FPuff> Puffs;
-    int32 Made = 0, NextRubber = 0;
+    int32 Made = 0, NextRubber = 0, NextFurrow = 0, Furrows = 0;
     void Prepare();
+    // Smoke flows round the cars that stand in it.
+    void GoRound(float Dt,const FVector& Eye);
     UPROPERTY()
     TObjectPtr<AActor> Scene;
     UPROPERTY()
     TObjectPtr<UInstancedStaticMeshComponent> Cloud;
     UPROPERTY()
     TObjectPtr<UInstancedStaticMeshComponent> Marks;
+    UPROPERTY()
+    TObjectPtr<UInstancedStaticMeshComponent> Soil;
+    UPROPERTY()
+    TObjectPtr<class UMaterialInstanceDynamic> Haze;
     UPROPERTY()
     TObjectPtr<class UPointLightComponent> Glow;
     FVector GlowAt = FVector::ZeroVector;

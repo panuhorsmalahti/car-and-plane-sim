@@ -286,7 +286,7 @@ void ASkyline::UpdateSkidMarks()
         {
             // A wheel going sideways ploughs a wider strip.
             const float Across = FMath::Abs(FMath::Sin(FMath::DegreesToRadians(Along.Yaw-GetActorRotation().Yaw)));
-            PlaceMark(*MudTracks,FTransform(Along,Centre,FVector((Distance+3)/100,(25+22*Across)/100,1)),MaxMudTracks,MudWriteIndex,Dug);
+            PlaceMark(*MudTracks,FTransform(Along,Centre,FVector((Distance+3)/100,(44+30*Across)/100,1)),MaxMudTracks,MudWriteIndex,Dug);
         }
         else PlaceMark(*SkidMarks,FTransform(Along,Centre,FVector((Distance+2)/100,.23,.0018)),MaxSkidMarks,SkidMarkWriteIndex);
         Trail.LastPoint = Point;

@@ -3,6 +3,7 @@
 #include "Helsinki.h"
 #include "SimGameMode.h"
 #include "Skyline.h"
+#include "TyreTrace.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -60,6 +61,20 @@ public:
             for (const FVector2D& P : {FVector2D(250000,Runway+3200),FVector2D(250000,Runway-3200),FVector2D(36000+1500,Runway-7000)})
                 Test.TestTrue(TEXT("Soil beside runway and taxiway is soft"),Map.Covers(FWorldMap::Soil,P) && !Map.Firm(P));
             Test.TestTrue(TEXT("Runway, taxiway and apron are firm"),Map.Firm({250000,Runway}) && Map.Firm({36000,Runway-7000}) && Map.Firm({0,Stand}));
+            // An aircraft's wheels ploughing over grass, then touching down on the runway.
+            if (auto* Trace = Car ? Car->FindComponentByClass<UTyreTrace>() : nullptr)
+                for (bool Hard : {false,true})
+                {
+                    UTyreTrace::FLandingGear Gear;
+                    Trace->Roll(Gear,FTransform(FVector(200000,Runway,900)),0,false,0,.02f);
+                    const int32 Furrows = Trace->FurrowCount(), Smoke = Trace->PuffsMade();
+                    for (int32 I=0; I<20; ++I) Trace->Roll(Gear,FTransform(FVector(200000+I*140,Runway+(Hard ? 0 : 9000),265)),70,true,0,.02f);
+                    Test.TestEqual(Hard ? TEXT("No furrows in the runway") : TEXT("Aircraft wheels plough the grass"),Trace->FurrowCount()>Furrows+20,!Hard);
+                    Test.TestEqual(Hard ? TEXT("Tyres smoke on touchdown") : TEXT("No tyre smoke from grass"),Trace->PuffsMade()>Smoke,Hard);
+                }
+            // Smoke keeps out of the car: seats, boot and engine are inside, the road under a wheel is not.
+            Test.TestTrue(TEXT("The body is closed to smoke"),UTyreTrace::Outside({-20,36,95})<0 && UTyreTrace::Outside({-190,0,70})<0
+                && UTyreTrace::Outside({150,0,60})<0 && UTyreTrace::Outside({-133,74,2})>0 && UTyreTrace::Outside({0,140,60})>0);
             Test.TestFalse(TEXT("The lawn is not paved"),Map.Paved({HomeX+2000,HomeY+2000}));
             int32 Kerbs = 0, Verges = 0, Sides = 0;
             for (int32 I=0; I<Game->Track.Path.Num(); I+=5)

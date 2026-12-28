@@ -629,6 +629,16 @@ void AFilm::Inspect()
         Mine();
     };
     Shots.Last().Settle = 1;
+    Add(TEXT("slide_grass"),2,[this](double)
+    {
+        Look({250500,Helsinki::Runway+7150,190},{251100,Helsinki::Runway+8100,0},70);
+    }).Begin = [this]
+    {
+        Car->PlaceAt(FTransform(FRotator(0,40,0),FVector(250000,Helsinki::Runway+7000,62)));
+        CastChecked<UBoxComponent>(Car->GetRootComponent())->SetPhysicsLinearVelocity(FVector(900,1300,0));
+        Mine();
+    };
+    Shots.Last().Settle = 1;
 }
 
 void AFilm::InspectJet()
@@ -862,6 +872,30 @@ void AFilm::InspectWorld()
     Run(TEXT("burnout"),{-700,-560,190},{0,0,40},56,false,false);
     Shots.Last().Settle = 3.6;
     Shots.Last().Frame = [=,this](double) { Car->Pilot = {true,1,0,1}; const FVector At = Car->GetActorLocation(); Look(At+FVector(-900,-700,220),At+FVector(0,0,60),56); };
+    // The same from the driver's seat, and standing in the smoke.
+    Run(TEXT("burnout_seat"),{-700,-560,190},{0,0,40},56,false,false);
+    Shots.Last().Settle = 3.6;
+    Shots.Last().Frame = [=,this](double) { Car->Pilot = {true,1,0,1}; const FTransform& B = Car->GetActorTransform(); Look(B.TransformPosition({-20,36,62}),B.TransformPosition({-300,-60,40}),80); };
+    Run(TEXT("burnout_side"),{-700,-560,190},{0,0,40},56,false,false);
+    Shots.Last().Settle = 3.6;
+    Shots.Last().Frame = [=,this](double) { Car->Pilot = {true,1,0,1}; const FTransform& B = Car->GetActorTransform(); Look(B.TransformPosition({-120,-620,110}),B.TransformPosition({-40,0,10}),56); };
+    // Standing in its own smoke, which must go round the body and stay out of the cabin.
+    auto Shroud = [=,this](const TCHAR* Name,FVector From,FVector To,double Fov)
+    {
+        Place(Name,Runway,From,To,Fov);
+        Shots.Last().Settle = 4;
+        Shots.Last().Frame = [=,this](double)
+        {
+            const FTransform& B = Car->GetActorTransform();
+            if (auto* Trace = Car->FindComponentByClass<UTyreTrace>(); Trace && FMath::FRand()<.6f)
+                for (double Side : {-74.,74.}) Trace->Smoke(B.TransformPosition(FVector(-133,Side,-38)),B.TransformVector(FVector(90,-Side*.6,50))+FMath::VRand()*50,300,2.8f,.7f);
+            Look(B.TransformPosition(From),B.TransformPosition(To),Fov);
+        };
+    };
+    Shroud(TEXT("smoke_side"),{-120,-620,110},{-40,0,20},56);
+    Shroud(TEXT("smoke_high"),{-560,-420,330},{-40,0,20},52);
+    Shroud(TEXT("smoke_seat"),{-20,36,62},{300,-60,40},85);
+    Shroud(TEXT("smoke_back"),{-20,36,62},{-300,-60,40},80);
     Place(TEXT("steam"),Runway,{620,-330,120},{60,0,60},50);
     Shots.Last().Settle = 5;
     Shots.Last().Frame = [=,this](double) { Hurt(.1f); const FTransform& B = Car->GetActorTransform(); Look(B.TransformPosition({620,-330,120}),B.TransformPosition({60,0,60}),50); };
@@ -871,6 +905,16 @@ void AFilm::InspectWorld()
     Place(TEXT("exhaust"),Runway,{-620,-150,40},{-100,-40,10},22);
     Shots.Last().Settle = 3;
     Place(TEXT("mirage"),Runway,{-900,-300,110},{30000,-300,110},14);
+    Add(TEXT("jet_furrow"),1,[this](double) { Look({145500,Helsinki::Runway+7600,520},{148200,Helsinki::Runway+9000,0},62); }).Begin = [this] { Mine(); };
+    Shots.Last().Settle = 1;
+    Shots.Last().Frame = [this](double T)
+    {
+        // Three furrows drawn by a bogie that lands on the grass.
+        const double Way = 145000+FMath::Min(5200.,(T+1)*2600);
+        if (auto* Trace = Car->FindComponentByClass<UTyreTrace>())
+            Trace->Roll(FurrowTest,FTransform(FVector(Way,Helsinki::Runway+9000,265)),26,true,0,GetWorld()->GetDeltaSeconds());
+        Look({145500,Helsinki::Runway+7600,520},{148200,Helsinki::Runway+9000,0},62);
+    };
     auto Engines = [=,this](const TCHAR* Name,FVector From,FVector To,double Fov,bool Fire)
     {
         Place(Name,Apron,FVector::ZeroVector,FVector(1000,0,0),70);

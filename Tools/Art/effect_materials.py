@@ -68,6 +68,29 @@ see = g.code('''
 float Torn = Age*.62, Left = saturate((A-Torn*(1-B*.72))/(1-Torn*.6));
 return saturate(Left*Thick*1.05+Heat*.55*saturate(Thick*2));
 ''', F1, A=(a, 'A'), B=(b, 'A'), Age=age, Thick=thick, Heat=heat)
+# Nothing inside a car: the same body and cabin as UTyreTrace::Outside, up to two of them. Places are relative to the eye.
+cars = {}
+for i in range(2):
+    for k, v in (('At', (0, 0, 0, 0)), ('X', (1, 0, 0, 0)), ('Y', (0, 1, 0, 0))):
+        pin = g.node('VectorParameter', parameter_name=f'Car{k}{i}', default_value=u.LinearColor(*v))
+        cars[f'{k}{i}'] = g.code('return float4(C,W);', F4, C=(pin, 'RGB'), W=(pin, 'A')) if k == 'At' else (pin, 'RGB')
+see = g.code('''
+struct FCar
+{
+  float Box(float3 P,float3 C,float3 H) { float3 Q = abs(P-C)-H; return length(max(Q,0))+min(max(Q.x,max(Q.y,Q.z)),0); }
+  float Out(float3 P,float4 At,float3 X,float3 Y)
+  {
+    if (At.w<.5) return 1;
+    P -= At.xyz;
+    float3 L = float3(dot(P,X),dot(P,Y),dot(P,cross(X,Y)));
+    return saturate(min(Box(L,float3(-8,0,54),float3(226,85,38)),Box(L,float3(-32,0,100),float3(108,66,34)))/26);
+  }
+};
+FCar Car;
+if (Tone>=3) return A;
+float3 R = P-Eye;
+return A*Car.Out(R,At0,X0,Y0)*Car.Out(R,At1,X1,Y1);
+''', F1, A=see, Tone=tone, P=g.node('WorldPosition'), Eye=g.node('CameraPositionWS'), **cars)
 soft = g.node('DepthFade', fade_distance_default=65.)
 g.link(see, soft, 'Opacity')
 g.out(OPACITY=soft)
