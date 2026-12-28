@@ -15,7 +15,7 @@ class UProceduralMeshComponent;
 class FWorldMap
 {
 public:
-    enum ELayer { Field, Meadow, Forest, Water, Concrete, Asphalt, Building, Paint, Layers };
+    enum ELayer { Field, Meadow, Forest, Water, Soil, Concrete, Asphalt, Building, Paint, Layers };
     // North is world X and points up at zero yaw; east is world Y.
     struct FView
     {
@@ -37,7 +37,9 @@ public:
     int32 Count(ELayer Layer) const { return Shapes[Layer].Num()/3; }
     bool Covers(ELayer Layer,FVector2D Ground) const;
     // Asphalt, concrete and painted kerbs: hard enough to take a tyre mark.
-    bool Paved(FVector2D Ground) const { return Covers(Asphalt,Ground) || Covers(Concrete,Ground) || Covers(Paint,Ground); }
+    bool Firm(FVector2D Ground) const { return Covers(Asphalt,Ground) || Covers(Concrete,Ground) || Covers(Paint,Ground); }
+    // The same with the bare soil along roads and runways, where nothing is planted.
+    bool Paved(FVector2D Ground) const { return Firm(Ground) || Covers(Soil,Ground); }
 
     bool Open = false;
     FView Big, Small;

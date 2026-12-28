@@ -80,7 +80,7 @@ void FWorldMap::AddTerrain(const UProceduralMeshComponent& Mesh,const FRaceTrack
 {
     using namespace VehicleMesh;
     const TPair<EPaint,ELayer> Kinds[] = {{EPaint::Field,Field},{EPaint::Meadow,Meadow},{EPaint::Water,Water},
-        {EPaint::Concrete,Concrete},{EPaint::Verge,Concrete},{EPaint::Asphalt,Asphalt},{EPaint::White,Paint},{EPaint::Red,Paint}};
+        {EPaint::Concrete,Concrete},{EPaint::Verge,Soil},{EPaint::Asphalt,Asphalt},{EPaint::White,Paint},{EPaint::Red,Paint}};
     constexpr double Patch = 400;
     for (const auto& Kind : Kinds)
     {
@@ -311,7 +311,7 @@ void FWorldMap::Render(UWorld& World,FCache& Cache)
     Ground.BlendMode = SE_BLEND_Opaque;
     Canvas->DrawItem(Ground);
 
-    const FLinearColor Inks[Layers] = {Tone(52,66,50),Tone(70,80,54),Tone(30,43,36),Tone(28,68,98),
+    const FLinearColor Inks[Layers] = {Tone(52,66,50),Tone(70,80,54),Tone(30,43,36),Tone(28,68,98),Tone(84,91,99),
         Tone(84,91,99),Tone(134,142,152),Tone(124,112,100),Tone(214,220,227)};
     const double Around = View.Scale*Pixels.Size()/2;
     const FBox2D Seen(View.Centre-Around,View.Centre+Around);

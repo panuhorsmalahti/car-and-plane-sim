@@ -222,7 +222,7 @@ void ASkyline::FeelGround()
     for (int32 I=0; I<4; ++I)
     {
         const FWheelStatus& Wheel = Drive->GetWheelState(I);
-        if (Wheel.bInContact && !Wheel.ContactPoint.IsNearlyZero()) Soft[I] = !Game->Map.Paved(FVector2D(Wheel.ContactPoint));
+        if (Wheel.bInContact && !Wheel.ContactPoint.IsNearlyZero()) Soft[I] = !Game->Map.Firm(FVector2D(Wheel.ContactPoint));
     }
     CastChecked<UR34Movement>(Drive)->SetGround(Soft);
 }

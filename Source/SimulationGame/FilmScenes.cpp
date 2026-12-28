@@ -576,6 +576,10 @@ void AFilm::Inspect()
     Spot(TEXT("garage_out"),{Helsinki::HomeX+880,Helsinki::HomeY-420,170},{Helsinki::HomeX+300,Helsinki::HomeY+60,130},86);
     Spot(TEXT("prop_hangar"),{2900,Helsinki::Stand+300,190},{-2600,Helsinki::Stand-1500,560},85);
     Spot(TEXT("prop_hangar2"),{-2900,Helsinki::Stand-1900,190},{300,Helsinki::Stand+2300,260},85);
+    // Where the airport's tarmac ends and the grass begins.
+    Spot(TEXT("edge_runway"),{100000,Helsinki::Runway+2700,190},{100900,Helsinki::Runway+3500,0},75);
+    Spot(TEXT("edge_taxi"),{36000+900,Helsinki::Runway-7000,190},{36000+1700,Helsinki::Runway-6100,0},75);
+    Spot(TEXT("edge_apron"),{-9000,Helsinki::Stand-4600,190},{-8000,Helsinki::Stand-5500,0},75);
     Spot(TEXT("prop_apron"),{-9000,Helsinki::Stand-2600,260},{-5000,Helsinki::Stand-4200,150},75);
     {
         const double Pits = Game->Track.PitSide(), Half_ = 550;
@@ -614,6 +618,17 @@ void AFilm::Inspect()
         Mine();
     };
     Shots.Last().Settle = .3;
+    // Off the runway, over the soil and onto the grass.
+    Add(TEXT("slide_edge"),2,[this](double)
+    {
+        Look({250300,Helsinki::Runway+1500,420},{251400,Helsinki::Runway+3500,0},70);
+    }).Begin = [this]
+    {
+        Car->PlaceAt(FTransform(FRotator(0,40,0),FVector(250000,Helsinki::Runway+2000,62)));
+        CastChecked<UBoxComponent>(Car->GetRootComponent())->SetPhysicsLinearVelocity(FVector(900,1300,0));
+        Mine();
+    };
+    Shots.Last().Settle = 1;
 }
 
 void AFilm::InspectJet()

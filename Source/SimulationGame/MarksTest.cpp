@@ -30,7 +30,8 @@ public:
         if (Now<Next) return false;
         Watch = false;
         if (Stage>=9) return Look(*PC,*Car,Now);
-        const FVector2D Spots[] = {{250000,Helsinki::Runway+8000},{250000,Helsinki::Runway-1000},{250000,Helsinki::Runway+8000}};
+        // The last starts on the bare soil along the runway.
+        const FVector2D Spots[] = {{250000,Helsinki::Runway+8000},{250000,Helsinki::Runway-1000},{250000,Helsinki::Runway+3200}};
         auto* Chassis = CastChecked<UBoxComponent>(Car->GetRootComponent());
         const int32 Spot = Stage/3;
         switch (Stage++%3)
@@ -60,7 +61,7 @@ public:
                 Hard ? TEXT("Runway") : TEXT("Grass"),Slid/100,Laid,Muddy,Squeal));
             (Hard ? Runway : Grass) = Slid;
             Test.TestTrue(TEXT("The car slid"),Slid>400);
-            Test.TestTrue(TEXT("Still on the same ground"),Map.Paved(At)==Hard && Map.Paved(Spots[Spot])==Hard);
+            Test.TestTrue(TEXT("Still on the same ground"),Map.Firm(At)==Hard && Map.Firm(Spots[Spot])==Hard);
             if (Hard)
             {
                 Test.TestTrue(TEXT("Tarmac takes rubber and no mud"),Laid>12 && Muddy==0);
