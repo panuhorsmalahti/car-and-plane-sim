@@ -158,13 +158,14 @@ void ASimGameMode::UpdateDaylight()
     Moonlight->SetIntensity(.34f*Moonshine*(1-.96f*Cover));
     Ambient->SetIntensity(Level);
     Ambient->SetLightColor(Look.Shade/Peak(Look.Shade));
+    LampLevel = FMath::Max(Dark,.8f*FMath::Clamp(Cover*1.4f-.5f,0.f,1.f));
     if (WorldState)
     {
         auto* State = GetWorld()->GetParameterCollectionInstance(WorldState);
         const FVector Wind = Weather.Wind(4);
         State->SetScalarParameterValue(TEXT("Wetness"),Weather.Wetness);
         State->SetScalarParameterValue(TEXT("Rain"),Weather.Rain);
-        State->SetScalarParameterValue(TEXT("Dark"),FMath::Max(Dark,.8f*FMath::Clamp(Cover*1.4f-.5f,0.f,1.f)));
+        State->SetScalarParameterValue(TEXT("Dark"),LampLevel);
         State->SetVectorParameterValue(TEXT("Wind"),FLinearColor(Wind.X,Wind.Y,Wind.Z,.25f+.75f*FMath::Max(Weather.Rain,FMath::Min(1.f,float(Wind.Size2D())/12))));
         State->SetVectorParameterValue(TEXT("Shade"),Look.Shade*(Level/Peak(Look.Shade)));
     }

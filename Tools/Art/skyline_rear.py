@@ -155,9 +155,10 @@ def lamp(y,z,loop,r):
     c+=n*1.35
     disc(K,c+n*2.6,n,r+.2,1.2,64)
     line(K,[p+n*.5 for p in rim+rim[:1]],.16,6)
-    lathe('r34:red',c,n,[(2.2,r-.15),(.45,r-.2),(-.1,r-.55),(-.4,r-1.3),(-.45,r*.8),(-.2,r*.76),(.35,r*.72),(.5,r*.6),(.5,r*.52)],72)
-    ring('r34:red',c-n*.38,n,r*.79,.2,64)
-    dome='r34:amber' if y<60 else 'r34:red'
+    hand='R' if c.y>0 else 'L'
+    lathe('lamp:tail'+hand,c,n,[(2.2,r-.15),(.45,r-.2),(-.1,r-.55),(-.4,r-1.3),(-.45,r*.8),(-.2,r*.76),(.35,r*.72),(.5,r*.6),(.5,r*.52)],72)
+    ring('lamp:tail'+hand,c-n*.38,n,r*.79,.2,64)
+    dome='lamp:turn'+hand if abs(y)<60 else 'lamp:brake'+hand
     k=r*.53
     lathe(dome,c,n,[(.6,k),(-.35,k*.99),(-.8,k*.9),(-1.05,k*.68),(-1.18,k*.35),(-1.2,.02)],56)
     ring('r34:chrome',c-n*.05+n*.35,n,k+.12,.13,48)
@@ -166,10 +167,10 @@ def lamp(y,z,loop,r):
     for i in range(40):
         a=tau*i/40
         v=side*cos(a)+up*sin(a)
-        line('r34:red',[c+v*r*.56+n*.42,c+v*r*.71+n*.28],.1,5)
+        line('lamp:tail'+hand,[c+v*r*.56+n*.42,c+v*r*.71+n*.28],.1,5)
 
 def bumper_light(s,loop):
-    mat='r34:red' if s>0 else 'r34:clear'      # fog lamp right, reversing lamp left
+    mat='lamp:fogR' if s>0 else 'lamp:backL'      # fog lamp right, reversing lamp left
     recess(loop,surface,1.6,skin=skin,inward=X)
     glass=lambda u,z:surface(u,z)-.6
     inner=shrink(loop,.3)
@@ -259,7 +260,7 @@ def tail():
     disc(K,p-X*.65,X,.9,.25,24)
     p=on(0,89.4)
     box(K,p+X*.55,(1.9,22.2,3.6),.7)
-    box('r34:red',p+X*.35,(2.1,21.4,2.8),.7)
+    box('lamp:stop',p+X*.35,(2.1,21.4,2.8),.7)
     for i,letter in enumerate('SKYLINE'): emboss(letter,10.2*(i-3),58.3,4.6,1.7)
     # Number plate.
     box('r34:lip',(-236.6,0,36.2),(1.2,41,13),.4)

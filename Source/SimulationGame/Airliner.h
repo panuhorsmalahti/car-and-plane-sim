@@ -190,6 +190,10 @@ private:
     TArray<TObjectPtr<class UPointLightComponent>> AircraftLights;
     TArray<FName> AircraftLightKeys;
     UPROPERTY()
+    TObjectPtr<class UGlowCards> LampGlow;
+    TArray<int32> LampCards;
+    TArray<FLinearColor> LampColours;
+    UPROPERTY()
     TObjectPtr<USceneComponent> FlapHandle;
     UPROPERTY()
     TObjectPtr<USceneComponent> SpoilerHandle;

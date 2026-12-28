@@ -119,6 +119,7 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     auto* Bounce = CastChecked<UPointLightComponent>(Fill->GetLightComponent());
     Bounce->SetIntensityUnits(ELightUnits::Candelas);
     Bounce->SetIntensity(3.f);
+    Bounced = Bounce;
     auto* Fixture = World->SpawnActor<APointLight>(FVector(HX+600,HY+0,260), FRotator::ZeroRotator);
     auto* Lamp = CastChecked<UPointLightComponent>(Fixture->GetLightComponent());
     Lamp->SetMobility(EComponentMobility::Movable);
@@ -447,6 +448,9 @@ void ASimGameMode::Tick(float Seconds)
     Weather.Advance(Seconds);
     Clock.Advance(Seconds,FSimSettings::Get().TimeRate);
     UpdateDaylight();
+    if (const auto* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+        Lamplight.Follow(PC->PlayerCameraManager->GetCameraLocation(),PC->PlayerCameraManager->GetCameraRotation().Vector(),LampLevel);
+    if (Bounced.IsValid()) Bounced->SetIntensity(3.f*FMath::Min(1.f,Clock.Look().Shade.GetMax()/.47f));
 }
 
 void ASimHUD::DrawHUD()
@@ -575,7 +579,7 @@ void ASimHUD::DrawHUD()
         if (Preferences.ControlHints)
         {
             DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,890,40);
-            DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Brake  Mouse Look  H Center  J HUD  C View  R Reset  F8 737  F9 Track  N Map  Esc Menu  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
+            DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Brake  Mouse Look  L Lights  K Main beam  Z/X Signal  C View  R Reset  F8 737  F9 Track  N Map  Esc Menu  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
         }
         const FVector P = Car->GetActorLocation();
         // The garage is about 1 km south-west of Hangar 01; join the airport

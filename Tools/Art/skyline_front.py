@@ -386,7 +386,7 @@ def lamp(s):
             tilt=.55*(1 if i%2 else -1)
             strip=[[bowl(p0,a0[0]+(a0[1]-a0[0])*j/8,tilt if 0<j<8 else 0),bowl((p0+p1)/2,(a0[0]+a1[0]+(a0[1]-a0[0]+a1[1]-a1[0])*j/8)/2,-.25),
                     bowl(p1,a1[0]+(a1[1]-a1[0])*j/8,-tilt if 0<j<8 else 0)] for j in range(9)]
-            grid('r34:chrome' if i%3 else 'r34:lamp',strip,out=X,smooth=False)
+            grid('r34:chrome' if i%3 else ('lamp:mainbowl','lamp:dipbowl','lamp:side')[index]+('R' if s>0 else 'L'),strip,out=X,smooth=False)
         edge_points=[skin(p,q,bezel(p,q)+.12) for p,q in rim]
         line('r34:chrome',edge_points+[edge_points[0]],.2,8)
         centre=skin(s*u,z,bezel(s*u,z))
@@ -394,12 +394,12 @@ def lamp(s):
         if index==1:
             # Dipped beam: glass burner behind a shield.
             lathe('r34:chrome',back,X,[(0,1.9),(.8,1.9),(1.,1.5)],32)
-            lathe('r34:projector',back+X*1.,X,[(t*2.3,1.45*sqrt(max(.01,1-t*t))) for t in steps(0,1,8)],32)
+            lathe('lamp:dip'+('R' if s>0 else 'L'),back+X*1.,X,[(t*2.3,1.45*sqrt(max(.01,1-t*t))) for t in steps(0,1,8)],32)
         elif index==0:
-            lathe('r34:lip',back,X,[(0,1.5),(2.2,1.5),(2.6,1.1),(2.7,.01)],28)
+            lathe('lamp:main'+('R' if s>0 else 'L'),back,X,[(0,1.5),(2.2,1.5),(2.6,1.1),(2.7,.01)],28)
             ring('r34:chrome',back+X*2.2,X,1.5,.16,32)
         else:
-            lathe('r34:clear',back,X,[(0,1.),(1.1,1.),(1.7,.6),(1.9,.01)],24)
+            lathe('lamp:side'+('R' if s>0 else 'L'),back,X,[(0,1.),(1.1,1.),(1.7,.6),(1.9,.01)],24)
 
 def nose():
     arch=[(END,z) for z in steps(16.4,SEAM,30)]
@@ -459,7 +459,7 @@ def nose():
         recess(loop,bumper_off,1.4)
         inner=shrink(loop,.25)
         glass=lambda u,z:bumper_off(u,z)-.55
-        sheet('r34:amber',inner,[],glass,1.2,1.2)
+        sheet('lamp:turn'+('R' if s>0 else 'L'),inner,[],glass,1.2,1.2)
         edge(inner,glass,.16)
         lo,hi=min(p[0] for p in inner),max(p[0] for p in inner)
         for u in steps(lo+.6,hi-.6,14):

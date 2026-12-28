@@ -45,6 +45,14 @@ public:
     FRoadSystems Systems;
     UPROPERTY()
     TObjectPtr<class UCarDamage> Damage;
+    UPROPERTY()
+    TObjectPtr<class UCarLamps> Lamps;
+    // Automatic headlamps come on in the dark and in heavy weather.
+    enum EHeadlamps { Automatic, LampsOn, LampsOff };
+    int32 Headlamps = Automatic;
+    bool MainBeam = false, Hazard = false;
+    int32 Signal = 0;            // -1 left, 1 right
+    bool HeadlampsLit() const;
     // New bodywork and running gear; Patch only makes it drive again.
     void Repair();
     void PatchUp();
@@ -97,6 +105,15 @@ private:
     void ToggleCabinHud() { CabinHud = !CabinHud; }
     void TogglePanel() { PanelOpen = !PanelOpen; }
     void Ignition() { Systems.Ignition(); }
+    void CycleLamps() { Headlamps = (Headlamps+1)%3; }
+    void FlipBeam() { MainBeam = !MainBeam; }
+    void SignalLeft() { Signal = Signal<0 ? 0 : -1; SignalTurned = 0; }
+    void SignalRight() { Signal = Signal>0 ? 0 : 1; SignalTurned = 0; }
+    void FlipHazard() { Hazard = !Hazard; }
+    float SignalTurned = 0;
+    void UpdateLamps(float Dt);
+    UPROPERTY()
+    TArray<TObjectPtr<class UMaterialInstanceDynamic>> Backlit;
     void Puncture() { if (PanelOpen) Systems.Puncture = true; }
     void Leak() { if (PanelOpen) Systems.Leak = true; }
     void Service();

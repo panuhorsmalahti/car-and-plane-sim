@@ -304,5 +304,20 @@ world, normal = g.node('WorldPosition'), g.node('VertexNormalWS')
 cell = g.code('float3 K=floor((P+N*3)/float3(130,130,320)); return frac(sin(float3(dot(K,float3(12.9,78.2,37.7)),dot(K,float3(39.3,11.1,83.1)),dot(K,float3(73.1,52.2,9.1))))*4375.5);',
               F3, P=world, N=normal)
 g.out(BASE_COLOR=g.code('return Color*(.10+.28*R.x)+(R.z>.72 ? float3(.17,.155,.13) : 0);', F3, Color=g.color(.09, .16, .22), R=cell),
-      NORMAL=g.code('return normalize(N+(R-.5)*.022);', F3, N=normal, R=cell), ROUGHNESS=.04, METALLIC=0., SPECULAR=1.)
+      NORMAL=g.code('return normalize(N+(R-.5)*.022);', F3, N=normal, R=cell), ROUGHNESS=.04, METALLIC=0., SPECULAR=1.,
+      # After dark somebody is at home behind about a third of them: ceiling lamps, curtains, a television.
+      EMISSIVE_COLOR=g.code('''
+float2 Q = float2(abs(N.x)>abs(N.y) ? L.y : L.x, L.z)/50;
+float4 H = frac(sin(I*float4(127.1,311.7,74.7,269.5)+float4(1,3,7,9))*float4(437.5,158.5,853.4,221.7));
+float3 Tone = H.y<.62 ? float3(1,.62,.30) : H.y<.92 ? float3(1,.80,.58) : float3(.55,.72,1);
+float Up = saturate(Q.y*.5+.5);
+float Room = (.30+.70*Up*Up)*(1-.35*abs(Q.x));
+float Curtain = smoothstep(.12,.10,abs(abs(Q.x)-.86));
+float3 Home = Tone*(Room*(.35+.9*H.z)+0*Curtain)*lerp(1,float3(.75,.5,.35),Curtain*.8)*step(H.x,.36);
+// A hall is lit from end to end, in bays between its frames.
+float Bay = .55+.45*step(.12,frac((P.x+P.y)/400));
+float Tall = lerp(.35,1,Up)*(.8+.2*sin((P.x+P.y)/173));
+float3 Lit = lerp(Home*.55,float3(1,.90,.72)*.34*Bay*Tall,Hall);
+return abs(N.z)>.5 ? 0 : Lit*Dark;
+''', F3, N=normal, L=g.node('LocalPosition'), I=g.node('PerInstanceRandom'), P=world, Dark=g.world('Dark'), Hall=g.scalar('Hall', 0.)))
 g.save()

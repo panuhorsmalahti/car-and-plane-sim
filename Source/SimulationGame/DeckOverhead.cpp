@@ -1,6 +1,7 @@
 #include "Airliner.h"
 #include "OverheadLayout.h"
 #include "VehicleArt.h"
+#include "Lamps.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -377,6 +378,7 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
     Wipers[0] = Art.Mount(TEXT("WiperL"),Hull);
     Wipers[1] = Art.Mount(TEXT("WiperR"),Hull);
     if (!FApp::CanEverRender()) return;
+    LampGlow = UGlowCards::Make(Hull,false);
     auto Lamp = [&](FName Key,FVector Position,FLinearColor Color,float Intensity,float Radius,bool Beam=false)
     {
         UPointLightComponent* Light = Beam ? NewObject<USpotLightComponent>(this) : NewObject<UPointLightComponent>(this);
@@ -399,6 +401,16 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
             Spot->SetRelativeRotation(FRotator(-9,7*FMath::Sign(Position.Y),0));
         }
         Light->RegisterComponent();
+        // Seen from outside, the lamp itself.
+        const bool Forward = Beam;
+        const float Size = Key==TEXT("STROBE") ? 60 : Forward ? 44 : Key==TEXT("BEACON") ? 44 : Key==TEXT("POSITION") ? 26 : 0;
+        const float Shine = Key==TEXT("STROBE") ? 9 : Key==TEXT("TURN OFF") ? 2.5f : Forward ? 6 : Key==TEXT("BEACON") ? 5 : 1.6f;
+        if (LampGlow && Size>0)
+        {
+            LampCards.Add(LampGlow->Put(Position,FLinearColor::Black,Size,Light->GetRelativeRotation().Vector(),Forward ? .93f : 0));
+            LampColours.Add(Color*Shine);
+        }
+        else { LampCards.Add(-1); LampColours.Add(FLinearColor::Black); }
         AircraftLights.Add(Light);
         AircraftLightKeys.Add(Key);
     };
@@ -410,6 +422,7 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
         Lamp(TEXT("WING LT"),{330,S*212,-20},FLinearColor::White,120,930);
         Lamp(TEXT("TURN OFF"),{356,S*208,-72},FLinearColor::White,900,3600,true);
         AircraftLights.Last()->SetRelativeRotation(FRotator(-9,S*38,0));
+        if (auto* Side = Cast<USpotLightComponent>(AircraftLights.Last())) { Side->SetInnerConeAngle(8); Side->SetOuterConeAngle(26); }
         Lamp(TEXT("WHEEL LT"),{-240,S*277,-105},FLinearColor::White,35,600);
     }
     Lamp(TEXT("TAXI"),{1378,0,-152},FLinearColor::White,2800,6000,true);
@@ -498,6 +511,7 @@ void AAirliner::UpdateOverhead()
         if (Key==TEXT("EMER LT")) Lit = Setting(Key)==2 || (Setting(Key)==1 && !Power);
         if (Key==TEXT("DOME LT") || Key==TEXT("CABIN LT") || Key==TEXT("EMER LT")) Lit &= Inside();
         AircraftLights[I]->SetVisibility(Lit);
+        if (LampCards[I]>=0) LampGlow->Shine(LampCards[I],Lit ? LampColours[I] : FLinearColor::Black);
     }
 }
 

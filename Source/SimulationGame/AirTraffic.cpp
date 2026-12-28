@@ -2,6 +2,8 @@
 #include "HelsinkiTraffic.h"
 #include "Helsinki.h"
 #include "VehicleArt.h"
+#include "Lamps.h"
+#include "Components/SpotLightComponent.h"
 #include "Airliner.h"
 #include "SummerWeather.h"
 #include "AirframeSound.h"
@@ -53,6 +55,23 @@ void AHelsinkiTraffic::BuildFlights()
             Art.Mount(TEXT("Windshield"),Flight.Root);
             Flight.Gear.Build(Art,Flight.Root);
             Flight.Surfaces.Build(Art,Flight.Root);
+            // Red and green position lamps, two strobes, two beacons and two landing lamps, in this order.
+            Flight.Glow = UGlowCards::Make(Flight.Root,false);
+            for (double S : {-1.,1.}) Flight.Glow->Put({-490,S*1700,88},FLinearColor::Black,26);
+            for (double S : {-1.,1.}) Flight.Glow->Put({-560,S*1714,94},FLinearColor::Black,60);
+            for (double Z : {300.,-162.}) Flight.Glow->Put({120,0,Z},FLinearColor::Black,44);
+            for (double S : {-1.,1.}) Flight.Glow->Put({362,S*214,-70},FLinearColor::Black,60,FVector(1,0,-.05),.93f);
+            Flight.Beam = NewObject<USpotLightComponent>(this);
+            Flight.Beam->SetupAttachment(Flight.Root);
+            Flight.Beam->SetRelativeLocationAndRotation(FVector(1500,0,-120),FRotator(-7,0,0));
+            Flight.Beam->SetMobility(EComponentMobility::Movable);
+            Flight.Beam->SetIntensityUnits(ELightUnits::Candelas);
+            Flight.Beam->SetIntensity(22000);
+            Flight.Beam->SetOuterConeAngle(15);
+            Flight.Beam->SetInnerConeAngle(3);
+            Flight.Beam->SetAttenuationRadius(15000);
+            Flight.Beam->SetCastShadows(false);
+            Flight.Beam->RegisterComponent();
             for (double Side : {-1.,1.}) Flight.Fans.Add(Art.Mount(TEXT("Fan"),Flight.Root,AirframeHinge::Fan*FVector(1,Side,1)));
         }
         Flight.Engines = NewObject<UTurbofanSound>(this);
@@ -124,6 +143,18 @@ void AHelsinkiTraffic::Fly(double Dt,const FSummerWeather& Weather,const TArray<
             const int32 Touches = Flight.Bogies.Touches;
             Flight.Bogies = {{},{},{},true};
             Flight.Bogies.Touches = Touches;
+        }
+        if (Flight.Glow)
+        {
+            Flight.Clock += Dt;
+            const float Strobe = FMath::Fmod(Flight.Clock,1.1)<.07 ? 9.f : 0.f, Beacon = FMath::Fmod(Flight.Clock+.4,1.25)<.13 ? 5.f : 0.f;
+            const bool Landing = Flight.Height<250;
+            Flight.Glow->Shine(0,FLinearColor(1.f,.04f,.03f)*1.6f);
+            Flight.Glow->Shine(1,FLinearColor(.05f,1.f,.30f)*1.6f);
+            for (int32 I : {2,3}) Flight.Glow->Shine(I,FLinearColor(1.f,1.f,1.f)*Strobe);
+            for (int32 I : {4,5}) Flight.Glow->Shine(I,FLinearColor(1.f,.05f,.03f)*Beacon);
+            for (int32 I : {6,7}) Flight.Glow->Shine(I,FLinearColor(1.f,.96f,.88f)*(Landing ? 6.f : 0.f));
+            Flight.Beam->SetVisibility(Landing && Flight.Height<60);
         }
         Flight.Airframe->Hear(Pose,Ear,false);
         for (int32 I=0; I<3; ++I) Flight.Airframe->Slip[I].Store(Flight.Bogies.Slip[I]);

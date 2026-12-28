@@ -54,6 +54,7 @@ void ASimGameMode::BuildHelsinki()
         Label->SetRelativeLocationAndRotation(P,FRotator(0,Yaw,0));
         Label->RegisterComponent();
     };
+    if (FApp::CanEverRender()) Lamplight.Build(Root);
     FPanelMesh Ground;
     auto Strip = [&](EPaint Shade,FVector A,FVector B,double Width,double Z)
     {
@@ -101,6 +102,12 @@ void ASimGameMode::BuildHelsinki()
     };
     Dress(Brick,TEXT("/Game/Environment/M_Brick.M_Brick"),{0.37f,0.103f,0.052f});
     Dress(Windows,TEXT("/Game/Environment/M_Glazing.M_Glazing"),{0.09f,0.16f,0.22f});
+    // Halls behind glass, lit from end to end.
+    auto* Glass = Batch({0.031f,0.104f,0.159f});
+    Dress(Glass,TEXT("/Game/Environment/M_Glazing.M_Glazing"),{0.09f,0.16f,0.22f});
+    if (auto* Look = Cast<UMaterialInstanceDynamic>(Glass->GetMaterial(0))) Look->SetScalarParameterValue(TEXT("Hall"),1);
+    Glass->SetCastShadow(false);
+    Glass->bAffectDistanceFieldLighting = false;
     auto* Wall = Batch({0.51f,0.57f,0.61f},nullptr,true);
     auto* Rail = Batch({0.32f,0.35f,0.37f},nullptr,true);
     FRandomStream Random(202606);
@@ -228,6 +235,7 @@ void ASimGameMode::BuildHelsinki()
                     FVector Pole = A+S*N*860;
                     Part(Metal,Pole+FVector(0,0,425),{16,16,850});
                     Part(Slate,Pole-S*N*87+FVector(0,0,850),{42,200,24},Yaw);
+                    StreetLamp(Pole-S*N*160+FVector(0,0,836),-S*N,false);
                 }
             }
         }
@@ -366,7 +374,7 @@ void ASimGameMode::BuildHelsinki()
     for (double S : {-1.,1.})
     {
         Part(Sign,{0,Stand+S*2530,1510},{6250,36,430});
-        Part(Windows,{0,Stand+S*2530,1030},{6210,36,405});
+        Part(Glass,{0,Stand+S*2530,1030},{6210,36,405});
         for (int I=-5; I<=5; ++I)
             Part(Metal,{I*600.,Stand+S*2560,1030},{35,32,425});
     }
@@ -394,9 +402,11 @@ void ASimGameMode::BuildHelsinki()
     Rect(Concrete,Crosswalk,Parking,430,3100,.7);
     Rect(Concrete,300,Parking+990,5400,520,1.8);
     Board({-1570,Parking-850,0},180,TEXT("P    HANGAR  01"));
+    BuildLamplight([&](FVector At,FVector Size) { Part(Metal,At,Size); });
+    if (FApp::CanEverRender()) Lamplight.Finish();
     // Terminal concourse, air bridges and glazed tower.
     Part(Facade,{77700,Stand-2700,930},{92000,4900,1860});
-    Part(Windows,{77700,Stand-215,1030},{92100,135,1180});
+    Part(Glass,{77700,Stand-215,1030},{92100,135,1180});
     for (double X=31900; X<=123500; X+=400) Part(Metal,{X,Stand-143,1030},{14,14,1180});
     for (double Z : {445.,830.,1230.,1615.}) Part(Metal,{77700,Stand-143,Z},{92100,18,26});
     Part(Slate,{77700,Stand-2700,1910},{93300,5750,165});
@@ -405,10 +415,10 @@ void ASimGameMode::BuildHelsinki()
     for (int I=0; I<12; ++I)
     {
         Part(Metal,{38000.+I*7200,Stand+1600,545},{720,3800,420});
-        Part(Windows,{38000.+I*7200,Stand+3500,545},{930,950,520});
+        Part(Glass,{38000.+I*7200,Stand+3500,545},{930,950,520});
     }
     Part(Facade,{21500,Stand,2400},{980,980,4800});
-    Part(Windows,{21500,Stand,4900},{2250,2250,850},45);
+    Part(Glass,{21500,Stand,4900},{2250,2250,850},45);
     Part(Slate,{21500,Stand,5380},{2460,2460,140},45);
     Part(Metal,{21500,Stand,5900},{45,45,1040});
     for (int I=0; I<2600; ++I)
@@ -481,6 +491,7 @@ void ASimGameMode::BuildHelsinki()
                     FVector Pole=A+S*N*860+T*Random.FRandRange(0.,(B-A).Size());
                     Part(Metal,Pole+FVector(0,0,425),{16,16,850});
                     Part(Slate,Pole-S*N*87+FVector(0,0,850),{42,200,24},Yaw);
+                    StreetLamp(Pole-S*N*160+FVector(0,0,836),-S*N,false);
                 }
             }
         }

@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "SummerWeather.h"
 #include "SunClock.h"
+#include "Lamps.h"
 #include "LakeRoad.h"
 #include "RaceTrack.h"
 #include "MainMenu.h"
@@ -25,6 +26,9 @@ public:
     FRaceTrack Track;
     FSummerWeather Weather;
     FSunClock Clock;
+    // 1 when street lamps and headlamps are lit.
+    float LampsLit() const { return LampLevel; }
+    int32 LampsShining() const { return Lamplight.Lit(); }
     bool ShowStats = false;
     bool ColdStart = false;
     // Start the 737 set up for departure, seen from the captain's seat.
@@ -94,6 +98,12 @@ private:
     FLawn Sward;
     float SkyBlend = 0, SkyTurn = 0;
     void BuildDaylight();
+    UPROPERTY()
+    FLamplight Lamplight;
+    void BuildLamplight(TFunctionRef<void(FVector,FVector)> Metal);
+    void StreetLamp(FVector At,FVector Over,bool City);
+    float LampLevel = 0;
+    TWeakObjectPtr<class UPointLightComponent> Bounced;     // daylight in the garage
     void UpdateDaylight();
     UPROPERTY()
     TObjectPtr<class UMaterialInstanceDynamic> Pavement;

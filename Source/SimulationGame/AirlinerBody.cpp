@@ -2,6 +2,7 @@
 #include "AirframeHinges.h"
 #include "McpLayout.h"
 #include "VehicleArt.h"
+#include "SimGameMode.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "Engine/Canvas.h"
@@ -214,7 +215,13 @@ void AAirliner::UpdateDeck(double Seconds)
     if (Fans.Num()!=2) return;
     const bool Power = BusPowered();
     for (auto& Lamp : DeckLights) Lamp->SetVisibility(Power && PanelLights && Inside() && IsPlayerControlled());
-    for (auto& Fill : DaylightFill) Fill->SetVisibility(Inside() && IsPlayerControlled());
+    const auto* World_ = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    const float Daylight = World_ ? FMath::Min(1.f,World_->Clock.Look().Shade.GetMax()/.47f) : 1.f;
+    for (auto& Fill : DaylightFill)
+    {
+        Fill->SetVisibility(Inside() && IsPlayerControlled());
+        Fill->SetIntensity(2.9f*Daylight);
+    }
     UpdateAvionics(Seconds);
     UpdateOverhead();
     UpdatePedestal();

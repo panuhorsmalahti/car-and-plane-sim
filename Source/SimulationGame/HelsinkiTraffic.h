@@ -39,7 +39,9 @@ private:
         bool Abort = false;
         UTyreTrace::FLandingGear Bogies;
         class UTurbofanSound* Engines = nullptr;
-        double Power = .3;
+        double Power = .3, Clock = 0;
+        class UGlowCards* Glow = nullptr;
+        class USpotLightComponent* Beam = nullptr;
     };
     TArray<FFlight> Flights;
     UPROPERTY()
@@ -68,6 +70,11 @@ private:
         UBoxComponent* Body = nullptr;
         USceneComponent* Wheels[4] = {};
         double Distance = 0, Speed = 0, Cruise = 0, Accumulated = 0, Turn = 0;
+        double Slowing = 0;             // seconds the brake lamps stay on
+        double Nose = 0;                // how far ahead the lamps are
+        TArray<UMaterialInstanceDynamic*> Bulbs, Tails;
+        UGlowCards* Glow = nullptr;
+        float ShownLit = -1, ShownBrake = -1;
     };
     uint64 RoadUpdates = 0;
     FVector Viewer = FVector::ZeroVector;
@@ -79,4 +86,8 @@ private:
     FVector Point(double D) const;
     void AdvanceCars(double Dt, double Wetness, const TArray<FVector>& Obstacles);
     void Place(FCar& Car);
+    void LightCars(float Lit);
+    // Real headlamp light for the nearest few.
+    UPROPERTY()
+    TArray<TObjectPtr<USpotLightComponent>> CarBeams;
 };

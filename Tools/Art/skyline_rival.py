@@ -11,7 +11,7 @@ from mathutils.bvhtree import BVHTree
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Content', 'Vehicles')
 # Triangles kept, by layer and finish. Anything else keeps about a tenth.
 BUDGET = {('Coachwork', 'r34:paint'): 26000, ('Coachwork', 'r34:seal'): 6000, ('Coachwork', 'r34:mesh'): 4000,
-    ('Coachwork', 'r34:chrome'): 3500, ('Coachwork', 'r34:red'): 3000, ('Coachwork', 'r34:window'): 2500,
+    ('Coachwork', 'r34:chrome'): 3500, ('Coachwork', 'lamp:tailL'): 1500, ('Coachwork', 'lamp:tailR'): 1500, ('Coachwork', 'r34:window'): 2500,
     ('Coachwork', 'r34:rear'): 2200, ('Coachwork', 'r34:lip'): 2000,
     ('Body', 'black'): 6000, ('Body', 'trim:r34vinyl'): 3000, ('Body', 'tex:R34_CLOTH'): 2500,
     ('Wheel', 'pbr:WHEEL_TREAD'): 1600, ('Wheel', 'pbr:WHEEL_SIDE'): 2200, ('Wheel', 'wheel_alloy'): 2600}

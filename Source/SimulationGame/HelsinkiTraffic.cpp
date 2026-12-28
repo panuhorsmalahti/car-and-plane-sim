@@ -4,6 +4,8 @@
 #include "Skyline.h"
 #include "Walker.h"
 #include "VehicleArt.h"
+#include "Lamps.h"
+#include "Components/SpotLightComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "Algo/BinarySearch.h"
@@ -21,9 +23,9 @@ AHelsinkiTraffic::AHelsinkiTraffic()
 namespace
 {
     // Bodies from Tools/Art/traffic.py, with the axles they were drawn around.
-    struct FModel { const TCHAR* Name; double Rear, Front, Track, Length; };
-    const FModel CarModels[] = {{TEXT("Hatch"),-128,131,77,212},{TEXT("Saloon"),-138,141,79,236},
-        {TEXT("Estate"),-138,141,79,236},{TEXT("Van"),-152,152,84,245}};
+    struct FModel { const TCHAR* Name; double Rear, Front, Track, Length; FVector Lamp, Tail; };
+    const FModel CarModels[] = {{TEXT("Hatch"),-128,131,77,212,{208,63,71},{-206,72,86}},{TEXT("Saloon"),-138,141,79,236,{222,64,73},{-233,65,87}},
+        {TEXT("Estate"),-138,141,79,236,{222,64,73},{-233,76,88}},{TEXT("Van"),-152,152,84,245,{238,71,87},{-246,87,98}}};
     const int32 CarMix[] = {1,0,2,3,0,2,1,0,2};
     const FLinearColor CarPaints[] = {{.72f,.73f,.72f},{.30f,.32f,.34f},{.012f,.013f,.016f},{.055f,.062f,.072f},
         {.30f,.012f,.012f},{.016f,.045f,.16f},{.62f,.63f,.62f},{.045f,.09f,.075f},{.28f,.25f,.20f}};
@@ -75,7 +77,16 @@ void AHelsinkiTraffic::Configure(const TArray<FVector>& Road, UMaterialInterface
         TArray<TPair<FName,UMaterialInstanceDynamic*>> Finishes;
         Art.Mount(Model.Name,Car.Body,{0,0,-71},FRotator::ZeroRotator,&Finishes)->SetCullDistance(125000);
         for (const auto& Pair : Finishes)
+        {
             if (Pair.Key==FName(TEXT("r34:paint"))) Pair.Value->SetVectorParameterValue(TEXT("Tint"),CarPaints[(I*5+I/9)%UE_ARRAY_COUNT(CarPaints)]);
+            if (Pair.Key==FName(TEXT("car_bulb"))) Car.Bulbs.Add(Pair.Value);
+            if (Pair.Key==FName(TEXT("car_tail"))) Car.Tails.Add(Pair.Value);
+        }
+        // Two headlamps, then two tail lamps.
+        Car.Nose = Model.Length+12;
+        Car.Glow = UGlowCards::Make(Car.Body,false);
+        for (double S : {-1.,1.}) Car.Glow->Put(Model.Lamp*FVector(1,S,1)-FVector(0,0,71),FLinearColor::Black,24,FVector::ForwardVector,.9f);
+        for (double S : {-1.,1.}) Car.Glow->Put(Model.Tail*FVector(1,S,1)-FVector(0,0,71),FLinearColor::Black,18,-FVector::ForwardVector,.8f);
         for (int32 W=0; W<4; ++W)
         {
             const double Side = W%2 ? 1 : -1;
@@ -153,6 +164,7 @@ void AHelsinkiTraffic::AdvanceCars(double FrameTime,double Wetness,const TArray<
                 }
         }
         Target = FMath::Min(Target,FMath::Sqrt(2*Braking*FMath::Max(0.,Gap)));
+        if (Target<Car.Speed-Braking*Dt*.3) Car.Slowing = .35; else Car.Slowing -= Dt;
         Car.Speed = FMath::Clamp(Target,Car.Speed-Braking*Dt,Car.Speed+195*Dt);
         const double Travel = FMath::Clamp(Car.Speed*Dt,0.,FMath::Max(0.,Gap));
         if (Travel<Car.Speed*Dt) Car.Speed = 0;
@@ -180,6 +192,61 @@ void AHelsinkiTraffic::Tick(float Seconds)
     Fly(FMath::Min(Seconds,.1f),Game->Weather,Obstacles);
     Walk(FMath::Min(Seconds,.1f),Game->Weather.Rain,Obstacles);
     AdvanceCars(FMath::Min(Seconds,.1f),Game->Weather.Wetness,Obstacles);
+    if (FApp::CanEverRender()) LightCars(Game->LampsLit());
+}
+
+void AHelsinkiTraffic::LightCars(float Lit)
+{
+    // Lamps are on all day by law; after dark they matter.
+    if (CarBeams.IsEmpty())
+        for (int32 I=0; I<8; ++I)
+        {
+            auto* Beam = NewObject<USpotLightComponent>(this);
+            Beam->SetupAttachment(GetRootComponent());
+            Beam->SetMobility(EComponentMobility::Movable);
+            Beam->SetIntensityUnits(ELightUnits::Candelas);
+            Beam->SetLightColor(FLinearColor(1.f,.93f,.82f));
+            Beam->SetOuterConeAngle(26);
+            Beam->SetInnerConeAngle(4);
+            Beam->SetAttenuationRadius(6500);
+            Beam->SetCastShadows(false);
+            Beam->SetVisibility(false);
+            Beam->RegisterComponent();
+            CarBeams.Add(Beam);
+        }
+    TArray<TPair<double,int32>> Near;
+    for (int32 I=0; I<Cars.Num(); ++I)
+    {
+        FCar& Car = Cars[I];
+        const float Brake = Car.Slowing>0 || Car.Speed<5 ? 1.f : 0.f;
+        if (Car.Glow && (!FMath::IsNearlyEqual(Lit,Car.ShownLit,.01f) || Brake!=Car.ShownBrake))
+        {
+            Car.ShownLit = Lit; Car.ShownBrake = Brake;
+            const float Head = .25f+2.2f*Lit, Tail = .30f*Lit+1.3f*Brake;
+            for (int32 S=0; S<2; ++S)
+            {
+                Car.Glow->Shine(S,FLinearColor(1.f,.93f,.82f)*Head);
+                Car.Glow->Shine(2+S,FLinearColor(1.f,.03f,.02f)*Tail);
+            }
+            for (auto* Look : Car.Bulbs) Look->SetScalarParameterValue(TEXT("Glow"),2+7*Lit);
+            for (auto* Look : Car.Tails)
+            {
+                Look->SetVectorParameterValue(TEXT("Tint"),FMath::Lerp(FLinearColor(.36f,.004f,.006f),FLinearColor(1.f,.02f,.015f),FMath::Max(Lit,Brake)));
+                Look->SetScalarParameterValue(TEXT("Glow"),.12f+.8f*Lit+3*Brake);
+            }
+        }
+        if (Lit>.05f) if (const double Far = FVector::Dist(Viewer,CarPosition(I)); Far<22000) Near.Emplace(Far,I);
+    }
+    Near.Sort([](const auto& A,const auto& B) { return A.Key<B.Key; });
+    for (int32 I=0; I<CarBeams.Num(); ++I)
+    {
+        CarBeams[I]->SetVisibility(I<Near.Num());
+        if (I>=Near.Num()) continue;
+        const FCar& Car = Cars[Near[I].Value];
+        const FTransform& Body = Car.Body->GetComponentTransform();
+        CarBeams[I]->SetWorldLocationAndRotation(Body.TransformPosition({Car.Nose,0,2}),Body.GetRotation()*FQuat(FRotator(-5,1.5,0)));
+        CarBeams[I]->SetIntensity(3200*Lit*FMath::Clamp(float((22000-Near[I].Key)/6000),0.f,1.f));
+    }
 }
 
 float AHelsinkiTraffic::Wake(const FVector& Where,const FVector& Heading) const

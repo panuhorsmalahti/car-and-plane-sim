@@ -32,8 +32,8 @@ paint.update({
     'ck_yellow': (.77, .60, .014, .1, .35, .30),
     'paper': (.77, .77, .70, 0., .76),
     'glass_air': (.034, .068, .098, .0, .055, 0., .065),
-    'visor_green': (.022, .23, .075, 0., .16, 0., .43),
-    'visor_purple': (.16, .065, .24, 0., .16, 0., .43),
+    'visor_green': (.004, .030, .012, 0., .16, 0., .50),
+    'visor_purple': (.005, .028, .014, 0., .16, 0., .50),
 })
 
 for _name in ('trim:cockpit', 'trim:sidewall', 'trim:carpet', 'trim:seat', 'trim:glareshield',

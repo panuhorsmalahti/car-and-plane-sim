@@ -1,5 +1,6 @@
 #include "Skyline.h"
 #include "CarDamage.h"
+#include "Lamps.h"
 #include "R34Suspension.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "ProceduralMeshComponent.h"
@@ -63,6 +64,12 @@ void ASkyline::BuildBody()
             MfdImage->UpdateResource();
         }
     }
+    Lamps = NewObject<UCarLamps>(this);
+    Lamps->SetupAttachment(Chassis);
+    Lamps->RegisterComponent();
+    Lamps->Fit(Materials,Road,Rival ? 1 : 2);
+    for (const auto& Pair : Materials)
+        if (Pair.Key==FName(TEXT("tex:R34_CLUSTER")) || Pair.Key==FName(TEXT("tex:R34_STACK"))) Backlit.Add(Pair.Value);
     BuildMirrors(Art,Road);
     TArray<UProceduralMeshComponent*> Glass;
     for (const auto& Surface : MirrorSurfaces) Glass.Add(Surface);

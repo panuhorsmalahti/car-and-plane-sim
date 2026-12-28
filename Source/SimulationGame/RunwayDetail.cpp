@@ -70,15 +70,22 @@ void ASimGameMode::RunwayDetail(AActor* Region,USceneComponent* Root,VehicleMesh
         Group->RegisterComponent();
         return Group;
     };
-    auto Put = [](UInstancedStaticMeshComponent* Group,double X,double Y,double Size=42.)
+    // Each has a glow around it after dark, and lights the ground it stands on.
+    TMap<UInstancedStaticMeshComponent*,FLinearColor> Colours;
+    auto Put = [&](UInstancedStaticMeshComponent* Group,double X,double Y,double Size=42.)
     {
         Group->AddInstance(FTransform(FQuat::Identity,FVector(X,Y,24),FVector(Size/100.)));
+        const FLinearColor* Colour = Colours.Find(Group);
+        if (!Colour || !Lamplight.Cards()) return;
+        Lamplight.Cards()->Put(FVector(X,Y,30),*Colour*(Size>40 ? 1.7f : 1.1f),Size>40 ? 24 : 12);
+        Lamplight.Patch(FVector(X,Y,5),Size>40 ? 330 : 170,*Colour*(Size>40 ? .10f : .05f),true);
     };
     auto* Clear = Lamps({1.f,.93f,.78f});
     auto* Amber = Lamps({1.f,.45f,.02f});
     auto* Green = Lamps({.03f,1.f,.25f});
     auto* Red = Lamps({1.f,.015f,.005f});
     auto* Blue = Lamps({.02f,.12f,1.f});
+    Colours = {{Clear,{1.f,.86f,.62f}},{Amber,{1.f,.42f,.02f}},{Green,{.03f,1.f,.25f}},{Red,{1.f,.03f,.01f}},{Blue,{.05f,.16f,1.f}}};
     for (double S : {-1.,1.})
     {
         // Edge lights every 60 m, amber over the last 600 m.

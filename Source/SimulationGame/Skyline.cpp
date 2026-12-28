@@ -1,5 +1,6 @@
 #include "Skyline.h"
 #include "CarDamage.h"
+#include "Lamps.h"
 #include "Race.h"
 #include "SimSettings.h"
 #include "R34Suspension.h"
@@ -323,6 +324,11 @@ void ASkyline::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::Seven,IE_Pressed,this,&ASkyline::Puncture);
     Input->BindKey(EKeys::Eight,IE_Pressed,this,&ASkyline::Leak);
     Input->BindKey(EKeys::P,IE_Pressed,this,&ASkyline::Service);
+    Input->BindKey(EKeys::L,IE_Pressed,this,&ASkyline::CycleLamps);
+    Input->BindKey(EKeys::K,IE_Pressed,this,&ASkyline::FlipBeam);
+    Input->BindKey(EKeys::Z,IE_Pressed,this,&ASkyline::SignalLeft);
+    Input->BindKey(EKeys::X,IE_Pressed,this,&ASkyline::SignalRight);
+    Input->BindKey(EKeys::B,IE_Pressed,this,&ASkyline::FlipHazard);
     Input->BindKey(EKeys::E,IE_Pressed,this,&ASkyline::Up);
     Input->BindKey(EKeys::Q,IE_Pressed,this,&ASkyline::Down);
     Input->BindKey(EKeys::C,IE_Pressed,this,&ASkyline::View);
@@ -654,6 +660,7 @@ void ASkyline::Tick(float DeltaSeconds)
     if (GetController()) GetWorld()->GetAuthGameMode<ASimGameMode>()->Track.Time(GetActorLocation(),GetWorld()->GetTimeSeconds());
     DistanceKm += FMath::Abs(Drive->GetForwardSpeed())*DeltaSeconds/100000.f;
     UpdateInstruments();
+    UpdateLamps(DeltaSeconds);
     for (int32 I=0; I<Wheels.Num() && I<Drive->Wheels.Num(); ++I)
     {
         auto* Wheel = Drive->Wheels[I].Get();
@@ -667,6 +674,39 @@ void ASkyline::Tick(float DeltaSeconds)
         Wheels[I]->SetRelativeRotation(FRotator(Wheel->GetRotationAngle(),0,0));
         Suspension.Pose(I,Upright,Corner.Travel,FMath::DegreesToRadians(Wheel->GetRotationAngle()));
     }
+}
+
+bool ASkyline::HeadlampsLit() const
+{
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    const bool Used = GetController() || Rival || Held;
+    return Headlamps==LampsOn || (Headlamps==Automatic && Used && Game && Game->LampsLit()>.35f);
+}
+
+void ASkyline::UpdateLamps(float Dt)
+{
+    if (!Lamps) return;
+    // The stalk clicks back once the wheel has been turned that way and returned.
+    if (Signal)
+    {
+        const float Angle = SteeringWheelAngle*Signal;
+        SignalTurned = FMath::Max(SignalTurned,Angle);
+        if (SignalTurned>95 && Angle<25) { Signal = 0; SignalTurned = 0; }
+    }
+    UCarLamps::FState State;
+    State.On = HeadlampsLit();
+    State.Main = MainBeam;
+    State.Brake = Drive->GetBrakeInput()>.02f && (GetController() || Rival || Held);
+    State.Back = Drive->GetCurrentGear()<0 && Systems.Running;
+    State.Left = Hazard || Signal<0;
+    State.Right = Hazard || Signal>0;
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    State.Fog = State.On && Game && Game->Weather.Mist>.4f;
+    for (int32 I=0; I<4; ++I) Lamps->Dead[I] = Damage->Lamps[I];
+    Lamps->Set(State,Dt);
+    // The dials are lit from behind with the lamps.
+    const float Glow = State.On ? .32f : .14f;
+    for (auto& Dial : Backlit) Dial->SetScalarParameterValue(TEXT("Glow"),Glow);
 }
 
 void ASkyline::UpdateScreech(float DeltaSeconds)
