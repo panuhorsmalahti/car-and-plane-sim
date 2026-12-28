@@ -318,7 +318,7 @@ void ASimGameMode::BuildHelsinki()
         for (int Column=0; Column<=4; ++Column) OnStreet |= FMath::Abs(X-(-50400.+Column*24000))<620;
         if (!OnStreet) Part(Kind,{X,Y,0},{H,H,H},Turn);
     }
-    Rect(Water,0,-169000,990000,190000,1);
+    Lay(Water,Road,{-495000,-169000,0},{495000,-169000,0},190000,1);
     for (int I=-8; I<8; ++I) Rect(Concrete,I*9800.,-79400,1350,13600,3);
     const FVector Church(56000,-58400,0);
     // Modelled in Tools/Art/cathedral.py after the real one; its steps face the city.
@@ -349,7 +349,14 @@ void ASimGameMode::BuildHelsinki()
             const double Deep = Random.FRandRange(6500,28500), Long = Random.FRandRange(8500,43000);
             Lay(I%4 ? Field : Meadow,Road,{X-Long/2,Y,0},{X+Long/2,Y,0},Deep,(I%4 ? -1.5 : -0.5)+I*.0004,-1,I);
         }
-        if (I%7==0 && !Lake.NearRoad({X,Y,0},9500)) Block({X,Y,0},Random.RandRange(3,10)*320,I%3==0);
+        if (I%7==0 && !Lake.NearRoad({X,Y,0},9500))
+        {
+            const double Tall = Random.RandRange(3,10)*320;
+            bool Afloat = false;
+            for (const FVector2D& Middle : {FVector2D(44500,398000),FVector2D(-295000,245000),FVector2D(372000,330000),FVector2D(-520000,515000),FVector2D(512000,753000)})
+                Afloat |= FMath::Square((X-Middle.X)/52000)+FMath::Square((Y-Middle.Y)/76000)<1;
+            if (!Afloat) Block({X,Y,0},Tall,I%3==0);
+        }
     }
     for (const FVector Center : {FVector(44500,398000,1),FVector(-295000,245000,1),
         FVector(372000,330000,1),FVector(-520000,515000,1),FVector(512000,753000,1)})
@@ -359,9 +366,23 @@ void ASimGameMode::BuildHelsinki()
             double A=I*UE_DOUBLE_PI/48, R=1+0.12*FMath::Cos(5*A)+0.05*FMath::Sin(11*A);
             return Center+FVector(42000*R*FMath::Cos(A),61500*R*FMath::Sin(A),0);
         };
+        // The lake by the road has a cove at the jetty; where the two meet there is no shore.
+        const bool Cove = FMath::Abs(Center.Y-FLakeRoad::Y)<1 && FMath::Abs(Center.X-FLakeRoad::X)<1;
+        const FVector2D Mouth(FLakeRoad::JunctionX-14500,FLakeRoad::Y), Wide(8700,5200);
+        auto Open = [&](FVector2D P)
+        {
+            const FVector2D D = P-FVector2D(Center);
+            const double Far = D.Size(), A = FMath::Atan2(D.Y/61500,D.X/42000);
+            const double R = 1+0.12*FMath::Cos(5*A)+0.05*FMath::Sin(11*A);
+            const double Edge = FVector2D(42000*R*FMath::Cos(A),61500*R*FMath::Sin(A)).Size();
+            double Metres_ = (Edge-Far)/100;
+            if (Cove) Metres_ = FMath::Max(Metres_,(1-((P-Mouth)/Wide).Size())*Wide.Y/100);
+            return Metres_;
+        };
+        Ground.Pool(Water,Center,[&](double A) { return FVector2D(Shore(FMath::RoundToInt(A*48/UE_DOUBLE_PI))); },Open,96,14);
+        if (Cove) Ground.Pool(Water,FVector(Mouth,1.2),[&](double A) { return Mouth+Wide*FVector2D(FMath::Cos(A),FMath::Sin(A)); },Open,64,14);
         for (int I=0; I<96; ++I)
         {
-            Ground.Quad(Water,Center,Shore(I),Shore(I+1),Center,FVector::UpVector);
             if (Center.X!=FLakeRoad::X || FMath::Abs(Shore(I).Y-FLakeRoad::Y)>4800) Tree(Shore(I),I%3==0);
         }
     }
@@ -566,7 +587,6 @@ void ASimGameMode::BuildHelsinki()
     for (int S : {-1,1})
         for (int I=0; I<=6; ++I)
             Rect(White,Bay.X-3870,Bay.Y+S*(950+I*335),610,13,2.7);
-    Rect(Water,Bay.X-14500,Bay.Y,16000,9000,1.2);
     auto* Deck = Batch({.25f,.103f,.042f},nullptr,true);
     Part(Deck,Bay+FVector(-8200,0,1),{5000,480,22});
     for (int I=0; I<126; ++I)

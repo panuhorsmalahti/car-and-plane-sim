@@ -314,29 +314,6 @@ return Color*lerp(float3(.80,.86,.9),float3(1.30,1.12,.85),Q)*(.72+.5*Clump);
           NORMAL=g.code('return float3(0,0,F);', F3, F=g.node('TwoSidedSign')))
     g.save()
 
-# Lakes and sea: dark water that takes its colour from the sky.
-g = Graph('M_Water', two_sided=True, **PLAIN)
-water = assets.load_asset(f'{ROOT}/T_Water_N')
-
-
-def ripple(size, turn, x, y):
-    move = g.node('Panner', speed_x=x, speed_y=y)
-    g.link(g.plane(size, turn), move, 'Coordinate')
-    return (g.tap(water, move, S.SAMPLERTYPE_NORMAL), 'RGB')
-
-
-gust = (g.tap(patches, g.plane(23000., .8), MASK), 'R')
-g.out(NORMAL=g.code(SOAK + '''
-float Far = saturate(Depth/60000);
-float2 S = (A.xy*.42+B.xy*.30+C.xy*.5)*(.45+.9*G)*lerp(.55,.22,Far);
-float K = saturate(1.2-Depth/3000);
-if (K>0) S += Water.Rings(P.xy,T,Rain)*K*.16;
-return normalize(float3(S,1));
-''', F3, P=g.node('WorldPosition'), T=g.node('Time'), Rain=g.world('Rain'), A=ripple(1700., 0, .021, .008), B=ripple(530., .9, -.013, .027), C=ripple(9100., 1.9, .004, .003), G=gust, Depth=g.node('PixelDepth')),
-      BASE_COLOR=g.code('return Color*float3(.55,.34,.26);', F3, Color=g.color(.016, .132, .225)),
-      ROUGHNESS=g.code('return lerp(.05,.17,saturate(Depth/70000))+.08*G;', F1, Depth=g.node('PixelDepth'), G=gust), SPECULAR=.255)
-g.save()
-
 # Window glass: a dark room behind a sharp reflection, no two panes hung quite alike.
 g = Graph('M_Glazing', usage=('nanite', 'instanced_static_meshes'), **PLAIN)
 world, normal = g.node('WorldPosition'), g.node('VertexNormalWS')

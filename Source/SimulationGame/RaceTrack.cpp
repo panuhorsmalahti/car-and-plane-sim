@@ -147,7 +147,7 @@ UProceduralMeshComponent* FRaceTrack::Build(AActor* Owner,UStaticMesh* Cube,UMat
                 Wear.Emplace(Lap ? RaceCircuit : Unworn,Fast[FMath::FloorToInt(Here.S)%Path.Num()]/100);
             }
         }
-        if (Pair.Key==Field)
+        if (Pair.Key==Field || Pair.Key==Water)
         {
             // Deep in the woods everywhere.
             At.SetNumZeroed(Pair.Value.Points.Num());

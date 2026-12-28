@@ -554,6 +554,9 @@ void AFilm::Inspect()
         const FVector A = Game->Lake.Path[K], T = (Game->Lake.Path[K+1]-A).GetSafeNormal(), N = T^FVector::UpVector;
         Spot(TEXT("wild_verge"),A+N*250+FVector(0,0,130),A+T*1500+N*1150+FVector(0,0,20),66);
         Spot(TEXT("wild_shore"),{FLakeRoad::JunctionX-5700,FLakeRoad::Y-3300,190},{FLakeRoad::JunctionX-7400,FLakeRoad::Y-4600,30},72);
+        Spot(TEXT("water_edge"),{FLakeRoad::JunctionX-6100,FLakeRoad::Y+1200,170},{FLakeRoad::JunctionX-8200,FLakeRoad::Y+600,0},64);
+        Spot(TEXT("water_sea"),{-21000,-70500,700},{-15000,-85000,0},66);
+        Spot(TEXT("water_air"),{FLakeRoad::JunctionX+9000,FLakeRoad::Y-20000,16000},{FLakeRoad::JunctionX-21000,FLakeRoad::Y+6000,0},62);
         const FTransform Pose = Game->Track.Pose(900,0,0);
         Spot(TEXT("wild_circuit"),Pose.TransformPosition({0,-200,160}),Pose.TransformPosition({2500,1500,150}),66);
     }

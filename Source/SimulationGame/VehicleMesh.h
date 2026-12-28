@@ -70,6 +70,28 @@ struct FPanelMesh
         }
     }
 
+    // Water in rings from its middle to its shore. Reach gives the metres to the nearest shore, below zero on land.
+    void Pool(EPaint Paint,FVector Centre,TFunctionRef<FVector2D(double)> Shore,TFunctionRef<double(FVector2D)> Reach,int32 Sides,int32 Rings)
+    {
+        auto& S = Sections[Paint];
+        const int32 Base = S.Points.Num();
+        for (int32 R=0; R<=Rings; ++R)
+            for (int32 I=0; I<=Sides; ++I)
+            {
+                // Rings lie closer together towards the shore, where the depth changes.
+                const double Out = 1-FMath::Square(1-double(R)/Rings);
+                const FVector2D P = FVector2D(Centre)+(Shore(2*UE_DOUBLE_PI*(I%Sides)/Sides)-FVector2D(Centre))*Out;
+                S.Points.Emplace(P.X,P.Y,Centre.Z);
+                S.Normals.Add(FVector::UpVector);
+                S.At.Add(FVector2D(0,0));
+                S.Half.Add(FVector2D(Reach(P),0));
+                S.Wear.Add(FVector2D(1,0));
+                if (!R || !I) continue;
+                const int32 V = Base+R*(Sides+1)+I, U = V-Sides-1;
+                S.Indices.Append({U-1,V,V-1,U-1,U,V});
+            }
+    }
+
     // An oval of ground; the measure across runs from its middle to its rim.
     void Oval(EPaint Paint,FVector Centre,FVector2D Radius,double Extra)
     {

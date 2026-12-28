@@ -21,7 +21,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [ ] **Lumen tuning:** check noise, leaks and cost in the cabin, flight deck, garage and hangar, then offer it below Cinematic.
 - [ ] **Cloud shadows:** let drifting cloud shade cross the ground, matched to the sky.
 - [ ] **Clouds you can fly through:** join the photographed sky and the volumetric layer without a visible switch at height.
-- [ ] **Water:** waves, foam, shoreline and depth-based colour for the lakes and the sea.
+- [x] **Water:** waves, foam, shoreline and depth-based colour for the lakes and the sea.
 - [x] **Road wear decals:** cracks, patches, oil stains, rubbered-in racing line, worn paint and manholes.
 - [ ] **Dirt and wear on vehicles:** dirt, brake dust and fine scratches that build up with driving, and streaks on the 737.
 - [x] **Terrain blending:** soft, broken edges where asphalt, gravel, soil and grass meet.
