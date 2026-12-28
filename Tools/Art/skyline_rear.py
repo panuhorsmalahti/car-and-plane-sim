@@ -5,10 +5,10 @@ u runs around the plan curve in cm from the centreline, z is height."""
 from model import *
 from bisect import bisect_right
 from math import exp
-from skyline_body import P,K,curve,steps,rounded,flank,belt
+from skyline_body import P,K,curve,steps,rounded,flank,belt,RADIUS
 from skyline_front import smooth,fillet,divide,shrink,sheet,recess,edge,emblem
 
-ARCH=170.85          # rear edge of the wheel opening
+ARCH=133.25+RADIUS          # rear edge of the wheel opening
 BACK=237.5           # rearmost point of the bumper; the plate reaches 238
 SEAM=62.             # bumper to lamp panel joint across the back
 

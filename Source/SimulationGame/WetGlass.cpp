@@ -59,14 +59,14 @@ void FWetGlass::Update(const FWiper (&Wipers)[2],float Air,float Rain,float Dt)
 namespace
 {
     // Right-hand drive: both blades lie towards the left and sweep up to the driver's pillar.
-    constexpr double Slope = 73.33, Rest = 3, Arc = 93;
+    constexpr double Slope = 72.56, Rest = 3, Arc = 93;
     const FVector2D Pivots[] = {{52,-4},{-10,-4}};
     const double Reaches[] = {56,50};
     // The windscreen of skyline_body.py, by cm across and cm up its slope.
     FVector Screen(FVector2D P)
     {
         const double T = P.Y/Slope, U = FMath::Clamp(P.X/(76-16*T),-1.,1.), Bulge = 1-U*U, S = FMath::Sin(UE_DOUBLE_PI*FMath::Clamp(T,0.,1.));
-        return {88-61*T+4.4*Bulge*S,P.X,88+40.7*T+4.1*Bulge*T+3.4*S};
+        return {88-61*T+4.4*Bulge*S,P.X,88+39.3*T+4.1*Bulge*T+3.4*S};
     }
     FVector Out(FVector2D P)
     {
@@ -78,7 +78,7 @@ namespace
 
 void FSkylineWipers::Build(USceneComponent* Chassis,FVector Road,const TArray<TPair<FName,UMaterialInstanceDynamic*>>& Finishes)
 {
-    Glass.Fit(Finishes,{TEXT("r34:window"),TEXT("r34:rear")},{88,88},{-61/Slope,40.7/Slope},22);
+    Glass.Fit(Finishes,{TEXT("r34:window"),TEXT("r34:rear")},{88,88},{-61/Slope,39.3/Slope},22);
     const FVector4f Reach[2] = {FVector4f(Pivots[0].X,Pivots[0].Y,7,Reaches[0]),FVector4f(Pivots[1].X,Pivots[1].Y,7,Reaches[1])};
     Glass.SetWipers(Reach,{-1.f,-1.f},Rest,Arc);
     if (!FApp::CanEverRender()) return;

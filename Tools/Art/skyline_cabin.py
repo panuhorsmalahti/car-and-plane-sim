@@ -712,7 +712,7 @@ def build_cabin():
     box('trim:r34carpet',(0,0,30),(174,151,3),1)
     build_rear_seat()
     build_rear_trim()
-    from skyline_body import roof,rise,window_lines
+    from skyline_body import roof,rise,window_lines,HEAD
     # Pillars and roof sides are lined, with the padding a little inside the steel.
     for s in (-1,1):
         front_top,rear_top,outside=window_lines(s)
@@ -721,7 +721,7 @@ def build_cabin():
     roof('trim:r34headliner',-1.6)
     def ceiling(x,y):
         t=(x+83)/110
-        return 132.8+rise(t)-4.1*(y/(60+2.6*sin(pi*t)))**2-1.6
+        return HEAD+4.1+rise(t)-4.1*(y/(60+2.6*sin(pi*t)))**2-1.6
     for side in (-1,1):
         outline_=rounded(17.5,side*29,14,38,4.5)
         low=[V((x,y,ceiling(x,y)-1.5)) for x,y in outline_]

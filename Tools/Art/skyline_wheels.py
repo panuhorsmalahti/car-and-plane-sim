@@ -8,12 +8,13 @@ from math import radians
 
 RADIUS=32.66
 BEAD=22.86
+ROUND=464            # eight steps to a tread pitch
 paint.update({
-    'wheel_alloy': (.33,.328,.32,.74,.27),
-    'wheel_inner': (.095,.091,.080,.68,.44),
+    'wheel_alloy': (.225,.217,.203,.80,.31),
+    'wheel_inner': (.135,.130,.121,.74,.40),
     'wheel_liner': (.012,.012,.013,0,.92),
     'wheel_strut': (.041,.040,.037,.46,.54),
-    'wheel_lip': (.47,.45,.40,.76,.24),
+    'wheel_lip': (.33,.32,.30,.80,.25),
     'wheel_steel': (.25,.24,.22,.85,.39),
     'wheel_oxide': (.095,.068,.046,.53,.74),
     'wheel_gold': (.53,.28,.043,.59,.31),
@@ -43,8 +44,8 @@ def sidewall(side):
     rows=[];uv=[]
     for r,y in profile:
         row=[]
-        for i in range(697):
-            a=i*tau/696
+        for i in range(ROUND+1):
+            a=i*tau/ROUND
             shoulder=tread_depth(side*11.2,a)*smoothstep((r-30.5)/1.15)
             p=polar(r-shoulder,a,side*y)
             row.append(p)
@@ -79,38 +80,53 @@ def tread_depth(y,a):
 def tread():
     # More cross-section samples at the long grooves, so even grazing light
     # reveals them. Angular subdivision is sufficient for the transverse blocks.
-    ys=sorted(set([-11.2,11.2]+[-11.2+22.4*i/76 for i in range(77)]+
+    ys=sorted(set([-11.2,11.2]+[-11.2+22.4*i/40 for i in range(41)]+
                   [g+d for g in (-7.15,-2.4,2.4,7.15) for d in (-.43,-.23,-.16,.16,.23,.43)]))
     rows=[];uv=[]
     for y in ys:
         row=[]
         shoulder=smoothstep((abs(y)-9.25)/1.95)
         crown=RADIUS-.08*(y/11.2)**2-.93*shoulder
-        for i in range(697):
-            a=i*tau/696
+        for i in range(ROUND+1):
+            a=i*tau/ROUND
             r=crown-tread_depth(y,a)
             p=polar(r,a,y)
             row.append(p)
-            uv.append((i/696,(y+11.2)/22.4))
+            uv.append((i/ROUND,(y+11.2)/22.4))
         rows.append(row)
     # Radial outward normals. Vertex order is outward for the parameterization.
-    uv_surface('pbr:WHEEL_TREAD',list(reversed(rows)),[p for j in reversed(range(len(rows))) for p in uv[j*697:(j+1)*697]])
+    uv_surface('pbr:WHEEL_TREAD',list(reversed(rows)),[p for j in reversed(range(len(rows))) for p in uv[j*(ROUND+1):(j+1)*(ROUND+1)]])
     # Inner bead walls seal the tire carcass to the rim.
     for side in (-1,1):
         lathe('wheel_stem',(0,0,0),Y,[(side*11.0,22.65),(side*10.4,22.15),(side*9.7,21.8)],96)
 
+def through(x,points):
+    """Smooth curve through the stations of a spoke."""
+    i=next((i for i in range(len(points)-1) if x<=points[i+1][0]),len(points)-2)
+    a,b=points[i],points[i+1]
+    def slope(k):
+        if k in (0,len(points)-1): return 0 if k else (points[1][1]-points[0][1])/(points[1][0]-points[0][0])
+        return (points[k+1][1]-points[k-1][1])/(points[k+1][0]-points[k-1][0])
+    h=b[0]-a[0]; t=max(0,min(1,(x-a[0])/h))
+    return (2*t**3-3*t*t+1)*a[1]+(t**3-2*t*t+t)*h*slope(i)+(3*t*t-2*t**3)*b[1]+(t**3-t*t)*h*slope(i+1)
+
 def spoke(angle):
-    # One forged spoke. The narrow outer neck flares as it merges into the hub.
-    # Closed, elliptical cross-sections create the concave face and soft edge highlights.
-    profile=[(5.1,3.55,7.35,1.8),(6.8,3.7,8.05,1.65),(8.2,3.12,8.85,1.55),
-             (10.3,2.38,8.45,1.45),(12.8,1.73,8.35,1.25),(15.5,1.48,8.75,1.05),
-             (18.2,1.59,9.55,.88),(20.3,1.77,10.6,.74),(22.4,2.0,11.45,.64)]
+    """Broad where the six grow out of the hub, tapering to a wedge that lies on the rim."""
+    width=[(4.2,4.9),(6.4,4.85),(7.6,4.35),(9,3.75),(11,3.1),(13.5,2.58),(16.5,2.15),(19.5,1.86),(21.4,1.95),(22.5,2.35)]
+    face=[(4.2,9.7),(7,9.55),(10,9.35),(13.5,9.5),(17,10.15),(20,11.05),(22.5,11.95)]
+    depth=[(4.2,4.4),(9,4.0),(14,3.1),(19,2.4),(22.5,1.5)]
     along=V((cos(angle),0,sin(angle)))
     across=V((-sin(angle),0,cos(angle)))
+    # Across the spoke: a gently crowned face, rounded shoulders and flanks that draw in behind.
+    half=[(0,.0),(.3,-.03),(.55,-.10),(.74,-.22),(.87,-.42),(.955,-.74),(1.,-1.2)]
     rows=[]
-    for r,w,y,d in profile:
-        rows.append([along*r+across*(w*cos(i*tau/20))+Y*(y+d*sin(i*tau/20)) for i in range(20)])
-    grid('wheel_alloy',list(reversed(rows)),True)
+    for k in range(29):
+        r=4.2+18.3*k/28
+        w,y,d=through(r,width),through(r,face),through(r,depth)
+        side=[(a*w,y+b) for a,b in half]+[(w*.97,y-d*.62),(w*.80,y-d)]
+        section=[(-a,b) for a,b in reversed(side[1:])]+side
+        rows.append([along*r+across*a+Y*b for a,b in section])
+    grid('wheel_alloy',rows,True)
 
 def rim():
     # 18-inch bead seat and 9-inch nominal rim width. The well, hump,
@@ -123,14 +139,14 @@ def rim():
     ring('wheel_lip',(0,12.05,0),Y,22.74,.22,144)
     for i in range(6):
         spoke(i*tau/6+pi/2)
-    # OEM cover conceals the five lug nuts. The circular seam and small release notch remain.
-    lathe('wheel_alloy',(0,0,0),Y,[(7.2,9.1),(8.15,9.4),(9.7,8.8),(10.5,8.1),
-          (11.0,7.4),(11.15,7.05),(11.2,6.9),(11.5,5.75),(12.0,4.4),(12.4,3.3)],128)
-    ring('wheel_stem',(0,11.2,0),Y,7.05,.085,108)
-    box('wheel_stem',(0,11.23,-7.03),(.85,.18,.42),.07)
-    disc('wheel_lip',(0,12.4,0),Y,3.35,.80,64)
-    disc('wheel_cap',(0,12.87,0),Y,2.95,.36,64)
-    disc_uv('tex:WHEEL_CAP',(0,13.07,0),X,Z,2.78,out=Y,n=80)
+    # The spokes run together around a small hexagonal cap with the badge.
+    lathe('wheel_alloy',(0,0,0),Y,[(6.2,6.6),(9.2,5.6),(9.62,5.1),(9.72,4.6)],96)
+    lathe('wheel_stem',(0,0,0),Y,[(9.3,4.75),(9.74,4.7),(9.74,4.3)],72)
+    lathe('wheel_alloy',(0,0,0),Y,[(9.5,4.55),(10.15,4.5),(10.4,4.3),(10.45,3.9)],96)
+    def hexagon(r,y): return [polar(r*(1 if e else .985),k*tau/6+pi/6+(.055 if e==2 else -.055 if e==1 else 0),y) for k in range(6) for e in (1,2)]
+    grid('wheel_alloy',[hexagon(r,y) for r,y in ((4.05,10.2),(4.05,11.5),(3.8,11.85),(3.3,11.95),(3.1,11.95))],True,smooth=False)
+    lathe('wheel_cap',(0,0,0),Y,[(11.9,3.12),(11.8,3.05),(11.82,2.9),(11.95,1.5),(12.0,.01)],64)
+    disc_uv('tex:WHEEL_CAP',(0,12.03,0),X,Z,2.75,out=Y,n=80)
     # Hidden hub and five studs for the inner view.
     disc('wheel_steel',(0,-3.3,0),Y,6.6,3.5,48)
     for i in range(5):

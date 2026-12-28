@@ -126,6 +126,8 @@ def ring(m,p,axis,r,w,n=52):
     lathe(m,p,axis,[(sin(i*tau/10)*w,r+cos(i*tau/10)*w) for i in range(11)],n)
 
 def line(m,points,r,n=8):
+    # Shut lines and rubber lie in a gap, where a few sides are plenty.
+    if m=='r34:seal': n=min(n,4 if r<.25 else 6)
     rows=[]
     pts=list(map(V,points))
     for i,p in enumerate(pts):

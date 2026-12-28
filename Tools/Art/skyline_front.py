@@ -6,9 +6,9 @@ from model import *
 from bisect import bisect_right
 from math import exp
 from mathutils.geometry import delaunay_2d_cdt
-from skyline_body import P,K,curve,steps,rounded,flank,belt,inside
+from skyline_body import P,K,curve,steps,rounded,flank,belt,inside,RADIUS,AXLE
 
-ARCH=170.85          # front edge of the wheel opening
+ARCH=133.25+RADIUS          # front edge of the wheel opening
 FRONT=221.           # foremost point of the bumper; the lip reaches 222
 SEAM=57.3            # bumper to wing joint
 
@@ -91,8 +91,8 @@ def bumper_off(u,z):
     if z>50: off=off*(1-mask)+curve(z,MASK)*mask
     window=smooth(z,19,25)*(1-smooth(z,52,59))
     off+=1.0*window*exp(-((u-40.7)/2.4)**2)           # uprights either side of the intakes
-    channel=smooth(u,U1+1,U1+5)*(1-smooth(u,along(77),along(81)))
-    off-=1.7*channel*(1-smooth(z,37.5,41.5))*smooth(z,16,19)
+    channel=smooth(u,U1-1,U1+8)*(1-smooth(u,along(74),along(82)))
+    off-=2.3*channel*(1-smooth(z,38.5,40.5))*smooth(z,23.4,27.6)
     # Vertical scoop ahead of the wheel.
     lead=END-25+.34*(z-28)
     off-=2.3*smooth(u,lead,lead+2.6)*(1-smooth(u,lead+3,END-1))*smooth(z,25.5,28.5)*(1-smooth(z,42,53))
@@ -129,14 +129,18 @@ def shrink(loop,by):
     k=[1-2*by/(b-a) for a,b in zip(lo,hi)]
     return [(c.x+(p[0]-c.x)*k[0],c.y+(p[1]-c.y)*k[1]) for p in loop]
 
-def sheet(mat,outline,holes,off,du=1.9,dz=1.25,skin=skin):
-    """Triangulate a cut-out region of the skin."""
+def sheet(mat,outline,holes,off,du=1.9,dz=1.25,skin=skin,creases=()):
+    """Triangulate a cut-out region of the skin. Triangle edges follow the creases, so they stay sharp."""
     loops=[divide(outline)]+[divide(h) for h in holes]
     points,edges=[],[]
     for loop in loops:
         start=len(points)
         points.extend(loop)
         edges.extend((start+i,start+(i+1)%len(loop)) for i in range(len(loop)))
+    for crease in creases:
+        start=len(points)
+        points.extend(tuple(p) for p in crease)
+        edges.extend((start+i,start+i+1) for i in range(len(crease)-1))
     border=list(points)
     lo=[min(p[i] for p in loops[0]) for i in (0,1)]
     hi=[max(p[i] for p in loops[0]) for i in (0,1)]
@@ -250,20 +254,22 @@ def wing_tip(s,seam):
         u,z=LAMP[i]
         if rim and z<60 and u<U3-1.: break
         rim.append((u,z))
-    n=30
     top=belt(ARCH)
+    # Meet the points of the side panel one to one, so the two shade as a single pressing.
+    heights=[z for z in steps(AXLE,top,24) if z>SEAM+.6][::-1]+[SEAM+.1]
+    n=len(heights)-1
     rows=[]
     total=[0.]
     for a,b in zip(rim,rim[1:]): total.append(total[-1]+(V(b)-V(a)).length)
     for j in range(n+1):
-        d=total[-1]*j/n
+        t=(top-heights[j])/(top-heights[-1])
+        d=total[-1]*t
         i=min(max(0,bisect_right(total,d)-1),len(rim)-2)
         u,z=V(rim[i]).lerp(V(rim[i+1]),(d-total[i])/(total[i+1]-total[i]))
         if j==n: z=SEAM+.1
-        t=j/n
-        zb=top+(SEAM-top)*t
+        zb=heights[j]
         row=[]
-        for q in steps(0,1,16):
+        for q in steps(0,1,32):
             uu=END+(u+.35-END)*q
             zz=zb+(z-zb)*smooth(q,0,1)
             row.append(skin(s*uu,zz,wing_off(uu,zz)*smooth(q,0,.8)))
@@ -276,10 +282,10 @@ def wing_tip(s,seam):
         i=min(int(f),len(points)-2)
         return points[i].lerp(points[i+1],f-i)
     patch=[]
-    for t in steps(0,1,16):
+    for t in steps(0,1,32):
         a,b=at(seam,t),at(crest,t)
-        lift=Z*.7*(1-t)
-        patch.append([a,a.lerp(b,.33)+lift,a.lerp(b,.67)+lift,b])
+        lift=Z*(1-t*t)
+        patch.append([a,a.lerp(b,.3)+lift*.65,a.lerp(b,.64)+lift*.8,b])
     grid(P,patch,out=Z)
     # Fold the wing in behind the lamp edge.
     grid(P,[[r[-1],r[-1]-X*.5-s*Y*.5,r[-1]-X*1.6-s*Y*2.2] for r in rows])
@@ -358,37 +364,44 @@ def lamp(s):
     sheet('r34:lens',loop,[],lens_off,1.6,1.4)
     pts=[skin(u,z,lens_off(u,z)-.1) for u,z in loop]
     line(K,pts+[pts[0]],.36,10)
-    def reflector(u,z,w,h,r): return [(s*(u+a),z+b) for a,b in rounded(0,0,w,h,r,6)]
-    a,b,c=U1+10.2,U1+25.2,U3-4.4
-    bowls=[(a,63.4,reflector(a,63.4,15.6,9.8,3.6),6.2),(b,65.,reflector(b,65.1,15.4,12.2,4.4),7.2),
-           (c,65.9,reflector(c,65.9,6.2,7.,3.2),3.)]
-    # Satin black housing with an opening for each reflector.
-    bezel=lambda u,z:lens_off(u,z)-1.5
+    def reflector(u,z,w,h,r): return [(s*(u+a),z+b) for a,b in rounded(0,0,w,h,r,12)]
+    a,b,c=U1+10.4,U1+26.,U3-3.9
+    bowls=[(a,63.9,reflector(a,63.9,12.6,9.6,4.7),6.4),(b,65.2,reflector(b,65.2,13.6,11.6,5.7),7.4),
+           (c,66.,reflector(c,66.,5.2,8.2,2.5),2.6)]
+    box(K,skin(s*U1,66.5,-15.5),(5,3.2,4),.3)          # closes the corner behind bonnet, mask and lamp
+    # Smoked housing with an opening for each reflector.
+    bezel=lambda u,z:lens_off(u,z)-1.9
     sheet('r34:bezel',shrink(loop,.35),[r for _,_,r,_ in bowls],bezel,1.8,1.4)
-    grid('r34:bezel',[[skin(u,z,lens_off(u,z)-.2),skin(u,z,lens_off(u,z)-1.7)] for u,z in loop+loop[:1]])
+    grid('r34:bezel',[[skin(u,z,lens_off(u,z)-.2),skin(p,q,bezel(p,q)-.02)] for (u,z),(p,q) in zip(loop+loop[:1],shrink(loop,.36)+shrink(loop,.36)[:1])])
     for index,(u,z,rim,depth) in enumerate(bowls):
-        # Upright flutes: narrow mirror strips, each tilted its own way, so that the bowl glitters instead of
-        # showing one grey patch of sky.
+        # A satin ring stands out around each reflector.
+        c0=(s*u,z)
+        rows=[]
+        for k,up in ((1.0,-.9),(1.0,.55),(1.025,.75),(1.09,.75),(1.125,.55),(1.14,-.1)):
+            if index==2: k=1+(k-1)*1.3
+            ring_=[(c0[0]+(p-c0[0])*k,min(max(z+(q-z)*k,lamp_bottom(u)+.35),lamp_top(p)-.35)) for p,q in rim]
+            rows.append([skin(p,q,bezel(p,q)+up) for p,q in ring_])
+        grid('r34:satin',rows,True)
+        # Pillow facets, each a small mirror of its own, so that the bowl glitters like cut glass.
         lo,hi=min(p for p,_ in rim),max(p for p,_ in rim)
         low,high=min(q for _,q in rim),max(q for _,q in rim)
-        def bowl(p,q,twist=0.):
-            k=min(1,sqrt(((p-s*u)/((hi-lo)/2))**2*.75+((q-z)/((high-low)/2))**2*.75))
-            return skin(p,q,bezel(p,q))-X*(depth*(1-k**2.4)+twist)
+        def bowl(p,q,out_=0.):
+            k=min(1,(abs((p-s*u)/((hi-lo)/2))**2.4+abs((q-z)/((high-low)/2))**2.4)**(1/2.4))
+            return skin(p,q,bezel(p,q))-X*(depth*(1-k**2.4)-out_)
         def height(p):
             zs=[]
             for (p0,q0),(p1,q1) in zip(rim,rim[1:]+rim[:1]):
                 if (p0<=p)!=(p1<=p): zs.append(q0+(q1-q0)*(p-p0)/(p1-p0))
             return (min(zs),max(zs)) if len(zs)>1 else (z,z)
-        count=6 if index==2 else 13
-        for i in range(count):
-            p0,p1=lo+.02+(hi-lo-.04)*i/count,lo+.02+(hi-lo-.04)*(i+1)/count
-            a0,a1=height(p0),height(p1)
-            tilt=.55*(1 if i%2 else -1)
-            strip=[[bowl(p0,a0[0]+(a0[1]-a0[0])*j/8,tilt if 0<j<8 else 0),bowl((p0+p1)/2,(a0[0]+a1[0]+(a0[1]-a0[0]+a1[1]-a1[0])*j/8)/2,-.25),
-                    bowl(p1,a1[0]+(a1[1]-a1[0])*j/8,-tilt if 0<j<8 else 0)] for j in range(9)]
-            grid('r34:chrome' if i%3 else ('lamp:mainbowl','lamp:dipbowl','lamp:side')[index]+('R' if s>0 else 'L'),strip,out=X,smooth=False)
-        edge_points=[skin(p,q,bezel(p,q)+.12) for p,q in rim]
-        line('r34:chrome',edge_points+[edge_points[0]],.2,8)
+        columns,tiers=((9,5),(10,6),(4,6))[index]
+        def cell(i,j):
+            p=lo+.02+(hi-lo-.04)*i/columns
+            a0,a1=height(p)
+            return p,a0+(a1-a0)*j/tiers
+        for i in range(columns):
+            for j in range(tiers):
+                corners=[[bowl(*cell(i+e/2,j+f/2),.34 if e==f==1 else 0) for f in range(3)] for e in range(3)]
+                grid('r34:reflector' if (i+j)%3 else ('lamp:mainbowl','lamp:dipbowl','lamp:side')[index]+('R' if s>0 else 'L'),corners,out=X)
         centre=skin(s*u,z,bezel(s*u,z))
         back=centre-X*depth
         if index==1:
@@ -420,7 +433,15 @@ def nose():
         signals.append(cut([(62.6,41.6),(74.0,41.9),(73.6,49.2),(62.4,49.)],1.2))
         slots.append(cut([(47.,28.),(75.5,29.6),(74.4,36.2),(47.,35.6)],[1.6,1.2,1.4,1.4]))
         slots.append(cut([(48.,18.7),(74.,19.2),(73.,23.),(48.,23.)],.9))
-    loops=sheet(P,outline,holes+signals+slots,bumper_off,1.25,1.)
+    creases=[]
+    near,far=U1-1,along(82)
+    # Top and foot of the recess around the upper slot.
+    for s in (-1,1):
+        for z in (38.5,39.2,39.8,40.5,23.4,24.1,24.8,25.5,26.2,26.9,27.6): creases.append([(s*(near+(far-near)*i/40),z) for i in range(41)])
+    for s in (-1,1):
+        # Both sides of the scoop ahead of the wheel.
+        for shift in (0,.9,1.8,2.7): creases.append([(s*(END-25+.34*(z-28)+shift),z) for z in steps(26,52,22)])
+    loops=sheet(P,outline,holes+signals+slots,bumper_off,1.25,1.,creases=creases)
     # Top of the bumper, folded in under the lamp.
     for s in (-1,1):
         ledge=[]
