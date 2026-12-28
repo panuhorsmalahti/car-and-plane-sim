@@ -486,6 +486,7 @@ void ASimGameMode::BuildHelsinki()
             Wet |= FMath::Square((Centre.X-Water_.X)/(52000+Across))+FMath::Square((Centre.Y-Water_.Y)/(76000+Across))<1;
         if (Wet) continue;
         Map.AddForest(FVector2D(Centre),FVector2D(Across,Across*.7));
+        Ground.Oval(VehicleMesh::Wood,{Centre.X,Centre.Y,.1+Stand_*.0002},FVector2D(Across+900,Across*.7+900),Stand_);
         const int Count = FMath::RoundToInt(FMath::Square(Across/1000.)*.9*Density);
         const int Main = Woods.RandRange(0,2);
         for (int I=0; I<Count; ++I)
@@ -659,6 +660,10 @@ void ASimGameMode::DressTerrain(UProceduralMeshComponent* Terrain)
     for (EPaint Finish : {Meadow,Field})
         if (auto* Crop = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Field.M_Field")))
             Terrain->CreateDynamicMaterialInstance(Finish,Crop)->SetVectorParameterValue(TEXT("Fill"),Palette[Finish]*.8f);
+    if (auto* Litter = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Forest.M_Forest")))
+        // The circuit keeps its woods in Field.
+        if (const EPaint Floor = Terrain->GetProcMeshSection(Wood) && Terrain->GetProcMeshSection(Wood)->ProcVertexBuffer.Num() ? Wood : Field;
+            Terrain->GetProcMeshSection(Floor)) Terrain->SetMaterial(Floor,Litter);
     if (auto* Grit = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Verge.M_Verge"))) Terrain->SetMaterial(Verge,Grit);
     if (auto* Line = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Marking.M_Marking")))
         for (EPaint Finish : {White,Yellow,Red})

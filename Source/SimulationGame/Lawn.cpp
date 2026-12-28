@@ -31,6 +31,8 @@ bool FLawn::Plant(ASimGameMode& Game,FIntPoint Cell,FTransform& Where) const
     // The circuit's own ground is drawn as field on the map, but it is mown grass.
     const bool Circuit = Game.Track.Contains(FVector(Middle,0));
     if (!Circuit && (Map.Covers(FWorldMap::Field,Middle) || Map.Covers(FWorldMap::Meadow,Middle))) return false;
+    // Little grass grows in the shade of a wood.
+    if ((Circuit ? Map.Covers(FWorldMap::Field,Middle) : Map.Covers(FWorldMap::Forest,Middle)) && GetTypeHash(Cell*7)%100>22) return false;
     FHitResult Hit;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(LawnGround),false);
     const double Top = Circuit ? 6000 : 400;

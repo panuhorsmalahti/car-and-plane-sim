@@ -4,7 +4,7 @@
 
 namespace VehicleMesh
 {
-enum EPaint { Blue, Glass, Rubber, Alloy, Red, White, Amber, DarkBlue, Asphalt, Concrete, Water, Yellow, Meadow, Grass, Field, Verge };
+enum EPaint { Blue, Glass, Rubber, Alloy, Red, White, Amber, DarkBlue, Asphalt, Concrete, Water, Yellow, Meadow, Grass, Field, Verge, Wood };
 // What a stretch of ground has been through, for the materials of Tools/Art/road_materials.py.
 enum EWear { Unworn, Road, LandingStrip, Taxiway, Street, RaceCircuit };
 const FLinearColor Palette[] = {
@@ -14,7 +14,7 @@ const FLinearColor Palette[] = {
     {0.046f,0.053f,0.065f}, {0.21f,0.23f,0.25f}, {0.016f,0.132f,0.225f},
     {0.98f,0.63f,0.04f}, {0.32f,0.36f,0.085f},
     {0.082f,0.185f,0.046f}, {0.043f,0.108f,0.037f},
-    {0.165f,0.145f,0.118f}
+    {0.165f,0.145f,0.118f}, {0.03f,0.06f,0.02f}
 };
 
 // One section per finish. All coordinates are centimetres relative to the parent.
@@ -67,6 +67,30 @@ struct FPanelMesh
         {
             S.Half.Add(FVector2D(On.Width>0 ? On.Width/200 : Across,On.Half>0 ? On.Half : Whole ? Long/2 : 0));
             S.Wear.Add(FVector2D(Kind,Extra));
+        }
+    }
+
+    // An oval of ground; the measure across runs from its middle to its rim.
+    void Oval(EPaint Paint,FVector Centre,FVector2D Radius,double Extra)
+    {
+        auto& S = Sections[Paint];
+        constexpr int32 Sides = 40;
+        const int32 Base = S.Points.Num();
+        const double Rim = Radius.GetMin()/100;
+        auto Put = [&](FVector P,double Out)
+        {
+            S.Points.Add(P);
+            S.Normals.Add(FVector::UpVector);
+            S.At.Add(FVector2D(Out,0));
+            S.Half.Add(FVector2D(Rim,0));
+            S.Wear.Add(FVector2D(1,Extra));
+        };
+        Put(Centre,0);
+        for (int32 I=0; I<Sides; ++I)
+        {
+            const double A = 2*UE_DOUBLE_PI*I/Sides;
+            Put(Centre+FVector(Radius.X*FMath::Cos(A),Radius.Y*FMath::Sin(A),0),Rim);
+            S.Indices.Append({Base,Base+1+(I+1)%Sides,Base+1+I});
         }
     }
 

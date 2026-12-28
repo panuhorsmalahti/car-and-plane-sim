@@ -217,7 +217,11 @@ void ASimGameMode::UpdateDaylight()
     const float Around = FMath::GridSnap(Turned,6.f);
     if (Around!=SkyTurn) { SkyTurn = Around; Ambient->SetSourceCubemapAngle(Around); }
     const auto* PC = GetWorld()->GetFirstPlayerController();
-    if (PC && PC->PlayerCameraManager) Sward.Follow(*this,PC->PlayerCameraManager->GetCameraLocation());
+    if (PC && PC->PlayerCameraManager)
+    {
+        Sward.Follow(*this,PC->PlayerCameraManager->GetCameraLocation());
+        Wild.Follow(*this,PC->PlayerCameraManager->GetCameraLocation());
+    }
     const bool Above = PC && PC->PlayerCameraManager && PC->PlayerCameraManager->GetCameraLocation().Z>BackdropCeiling && Dark<.99f;
     if (Backdrop->GetVisibleFlag()==Above)
     {

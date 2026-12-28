@@ -543,6 +543,20 @@ void AFilm::Inspect()
         const FVector From = Game->Track.Pose(420,-300,190).GetLocation(), To = Game->Track.Pose(450,100,0).GetLocation();
         Spot(TEXT("road_circuit"),From,To,66);
     }
+    // What grows wild: inside a wood, beside the road and at the lake.
+    {
+        FVector2D In(0,0), Verge(0,0);
+        for (double Y=60000; Y<900000 && In.IsZero(); Y+=1700)
+            for (double X=-300000; X<-90000; X+=1700)
+                if (FUndergrowth::Ground(*Game,{X,Y})==FUndergrowth::Forest && FUndergrowth::Ground(*Game,{X+3500,Y})==FUndergrowth::Forest && FUndergrowth::Ground(*Game,{X-2500,Y})==FUndergrowth::Forest) { In = {X,Y}; break; }
+        Spot(TEXT("wild_forest"),FVector(In,150),FVector(In.X+1500,In.Y+350,60),70);
+        const int32 K = Game->Lake.Path.Num()/3;
+        const FVector A = Game->Lake.Path[K], T = (Game->Lake.Path[K+1]-A).GetSafeNormal(), N = T^FVector::UpVector;
+        Spot(TEXT("wild_verge"),A+N*250+FVector(0,0,130),A+T*1500+N*1150+FVector(0,0,20),66);
+        Spot(TEXT("wild_shore"),{FLakeRoad::JunctionX-5700,FLakeRoad::Y-3300,190},{FLakeRoad::JunctionX-7400,FLakeRoad::Y-4600,30},72);
+        const FTransform Pose = Game->Track.Pose(900,0,0);
+        Spot(TEXT("wild_circuit"),Pose.TransformPosition({0,-200,160}),Pose.TransformPosition({2500,1500,150}),66);
+    }
     const FVector Church(56000,-58400,0);
     Add(TEXT("church"),2,[=,this](double T) { Look(Church+FVector(-9500,-3600+1500*T,900),Church+FVector(0,0,2000),52); }).Begin = [this] { Mine(); };
     Add(TEXT("steps"),1,[=,this](double) { Look(Church+FVector(-6500,2600,170),Church+FVector(0,0,1900),66); }).Begin = [this] { Mine(); };

@@ -272,8 +272,25 @@ for name, rgb, share in (('M_TreeBark', (.17, .095, .058), 1.), ('M_TreeBirchBar
     around = g.code('return float2(atan2(L.y,L.x)*.32,-L.z*.085);', F2, L=local)
     near = g.photo('Bark', around)
     shade = g.node('PerInstanceRandom')
-    band = '1' if share == 1 else 'lerp(.16,1,smoothstep(.10,.32,frac(sin(floor(L.z*1.9)*12.99)*437.5)+abs(frac(L.z*1.9)-.5)))'
-    g.soaked(g.code(f'return Color*lerp(1,A*2,{share})*(.75+.6*R)*{band};', F3, Color=g.color(*rgb), A=(near[0], 'RGB'), R=shade, L=local),
+    band = '1' if share == 1 else 'Rind(L)'
+    # Birch: white paper with dark dashes across it, black and cracked at the foot.
+    rind = '' if share == 1 else '''
+struct FRind { float Hash(float2 P) { return frac(sin(dot(P,float2(12.99,78.2)))*437.585); }
+float Of(float3 L)
+{
+  float Dark = 1; float A = atan2(L.y,L.x)/6.2832+.5;
+  for (int I=0; I<3; ++I)
+  {
+    float2 Q = float2(A*(5+I*3),L.z*(.55+.5*I)+I*3.7), C = floor(Q); float H = Hash(C+I*9);
+    float2 D = frac(Q)-float2(.3+.4*H,.5); float Wide = .12+.30*Hash(C+3);
+    Dark *= 1-(1-smoothstep(.7,1,length(D/float2(Wide,.035+.05*Hash(C+5)))))*step(.45,H)*.82;
+  }
+  return Dark*lerp(.22,1,smoothstep(2,9,L.z+3*sin(A*31)+2*sin(A*57)));
+} };
+FRind R_;
+'''
+    band = band.replace('Rind(L)', 'R_.Of(L)')
+    g.soaked(g.code(rind + f'return Color*lerp(1,A*2,{share})*(.75+.6*R)*{band};', F3, Color=g.color(*rgb), A=(near[0], 'RGB'), R=shade, L=local),
              (near[2], 'G'), g.world('Wetness'), .42, .42, .2)
     g.out(WORLD_POSITION_OFFSET=windy(g, SWAY + 'return Move;', local),
           NORMAL=g.code('float3 U=normalize(cross(float3(0,0,1),N)+1e-4); return normalize(N*R.z+(U*R.x-float3(0,0,1)*R.y)*1.4);', F3,

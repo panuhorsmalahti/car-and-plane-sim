@@ -147,6 +147,12 @@ UProceduralMeshComponent* FRaceTrack::Build(AActor* Owner,UStaticMesh* Cube,UMat
                 Wear.Emplace(Lap ? RaceCircuit : Unworn,Fast[FMath::FloorToInt(Here.S)%Path.Num()]/100);
             }
         }
+        if (Pair.Key==Field)
+        {
+            // Deep in the woods everywhere.
+            At.SetNumZeroed(Pair.Value.Points.Num());
+            Wide.Init(FVector2D(1000,0),At.Num());
+        }
         Shown->CreateMeshSection(Pair.Key,Pair.Value.Points,Pair.Value.Indices,Pair.Value.Normals,At,Wide,Wear,{},{},{},false);
         Shown->CreateDynamicMaterialInstance(Pair.Key,Surface)->SetVectorParameterValue(TEXT("Color"),Palette[Pair.Key]);
     }

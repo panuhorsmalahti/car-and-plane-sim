@@ -25,7 +25,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [x] **Road wear decals:** cracks, patches, oil stains, rubbered-in racing line, worn paint and manholes.
 - [ ] **Dirt and wear on vehicles:** dirt, brake dust and fine scratches that build up with driving, and streaks on the 737.
 - [x] **Terrain blending:** soft, broken edges where asphalt, gravel, soil and grass meet.
-- [ ] **Ground cover:** bushes, tall grass, flowers, stones and forest floor, placed by simple biome rules.
+- [x] **Ground cover:** bushes, tall grass, flowers, stones and forest floor, placed by simple biome rules.
 - [ ] **Roadside and airport props:** signs, fences, barriers, bins, ground vehicles, stands and trackside clutter.
 - [ ] **Building detail:** modular facades with real depth, bevelled edges, balconies, roof equipment and entrances.
 - [ ] **Heat shimmer:** behind the jet engines, over exhausts and above hot tarmac.
@@ -33,7 +33,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [ ] **Better smoke and fire:** Niagara smoke, sparks and flames that are lit, soft at surfaces and carried by the wind.
 - [ ] **Camera feel:** speed-dependent field of view, lag, look into corners, and shake from road, kerbs, crashes and touchdown (adjustable).
 - [ ] **Controller rumble:** tyre slip, kerbs, gear shifts, crashes and touchdown.
-- [ ] **Trees:** real branches, twigs and needles in place of the blocky crowns.
+- [x] **Trees:** real branches, twigs and needles in place of the blocky crowns.
 - [ ] **Car reflections:** remove the streaks across the flat panels.
 
 ## Priority 3: worthwhile detail

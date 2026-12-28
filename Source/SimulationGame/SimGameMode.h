@@ -15,6 +15,7 @@
 #include "SettingsMenu.h"
 #include "WorldMap.h"
 #include "Lawn.h"
+#include "Undergrowth.h"
 #include "SimGameMode.generated.h"
 
 namespace VehicleMesh { struct FPanelMesh; }
@@ -100,6 +101,7 @@ private:
     UPROPERTY()
     TObjectPtr<class APostProcessVolume> Grade;
     FLawn Sward;
+    FUndergrowth Wild;
     float SkyBlend = 0, SkyTurn = 0;
     void BuildDaylight();
     UPROPERTY()
