@@ -1,0 +1,72 @@
+# Graphics and feel: improvement tasks
+
+Candidates from the technology checklist, checked against the code on 28 December 2026. Most useful first, also within each group. Techniques the project already has, or that do not suit it, are left out. Nothing here has been started.
+
+## Priority 1: biggest visible gain
+
+- [ ] **Night, dawn and dusk:** move the sun by time of day, with matching sky, moonlight, stars and exposure.
+- [ ] **Vehicle lights:** working head, tail, brake and indicator lamps on the Skyline, rivals and traffic, with beam patterns (IES or light functions).
+- [ ] **Airport and street lights:** emissive runway, taxiway, apron and road lamps that light their surroundings at night.
+- [ ] **Static meshes for vehicles:** replace procedural meshes, so that vehicles get Nanite, distance fields and Lumen lighting.
+- [ ] **Rain in the world:** replace the rain drawn on the HUD with lit particles, splashes and ripples in puddles.
+- [ ] **Drops on glass:** refracting, running drops on windscreens, with working Skyline wipers.
+- [ ] **Tyre spray and dust:** water mist on wet roads, dust and grass off the road, for every vehicle.
+- [ ] **Wet surfaces everywhere:** rain also darkens and glosses car paint, concrete, roofs, bark and grass.
+- [ ] **Tree wind:** trunks, branches and leaves sway with the simulated wind (only the grass moves now).
+- [ ] **Vehicle reflections:** reflect surroundings beyond the screen without Lumen, using reflection captures or a capture around the car.
+
+## Priority 2: clear improvement
+
+- [ ] **Hardware ray tracing option:** ray-traced reflections, shadows and global illumination for cards that support it.
+- [ ] **Lumen tuning:** check noise, leaks and cost in the cabin, flight deck, garage and hangar, then offer it below Cinematic.
+- [ ] **Cloud shadows:** let drifting cloud shade cross the ground, matched to the sky.
+- [ ] **Clouds you can fly through:** join the photographed sky and the volumetric layer without a visible switch at height.
+- [ ] **Water:** waves, foam, shoreline and depth-based colour for the lakes and the sea.
+- [ ] **Road wear decals:** cracks, patches, oil stains, rubbered-in racing line, worn paint and manholes.
+- [ ] **Dirt and wear on vehicles:** dirt, brake dust and fine scratches that build up with driving, and streaks on the 737.
+- [ ] **Terrain blending:** soft, broken edges where asphalt, gravel, soil and grass meet.
+- [ ] **Ground cover:** bushes, tall grass, flowers, stones and forest floor, placed by simple biome rules.
+- [ ] **Roadside and airport props:** signs, fences, barriers, bins, ground vehicles, stands and trackside clutter.
+- [ ] **Building detail:** modular facades with real depth, bevelled edges, balconies, roof equipment and entrances.
+- [ ] **Heat shimmer:** behind the jet engines, over exhausts and above hot tarmac.
+- [ ] **Volumetric fog and light shafts:** low sun through trees, and lamp beams in mist and rain.
+- [ ] **Better smoke and fire:** Niagara smoke, sparks and flames that are lit, soft at surfaces and carried by the wind.
+- [ ] **Camera feel:** speed-dependent field of view, lag, look into corners, and shake from road, kerbs, crashes and touchdown (adjustable).
+- [ ] **Controller rumble:** tyre slip, kerbs, gear shifts, crashes and touchdown.
+
+## Priority 3: worthwhile detail
+
+- [ ] **Asphalt relief:** parallax or Nanite displacement for stones, joints and cracks seen up close.
+- [ ] **Detail normal maps:** fine grain on seats, dashboards, tyres and concrete that holds up at zoom.
+- [ ] **Anisotropic metal:** brushed console trim, brake discs, wheel faces and engine lips.
+- [ ] **Paint finish:** metallic flake and slight orange peel under the existing clear coat.
+- [ ] **Cloth sheen:** seat fabric, sheepskin and carpet that catch light at grazing angles.
+- [ ] **Specular anti-aliasing:** calm shimmer on fine trim, mesh grilles and distant glass.
+- [ ] **Cabin shadow artefacts:** remove the dotted shadow on the Skyline's door top, and tune shadow bias.
+- [ ] **Cabin occlusion:** baked occlusion and bent normals for the car cabin and flight deck, to ground small parts without Lumen.
+- [ ] **Area lights indoors:** rect lights with real units and colour temperatures in the garage and hangars.
+- [ ] **Physical exposure:** real light units and exposure values, with eye adaptation between cabin, tunnel, day and night.
+- [ ] **Colour grading:** compare the current curve with AgX or ACES, and grade each weather and time of day.
+- [ ] **Grass interaction:** blades bend under wheels, feet and jet blast.
+- [ ] **Pedestrians:** skinned characters with walk blending and foot placement in place of simple figures.
+- [ ] **Flexible 737 wings:** wing bend with lift and small shakes in turbulence.
+- [ ] **Crash debris:** more fractured glass, plastic and trim, with dust at the point of impact.
+- [ ] **Photo mode:** free camera with aperture, focal length, depth of field and lens effects (depth of field in replays too).
+
+## Audio
+
+- [ ] **Road, wind and rain:** rolling noise by speed and surface, wind rush, and rain on the roof and glass.
+- [ ] **Spatial mix:** stereo placement and HRTF for vehicles and world sounds (every generator is mono now).
+- [ ] **Reverb and occlusion:** garage, hangar, cabin and open air each sound different, and walls muffle what is behind them.
+- [ ] **Ambient soundscape:** birds, leaves, lake, city and airport, changing with place and weather.
+- [ ] **Footsteps and doors:** footsteps by surface, car and aircraft doors, gear lever and handbrake.
+- [ ] **Dynamic mixing:** warnings and crashes briefly lower other sounds.
+
+## Performance, to pay for the above
+
+- [ ] **Frame budget:** set a target per quality level, and profile each scene on the GPU before and after every task.
+- [ ] **PSO precaching:** compile shaders during loading, to avoid stutter the first time an effect appears.
+- [ ] **Upscaler options:** offer DLSS, FSR and XeSS beside temporal super resolution, with frame generation where supported.
+- [ ] **Dynamic resolution:** optional, off by default, to hold a chosen frame rate.
+- [ ] **Distant scenery:** impostors or merged HLOD meshes for forests and city blocks.
+- [ ] **World streaming:** load regions as needed once the map grows beyond Helsinki, the airport and the circuit.
