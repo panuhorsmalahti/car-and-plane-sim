@@ -23,7 +23,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [x] **Clouds you can fly through:** join the photographed sky and the volumetric layer without a visible switch at height.
 - [x] **Water:** waves, foam, shoreline and depth-based colour for the lakes and the sea.
 - [x] **Road wear decals:** cracks, patches, oil stains, rubbered-in racing line, worn paint and manholes.
-- [ ] **Dirt and wear on vehicles:** dirt, brake dust and fine scratches that build up with driving, and streaks on the 737.
+- [x] **Dirt and wear on vehicles:** dirt, brake dust and fine scratches that build up with driving, and streaks on the 737.
 - [x] **Terrain blending:** soft, broken edges where asphalt, gravel, soil and grass meet.
 - [x] **Ground cover:** bushes, tall grass, flowers, stones and forest floor, placed by simple biome rules.
 - [x] **Roadside and airport props:** signs, fences, barriers, bins, ground vehicles, stands and trackside clutter.
@@ -34,7 +34,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [x] **Camera feel:** speed-dependent field of view, lag, look into corners, and shake from road, kerbs, crashes and touchdown (adjustable).
 - [x] **Controller rumble:** tyre slip, kerbs, gear shifts, crashes and touchdown.
 - [x] **Trees:** real branches, twigs and needles in place of the blocky crowns.
-- [ ] **Car reflections:** remove the streaks across the flat panels.
+- [x] **Car reflections:** remove the streaks across the flat panels.
 
 ## Priority 3: worthwhile detail
 

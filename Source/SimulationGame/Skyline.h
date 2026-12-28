@@ -118,6 +118,12 @@ private:
     void FlipHazard() { Hazard = !Hazard; }
     void CycleWipers() { WiperLever = (WiperLever+1)%4; }
     float SprayDue[4] = {};
+public:
+    // What driving leaves on the car, each 0 clean to 1: road dust, mud, brake dust, fine scratches. Rain washes the first two off.
+    float Grime[4] = {.10f,0,.08f,.05f};
+private:
+    float WearShown[4] = {-1,-1,-1,-1};
+    void UpdateGrime(float Dt);
     float SignalTurned = 0;
     void UpdateLamps(float Dt);
     UPROPERTY()

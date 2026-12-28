@@ -214,6 +214,12 @@ void AAirliner::BuildJet()
     Rig.Parts(Outside);
     Surfaces.Parts(Outside);
     for (const auto& Fan : Fans) Outside.Add(Fan);
+    // An aircraft in service: oil, soot and dried rain in lines along the airflow (wet_vehicles.py).
+    for (USceneComponent* Part : Outside)
+    {
+        if (auto* Mesh = Cast<UMeshComponent>(Part)) Mesh->SetCustomPrimitiveDataFloat(4,.55f);
+        for (USceneComponent* Child : Part->GetAttachChildren()) if (auto* Mesh = Cast<UMeshComponent>(Child)) Mesh->SetCustomPrimitiveDataFloat(4,.55f);
+    }
     Hull->GetChildrenComponents(true,All);
     // The camera's own prop, a blue box the editor draws, is not part of the deck.
     for (USceneComponent* Part : All)

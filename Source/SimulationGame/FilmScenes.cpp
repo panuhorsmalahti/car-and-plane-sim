@@ -739,6 +739,23 @@ void AFilm::InspectCar()
     View(TEXT("cab_seats"),{22,0,74},{-60,0,30},82,280,true);
     View(TEXT("cab_rear"),{-20,0,75},{-140,0,40},76,280,true);
     View(TEXT("cab_roof"),{-60,0,45},{30,0,95},84,100,true);
+    // After a hundred kilometres, some of it through a field.
+    for (const TCHAR* Name : {TEXT("dirt_front"),TEXT("dirt_side"),TEXT("dirt_rear"),TEXT("dirt_wheel"),TEXT("dirt_hood"),TEXT("dust_side")})
+    {
+        const FString N(Name);
+        const bool Field = !N.StartsWith(TEXT("dust"));
+        if (N.EndsWith(TEXT("front"))) View(Name,{560,-420,70},{20,0,0},38,235);
+        else if (N.EndsWith(TEXT("rear"))) View(Name,{-560,-420,80},{-20,0,5},38,55);
+        else if (N.EndsWith(TEXT("wheel"))) View(Name,{215,-250,5},{120,-75,-28},36,245);
+        else if (N.EndsWith(TEXT("hood"))) View(Name,{240,-190,120},{70,0,40},48,205);
+        else View(Name,{0,-820,40},{0,0,5},36,245);
+        Shots.Last().Frame = [this,Field,Old=MoveTemp(Shots.Last().Frame)](double T)
+        {
+            const float Worn[] = {Field ? .75f : .6f,Field ? .7f : 0.f,.7f,.8f};
+            for (int32 I=0; I<4; ++I) Car->Grime[I] = Worn[I];
+            Old(T);
+        };
+    }
     View(TEXT("cab_feet"),{0,34,40},{70,34,0},70,100,true);
     for (auto& Shot : Shots) Shot.Settle = .5;
 }

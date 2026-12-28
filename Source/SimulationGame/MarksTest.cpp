@@ -70,6 +70,7 @@ public:
             else
             {
                 Test.TestTrue(TEXT("Grass takes mud and no rubber"),Laid==0 && Muddy>12);
+                Test.TestTrue(TEXT("Grass leaves mud on the car"),Car->Grime[1]>0 && Car->Grime[0]>.1f);
                 Test.TestEqual(TEXT("No tyre smoke on grass"),Car->SmokePuffs()-SmokeBefore,0);
                 Test.TestEqual(TEXT("Tyres are quiet on grass"),Squeal,0.f);
             }

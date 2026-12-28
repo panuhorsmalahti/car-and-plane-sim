@@ -701,6 +701,7 @@ void ASkyline::Tick(float DeltaSeconds)
     DistanceKm += FMath::Abs(Drive->GetForwardSpeed())*DeltaSeconds/100000.f;
     UpdateInstruments();
     UpdateLamps(DeltaSeconds);
+    UpdateGrime(DeltaSeconds);
     if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>(); Game && Systems.Running && FApp::CanEverRender())
     {
         const float Work = FMath::Clamp(Drive->GetEngineRotationSpeed()/7000,0.f,1.f)*(.35f+.65f*Drive->GetThrottleInput());
@@ -736,6 +737,42 @@ void ASkyline::Tick(float DeltaSeconds)
         WheelUprights[I]->SetRelativeTransform(Upright);
         Wheels[I]->SetRelativeRotation(FRotator(Wheel->GetRotationAngle(),0,0));
         Suspension.Pose(I,Upright,Corner.Travel,FMath::DegreesToRadians(Wheel->GetRotationAngle()));
+    }
+}
+
+void ASkyline::UpdateGrime(float Dt)
+{
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    if (!Game) return;
+    const float Speed = float(GetVelocity().Size()/100), Km = Speed*Dt/1000, Grass = OnGrass();
+    const bool Dry = Game->Falling().Covered(GetActorLocation());
+    const float Wet = Dry ? 0.f : Game->Weather.Wetness, Rain = Dry ? 0.f : Game->Weather.Rain;
+    auto Grow = [](float& Value,float By) { Value += By*(1-Value); };
+    // A clean car is plainly dusty after some fifty kilometres of road, or after one through a field.
+    Grow(Grime[0],Km*(.02f+.9f*Grass)*(1+.6f*Wet));
+    Grow(Grime[1],Km*Grass*(.6f+5*Wet));
+    Grow(Grime[2],FMath::Abs(Drive->GetBrakeInput())*Speed*Dt/2600);
+    Grow(Grime[3],Km*(.0006f+.05f*Grass));
+    const float Wash = Rain*(.4f+FMath::Min(Speed/20,1.5f))*Dt;
+    Grime[0] = FMath::Max(0.f,Grime[0]-Wash/160);
+    Grime[1] = FMath::Max(0.f,Grime[1]-Wash/90);
+    Grime[2] = FMath::Max(0.f,Grime[2]-Wash/900);
+    bool Changed = false;
+    for (int32 I=0; I<4; ++I) Changed |= FMath::Abs(Grime[I]-WearShown[I])>.005f;
+    if (!Changed || !FApp::CanEverRender()) return;
+    TInlineComponentArray<UMeshComponent*> Parts(this);
+    // Wheels are measured from their hubs, not from the car.
+    if (WearShown[0]<0) for (const auto& Wheel : Wheels)
+    {
+        TArray<USceneComponent*> Parts_;
+        Wheel->GetChildrenComponents(true,Parts_);
+        Parts_.Add(Wheel);
+        for (auto* Part : Parts_) if (auto* Mesh = Cast<UMeshComponent>(Part)) Mesh->SetCustomPrimitiveDataFloat(5,1);
+    }
+    for (int32 I=0; I<4; ++I)
+    {
+        WearShown[I] = Grime[I];
+        for (auto* Part : Parts) Part->SetCustomPrimitiveDataFloat(I,Grime[I]);
     }
 }
 
@@ -895,6 +932,8 @@ void ASkyline::Repair()
     Damage->Repair();
     Contacts.Reset();
     Systems = {};
+    // Washed and polished as well.
+    for (int32 I=0; I<4; ++I) Grime[I] = I ? 0.f : .04f;
     CastChecked<UR34Movement>(Drive)->FitNewTires();
     for (int32 I=0; I<4; ++I) CastChecked<UR34Movement>(Drive)->TakeShock(I);
 }

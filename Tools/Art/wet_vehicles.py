@@ -82,6 +82,107 @@ def outside(g):
     return g.code('return Wet*Open*Outside;', F1, Wet=g.world('Wetness'), Open=g.open(), Outside=g.scalar('Outside', 0.))
 
 
+# What driving leaves on a vehicle. Its components carry the amounts (custom primitive data): road dust, mud, brake dust and
+# fine scratches on the car (ASkyline::UpdateGrime), and grime streaked along the airflow on the 737.
+NOISE = (here / 'damage_materials.py').read_text().split("NOISE = '''")[1].split("'''")[0]
+SPECK = NOISE + '''
+struct FWear
+{
+  FN Fine;
+  float Cloud(float3 P) { return Fine.At(P)*.5+Fine.At(P*2.1+9)*.3+Fine.At(P*4.7+31)*.2; }
+  // Dust in x, mud in y, on the car: P in cm, x forward, z up from the road.
+  float2 Car(float3 P,float3 N,float Dust,float Mud)
+  {
+    float Low = smoothstep(82,12,P.z), Tail = smoothstep(-185,-228,P.x)*.75;
+    // The tyres throw it up and back.
+    float2 Behind = float2(133,-133)-P.x;
+    float2 Fan = smoothstep(8,42,Behind)*smoothstep(135,50,Behind)*smoothstep(26,2,(P.z-24)-Behind*.32);
+    float Thrown = max(Fan.x,Fan.y)*step(58,abs(P.y));
+    float Film = Cloud(P*.045), Grain = Cloud(P*.33+5), Run = Fine.At(P*float3(.9,.9,.05));
+    // Rain and washing leave the most in the corner in front of the windscreen.
+    float Scuttle = smoothstep(40,92,P.x)*smoothstep(108,88,P.x)*saturate(N.z*1.6-.5);
+    float Lie = .16+.30*saturate(N.z)*Film+.85*Low*Low+.55*Tail+.75*Thrown+.25*Scuttle;
+    float A = saturate(Dust*Lie*(.45+.95*Film)*(.7+.6*Run));
+    float Reach = saturate(.10+.75*Low+1.3*Thrown+.35*Tail);
+    float B = smoothstep(.02,.16,Mud*Reach*1.05-(1-Grain*.62-Fine.At(P*1.9+3)*.38)*.80-.02);
+    return float2(A,B);
+  }
+};
+FWear Wear;
+'''
+
+
+def amount(g, name, index):
+    return g.node('ScalarParameter', parameter_name=name, default_value=0., use_custom_primitive_data=True, primitive_data_index=index)
+
+
+def has(g, name):
+    return name in map(str, graph.get_scalar_parameter_names(g.mat))
+
+
+for path in ('M_R34Paint', 'M_Coachwork', 'M_Decal', 'M_WheelPBR'):
+    g = Old('/Game/Vehicles/' + path)
+    if has(g, 'Dust'):
+        continue
+    keys = ['BASE_COLOR', 'ROUGHNESS', 'METALLIC'] + (['CUSTOM_DATA0', 'CUSTOM_DATA1'] if path == 'M_R34Paint' else [])
+    old = {k: g.had(k) or g.node('Constant', r=0) for k in keys}
+    dust, mud, brake, scratch, grime = (amount(g, n, i) for i, n in enumerate(('Dust', 'Mud', 'BrakeDust', 'Scratches', 'Grime')))
+    place, normal = g.node('LocalPosition'), g.node('VertexNormalWS')
+    if path == 'M_WheelPBR':
+        # P is about the hub, y along the axle. Pad dust bakes on where the spokes are deep; mud sits on the tyre.
+        dirt = g.code(SPECK + '''
+float R = length(P.xz), N1 = Wear.Cloud(P*.22), N2 = Wear.Cloud(P*.9+7);
+float Pads = saturate(Brake*(.35+.85*N1)*smoothstep(27,20,R)*(.65+.35*smoothstep(23,6,R)));
+float Soil = saturate(Dust*.45*(.4+N1)+smoothstep(.0,.25,Mud*(.55+.45*smoothstep(18,31,R))-(1-N2)*.8));
+return float3(Pads,Soil,N2);
+''', F3, P=place, Brake=brake, Dust=dust, Mud=mud)
+        g.out(BASE_COLOR=g.code('return lerp(lerp(Old.rgb,float3(.040,.030,.022)*(.7+.6*D.z),D.x*.80),float3(.125,.093,.060)*(.6+.7*D.z),D.y*.85);', F3, Old=old['BASE_COLOR'], D=dirt),
+              ROUGHNESS=g.code('return lerp(Old,.86,max(D.x*.8,D.y));', F1, Old=old['ROUGHNESS'], D=dirt),
+              METALLIC=g.code('return Old*(1-max(D.x*.7,D.y));', F1, Old=old['METALLIC'], D=dirt))
+        assert assets.save_loaded_asset(g.mat, False)
+        continue
+    # x dust, y mud, z the dark streaks of the airliner; -1 to 0 in z is brake dust on an alloy.
+    dirt = g.code(SPECK + '''
+if (Rim>.5)
+{
+  float R = length(P.xz), N1 = Wear.Cloud(P*.22), N2 = Wear.Cloud(P*.9+7);
+  float Pads = saturate(Brake*(.35+.85*N1)*smoothstep(27,20,R)*(.65+.35*smoothstep(23,6,R)));
+  float Soil = saturate(Dust*.45*(.4+N1)+smoothstep(.0,.25,Mud*(.55+.45*smoothstep(18,31,R))-(1-N2)*.8));
+  return float3(Soil*.6,Soil*.4,-Pads);
+}
+if (Out<.5) return 0;
+float3 D = 0;
+if (Dust+Mud>.002) D.xy = Wear.Car(P,N,Dust,Mud);
+if (Grime>.002)
+{
+  // Oil, soot and rain dry in lines along the airflow, most of it underneath.
+  float Belly = saturate(.25-N.z), Lines = Wear.Fine.At(P*float3(.0045,.34,.34))*.6+Wear.Fine.At(P*float3(.012,1.1,1.1)+40)*.4;
+  float Broken = Wear.Cloud(P*float3(.004,.02,.02)+3);
+  D.z = saturate(Grime*(smoothstep(.50,.88,Lines)*(.30+.9*Belly)*smoothstep(.30,.62,Broken)+.10*Broken*Belly));
+}
+return D;
+''', F3, P=place, N=normal, Dust=dust, Mud=mud, Grime=grime, Brake=brake, Rim=amount(g, 'Rim', 5), Out=g.scalar('Outside', 0.))
+    g.out(BASE_COLOR=g.code('float3 C = lerp(Old.rgb,float3(.245,.205,.155),D.x*.78); float V = frac(sin(dot(floor(P*2.2),float3(12.99,78.23,37.72)))*4375.5)*.25+.55+.45*sin(P.x*.21+3*sin(P.z*.17))*sin(P.z*.33+P.x*.05); C = lerp(C,float3(.090,.064,.040)*(.75+.5*V),D.y*.94); return D.z<0 ? lerp(C,float3(.040,.030,.022),-D.z*.8) : C*lerp(1,float3(.36,.33,.29),D.z);', F3, Old=old['BASE_COLOR'], D=dirt, P=place),
+          METALLIC=g.code('return Old*(1-saturate(D.x*.9+D.y+max(-D.z,0)*.7));', F1, Old=old['METALLIC'], D=dirt),
+          ROUGHNESS=g.code('return lerp(lerp(Old,.80,saturate(D.x*1.1)),.92,saturate(D.y))+D.z*(D.z<0 ? -.5 : .2);', F1, Old=old['ROUGHNESS'], D=dirt))
+    if path == 'M_R34Paint':
+        # Fine swirls from cloths and brushes, seen where light glances off them. The corner by the windscreen is never quite clean.
+        fine = g.code(SPECK + '''
+float Foot = length(fwidth(P));
+float Lines = 0;
+for (int I=0; I<3; ++I)
+{
+  float3 Q = P+3*Wear.Fine.At(P*.07+I*7); float A = I*1.1+.4;
+  float Across = dot(Q,normalize(float3(sin(A),cos(A)*.6,cos(A)))), Along = dot(Q,normalize(float3(cos(A),.3,-sin(A))));
+  Lines += smoothstep(.80,.97,Wear.Fine.At(float3(Across*9,Along*.22,I*5)));
+}
+float Corner = smoothstep(30,84,P.x)*saturate(N.z*3-1.6);
+return Scratches*(.10*saturate(Lines)*saturate(1.3-Foot*4)+.06)+Corner*.085;
+''', F1, P=place, N=normal, Scratches=scratch)
+        g.out(CUSTOM_DATA0=g.code('return Old*(1-saturate(D.x*.75+D.y));', F1, Old=old['CUSTOM_DATA0'], D=dirt),
+              CUSTOM_DATA1=g.code('return saturate(Old+Fine+D.x*.35);', F1, Old=old['CUSTOM_DATA1'], D=dirt, Fine=fine))
+    assert assets.save_loaded_asset(g.mat, False)
+
 # Paint, bright trim and the printed livery: beads above, streaks running down the sides.
 for path, coat in (('/Game/Vehicles/M_R34Paint', True), ('/Game/Vehicles/M_Coachwork', False), ('/Game/Vehicles/M_Decal', False)):
     g = Old(path)
@@ -181,15 +282,22 @@ if (R.z<.05) R = Drops.Run(P+float2(40,7),1.7,Gone*.7,(Rain*.6+Wet*.1)*Big,Foot)
 if (R.z>.05) S = Front ? float3(R.x,R.y*Dir.y,R.z) : float3(R.x*Dir.y+R.y*Dir.x,-R.x*Dir.x+R.y*Dir.y,R.z);
 return S;
 ''', F3, UV=uv, Wet=water, Rain=g.world('Rain'), Ago=wiped, Move=(way('Move', 0, 0, 0, 0), 'RGBA'))
+# Road film, except where the blades have been.
+film = g.code(SPECK + '''
+if (Dust+Mud<.002 || Out<.5) return 0;
+float2 D = Wear.Car(P,N,Dust,Mud*.6);
+return saturate(D.x*.34+Dust*.05+D.y*.6)*(UV.z>.5 ? (Ago<90 ? .08 : .35) : 1);
+''', F1, P=local, N=normal, Dust=amount(g, 'Dust', 0), Mud=amount(g, 'Mud', 1), Out=g.scalar('Outside', 0.), UV=uv, Ago=wiped)
 g.out(NORMAL=g.code(TILT.replace('ddx(UV)', 'ddx(UV.xy)').replace('ddy(UV)', 'ddy(UV.xy)') + 'return normalize(N+(U*S.x+V*S.y)*1.1);', F3, UV=uv, W=world, S=drops, N=normal),
       REFRACTION=g.code('return lerp(1,1.33,saturate(S.z*1.3));', F1, S=drops),
-      ROUGHNESS=g.code('return lerp(Old,.03,S.z);', F1, Old=had['ROUGHNESS'], S=drops),
+      ROUGHNESS=g.code('return lerp(lerp(Old,.55,Film),.03,S.z);', F1, Old=had['ROUGHNESS'], S=drops, Film=film),
+      BASE_COLOR=g.code('return lerp(Old,float3(.30,.26,.20),saturate(Film*2.5));', F3, Old=had['BASE_COLOR'], Film=film),
       SPECULAR=g.code('return .5*lerp(Clear,1,S.z);', F1, Clear=clear, S=drops),
       # A drop is clear, a little darker at its rim. A thin film of the finest drops fogs what is not wiped.
       OPACITY=g.code('''
 float Rim = saturate(length(S.xy)); float Film = Wet*Rain*saturate(Ago*.8)*.02;
-return saturate(Old*Clear+S.z*(.05+.22*Rim*Rim*Rim)+Film);
-''', F1, Old=had['OPACITY'], Clear=clear, S=drops, Wet=water, Rain=g.world('Rain'), Ago=wiped),
+return saturate(Old*Clear+S.z*(.05+.22*Rim*Rim*Rim)+Film+Dirt);
+''', F1, Dirt=film, Old=had['OPACITY'], Clear=clear, S=drops, Wet=water, Rain=g.world('Rain'), Ago=wiped),
       )
 assert assets.save_loaded_asset(g.mat, False)
 # The vehicles are Nanite meshes (VehicleMeshes.cpp).
