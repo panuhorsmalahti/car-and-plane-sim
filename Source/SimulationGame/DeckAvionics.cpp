@@ -1,6 +1,7 @@
 // Radio navigation, radio messages, inertial reference and flight deck audio.
 #include "Airliner.h"
 #include "Navaids.h"
+#include "HelsinkiTraffic.h"
 #include "SynthSound.h"
 #include "SimGameMode.h"
 #include "CanvasItem.h"
@@ -85,7 +86,7 @@ FString AAirliner::RadioMessage(int32 Radio) const
         if (Code==7500) return TEXT("Helsinki Tower: squawk 7500 received.");
         const FString Ident = FlightSeconds<IdentUntil ? TEXT(" Ident observed.") : TEXT("");
         return FString::Printf(TEXT("Helsinki Tower: squawk %04d observed, %s.%s"),Code,
-            State.onGround ? TEXT("runway 36 cleared for take-off") : TEXT("radar contact"),*Ident);
+            State.onGround ? TEXT("call ready for departure") : TEXT("radar contact"),*Ident);
     }
     if (Frequency==121700) return State.onGround ? TEXT("Helsinki Ground: taxi to holding point runway 36.") :
         TEXT("Helsinki Ground: you are airborne, contact tower on 118.6.");
@@ -152,6 +153,37 @@ void AAirliner::DrawWindowFog(AHUD& Hud,UCanvas& Canvas) const
     }
 }
 
+bool AAirliner::Hears(int32 Frequency) const
+{
+    for (int32 Radio=0;Radio<2;++Radio)
+        if (Frequencies[Radio*2]==Frequency && Fed(Radio ? TEXT("COM2") : TEXT("COM1")) && Listening(Radio ? TEXT("VHF2") : TEXT("VHF1"))) return true;
+    return false;
+}
+
+void AAirliner::Call()
+{
+    const int32 Radio = Listening(TEXT("VHF1")) ? 0 : Listening(TEXT("VHF2")) ? 1 : INDEX_NONE;
+    auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    const int32 Tuned_ = Radio==INDEX_NONE ? 0 : Frequencies[Radio*2];
+    const bool Emergency = SquawkHigh/8==7 && SquawkLow==0 && SquawkHigh%8>=5;
+    // The tower and ground answer what is asked; the rest have one thing to say.
+    if (BusPowered() && Game && Game->Traffic && (Tuned_==FTower::Tower || Tuned_==FTower::Ground) && !Emergency && Setting(TEXT("XPDR MODE")))
+    {
+        Game->Traffic->Tower.Request(*this,*Game->Traffic);
+        SquelchUntil = FlightSeconds+1;
+        ClickFeedback = TEXT("Transmitting");
+        return;
+    }
+    FString Reply = Radio==INDEX_NONE ? Interphone() : RadioMessage(Radio);
+    if (!BusPowered()) Reply.Reset();
+    else if (Reply.IsEmpty()) Reply = TEXT("No reply on this frequency.");
+    LastMessage = Reply;
+    MessageUntil = FlightSeconds+9;
+    MessageRepeat = FlightSeconds+45;
+    SquelchUntil = FlightSeconds+1;
+    ClickFeedback = BusPowered() ? TEXT("Transmitting") : TEXT("Bus off");
+}
+
 void AAirliner::OperateExtra(const FDeckHit& Hit,int32 Direction)
 {
     const FString& Key = Hit.Key;
@@ -179,15 +211,7 @@ void AAirliner::OperateExtra(const FDeckHit& Hit,int32 Direction)
     }
     else if (Key==TEXT("PTT"))
     {
-        const int32 Radio = Listening(TEXT("VHF1")) ? 0 : Listening(TEXT("VHF2")) ? 1 : INDEX_NONE;
-        FString Reply = Radio==INDEX_NONE ? Interphone() : RadioMessage(Radio);
-        if (!BusPowered()) Reply.Reset();
-        else if (Reply.IsEmpty()) Reply = TEXT("No reply on this frequency.");
-        LastMessage = Reply;
-        MessageUntil = FlightSeconds+9;
-        MessageRepeat = FlightSeconds+45;
-        SquelchUntil = FlightSeconds+1;
-        ClickFeedback = BusPowered() ? TEXT("Transmitting") : TEXT("Bus off");
+        Call();
     }
     else if (!BusPowered() || !SwitchOn(TEXT("TRIM ELEC"))) ClickFeedback = TEXT("Electric trim is cut out");
     else
@@ -226,6 +250,9 @@ void AAirliner::UpdateAvionics(float Seconds)
     FString Heard;
     for (int32 Radio=0;Radio<2 && Heard.IsEmpty();++Radio)
         if (Listening(Radio ? TEXT("VHF2") : TEXT("VHF1"))) Heard = RadioMessage(Radio);
+    if (Game && Game->Traffic)
+        for (int32 Frequency : {int32(FTower::Tower),int32(FTower::Ground)})
+            if (const FString Said = Hears(Frequency) ? Game->Traffic->Tower.Heard(Frequency) : FString(); !Said.IsEmpty()) Heard = Said;
     if (const FString Crew = Interphone(); !Crew.IsEmpty()) Heard = Crew;
     if (Heard!=LastMessage || FlightSeconds>MessageRepeat)
     {
@@ -280,7 +307,7 @@ void AAirliner::UpdateAvionics(float Seconds)
 
 void AAirliner::DrawRadio(AHUD& Hud,float Width) const
 {
-    if (!Inside() || LastMessage.IsEmpty() || FlightSeconds>=MessageUntil) return;
+    if (LastMessage.IsEmpty() || FlightSeconds>=MessageUntil) return;
     float W,H;
     Hud.GetTextSize(LastMessage,W,H);
     Hud.DrawRect(FLinearColor(0,0,0,.6f),(Width-W)/2-10,18,W+20,H+8);

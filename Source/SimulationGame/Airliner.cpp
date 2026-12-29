@@ -180,6 +180,7 @@ void AAirliner::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::Eight,IE_Pressed,this,&AAirliner::FailRight);
     Input->BindKey(EKeys::T,IE_Pressed,this,&AAirliner::ToggleCircuit);
     Input->BindKey(EKeys::X,IE_Pressed,this,&AAirliner::ToggleSpeed);
+    Input->BindKey(EKeys::Y,IE_Pressed,this,&AAirliner::Call);
     Input->BindKey(EKeys::R,IE_Pressed,this,&AAirliner::RestartJet);
     Input->BindKey(EKeys::Tab,IE_Pressed,this,&AAirliner::Walk);
     Input->BindKey(EKeys::C,IE_Pressed,this,&AAirliner::ChangeView);
@@ -514,7 +515,7 @@ void AAirliner::Instruments(AHUD& Hud,float ScreenHeight) const
         FLinearColor::White,32,20);
     Hud.DrawText(TEXT("Space  Brakes    V  Reverse    B  Speed brake    F  Flaps    G  Gear    Tab  Exit at idle"),
         FLinearColor::White,32,38);
-    Hud.DrawText(TEXT("RMB Cursor    H Center    J HUD    R Reset    M Systems"),
+    Hud.DrawText(TEXT("RMB Cursor    H Center    J HUD    R Reset    M Systems    Y Radio"),
         FLinearColor::White,32,56);
     FString Tip = Failed ? TEXT("Flight stopped   /   R to restart") :
         Parked ? TEXT("EFHK    /    Hold W for full power. At 140 kt hold Down until pitch target reaches +12.") :

@@ -48,6 +48,12 @@ public:
     const FlightState& Readings() const { return State; }
     // Names of the amber annunciators that light the master caution.
     FString Cautions() const;
+    // Speaks to whoever is on the selected radio.
+    void Call();
+    // The leg of the guided circuit, or -1 when the player flies.
+    int32 GuidedLeg() const { return Guided ? int32(Guide.leg) : -1; }
+    // Whether that frequency is on the headset.
+    bool Hears(int32 Frequency) const;
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void Tick(float Seconds) override;

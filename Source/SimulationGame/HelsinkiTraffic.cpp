@@ -2,6 +2,7 @@
 #include "Components/AudioComponent.h"
 #include "SynthSound.h"
 #include "Helsinki.h"
+#include "Land.h"
 #include "SimGameMode.h"
 #include "Skyline.h"
 #include "Walker.h"
@@ -33,8 +34,9 @@ namespace
         {.30f,.012f,.012f},{.016f,.045f,.16f},{.62f,.63f,.62f},{.045f,.09f,.075f},{.28f,.25f,.20f}};
 }
 
-void AHelsinkiTraffic::Configure(const TArray<FVector>& Road, UMaterialInterface* Surface)
+void AHelsinkiTraffic::Configure(const TArray<FVector>& Road, UMaterialInterface* Surface,const FLand* InLand)
 {
+    Land = InLand && InLand->Ready() ? InLand : nullptr;
     // One closed right-hand route, with low-speed semicircles at the two ends.
     auto Add = [&](FVector P)
     {
@@ -60,20 +62,21 @@ void AHelsinkiTraffic::Configure(const TArray<FVector>& Road, UMaterialInterface
     BuildFlights();
     FVehicleArt Art;
     if (FApp::CanEverRender() && !ensure(Art.Read(TEXT("Traffic")))) return;
-    for (int I=0; I<36; ++I)
+    for (int I=0; I<Loop+(Land ? Roaming : 0); ++I)
     {
         FCar& Car = Cars.AddDefaulted_GetRef();
-        Car.Distance = Wrap(Airport-7400+I*Arc.Last()/36);
+        Car.Distance = Wrap(Airport-7400+(I%Loop)*Arc.Last()/Loop);
         // Stagger the first distant updates across frames.
         Car.Accumulated = -0.1*I/36.;
-        Car.Cruise = 1450+(I%5)*90;
+        Car.Cruise = 1300+(I*7%9)*85;
         Car.Speed = 420;
         Car.Body = NewObject<UBoxComponent>(this);
         Car.Body->SetupAttachment(GetRootComponent());
         const FModel& Model = CarModels[CarMix[I%UE_ARRAY_COUNT(CarMix)]];
         Car.Body->InitBoxExtent({Model.Length,90,64});
         Car.Body->SetCollisionProfileName(TEXT("BlockAllDynamic"));
-        Place(Car);
+        if (I<Loop) Place(Car);
+        else Car.Body->SetWorldLocation(FVector(I*1000.,3e6,-90000));
         Car.Body->RegisterComponent();
         if (!FApp::CanEverRender()) continue;
         TArray<TPair<FName,UMaterialInstanceDynamic*>> Finishes;
@@ -89,6 +92,8 @@ void AHelsinkiTraffic::Configure(const TArray<FVector>& Road, UMaterialInterface
         Car.Glow = UGlowCards::Make(Car.Body,false);
         for (double S : {-1.,1.}) Car.Glow->Put(Model.Lamp*FVector(1,S,1)-FVector(0,0,71),FLinearColor::Black,24,FVector::ForwardVector,.9f);
         for (double S : {-1.,1.}) Car.Glow->Put(Model.Tail*FVector(1,S,1)-FVector(0,0,71),FLinearColor::Black,18,-FVector::ForwardVector,.8f);
+        // Indicators, left and right, front and rear.
+        for (double S : {-1.,1.}) for (const FVector& At : {Model.Lamp,Model.Tail}) Car.Glow->Put(At*FVector(1,S*1.1,1)-FVector(0,0,83),FLinearColor::Black,15);
         for (int32 W=0; W<4; ++W)
         {
             const double Side = W%2 ? 1 : -1;
@@ -116,10 +121,15 @@ FVector AHelsinkiTraffic::Point(double D) const
     return FMath::Lerp(Lane[I-1],Lane[I],(D-Arc[I-1])/(Arc[I]-Arc[I-1]));
 }
 
+FVector AHelsinkiTraffic::Left(double D) const
+{
+    return ((Point(D+90)-Point(D-90)).GetSafeNormal2D())^FVector::UpVector;
+}
+
 void AHelsinkiTraffic::Place(FCar& Car)
 {
-    Car.Body->SetWorldLocationAndRotation(Point(Car.Distance),
-        (Point(Car.Distance+90)-Point(Car.Distance-90)).Rotation());
+    Car.Body->SetWorldLocationAndRotation(Point(Car.Distance)+Left(Car.Distance)*Car.Side,
+        (Point(Car.Distance+90)-Point(Car.Distance-90)).Rotation()+FRotator(0,Car.Turned,0));
 }
 
 FVector AHelsinkiTraffic::CarPosition(int32 Index) const
@@ -136,9 +146,12 @@ TArray<FTransform> AHelsinkiTraffic::FlightPlaces() const
 
 void AHelsinkiTraffic::AdvanceCars(double FrameTime,double Wetness,const TArray<FVector>& Obstacles)
 {
-    // Cars never pass. The next index is the leader even across the route seam.
-    for (int I=0; I<Cars.Num(); ++I)
+    TArray<int32> Order;
+    for (int32 I=0; I<FMath::Min<int32>(Loop,Cars.Num()); ++I) Order.Add(I);
+    Order.Sort([this](int32 A,int32 B) { return Cars[A].Distance<Cars[B].Distance; });
+    for (int32 Rank=0; Rank<Order.Num(); ++Rank)
     {
+        const int32 I = Order[Rank];
         FCar& Car = Cars[I];
         const FVector Position = CarPosition(I);
         Car.Accumulated += FrameTime;
@@ -153,18 +166,67 @@ void AHelsinkiTraffic::AdvanceCars(double FrameTime,double Wetness,const TArray<
         double Target = FMath::Min(Car.Cruise*(1-.28*Wetness),
             FMath::Sqrt(220.*220+2*Braking*FMath::Max(0.,ToTurn-1200)));
         if (FMath::Abs(D-Airport)<10000) Target = FMath::Min(Target,540.);
-        double Gap = Wrap(Cars[(I+1)%Cars.Num()].Distance-D)-650;
+        // The next car in the same lane, or in the one it is moving to.
+        const FCar* Leader = nullptr;
+        double Gap = 1e9;
+        for (int32 K=1; K<Order.Num(); ++K)
+        {
+            const FCar& Other = Cars[Order[(Rank+K)%Order.Num()]];
+            const double Off = Wrap(Other.Distance-D)-650;
+            if (Off>30000) break;
+            if (FMath::Abs(Other.Side-Car.Side)>230 && FMath::Abs(Other.Side-Car.Aim)>230) continue;
+            // One alongside is not in the way of moving back in behind it.
+            Leader = &Other;
+            Gap = Off;
+            break;
+        }
+        const double Open = Gap;
+        bool Stuck = false;
         for (const FVector& P : Obstacles)
         {
             if (P.Z>300 || FVector::DistSquared2D(P,Position)>FMath::Square(9000.)) continue;
             // Sample the lane ahead rather than a straight ray through a bend.
             for (double Ahead=0; Ahead<=8500 && Ahead<Gap+500; Ahead+=130)
-                if (FVector::DistSquared2D(Point(D+Ahead),P)<FMath::Square(270.))
+                if (FVector::DistSquared2D(Point(D+Ahead)+Left(D+Ahead)*Car.Side,P)<FMath::Square(270.))
                 {
+                    Stuck |= Ahead<2200;
                     Gap = FMath::Min(Gap,Ahead-415);
                     break;
                 }
         }
+        // Pass on a clear straight, well away from the slow stretches at the ends.
+        const double Ends = FMath::Min3(ToTurn,Wrap(Airport-D-10000),Wrap(-D));
+        Car.Blocked = Stuck && Car.Speed<30 ? Car.Blocked+Dt : 0;
+        Car.Itch = Car.Itch<0 || (Leader && Open<3500 && Car.Cruise>Leader->Speed+140) ? Car.Itch+Dt : 0;
+        if (Car.Aim==0 && Car.Side<20)
+        {
+            const bool Parked = Car.Blocked>5 && !Afoot;
+            const double Ahead = Parked ? 0. : Leader ? Leader->Speed : 1e9, Fast = FMath::Max(700.,Car.Cruise*1.12);
+            if (Parked || (Car.Itch>4+I%5*3 && Open<3200 && Open>300 && Car.Speed>700 && Car.Cruise>Ahead+140))
+            {
+                const double Time = (Gap+650+1400)/FMath::Max(150.,Fast-Ahead), Reach = Time*Fast;
+                const FVector A = Point(D+300)-Point(D), B = Point(D+Reach)-Point(D+Reach-300);
+                if (Reach<Ends && (A.GetSafeNormal()|B.GetSafeNormal())>.985 && Clear(Car,Reach,Time,Obstacles)) { Car.Aim = 530; Car.Itch = -75; ++Passes; }
+            }
+        }
+        else if (Car.Aim>0)
+        {
+            Target = FMath::Min(Car.Cruise*1.12*(1-.28*Wetness),FMath::Max(Target,Car.Cruise));
+            // Back in once past, or behind if somebody comes after all.
+            bool Room = true;
+            for (int32 J : Order)
+            {
+                const double Off = Wrap(Cars[J].Distance-D+20000)-20000;
+                if (J!=I && FMath::Abs(Cars[J].Side)<230 && Off>-1000 && Off<900) Room = false;
+            }
+            for (const FVector& P : Obstacles) if (FVector::DistSquared2D(P,Position-Left(D)*Car.Side)<FMath::Square(1000.)) Room = false;
+            if (Room && (Car.Side>400 || !Clear(Car,3000,2,Obstacles))) Car.Aim = 0;
+        }
+        const double Across = FMath::Clamp(Car.Speed*.16,60.,230.);
+        const double Slid = FMath::FInterpConstantTo(Car.Side,Car.Aim,Dt,Across)-Car.Side;
+        Car.Side += Slid;
+        Car.Blink = Car.Aim>Car.Side+40 ? -1.f : Car.Aim<Car.Side-40 ? 1.f : 0.f;
+        Car.Turned = Car.Speed>50 ? FMath::RadiansToDegrees(FMath::Atan2(-Slid/Dt,Car.Speed)) : 0;
         Target = FMath::Min(Target,FMath::Sqrt(2*Braking*FMath::Max(0.,Gap)));
         if (Target<Car.Speed-Braking*Dt*.3) Car.Slowing = .35; else Car.Slowing -= Dt;
         Car.Speed = FMath::Clamp(Target,Car.Speed-Braking*Dt,Car.Speed+195*Dt);
@@ -190,14 +252,22 @@ void AHelsinkiTraffic::Tick(float Seconds)
     if (Cars.IsEmpty()) return;
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
     if (const auto* PC = GetWorld()->GetFirstPlayerController())
-        if (const APawn* Pawn = PC->GetPawn()) Viewer = Pawn->GetActorLocation();
+        if (PC->PlayerCameraManager && PC->GetPawn())
+        {
+            // The eye, except for a camera that only trails behind.
+            const FVector Eye = PC->PlayerCameraManager->GetCameraLocation(), Own = PC->GetPawn()->GetActorLocation();
+            Viewer = FVector::DistSquared(Eye,Own)>FMath::Square(8000.) && !Eye.IsNearlyZero() ? Eye : Own;
+        }
     TArray<FVector> Obstacles;
     for (TActorIterator<ASkyline> It(GetWorld()); It; ++It) Obstacles.Add(It->GetActorLocation());
     for (TActorIterator<AWalker> It(GetWorld()); It; ++It)
         if (!It->IsHidden()) Obstacles.Add(It->GetActorLocation());
     Fly(FMath::Min(Seconds,.1f),Game->Weather,Obstacles);
     Walk(FMath::Min(Seconds,.1f),Game->Weather.Rain,Obstacles);
+    Afoot = false;
+    if (const auto* PC = GetWorld()->GetFirstPlayerController()) Afoot = Cast<AWalker>(PC->GetPawn())!=nullptr;
     AdvanceCars(FMath::Min(Seconds,.1f),Game->Weather.Wetness,Obstacles);
+    if (Land) Roam(FMath::Min(Seconds,.1f),Game->Weather.Wetness,Obstacles);
     if (FApp::CanEverRender()) LightCars(Game->LampsLit());
     HearCars(Seconds,Game->Weather.Wetness);
 }
@@ -296,6 +366,12 @@ void AHelsinkiTraffic::LightCars(float Lit)
                 Look->SetVectorParameterValue(TEXT("Tint"),FMath::Lerp(FLinearColor(.36f,.004f,.006f),FLinearColor(1.f,.02f,.015f),FMath::Max(Lit,Brake)));
                 Look->SetScalarParameterValue(TEXT("Glow"),.12f+.8f*Lit+3*Brake);
             }
+        }
+        const float Flash = Car.Blink!=0 && FMath::Frac(GetWorld()->GetTimeSeconds()*1.45+I*.37)<.5 ? Car.Blink : 0.f;
+        if (Car.Glow && Flash!=Car.ShownBlink)
+        {
+            Car.ShownBlink = Flash;
+            for (int32 S=0; S<4; ++S) Car.Glow->Shine(4+S,FLinearColor(1.f,.36f,.02f)*(Flash!=0 && (S>=2)==(Flash>0) ? 2.6f : 0.f));
         }
         if (Lit>.05f) if (const double Far = FVector::Dist(Viewer,CarPosition(I)); Far<22000) Near.Emplace(Far,I);
     }

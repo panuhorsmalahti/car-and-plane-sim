@@ -435,15 +435,13 @@ The rivals use `SkylineRival.vmesh`, a copy of the car at a tenth of its triangl
 
 ## Helsinki traffic
 
-Launch `.\SimulationGame.exe --traffic` to start on foot beside the marked crossing west of Hangar 01. The Skyline is parked in the white bays to the east. Look toward the runway beyond the hangar to see passing aircraft. The small HEL panel below the weather readout shows the current arrival phase and height above ground. Traffic runs in the same world when you start at home, drive, walk or fly.
-
-- **Road traffic** follows the separate background ring road (two right-hand lanes from the southern fields to the airport parking approach, where it meets the new home access road). The 36 cars and vans slow for turnarounds, the hangar approach and wet pavement. They follow one another, brake for the walker and Skyline, and yield at the marked passenger crossing. Keep right when joining the parking approach and slow down near the zebra stripes.
+- **Real roads:** up to 44 cars and vans drive the real streets, roads and motorways around you. At every junction they choose where to go, signal, slow down and give way to larger roads and to the right. They keep to the speed limit of the road, pass slower cars in the second lane or, where the view is clear, on the other side, and stop for you and for people on foot.
+- **Home road:** 36 more use the road between home, town and airport. They pass each other on the straights, and go round a car you have left on the road.
 - **Pedestrians** walk near the relocated home beside the airport and outside the hangar: seven people with their own builds, faces and clothes. Their feet stay planted while the body moves over them, heel first and off the ball of the foot, and find the height of the ground at every step. They slow down, stop, turn round on the spot and set off again without a jump (`PersonRig.cpp`). Passengers check approaching traffic before crossing. In showers they put up umbrellas and walk faster. Bodies, clothes and hair come from MakeHuman's CC0 assets (`people.py`, `people_assets.py`); `./Build.ps1 -TestTraffic` checks their gait.
-- **Air traffic** uses two non-boardable United 737s on right-hand circuits opposite the guided player's left-hand circuit. They make touch-and-go passes when clear. Occupying the runway with the player, car or jet, piloting the playable 737, or heavy fog triggers a go-around on approach. Once committed, the aircraft continues climbing even if the runway clears. Wind changes ground speed.
+- **Airliners:** four 737s fly in from other cities, join the approach three nautical miles apart, land, taxi to a gate, wait there, push back and leave again. They go round when the runway is occupied, and climb or descend away from you in the air.
+- **Tower:** Helsinki Tower (118.600) and Ground (121.700) clear every movement. In the 737, press **Y** to call: for taxi, for take-off, for landing and after vacating the runway. You wait your turn, are told about other aircraft nearby, and are sent round if somebody is on the runway. Messages are shown, and spoken inside the flight deck by the English voices installed in Windows. The guided circuit makes its own calls.
 
-These are simplified background agents. Drivers stay on the route and cannot overtake or reroute around a blockage. Pedestrians use fixed paths. The aircraft use scripted flight paths with runway checks, without JSBSim, air traffic control or airborne collision avoidance. Only the original blue Skyline and hangar 737 can be entered.
-
-Run `./Build.ps1 -TestTraffic` or `.\SimulationGame.exe --test-traffic` to exercise lane placement, stopping and restarting for the walker, passenger priority, touchdown and a go-around. The rendered check writes Traffic.png, Crossing.png and Arrival.png under Saved/Screenshots/WindowsEditor. The road clearance check in `-TestWorld` ignores moving traffic while checking static scenery.
+The automation tests `Simulation.Helsinki.Traffic`, `.Tower` (an hour of flights: separation, runway use, touchdowns) and `.Roads` (four places on the map) check all this.
 
 ## Fly the 737-800
 

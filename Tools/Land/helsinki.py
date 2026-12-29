@@ -266,14 +266,25 @@ def main():
         A(wv.astype('<u2'));A(np.round(wl*100).astype('<i2'));A(np.clip(wr,0,255).astype('u1'));A(wi.astype('<u2'))
     print(len(tiles),'tiles',total,'corners')
     # --- roads, lying on the triangles
-    P('i',len(ways))
+    P('i',len(ways));laid=[];knots={}
     for k,wide_,one,bridge,q,z in ways:
         # A road runs on a low bank, clear of the coarser triangles beside it.
         if not bridge:
             d=np.gradient(q,axis=0);d=np.c_[-d[:,1],d[:,0]]/np.maximum(np.hypot(*d.T),1e-6)[:,None]*wide_/2
             ground=np.maximum(np.maximum(lift(q-d),lift(q+d)),lift(q));z=np.maximum(z,ground)
             if len(q)>4: z=np.maximum(nd.gaussian_filter1d(z,1.5,mode='nearest'),ground)
-            z=z+.08
+            # Creases of the ground between the points must not come through.
+            T4=np.arange((len(q)-1)*4+1)/4;I4=np.arange(len(q));q4=np.c_[np.interp(T4,I4,q[:,0]),np.interp(T4,I4,q[:,1])];d4=np.c_[np.interp(T4,I4,d[:,0]),np.interp(T4,I4,d[:,1])]
+            over=np.maximum(np.maximum(lift(q4-d4*1.05),lift(q4+d4*1.05)),lift(q4))-np.interp(T4,I4,z);piece=np.zeros(len(q)-1)
+            for n in range(4): piece=np.maximum(piece,over[n:-1:4][:len(piece)])
+            piece=np.maximum(piece,np.maximum(over[1::4][:len(piece)],over[4::4][:len(piece)]));piece=np.maximum(piece,0)
+            z=z+np.maximum(np.r_[piece,0],np.r_[0,piece])+.08
+        laid.append((k,wide_,one,bridge,q,z))
+        for e in (0,-1): c=tuple(np.round(q[e]).astype(int));knots[c]=max(knots.get(c,-1e9),z[e])
+    for k,wide_,one,bridge,q,z in laid:
+        # Roads that meet do so at one height.
+        run=np.r_[0,np.cumsum(np.hypot(*np.diff(q,axis=0).T))]
+        for e,s in ((0,run),(-1,run[-1]-run)): z=z+(knots[tuple(np.round(q[e]).astype(int))]-z[e])*np.clip(1-s/min(25,max(run[-1],1)),0,1)
         # Straight pieces need few points.
         keep=[0];
         for n in range(1,len(q)-1):

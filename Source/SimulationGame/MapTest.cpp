@@ -59,7 +59,7 @@ public:
             Test.TestTrue(TEXT("The whole circuit"),Round);
             // Tyre marks ask the same map what is hard ground.
             Test.TestTrue(TEXT("Handling course and garage yard are paved"),Map.Paved({HomeX,HomeY+20000}) && Map.Paved({HomeX,HomeY}));
-            for (const FVector2D& P : {FVector2D(250000,Runway+3200),FVector2D(250000,Runway-3200),FVector2D(36000+1500,Runway-7000)})
+            for (const FVector2D& P : {FVector2D(250000,Runway+3200),FVector2D(250000,Runway-3200),FVector2D(36000+1500,Runway-3900)})
                 Test.TestTrue(TEXT("Soil beside runway and taxiway is soft"),Map.Covers(FWorldMap::Soil,P) && !Map.Firm(P));
             Test.TestTrue(TEXT("Runway, taxiway and apron are firm"),Map.Firm({250000,Runway}) && Map.Firm({36000,Runway-7000}) && Map.Firm({0,Stand}));
             // An aircraft's wheels ploughing over grass, then touching down on the runway.

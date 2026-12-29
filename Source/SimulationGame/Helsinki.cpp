@@ -209,7 +209,7 @@ void ASimGameMode::BuildHelsinki()
     }
     for (int I=-23; I<=0; ++I) Path.Add({I*1000.,Parking,0});
     Traffic = World->SpawnActor<AHelsinkiTraffic>();
-    Traffic->Configure(Path,Surface);
+    Traffic->Configure(Path,Surface,&Land);
     auto Board = [&](FVector P,double Yaw,const FString& Label)
     {
         FVector Front = FRotator(0,Yaw,0).Vector();
@@ -384,7 +384,14 @@ void ASimGameMode::BuildHelsinki()
         Lay(Yellow,Taxiway,{X,Stand+5600,0},{X,Runway-3000,0},25,3.3,0,0,{0,2600});
     }
     Lay(Yellow,Taxiway,{34000,Stand+5600,0},{121000,Stand+5600,0},25,3.3,0,0,{0,8200});
-    for (int I=0; I<12; ++I) Lay(Yellow,Taxiway,{38000.+I*7200,Stand+3550,0},{38000.+I*7200,Stand+5600,0},20,3.3,0,0,{0,8200});
+    // The taxiway between the runway and the gates.
+    Lay(Verge,Taxiway,{30000,Runway-5800,0},{148500,Runway-5800,0},3400,1.02,0);
+    Lay(Verge,Taxiway,{146500,Runway-7100,0},{146500,Runway-2900,0},3400,1.03,0);
+    Lay(Asphalt,Taxiway,{30000,Runway-5800,0},{147800,Runway-5800,0},2600,1.30,0);
+    Lay(Asphalt,Taxiway,{146500,Runway-7100,0},{146500,Runway-2900,0},2600,1.32,0);
+    Lay(Yellow,Taxiway,{36000,Runway-5800,0},{146500,Runway-5800,0},25,3.2,0,0,{0,2600});
+    Lay(Yellow,Taxiway,{146500,Runway-5800,0},{146500,Runway-3000,0},25,3.2,0,0,{0,2600});
+    for (int I=0; I<12; ++I) Lay(Yellow,Taxiway,{38300.+I*7200,Stand+3850,0},{38300.+I*7200,Runway-5800,0},20,3.3,0,0,{0,8200});
     for (double S : {-1.,1.})
     {
         Mark(150000,Runway+S*2820,340000,40);

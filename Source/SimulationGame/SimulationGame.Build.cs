@@ -14,6 +14,8 @@ public class SimulationGame : ModuleRules
             "Core", "CoreUObject", "Engine", "PhysicsCore", "InputCore", "EnhancedInput",
             "ChaosVehicles", "ChaosVehiclesCore", "Chaos", "ProceduralMeshComponent", "AudioExtensions", "SlateCore"
         });
+        // Speech for the tower.
+        if (Target.Platform == UnrealTargetPlatform.Win64) PublicSystemLibraries.Add("sapi.lib");
         // VehicleMeshes.cpp builds static meshes.
         PrivateDependencyModuleNames.AddRange(new[] { "MeshDescription", "StaticMeshDescription" });
         if (Target.bBuildEditor) PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "GeometryCore" });
