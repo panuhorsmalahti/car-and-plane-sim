@@ -253,6 +253,7 @@ private:
     double NextMfd = 0;
     friend class FDriveSequence;
     friend class FDamageSequence;
+    friend class AFilm;
     friend class FSuspensionSequence;
     friend class FCabinSequence;
     UPROPERTY()

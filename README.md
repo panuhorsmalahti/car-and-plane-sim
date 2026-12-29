@@ -60,6 +60,7 @@ Press **Esc** to pause and open the main menu. Use the arrows or WASD and **Ente
 Hitting something bends the car, and it drives like it. The player's car and the race rivals share the same model:
 
 - **Bodywork.** Each blow presses the shape of the obstacle into the body: a wall flattens the nose, a pole leaves a deep notch. The depth follows the speed lost at the contact and how much of the car met it. Panels fold, paint scrapes off, lamps go dark, the windscreen cracks and side and rear glass shatters. Mirrors and the rear wing can come off.
+- **Debris.** The bumper breaks into plastic and painted pieces, lamps into clear, red and amber splinters, and side glass into crumbs. They bounce, slide and stay on the road for about two minutes, and dust bursts from the point of impact (`CrashShards.cpp`, `shard_materials.py`).
 - **Handling.** Blows near a wheel bend its toe and camber, push the hub back and weaken the spring and damper, so the car pulls to one side and the steering wheel sits off centre. Bodywork can rub on a tyre and a hard hit can make it lose air. The worst hits break the suspension and that wheel's drive. Heavy landings bend the arms too.
 - **Performance.** A crushed nose adds drag and loses front downforce, and a lost wing takes the rear downforce with it. A holed radiator steams and the engine overheats, a damaged intercooler costs boost, and a hit that reaches the engine costs power or stops it.
 

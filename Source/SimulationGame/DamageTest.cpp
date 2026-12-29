@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "CarDamage.h"
+#include "CrashShards.h"
 #include "Helsinki.h"
 #include "R34Suspension.h"
 #include "SimGameMode.h"
@@ -327,7 +328,15 @@ private:
             Test.TestTrue(TEXT("A square hit bends both sides alike"),FMath::Abs(D.Corners[0].Toe-D.Corners[1].Toe)<1);
             First = Tip;
             break;
-        case 2: Test.TestTrue(TEXT("60 km/h is much worse"),Tip>First*1.5 && D.Radiator>.2f && D.Lamps[0] && D.Lamps[1] && D.Windscreen>0); break;
+        case 2:
+            // Pieces are only made where they can be seen.
+            if (FApp::CanEverRender())
+            {
+                const auto* Mess = D.Litter();
+                Test.AddInfo(FString::Printf(TEXT("%d pieces on the road, %d at rest"),Mess ? Mess->Count() : 0,Mess ? Mess->Lying() : 0));
+                Test.TestTrue(TEXT("It leaves its pieces on the road"),Mess && Mess->Count()>150 && Mess->Lying()>Mess->Count()/2);
+            }
+            Test.TestTrue(TEXT("60 km/h is much worse"),Tip>First*1.5 && D.Radiator>.2f && D.Lamps[0] && D.Lamps[1] && D.Windscreen>0); break;
         case 3: Test.TestTrue(TEXT("A pole on the left hurts the left"),D.Zones[UCarDamage::FrontLeft]>D.Zones[UCarDamage::FrontRight]+8); break;
         case 5: Test.TestTrue(TEXT("A side hit bends that side"),Flank>5 && (D.Corners[1].Hurt() || D.Corners[3].Hurt()) && !D.Corners[0].Broken && D.Radiator==0); break;
         case 7: Test.TestTrue(TEXT("Rear hit stays at the rear"),Tail>15 && Tip<1 && D.Radiator==0 && D.Engine==0); break;

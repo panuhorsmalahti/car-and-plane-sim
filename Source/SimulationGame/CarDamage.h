@@ -5,7 +5,7 @@
 #include "CarDamage.generated.h"
 
 class UProceduralMeshComponent;
-class UInstancedStaticMeshComponent;
+class ACrashShards;
 struct FProcMeshVertex;
 struct FR34Damage;
 
@@ -103,6 +103,7 @@ public:
     void Publish(FR34Damage& Out) const;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
+    const ACrashShards* Litter() const { return Shards; }
     double LastUpdateMs = 0;           // cost of the latest dent, for the checks
     double Displaced(FVector Local) const;   // cm the skin nearest to a chassis point has moved, for the checks
 
@@ -131,16 +132,11 @@ private:
     void Show();
 
     // Loose pieces, glass and sparks, steam.
-    struct FShard { FVector At, Speed; FRotator Turn, Spin; float Size, Age, Life; int32 Kind; };
-    TArray<FShard> Shards;
-    void Scatter(const FVector& At,const FVector& Away,int32 Count,int32 Kind);
-    void Animate(float Dt);
+    ACrashShards* Mess();
     double Due = 0;
     float FlameDue = 0;
     UPROPERTY()
-    TObjectPtr<AActor> Scene;
-    UPROPERTY()
-    TArray<TObjectPtr<UInstancedStaticMeshComponent>> Bits;
+    TObjectPtr<ACrashShards> Shards;
     UPROPERTY()
     TArray<TObjectPtr<AActor>> Debris;
     UPROPERTY()

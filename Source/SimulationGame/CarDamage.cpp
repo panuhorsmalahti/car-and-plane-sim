@@ -1,8 +1,9 @@
 #include "CarDamage.h"
+#include "CrashShards.h"
+#include "Skyline.h"
 #include "TyreTrace.h"
 #include "SynthSound.h"
 #include "R34Suspension.h"
-#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/HUD.h"
@@ -179,7 +180,7 @@ void UCarDamage::EndPlay(const EEndPlayReason::Type Reason)
 {
     // The pieces lie in the world, not on the car.
     for (AActor* Piece : Debris) if (Piece) Piece->Destroy();
-    if (Scene) Scene->Destroy();
+    if (Shards) Shards->Destroy();
     Super::EndPlay(Reason);
 }
 
@@ -272,7 +273,7 @@ void UCarDamage::Strike(double Speed,double Sliding,const FVector& Point,const F
     if (Sliding>3 && Now-LastSpark>.05)
     {
         LastSpark = Now;
-        Scatter(Point,Normal,FMath::Clamp(int32(Sliding*.4),1,7),0);
+        if (auto* M = Mess()) M->Scatter(Point,Normal,GetOwner()->GetVelocity(),FMath::Clamp(int32(Sliding*.4),1,7),ACrashShards::Spark);
     }
     if (Sound) Sound->Scrape.Store(FMath::Max(Sound->Scrape.Load(),float(FMath::Clamp((Sliding-1)/18,0.,.7))));
 
@@ -357,8 +358,18 @@ void UCarDamage::Strike(double Speed,double Sliding,const FVector& Point,const F
         if (Loud)
         {
             Sound->Hit.Store(FMath::Clamp(float(Total)/11,.12f,1.3f));
-            Scatter(Point,Normal,FMath::Clamp(int32(Total*3),3,45),2);
-            Scatter(Point,Normal,FMath::Clamp(int32(Total*2),2,30),0);
+            const FVector Going = GetOwner()->GetVelocity();
+            if (auto* M = Mess())
+            {
+                // Bumpers are plastic, the sides are steel: a side sheds paint and trim, an end breaks up.
+                const bool End = FMath::Abs(Push.X)>.6;
+                const FVector Spread = Point+FVector(0,0,8);
+                M->Scatter(Spread,Normal,Going,FMath::Clamp(int32(Total*Total*(End ? .55 : .25)),2,110),ACrashShards::Plastic,End ? 60 : 25);
+                M->Scatter(Spread,Normal,Going,FMath::Clamp(int32(Total*Total*(End ? .38 : .22)),1,70),ACrashShards::Painted,End ? 55 : 30);
+                if (Total>5) M->Scatter(Spread,Normal,Going,FMath::Min(int32(Total),24),ACrashShards::Steel,40);
+                M->Scatter(Point,Normal,Going,FMath::Clamp(int32(Total*2),2,30),ACrashShards::Spark);
+            }
+            ACrashShards::Dust(GetOwner()->FindComponentByClass<UTyreTrace>(),Point,Normal,Going,Total);
         }
         Suffer(Crush,Total,Local);
         UE_LOG(LogTemp,Display,TEXT("%s hit at %.1f m/s, push (%.2f %.2f %.2f), overlap %.2f, dent %.1f cm"),
@@ -456,8 +467,16 @@ void UCarDamage::Suffer(const FCrush& Crush,double Speed,const FVector& At)
                     if (FVector::DistSquared(Old[V].Position,LampAt[I])<900) Section.ProcVertexBuffer[V].Color.R = 25;
                 Panel.Dirty = true;
             }
-            Scatter(GetOwner()->GetActorTransform().TransformPosition(LampAt[I]+Offset),
-                GetOwner()->GetActorTransform().TransformVectorNoScale(D),14,1);
+            if (auto* M = Mess())
+            {
+                const FVector Place = GetOwner()->GetActorTransform().TransformPosition(LampAt[I]+Offset),
+                    Out = GetOwner()->GetActorTransform().TransformVectorNoScale(D), Going = GetOwner()->GetVelocity();
+                // Clear covers in front with an amber signal below, red ones behind, and the housing.
+                M->Scatter(Place,Out,Going,I<2 ? 46 : 14,ACrashShards::ClearLens,16);
+                if (I>=2) M->Scatter(Place,Out,Going,40,ACrashShards::RedLens,16);
+                M->Scatter(Place-FVector(0,0,I<2 ? 22 : 0),Out,Going,I<2 ? 12 : 8,ACrashShards::AmberLens,8);
+                M->Scatter(Place,Out,Going,10,ACrashShards::Plastic,16);
+            }
         }
     const FVector Fling = GetOwner()->GetVelocity()*.6+GetOwner()->GetActorTransform().TransformVectorNoScale(D*180+FVector(0,0,160));
     for (int32 Right=0; Right<2; ++Right)
@@ -594,7 +613,9 @@ void UCarDamage::Shed(ELoose Part,const FVector& Velocity)
     if (Pane)
     {
         // Tempered glass crumbles at once.
-        Scatter(Body.TransformPosition(Middle+Offset),Velocity.GetSafeNormal(),60,1);
+        if (auto* M = Mess())
+            for (int32 I=0; I<8; ++I)
+                M->Scatter(Body.TransformPosition(FVector(FMath::RandPointInBox(Box))+Offset),Velocity.GetSafeNormal()*.5,GetOwner()->GetVelocity(),95,ACrashShards::Glass,20);
         if (Sound) Sound->Glass.Store(1.f);
         return;
     }
@@ -639,6 +660,9 @@ void UCarDamage::Crack(const FVector& At,float Reach)
     const bool First = Windscreen<=0;
     Windscreen = FMath::Min(2.f,FMath::Max(Windscreen,Reach));
     if (Sound && First) Sound->Glass.Store(.5f);
+    // The plastic sheet inside holds the pane together, but splinters jump off its face.
+    if (auto* M = First ? Mess() : nullptr)
+        M->Scatter(GetOwner()->GetActorTransform().TransformPosition(At+Offset+FVector(6,0,4)),GetOwner()->GetActorForwardVector(),GetOwner()->GetVelocity(),50,ACrashShards::Glass,14);
     for (FPanel& Panel : Panels)
     {
         if (!Panel.Glass || !Panel.Mesh.IsValid()) continue;
@@ -711,6 +735,8 @@ void UCarDamage::Repair()
     for (auto& Glass : MirrorGlass) if (Glass.IsValid()) Glass->SetVisibility(true);
     for (AActor* Piece : Debris) if (Piece) Piece->Destroy();
     Debris.Reset();
+    if (Shards) Shards->Destroy();
+    Shards = nullptr;
     for (FCorner& C : Corners) C = {};
     for (float& Z : Zones) Z = 0;
     for (bool& L : Lamps) L = false;
@@ -797,87 +823,18 @@ void UCarDamage::DrawHud(AHUD& Hud,float X,float Y) const
     }
 }
 
-void UCarDamage::Scatter(const FVector& At,const FVector& Away,int32 Count,int32 Kind)
+ACrashShards* UCarDamage::Mess()
 {
-    if (!FApp::CanEverRender()) return;
-    const FVector Base = GetOwner()->GetVelocity()*(Kind ? .55 : .35);
-    for (int32 I=0; I<Count && Shards.Num()<260; ++I)
+    if (!Shards)
     {
-        FShard S;
-        S.Kind = Kind;
-        S.At = At+FMath::VRand()*(Kind==1 ? 22 : 9);
-        S.Speed = Base+(Away+FMath::VRand()*.9+FVector(0,0,.45))*FMath::FRandRange(80.,Kind ? 330. : 620.);
-        S.Turn = FRotator(FMath::FRandRange(0.,360.),FMath::FRandRange(0.,360.),0);
-        S.Spin = FRotator(FMath::FRandRange(-700.,700.),FMath::FRandRange(-700.,700.),0);
-        S.Size = Kind==0 ? FMath::FRandRange(.5f,1.1f) : Kind==1 ? FMath::FRandRange(.6f,2.2f) : FMath::FRandRange(1.5f,7.f);
-        S.Age = 0;
-        S.Life = Kind==0 ? FMath::FRandRange(.2f,.55f) : FMath::FRandRange(9.f,16.f);
-        Shards.Add(S);
+        FActorSpawnParameters How;
+        How.ObjectFlags |= RF_Transient;
+        Shards = GetWorld()->SpawnActor<ACrashShards>(How);
+        if (!Shards) return nullptr;
+        Shards->Car = GetOwner();
+        if (const auto* Car = Cast<ASkyline>(GetOwner()); Car && Car->Paint.A>0) Shards->Paint = Car->Paint;
     }
-}
-
-void UCarDamage::Animate(float Dt)
-{
-    if (!FApp::CanEverRender() || (Shards.IsEmpty() && !Scene)) return;
-    if (!Scene)
-    {
-        Scene = GetWorld()->SpawnActor<AActor>();
-        if (!Scene) return;
-        auto* Root = NewObject<USceneComponent>(Scene);
-        Scene->SetRootComponent(Root);
-        Root->RegisterComponent();
-        auto Make = [&](const TCHAR* Shape,const TCHAR* Finish,int32 Extra)
-        {
-            auto* Group = NewObject<UInstancedStaticMeshComponent>(Scene);
-            Group->SetupAttachment(Root);
-            Group->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,Shape));
-            Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            Group->SetCastShadow(false);
-            Group->SetNumCustomDataFloats(Extra);
-            Group->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,Finish));
-            Group->RegisterComponent();
-            return Group;
-        };
-        const TCHAR* Cube = TEXT("/Engine/BasicShapes/Cube.Cube");
-        const TCHAR* Basic = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
-        Bits.Add(Make(Cube,TEXT("/Game/Vehicles/M_Spark.M_Spark"),0));
-        const FLinearColor Inks[] = {{.55f,.62f,.62f},{.02f,.021f,.023f}};
-        for (const FLinearColor& Tint : Inks)
-        {
-            Bits.Add(Make(Cube,Basic,0));
-            if (auto* Finish = Bits.Last()->CreateDynamicMaterialInstance(0)) Finish->SetVectorParameterValue(TEXT("Color"),Tint);
-        }
-    }
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(Shard),false,GetOwner());
-    TArray<FTransform> Where[3];
-    for (int32 I=Shards.Num()-1; I>=0; --I)
-    {
-        FShard& S = Shards[I];
-        if ((S.Age += Dt)>S.Life) { Shards.RemoveAtSwap(I); continue; }
-        if (!S.Speed.IsZero())
-        {
-            S.Speed.Z -= 981*Dt;
-            const FVector Next = S.At+S.Speed*Dt;
-            FHitResult Hit;
-            if (GetWorld()->LineTraceSingleByObjectType(Hit,S.At,Next,FCollisionObjectQueryParams(ECC_TO_BITFIELD(ECC_WorldStatic)|ECC_TO_BITFIELD(ECC_WorldDynamic)),Query))
-            {
-                S.At = Hit.ImpactPoint+Hit.ImpactNormal*.5;
-                S.Speed = S.Speed.MirrorByVector(Hit.ImpactNormal)*.32;
-                S.Spin = S.Spin*.4;
-                if (S.Speed.SizeSquared()<1600) { S.Speed = FVector::ZeroVector; S.Turn.Pitch = 0; }
-            }
-            else S.At = Next;
-            S.Turn += S.Spin*Dt;
-        }
-        const FVector Size = S.Kind==0 ? FVector(1.5+S.Speed.Size()*.012,.35,.35) : S.Kind==1 ? FVector(S.Size,S.Size*.8,.35) : FVector(S.Size,S.Size*.5,.4);
-        Where[S.Kind].Emplace(S.Kind==0 ? S.Speed.Rotation() : S.Turn,S.At,Size*(S.Kind==0 ? 1. : FMath::Min(1.,(S.Life-S.Age)*1.))/100);
-    }
-    for (int32 K=0; K<3; ++K)
-        if (Bits[K]->GetInstanceCount() || Where[K].Num())
-        {
-            Bits[K]->ClearInstances();
-            if (Where[K].Num()) Bits[K]->AddInstances(Where[K],false,true);
-        }
+    return Shards;
 }
 
 void UCarDamage::Advance(float Dt,float Speed,bool Running,float Coolant)
@@ -885,7 +842,7 @@ void UCarDamage::Advance(float Dt,float Speed,bool Running,float Coolant)
     for (FCorner& C : Corners)
         if (C.Leak>0) C.Gas = FMath::Max(.32f,C.Gas-C.Leak*Dt*.3f);
     if (Sound) Sound->Scrape.Store(Sound->Scrape.Load()*FMath::Exp(-14*Dt));
-    if (!Any()) { Animate(Dt); return; }
+    if (!Any()) return;
     // Pieces that have come to rest stay as scenery and no longer trip the wheels.
     for (AActor* Piece : Debris)
         if (Piece && Piece->GetGameTimeSinceCreation()>3)
@@ -913,5 +870,5 @@ void UCarDamage::Advance(float Dt,float Speed,bool Running,float Coolant)
         // Oil on a hot manifold catches fire in the end.
         if (Burn>.82f) Trace->Burn(Body.TransformPosition(FVector(150,-20,78)+Offset),Going,.55f,(Burn-.82f)/.18f*.6f+.4f,FlameDue,Dt);
     }
-    Animate(Dt);
+
 }

@@ -390,6 +390,31 @@ void AFilm::Crash()
         Look(Base+FVector(-900,300,800),Base+FVector(-290,0,30),50);
     });
     Top.Begin = Again; Top.Ready = Near(13); Top.Settle = .6; Top.Slow = .35;
+    // What it leaves on the asphalt, close up.
+    auto& Litter = Add(TEXT("litter"),3,[this](double T)
+    {
+        Look(Side(*Car,{470-20*T,-250,5}),Side(*Car,{270,-40,-50}),44);
+    });
+    Litter.Begin = [this,Base]
+    {
+        Driving = false;
+        Car->Pilot = {};
+        Car->Pilot.Brake = 1;
+        Car->Repair();
+        Car->PlaceAt(FTransform(FRotator(0,0,0),Base+FVector(-1500,60,62)));
+        Mine();
+        // A post in the nose, then something heavy in the door.
+        const FTransform& Body = Car->GetActorTransform();
+        Car->Damage->Strike(13,0,Body.TransformPosition({224,-20,-12}),-Body.GetUnitAxis(EAxis::X),false,13);
+        Car->Damage->Strike(10.5,0,Body.TransformPosition({30,-88,10}),Body.GetUnitAxis(EAxis::Y),false,10.5);
+    };
+    Litter.Settle = 2.5;
+    auto Same = Litter.Begin;
+    auto& Pane = Add(TEXT("glass"),3,[this](double T)
+    {
+        Look(Side(*Car,{130-12*T,-330,20}),Side(*Car,{0,-125,-42}),44);
+    });
+    Pane.Begin = Same; Pane.Settle = 2.5;
     // Pulled back from the wall to see what is left of the front.
     Add(TEXT("wreck"),3,[this](double T)
     {
