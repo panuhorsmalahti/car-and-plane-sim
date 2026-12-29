@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Camera/CameraActor.h"
+#include "Camera/CameraModifier.h"
 #include "Scalability.h"
 #include "TyreTrace.h"
 #include "Film.generated.h"
@@ -8,6 +9,17 @@
 class ASkyline;
 class AAirliner;
 class ASimGameMode;
+
+// Shows one part of the picture only, with the same perspective, for pictures too large for the graphics card.
+UCLASS()
+class UFilmTile : public UCameraModifier
+{
+    GENERATED_BODY()
+public:
+    virtual bool ModifyCamera(float Seconds,struct FMinimalViewInfo& View) override;
+    FVector2D Centre = FVector2D::ZeroVector;   // of the part, from -1 to 1 across the whole picture
+    double Part = 1;                            // of the width
+};
 
 // Records demo footage: start the map with ?Film=city, race, crash, fly, weather or studio.
 // The game clock advances a fixed step for every drawn frame, however long the frame takes, so the
@@ -79,6 +91,7 @@ private:
     void InspectJet();
     void InspectWorld();
     void InspectCar();                             // stills for checking models and effects, not in the film
+    void Portrait();                               // the car in parts, for Tools/Film/portrait.py to join
     void Key(FKey Button);
     ASkyline* Car = nullptr;
     AAirliner* Jet = nullptr;

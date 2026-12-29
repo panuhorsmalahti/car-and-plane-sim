@@ -1074,3 +1074,42 @@ void AFilm::InspectWorld()
     // The aircraft in front of its hangar.
     Place(TEXT("jet"),Apron,{900,3800,260},{500,-1500,250},66);
 }
+
+// The whole picture first, then its parts in rows from the top. Time stands still, so that the parts fit together.
+void AFilm::Portrait()
+{
+    constexpr int32 Side = 5;
+    constexpr double Part = .25, Step = (1-Part)/(Side-1);
+    auto* Tile = Cast<UFilmTile>(PC->PlayerCameraManager->AddNewCameraModifier(UFilmTile::StaticClass()));
+    if (!Tile) return;
+    const FTransform Pose = Game->Track.Pose(438,-150,62);
+    auto Aim = [this](double)
+    {
+        const FTransform& Body = Car->GetActorTransform();
+        Look(Body.TransformPosition({640,-520,48}),Body.TransformPosition({5,-1,16}),32);
+    };
+    auto& Rest = Add(TEXT("rest"),.02,Aim);
+    Rest.Begin = [=,this]
+    {
+        while (Car->Inside()) Car->NextView();
+        Mine();
+        Car->Repair();
+        Car->PlaceAt(FTransform(FRotator(Pose.Rotator().Pitch,Pose.Rotator().Yaw+14,0),Pose.GetLocation()));
+        Car->Held = true;
+        Game->Weather.Mode = FSummerWeather::Clear; Game->Weather.Rain = Game->Weather.Wetness = Game->Weather.Mist = 0;
+        Game->Clock.Set(11.f);
+    };
+    Rest.Settle = 4;
+    for (int32 I=0; I<=Side*Side; ++I)
+    {
+        auto& Shot = Add(I ? *FString::Printf(TEXT("part_%02d"),I-1) : TEXT("whole"),.02,Aim);
+        Shot.Begin = [=,this]
+        {
+            Tile->Part = I ? Part : 1;
+            Tile->Centre = I ? FVector2D(Part-1+2*Step*((I-1)%Side),1-Part-2*Step*((I-1)/Side)) : FVector2D::ZeroVector;
+            PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+        };
+        Shot.Settle = 1.6;
+        Shot.Slow = .0001;
+    }
+}

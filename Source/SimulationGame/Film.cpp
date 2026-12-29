@@ -54,6 +54,14 @@ AFilm::AFilm(const FObjectInitializer& Init) : Super(Init)
     GetCameraComponent()->bConstrainAspectRatio = false;
 }
 
+bool UFilmTile::ModifyCamera(float Seconds,FMinimalViewInfo& View)
+{
+    if (Part>=1) return false;
+    View.FOV = FMath::RadiansToDegrees(2*FMath::Atan(FMath::Tan(FMath::DegreesToRadians(View.FOV)/2)*Part));
+    View.OffCenterProjectionOffset = Centre/Part;
+    return false;
+}
+
 void AFilm::BeginPlay()
 {
     Super::BeginPlay();
@@ -79,6 +87,7 @@ void AFilm::BeginPlay()
     else if (Scene==TEXT("jet")) InspectJet();
     else if (Scene==TEXT("car")) InspectCar();
     else if (Scene==TEXT("world")) InspectWorld();
+    else if (Scene==TEXT("portrait")) Portrait();
     FString Only;
     if (FParse::Value(FCommandLine::Get(),TEXT("FilmShots="),Only,false))
     {
@@ -97,6 +106,8 @@ void AFilm::BeginPlay()
         Best.ResolutionQuality = 100;
         Scalability::SetQualityLevels(Best);
     }
+    // How light bounces, for this run only.
+    FParse::Value(FCommandLine::Get(),TEXT("FilmLight="),FSimSettings::Get().Light);
     Pending = MakeShared<TAtomic<int32>>(0);
     FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
     UGameViewportClient::OnScreenshotCaptured().AddUObject(this,&AFilm::Picture);
