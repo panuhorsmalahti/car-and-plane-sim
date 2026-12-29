@@ -255,7 +255,9 @@ void AAirliner::UpdateDeck(double Seconds)
         const double N1 = I==0 ? State.n1Left : State.n1Right;
         Fans[I]->AddLocalRotation(FRotator(0,0,N1*Seconds*18));
         const FRotator YokeRotation(0,0,Controls.roll*85);
-        const FVector YokePosition(1458.-Controls.pitch*7.,S*53.,89.);
+        // The shaker buzzes the column.
+        const double Buzz = StickShaker() ? .35*FMath::Sin(GetWorld()->GetTimeSeconds()*146) : 0;
+        const FVector YokePosition(1458.-Controls.pitch*7.+Buzz,S*53.,89.);
         Yokes[I]->SetRelativeRotation(YokeRotation);
         Yokes[I]->SetRelativeLocation(YokePosition);
         if (I==0 && YokeClip)

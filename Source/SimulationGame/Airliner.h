@@ -276,6 +276,8 @@ private:
     FString Interphone() const;
     void DrawRadioAids(class UCanvas* Canvas,int32 Side,bool Primary);
     bool GearHorn() const;
+    // Six percent above the stalling speed for the weight, flaps and turn.
+    bool StickShaker() const { return !State.onGround && !Failed && State.knots<1.06*Handling::Stall(State.flaps,State.massKg)*FMath::Sqrt(FMath::Max(State.load,.5)); }
     void UpdatePedestal();
     bool CockpitHud = false;
     void ToggleCockpitHud() { CockpitHud = !CockpitHud; }

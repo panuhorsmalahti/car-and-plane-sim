@@ -47,6 +47,8 @@ if (($Required | Where-Object { !(Test-Path $_) }) -or
 if ($TestFlight) {
     & "$Bin\FlightCheck.exe" "$Bin\FlightData"
     if ($LASTEXITCODE) { throw 'Native flight test failed' }
+    & "$Bin\FlightFigures.exe" "$Bin\FlightData"
+    if ($LASTEXITCODE) { throw 'The 737 strays from its published figures' }
     & "$Bin\CircuitCheck.exe" "$Bin\FlightData"
     if ($LASTEXITCODE) { throw 'Runway circuit failed' }
     & "$Bin\CircuitCheck.exe" "$Bin\FlightData" stand

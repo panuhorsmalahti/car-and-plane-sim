@@ -420,7 +420,7 @@ public:
         case 6:
             Key(EKeys::W,false);
             Key(EKeys::C,true);
-            Next = Now+23;
+            Next = Now+26;
             break;
         case 7:
             Key(EKeys::C,false);
@@ -431,7 +431,7 @@ public:
             break;
         case 8:
             Key(EKeys::Down,false);
-            Next = Now+9;
+            Next = Now+10;
             break;
         case 9:
             Test.TestTrue(TEXT("Positive climb"),!State.onGround && State.height>20 && State.climbFpm>0);

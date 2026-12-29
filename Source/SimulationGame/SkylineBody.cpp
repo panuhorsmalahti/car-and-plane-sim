@@ -137,7 +137,11 @@ void ASkyline::AnimateControls(float Dt)
     // turns lock to lock), so it winds at the rate the tyres actually move.
     float Road = 0;
     if (Drive->Wheels.Num()==4)
-        Road = (Drive->Wheels[0]->GetSteerAngle()+Drive->Wheels[1]->GetSteerAngle())*.5f;
+    {
+        // The road wheels also turn a little on their bushes, which the column does not feel.
+        const auto* Movement = CastChecked<UR34Movement>(Drive);
+        Road = (Drive->Wheels[0]->GetSteerAngle()+Drive->Wheels[1]->GetSteerAngle()-Movement->Corner(0).Give-Movement->Corner(1).Give)*.5f;
+    }
     SteeringWheelAngle = FMath::FInterpTo(SteeringWheelAngle,Road*14.5f,Dt,20.f);
     // Spin about the raked column, not the car's forward axis.
     Steering->SetRelativeRotation(FRotator(-20,0,0).Quaternion()*FRotator(0,0,SteeringWheelAngle).Quaternion());

@@ -62,7 +62,7 @@ public:
                 Test.TestTrue(TEXT("Corner near design height"),FMath::Abs(C[I].Travel)<1.5f);
                 Test.TestTrue(TEXT("Tire on road"),C[I].Contact);
             }
-            Test.TestTrue(TEXT("Tires carry the car"),FMath::Abs(Total-1560*9.81f)<600);
+            Test.TestTrue(TEXT("Tires carry the car"),FMath::Abs(Total-Chassis->GetMass()*9.81f)<600);
             Test.TestTrue(TEXT("Nose heavy"),C[0].TireLoad+C[1].TireLoad>C[2].TireLoad+C[3].TireLoad);
             RestPitch = Car->GetActorRotation().Pitch;
             Key(EKeys::W,true);

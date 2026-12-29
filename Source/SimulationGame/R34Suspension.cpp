@@ -1,4 +1,5 @@
 #include "R34Suspension.h"
+#include "RoadSurface.h"
 #include "PhysicsProxy/SingleParticlePhysicsProxy.h"
 #include "ChaosVehicleManager.h"
 #include "Engine/World.h"
@@ -6,8 +7,8 @@
 
 namespace R34Suspension
 {
-    // Ride frequencies of about 1.9 Hz front and 2.0 Hz rear.
-    float SpringRate(bool Front) { return Front ? 56000.f : 48000.f; }
+    // Quoted factory springs of 39 N/mm front and 49 N/mm rear, seen at the wheel through the arms.
+    float SpringRate(bool Front) { return Front ? 34000.f : 33000.f; }
 
     float DamperForce(bool Front, float Velocity, float SprungMass)
     {
@@ -35,6 +36,13 @@ namespace R34Suspension
     // Multilink kinematics: camber builds in jounce, the rear gains toe-in.
     float Camber(bool Front, float Travel) { return Front ? -1.0f-.22f*Travel : -1.2f-.27f*Travel; }
     float Toe(bool Front, float Travel) { return Front ? -.012f*Travel : .10f+.035f*Travel; }
+
+    float SteerGive(bool Front, float Fx, float Fy, float Side)
+    {
+        const float In = Front ? .05f*Fx : -.06f*Fx;
+        return ((Front ? -.085f : .030f)*Fy-Side*In)*.001f;
+    }
+    float CamberGive(float Fy, float Side) { return -Side*.22f*Fy*.001f; }
 }
 
 namespace
@@ -74,6 +82,34 @@ public:
                 Centre = Hit;
             }
         }
+    }
+
+    // The solver's crank follows the wheels with a quarter of a second's lag. Tie it to them through a clutch that
+    // slips to pull away, and let the turbochargers take their time.
+    virtual void ProcessMechanicalSimulation(float Dt) override
+    {
+        if (PVehicle->HasEngine() && PVehicle->HasTransmission() && PVehicle->Wheels.Num()==4)
+        {
+            auto& Motor = PVehicle->GetEngine();
+            auto& Box = PVehicle->GetTransmission();
+            const float Ratio = FMath::Abs(Box.GetGearRatio(Box.GetCurrentGear()));
+            const float Idle = Motor.Setup().EngineIdleRPM, Limit = Motor.Setup().MaxRPM;
+            if (!Box.IsOutOfGear() && Ratio>0 && Dt<.2f)
+            {
+                const float Rear = (FMath::Abs(PVehicle->Wheels[2].Omega)+FMath::Abs(PVehicle->Wheels[3].Omega))*.5f;
+                const float Locked = Rear*Ratio*60.f/UE_TWO_PI;
+                const float Slipping = Ratio>10 ? FMath::Lerp(Idle,4600.f,FMath::Clamp(ThrottleAmount*1.2f-.2f,0.f,1.f)) : Idle;
+                const float Now = Motor.GetEngineRPM();
+                // The clutch pulls the crank to the gearbox, or holds it at the slipping speed until the car catches up.
+                const float Next = Now+(FMath::Max(Locked,Slipping)-Now)*FMath::Min(1.f,Dt*(Locked<Slipping ? 9.f : 22.f));
+                const float Aim = FMath::Clamp(Locked,Idle,Limit), Share = 4.f*Dt;
+                Motor.SetEngineOmega((Next-Aim*Share)/(1.f-Share)*UE_TWO_PI/60.f);
+            }
+            const float Spin = Motor.GetEngineRPM();
+            const float Wanted = ThrottleAmount*FMath::Clamp((Spin-1400.f)/1900.f,0.f,1.f);
+            Boost += (Wanted-Boost)*FMath::Min(1.f,Dt*(Wanted>Boost ? 1.2f+Spin/2200.f : 9.f));
+        }
+        UChaosWheeledVehicleSimulation::ProcessMechanicalSimulation(Dt);
     }
 
     // Replaces the engine's single drag and downforce figures.
@@ -146,7 +182,7 @@ public:
             Load[I] = Down[I] ? State[I].TireLoad : 0.f;
             Radius[I] = Wheel.Re*.01f;
             Omega[I] = Wheel.Omega;
-            Drive += Wheel.GetDriveTorque()/10000.f;
+            Drive += Wheel.GetDriveTorque()/10000.f*(.62f+.38f*Boost);
             // The engine folds pedal, handbrake and engine braking into one torque;
             // only the first two pass through the discs.
             const float Total = FMath::Abs(Wheel.GetBrakeTorque())/10000.f;
@@ -159,7 +195,7 @@ public:
         float Gearing = 0;
         if (PVehicle->HasTransmission() && PVehicle->HasEngine())
             Gearing = PVehicle->GetTransmission().GetGearRatio(PVehicle->GetTransmission().GetCurrentGear());
-        const float Inertia = 1.3f+.20f*Gearing*Gearing*.25f;
+        const float Inertia = 1.3f+.17f*Gearing*Gearing*.25f;
         // In neutral the engine is off the wheels, though the solver still asks for engine braking.
         if (Gearing==0)
             for (float& Braking : Engine) Braking = 0;
@@ -265,13 +301,14 @@ public:
     virtual void ProcessSteering(const FControlInputs& Inputs) override
     {
         PedalAmount = Inputs.BrakeInput;
+        ThrottleAmount = Inputs.ThrottleInput;
         HandbrakeAmount = Inputs.HandbrakeInput;
         UChaosWheeledVehicleSimulation::ProcessSteering(Inputs);
         for (int32 I=0; I<PVehicle->Wheels.Num() && I<4; ++I)
         {
             auto& Wheel = PVehicle->Wheels[I];
             const float Side = I%2 ? 1.f : -1.f;
-            Wheel.SetSteeringAngle(Wheel.GetSteeringAngle()-Side*State[I].Toe);
+            Wheel.SetSteeringAngle(Wheel.GetSteeringAngle()-Side*State[I].Toe+State[I].Give);
         }
     }
 
@@ -307,6 +344,10 @@ public:
             // Fade in with road speed: static friction at a standstill is solver noise.
             const float Rolling = FMath::Clamp(FMath::Abs(VehicleState.ForwardSpeed)/150.f,0.f,1.f);
             const float Geometric = State[I].Contact ? -Side*Fy*RollCentre/HalfTrack+(Front ? -.055f : .075f)*Fx : 0.f;
+            // The bushes yield within a few hundredths of a second.
+            const float Yield = FMath::Min(1.f,Dt*45.f), Moving = State[I].Contact ? Rolling : 0.f;
+            FlexX[I] += (Fx*Moving-FlexX[I])*Yield;
+            FlexY[I] += (Fy*Moving-FlexY[I])*Yield;
             LinkForce[I] = FMath::Lerp(LinkForce[I],Geometric*Rolling,FMath::Min(1.f,Dt*30.f));
             Link[I] = LinkForce[I];
             if (!Started)
@@ -317,6 +358,28 @@ public:
             }
         }
         Started = true;
+
+        // Unevenness along the way each wheel rolled since the last step.
+        float Rough[4];
+        {
+            FScopeLock Lock(&Telemetry->Lock);
+            for (int32 I=0; I<4; ++I) Rough[I] = Telemetry->Rough[I];
+        }
+        constexpr int32 Marks = 8;
+        float Bumps[4][Marks+1]{};
+        const FVector Rolled = VehicleState.VehicleWorldVelocity*Dt;
+        for (int32 I=0; I<4; ++I)
+        {
+            Coarse[I] += (Rough[I]-Coarse[I])*FMath::Min(1.f,Dt*8.f);
+            Bumps[I][0] = LastBump[I];
+            const FVector At = WheelState.TraceResult[I].bBlockingHit ? FVector(WheelState.TraceResult[I].ImpactPoint) : FVector::ZeroVector;
+            for (int32 K=1; K<=Marks && Road[I]>-5.f; ++K)
+            {
+                const FVector P = (At-Rolled*(1.-double(K)/Marks))*.01;
+                Bumps[I][K] = RoadSurface::Height(P.X,P.Y,Coarse[I]);
+            }
+            LastBump[I] = Bumps[I][Marks];
+        }
 
         const int32 Steps = FMath::Clamp(FMath::CeilToInt(Dt/.0005f),1,200);
         const float Step = Dt/Steps;
@@ -330,7 +393,7 @@ public:
                 const float Limp = 1.f-.8f*Hurt.Weak[I];
                 const float Sprung = (Static[I]+HubMass*9.81f)/9.81f;
                 // Anti-roll bar couples the two ends of an axle.
-                const float Bar = (Front ? 24000.f : 14000.f)*(Hub[I]-Hub[I^1]);
+                const float Bar = (Front ? 27000.f : 17000.f)*(Hub[I]-Hub[I^1]);
                 // A bent strut sags on its spring and hardly damps.
                 Force[I] = ElasticForce(Front,Hub[I],Static[I]*(1.f-.22f*Hurt.Weak[I]))+DamperForce(Front,Speed[I],Sprung)*Limp+Bar*Limp;
             }
@@ -338,8 +401,11 @@ public:
             {
                 const bool Airborne = Road[I]<-5.f;
                 const bool Was = LastRoad[I]>-5.f;
-                const float Ground = Airborne ? -10.f : Was ? FMath::Lerp(LastRoad[I],Road[I],float(N)/Steps) : Road[I];
-                const float Rate = !Airborne && Was ? (Road[I]-LastRoad[I])/Dt : 0.f;
+                const float Along = float(N)/Steps*Marks;
+                const int32 Mark = FMath::Clamp(FMath::CeilToInt(Along)-1,0,Marks-1);
+                const float Bump = FMath::Lerp(Bumps[I][Mark],Bumps[I][Mark+1],Along-Mark);
+                const float Ground = Airborne ? -10.f : Bump+(Was ? FMath::Lerp(LastRoad[I],Road[I],float(N)/Steps) : Road[I]);
+                const float Rate = !Airborne && Was ? (Road[I]-LastRoad[I]+(Bumps[I][Mark+1]-Bumps[I][Mark])*Marks)/Dt : 0.f;
                 const float Deflection = Ground-Hub[I];
                 // The carcass softens as the tyre loses pressure.
                 const float Stiffness = .3f+.7f*Tire::PressureBar(Tires[I])/Tire::ColdPressure;
@@ -380,6 +446,9 @@ public:
             C.Contact = C.TireLoad>1.f;
             C.Camber = Camber(Front,C.Travel)+Hurt.Camber[I];
             C.Toe = Toe(Front,C.Travel)+Hurt.Toe[I];
+            C.Camber += CamberGive(FlexY[I],Side);
+            C.Give = SteerGive(Front,FlexX[I],FlexY[I],Side);
+            C.Shift = FlexX[I]*.00011f;
             Out[I] = C;
 
             // Chaos derives wheel pose from this length; keep it in step with the hub.
@@ -417,7 +486,9 @@ private:
     FR34Damage Hurt;
     float AbsPressure[4] = {1,1,1,1}, SlipRatios[4]{}, SlipAngles[4]{}, DriveFront = 0;
     Brake::FState Discs[4];
+    float ThrottleAmount = 0, Boost = 0;
     float PedalAmount = 0, HandbrakeAmount = 0;
+    float FlexX[4]{}, FlexY[4]{}, Coarse[4]{}, LastBump[4]{};
     float Hub[4]{}, Speed[4]{}, LastRoad[4]{}, LinkForce[4]{};
     bool Started = false;
 };
@@ -453,10 +524,10 @@ Brake::FState UR34Movement::BrakeState(int32 Wheel) const
     return Telemetry->Brakes[FMath::Clamp(Wheel,0,3)];
 }
 
-void UR34Movement::SetGround(const float (&Soft)[4])
+void UR34Movement::SetGround(const float (&Soft)[4],const float (&Rough)[4])
 {
     FScopeLock Lock(&Telemetry->Lock);
-    for (int32 I=0; I<4; ++I) Telemetry->Soft[I] = Soft[I];
+    for (int32 I=0; I<4; ++I) Telemetry->Soft[I] = Soft[I], Telemetry->Rough[I] = Rough[I];
 }
 
 void UR34Movement::SetTireEnvironment(const Tire::FEnvironment& Environment,float FrontRightLeak)

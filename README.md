@@ -228,9 +228,25 @@ The coefficients are estimates for a 245/40 R18 road-sport tyre, not measured or
 
 The R34 has its own multilink suspension model in place of the Chaos springs. Each corner has a 44 kg hub on a tire spring, a coil spring, two-stage bump and rebound damping, progressive bump stops, top-out springs and front and rear anti-roll bars. Camber and toe change with travel, camber produces side force, grip falls off slightly as tire load rises, and roll-centre, anti-dive and anti-squat forces bypass the springs. A five-ray tire envelope lets wheels roll up edges. The links, coil-overs, uprights, half shafts and anti-roll bar arms move with the simulated hubs. Press **M** to see travel, tire load and camber at each corner.
 
-Spring, damper, bar rates and hardpoints are estimates for a road car, not measured BNR34 data. The hardpoints are in `Source/SimulationGame/R34Hardpoints.h`. Links are posed between simulated points, so their length can change slightly; bushing compliance and a solved multilink linkage are not modeled. The current roads are flat, so the travel you see in play comes from acceleration, braking and cornering.
+The springs are the quoted factory 39 and 49 N/mm seen through the arms; damper, bar rates and hardpoints are estimates. The hardpoints are in `Source/SimulationGame/R34Hardpoints.h`. The rubber bushes give under load: the front wheels steer slightly out of a bend, the rear ones into it, and the wheels lean and move back a little (`SteerGive`, `CamberGive`). Links are posed between simulated points, so their length can change slightly.
+
+Every surface is uneven in the way real roads are (`RoadSurface.h`, after the ISO 8608 road classes): the runway and the circuit are smooth, streets a little rougher, and grass throws the car about. The same place always has the same bumps.
 
 `./Build.ps1 -TestDrive` also checks ride height, tire loads, squat, dive, roll, full droop, a 1.2 m drop and the F8 shortcut.
+
+### Against the road tests
+
+`Simulation.Drive.Figures` drives the car on the runway and compares it with [Autocar's 1999 test](https://autozine.org/Archive/Nissan/old/Skyline_GTR.html):
+
+| | Game | Autocar |
+|---|---|---|
+| 0–60 mph | 4.6 s | 4.6 s |
+| 0–100 mph | 10.9 s | 10.8 s |
+| 30–70 mph | 4.0 s | 3.9 s |
+| Quarter mile | 13.1 s at 110 mph | 13.2 s at 111 mph |
+| Standing kilometre | 23.7 s at 141 mph | 23.1 s at 137 mph |
+
+It also stops from 100 km/h in 39 m and corners at 0.95 g on warm tyres, for which no published figures were found. The engine makes about 340 hp rather than the official 280, which is what those times take. The clutch slips to pull away, and the turbochargers need time to spool.
 
 ### Physics and checks
 
@@ -447,7 +463,7 @@ The automation tests `Simulation.Helsinki.Traffic`, `.Tower` (an hour of flights
 
 Run `.\SimulationGame.exe --fly` in PowerShell to start on the prototype runway with both engines running. This shortcut skips the drive and taxi. A guided circuit started here ends on the runway. Boarding and exiting keep the same aircraft, fuel and car in the world.
 
-For a first flight in this game, hold **W** for full power. At 140 kt hold **Down** for about two seconds until the pitch target reads +12, then release. After liftoff press **G**. Use **C** to cycle between chase, captain and exterior views. In the captain view, move the **mouse** to look around the flight deck and press **H** to recenter. Press **J** to toggle the cockpit HUD. The captain view opens with the HUD hidden while the systems panel is closed. The HUD shows airspeed in knots, height above the flat field in feet, heading and vertical speed in feet per minute.
+For a first flight in this game, hold **W** for full power. At 140 kt hold **Down** for about two seconds until the pitch target reads +12, then release. The nose comes up at about three degrees a second. After liftoff press **G**. Use **C** to cycle between chase, captain and exterior views. In the captain view, move the **mouse** to look around the flight deck and press **H** to recenter. Press **J** to toggle the cockpit HUD. The captain view opens with the HUD hidden while the systems panel is closed. The HUD shows airspeed in knots, height above the flat field in feet, heading and vertical speed in feet per minute.
 
 | Key | Action |
 |---|---|
@@ -456,7 +472,7 @@ For a first flight in this game, hold **W** for full power. At 140 kt hold **Dow
 | A / D | Bank left / right, release to maintain target |
 | Home | Set both attitude targets to zero |
 | Q / E | Rudder and ground steering left / right |
-| F | Cycle flap command in quarter steps, then retract |
+| F | Next flap setting: 1, 5, 15, 30, 40, then up. Over the lever, the mouse wheel moves through all nine detents |
 | G | Toggle gear when clear of the ground |
 | B | Hold speed brake |
 | Space | Hold wheel brakes |
@@ -496,7 +512,20 @@ In the 737 captain view, look toward a panel before right-clicking. Move the cro
 
 JSBSim runs at 120 Hz and handles propulsion, aerodynamics, fuel and wheel contact. Unreal displays the local north/east motion over a flat test field. The sound of the two CFM56 engines is synthesised in `TurbofanSynth.h` from their shaft speeds: the blade passing note of the fan, the buzz-saw of its supersonic tips at take-off power, the core, and a jet roar that grows steeply with thrust. It depends on where you stand, whine ahead and roar behind, arrives late and duller from far away, and is muffled on the flight deck by the wall and the rush of air. The passing traffic uses the same engines. `Simulation.Sound.Jet` checks it. The 3.4 km runway, circuit headings and guidance are local to the game world. The aircraft has simplified collision for boarding. Terrain following, obstacle impacts, expanded navigation data, physically simulated cockpit switches and a geographically accurate airport remain open.
 
-The local build adapts the [generic JSBSim 737](https://github.com/JSBSim-Team/jsbsim/blob/v1.3.3/aircraft/737/737.xml) by Dave Culp and Aeromatic. The exterior uses [Boeing's 737-800 dimensions](https://www.boeing.com/Commercial/737ng). Mass, inertia, gear and engine tuning are estimates. Aerodynamic tables remain generic. This is an entertainment prototype, unsuitable for flight training. The upstream beta XML carries a GPL notice and a separate note against sale. Keep the generated data local and resolve permissions or replace it before distribution.
+The local build adapts the [generic JSBSim 737](https://github.com/JSBSim-Team/jsbsim/blob/v1.3.3/aircraft/737/737.xml) by Dave Culp and Aeromatic. The exterior uses [Boeing's 737-800 dimensions](https://www.boeing.com/Commercial/737ng). Mass, inertia, gear and engine tuning are estimates. Lift with each flap setting, drag, thrust with height and fuel burn are set so that the aircraft flies to published figures, which `FlightFigures.exe` (part of `./Build.ps1 -TestFlight`) measures:
+
+| | Game | Published |
+|---|---|---|
+| Take-off field at 70.5 t, flaps 5 | 1,800 m | [2,300 m](https://learningzone.eurocontrol.int/ilp/customs/ATCPFDB/details.aspx?ICAO=B738) |
+| Initial climb at 165 kt | 3,400 ft/min | 3,000 ft/min |
+| Climb at 290 kt to FL240 | 1,700 ft/min | 2,000 ft/min |
+| Cruise at FL350, Mach 0.785 | 457 kt, 2,380 kg/h | 460 kt, about 2,400 kg/h |
+| Stall at 54.4 t: clean, flaps 5, 30, 40 | 140, 115, 107, 105 kt | 140–160 clean, 110 with flaps 30 |
+| Landing from 50 ft at 65.3 t | 1,050 m | [1,600 m field length](https://booksite.elsevier.com/9780340741528/appendices/data%2Da/table-2/table.htm) |
+
+The published field lengths include safety margins. In play the aircraft weighs 62 t with ten tonnes of passengers and freight. The autopilot and guided circuit fly the approach speed for the weight and flaps, the speed tape shows an amber and a red band above the stall, and the stick shaker rattles the yokes 6% above it.
+
+The remaining aerodynamic tables are generic. This is an entertainment prototype, unsuitable for flight training. The upstream beta XML carries a GPL notice and a separate note against sale. Keep the generated data local and resolve permissions or replace it before distribution.
 
 Run `./Build.ps1 -TestFlight` for the native takeoff, touchdown, braking and full circuit checks followed by the Unreal headless flight test. Run `.\SimulationGame.exe --test-flight` for the rendered Unreal test. Check `Saved/Logs/FlightTest.log` or `Saved/Logs/LauncherTest.log` for the result. The rendered run saves FlightDeck.png, FlightDeckPedestal.png, DeckCursor.png, FlightDeckClimb.png, United.png and Flight.png under `Saved/Screenshots/WindowsEditor/`.
 

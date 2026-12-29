@@ -280,6 +280,7 @@ void AAirliner::UpdateAvionics(float Seconds)
     DeckAudio->Bell.Store(Occupied && FireAlarm() && !Silenced && BusPowered() && Fed(TEXT("FIRE BELL")));
     DeckAudio->Breath.Store(!Occupied || OxygenPsi<=0 ? 0.f : OxygenTest!=0 ? 2.f : MaskOn(0) ? 1.f : 0.f);
     DeckAudio->Horn.Store(Occupied && GearHorn() && !HornSilenced && Fed(TEXT("GEAR HORN")));
+    DeckAudio->Shaker.Store(Occupied && StickShaker());
     float Static = 0;
     for (const TCHAR* Source : {TEXT("VHF1"),TEXT("VHF2"),TEXT("FLT"),TEXT("CAB"),TEXT("PA"),TEXT("SVC")})
         if (Listening(Source)) Static = .25f;

@@ -1,4 +1,5 @@
 #include "DeckComputer.h"
+#include "Handling.h"
 
 double FDeckComputer::Distance(const FlightState& State,int32 Index) const
 {
@@ -229,7 +230,7 @@ void FDeckComputer::Page(int32 Side,const FlightState& State,TArray<FString>& Ro
         Rows[1] = FString::Printf(TEXT("<%d FT   %d KT>"),Route.CruiseFeet,Route.CruiseKnots);
         Rows[2] = FString::Printf(TEXT("FUEL %.0f KG"),State.fuelKg);
         Rows[3] = FString::Printf(TEXT("TAT %+.0f C"),State.totalAirC);
-        Rows[4] = FString::Printf(TEXT("FLAPS %.0f%%"),State.flaps*100);
+        Rows[4] = FString::Printf(TEXT("FLAPS %d"),Handling::FlapDegrees(State.flaps));
         Rows[5] = FString::Printf(TEXT("GS %.0f KT"),State.groundKnots);
     }
 }

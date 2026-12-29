@@ -1,5 +1,6 @@
 #pragma once
 #include "SimFlight.h"
+#include "Handling.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -113,20 +114,21 @@ struct Circuit
         else course = -std::atan2(y,leg==Final ? 430. : 700.)/Rad;
         desired = std::fmod(course+360.,360.);
         bank = s.onGround ? 0 : std::clamp(feed+std::remainder(course-s.heading,360.)*2.4,-35.,35.);
-        const double speed = leg>=Base ? 175 : 195;
+        // Clean up to flaps 5 for the circuit, 15 on base, 30 on final.
+        const double wanted = Handling::Lever(leg>=Final ? 30 : leg==Base ? 15 : 5);
+        const double speed = leg>=Final ? Handling::Vref(wanted,s.massKg)+5 : leg==Base ? Handling::Manoeuvre(wanted,s.massKg)+5 : 190;
         double target = 305;
         if (leg==Final) target = 3.3+std::max(0.,430-x)*0.056;
         double climb = std::clamp((target-s.height)*0.14,-8.,12.);
         if (leg==Final && x<430) climb -= 5;
-        if (leg==Final && s.height<26) climb = -std::clamp((s.height-3.3)*0.19,0.5,4.2);
-        if (leg==Final && s.height<26) climb += 1.15;
+        if (leg==Final && s.height<26) climb = -std::clamp((s.height-2.6)*0.17,0.9,3.7);
         const double actual = s.climbFpm*0.00508;
-        pitch = std::clamp(4.5+climb*0.58+(climb-actual)*0.6+(190-s.knots)*0.07,-6.,14.);
+        pitch = std::clamp(Handling::Attitude(s.knots,s.flaps,s.massKg)+climb*0.58+(climb-actual)*0.6+(speed-s.knots)*0.02,-6.,14.);
         if (leg==Roll) pitch = s.knots>140 ? 12 : 0;
-        u.throttle = leg==Roll ? 1 : std::clamp(0.39+climb*0.022+(speed-s.knots)*0.021,0.,1.);
-        if (leg==Final && s.height<5) u.throttle = 0;
+        u.throttle = leg==Roll ? 1 : std::clamp(Handling::Throttle(speed,s.flaps,s.gear,s.massKg,climb)+(speed-s.knots)*0.03,0.,1.);
+        if (leg==Final && s.height<9) u.throttle = 0;
         u.gear = s.height<65 || leg>=Base;
-        u.flaps = 0.25;
+        u.flaps = wanted;
         u.brake = u.spoilers = leg>=Landing;
         u.reverse = leg==Landing && s.groundKnots>35;
         if (leg>=Landing) pitch = bank = u.throttle = 0;

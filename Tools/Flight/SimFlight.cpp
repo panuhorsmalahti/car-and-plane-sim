@@ -68,6 +68,7 @@ int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* sta
         const bool ground = get("gear/wow") > 0;
         const bool reverse = ground && c.reverse>0;
         const double power = reverse ? 0.62 : c.throttle;
+        set("inertia/pointmass-weight-lbs",c.payloadKg/0.45359237);
         set("fcs/throttle-cmd-norm",power);
         set("fcs/throttle-cmd-norm[1]",power);
         set("propulsion/engine/reverser-angle-rad",reverse ? 2.15 : 0);
@@ -134,6 +135,7 @@ int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* sta
         s.flaps = get("fcs/flap-pos-norm");
         s.densityKgM3 = get("atmosphere/rho-slugs_ft3")*515.3788;
         s.onGround = get("gear/wow") > 0;
+        s.massKg = get("inertia/weight-lbs")*0.45359237;
         s.load = get("accelerations/Nz");
         s.lift = -get("forces/fbz-aero-lbs")/get("inertia/weight-lbs");
         return std::isfinite(s.north+s.east+s.height+s.bank+s.pitch+s.heading+s.knots+s.climbFpm)

@@ -255,7 +255,7 @@ public:
         case 12:
             Key(EKeys::S,true);
             Key(EKeys::SpaceBar,false);
-            NextTime = Now + 1.5;
+            NextTime = Now + 2.5;
             break;
         case 13:
         {
@@ -292,6 +292,7 @@ public:
             Right->Destroy();
             Key(EKeys::Tab,false);
             Test.TestTrue(TEXT("Same vehicle after re-entry"),Car==Parked.Get());
+            Test.AddInfo(FString::Printf(TEXT("Moved %s cm while parked"),*ParkedTransform.InverseTransformPosition(Car->GetActorLocation()).ToString()));
             Test.TestTrue(TEXT("Parked position preserved"),
                 Car->GetActorLocation().Equals(ParkedTransform.GetLocation(),2));
             Test.TestTrue(TEXT("Heading preserved"),

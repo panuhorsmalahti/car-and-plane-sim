@@ -1,4 +1,5 @@
 #include "DeckGuidance.h"
+#include "Handling.h"
 
 void FDeckGuidance::Disengage()
 {
@@ -74,6 +75,8 @@ void FDeckGuidance::Update(const FlightState& State,const FDeckComputer& Fmc,Fli
     }
     if (!Engaged() && !Director[0] && !Director[1] && Thrust==EThrust::Manual) return;
     const double Feet = (State.height-3.3)/.3048;
+    // Thrust that holds a speed on a climb given in m/s.
+    const auto Power = [&State](double Knots,double Climb) { return Handling::Throttle(Knots,State.flaps,State.gear,State.massKg,Climb); };
     if (Lateral==ELateral::Route && !Fmc.Active.Legs.IsValidIndex(Fmc.Leg))
     {
         Lateral = ELateral::Heading;
@@ -96,17 +99,17 @@ void FDeckGuidance::Update(const FlightState& State,const FDeckComputer& Fmc,Fli
         const double Rate = Vertical==EVertical::VerticalSpeed && FMath::Abs(Error)>200 ?
             VerticalSpeed : FMath::Clamp(Error*5.,-Limit,Limit);
         const double Airspeed = Vertical==EVertical::Route ? Fmc.Active.CruiseKnots : Speed;
-        TargetPitch = FMath::Clamp(4.5+Rate*.003+(Rate-State.climbFpm)*.003+(Airspeed-State.knots)*.045,-6.,14.);
+        TargetPitch = FMath::Clamp(Handling::Attitude(State.knots,State.flaps,State.massKg)+Rate*.003+(Rate-State.climbFpm)*.003-(Airspeed-State.knots)*.02,-6.,14.);
         if (FMath::Abs(Error)<25 && Vertical!=EVertical::Approach)
         {
             HoldFeet = Goal;
             Vertical = EVertical::Hold;
         }
         if (AutoThrottle && (Thrust==EThrust::Speed || Vertical==EVertical::Route || Vertical==EVertical::LevelChange))
-            Controls.throttle = FMath::Clamp(.39+Rate*.00011+(Airspeed-State.knots)*.021,0.,1.);
+            Controls.throttle = FMath::Clamp(Power(Airspeed,Rate*.00508)+(Airspeed-State.knots)*.03,0.,1.);
     }
     else if (Thrust==EThrust::Speed)
-        Controls.throttle = FMath::Clamp(.39+(Speed-State.knots)*.021,0.,1.);
+        Controls.throttle = FMath::Clamp(Power(Speed,State.climbFpm*.00508)+(Speed-State.knots)*.03,0.,1.);
     if (Thrust==EThrust::N1)
     {
         const double Actual = .5*(State.n1Left+State.n1Right);

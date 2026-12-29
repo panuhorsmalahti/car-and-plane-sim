@@ -109,7 +109,7 @@ void AAirliner::RestartJet()
     if (Depart)
     {
         // Before-take-off flow: flaps, dampers, heat, both hydraulic pumps, lights, signs and rejected take-off braking.
-        Controls.flaps = .25;
+        Controls.flaps = Handling::Lever(5);
         for (const TCHAR* Switch : {TEXT("YAW DAMPER"),TEXT("PROBE A"),TEXT("PROBE B"),TEXT("WINDOW L"),TEXT("WINDOW R"),
             TEXT("ELEC HYD A"),TEXT("ELEC HYD B"),TEXT("SEAT BELTS"),TEXT("STROBE"),TEXT("LAND L"),TEXT("LAND R"),TEXT("TAXI")})
             SetSetting(Switch,1);
@@ -211,7 +211,11 @@ void AAirliner::ToggleSpeed() { if (Guided) Accelerated = !Accelerated; }
 void AAirliner::CycleFlaps()
 {
     if (BusPowered() && (HydraulicPower(1) || SwitchOn(TEXT("ALT FLAPS"))))
-        Controls.flaps = Controls.flaps>=1 ? 0 : Controls.flaps+.25;
+    {
+        // The key takes the settings a normal flight uses; the lever itself has all nine detents.
+        const int32 Now = Handling::FlapDegrees(Controls.flaps);
+        Controls.flaps = Handling::Lever(Now<1 ? 1 : Now<5 ? 5 : Now<15 ? 15 : Now<30 ? 30 : Now<40 ? 40 : 0);
+    }
 }
 void AAirliner::ToggleGear() { if (BusPowered() && Fed(TEXT("GEAR")) && HydraulicPower(0) && !State.onGround && State.aboveGround>8) Controls.gear = 1-Controls.gear; }
 
@@ -538,8 +542,8 @@ void AAirliner::Instruments(AHUD& Hud,float ScreenHeight) const
     if (View==1)
     {
         Hud.DrawRect(Background,20,94,525,45);
-        Hud.DrawText(FString::Printf(TEXT("N1  %.0f / %.0f     THR  %.0f%%     FUEL  %.0f kg     GEAR  %.0f%%     FLAPS  %.0f%%    %s %s %s"),
-            State.n1Left,State.n1Right,Controls.throttle*100,State.fuelKg,State.gear*100,State.flaps*100,
+        Hud.DrawText(FString::Printf(TEXT("N1  %.0f / %.0f     THR  %.0f%%     FUEL  %.0f kg     GEAR  %.0f%%     FLAPS  %d    %s %s %s"),
+            State.n1Left,State.n1Right,Controls.throttle*100,State.fuelKg,State.gear*100,Handling::FlapDegrees(State.flaps),
             Controls.brake ? TEXT("BRAKE") : TEXT(""),Controls.reverse ? TEXT("REV") : TEXT(""),Controls.spoilers ? TEXT("SPD BRK") : TEXT("")),
             Cyan,32,100);
         Hud.DrawText(FString::Printf(TEXT("PITCH  %+.1f   TARGET  %+.1f       BANK  %+.1f   TARGET  %+.1f"),

@@ -76,7 +76,8 @@ bool FEffectSoundTest::RunTest(const FString&)
     TestTrue(TEXT("A dead flight deck is silent"),Listen<D>(1,1,[](D::FInput&,int32) {}).Peak<1e-4f);
     TestTrue(TEXT("The fans run on power"),Check(TEXT("Fans"),Listen<D>(8,1,[](D::FInput& I,int32) { I.Power = true; })).Loud>.002f);
     TestTrue(TEXT("Bell and horn carry"),Check(TEXT("Bell"),Listen<D>(1,.5f,[](D::FInput& I,int32) { I.Bell = true; })).Loud>.02f
-        && Check(TEXT("Horn"),Listen<D>(1,.5f,[](D::FInput& I,int32) { I.Horn = true; })).Loud>.04f);
+        && Check(TEXT("Horn"),Listen<D>(1,.5f,[](D::FInput& I,int32) { I.Horn = true; })).Loud>.04f
+        && Check(TEXT("Shaker"),Listen<D>(1,.5f,[](D::FInput& I,int32) { I.Shaker = true; })).Loud>.03f);
     TestTrue(TEXT("A switch clicks"),Check(TEXT("Switch"),Listen<D>(.4f,.35f,[](D::FInput& I,int32 B) { I.Clicks = B>10; })).Peak>.03f);
     // Outdoors, in stereo
     using O = FOutdoorSynth;

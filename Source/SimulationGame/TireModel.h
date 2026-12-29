@@ -12,7 +12,7 @@ namespace Tire
     constexpr float ColdPressure = 2.3f;           // bar gauge at 20 C
     constexpr float HotPressure = 2.5f;            // best grip
     constexpr float NewDepth = 8.f;                // mm
-    constexpr float PeakFriction = 1.16f;
+    constexpr float PeakFriction = 1.20f;
     constexpr float PeakSlipRatio = .11f;
 
     struct FState

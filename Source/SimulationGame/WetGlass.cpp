@@ -59,7 +59,7 @@ void FWetGlass::Update(const FWiper (&Wipers)[2],float Air,float Rain,float Dt)
 namespace
 {
     // Right-hand drive: both blades lie towards the left and sweep up to the driver's pillar.
-    constexpr double Slope = 72.56, Rest = 3, Arc = 93;
+    constexpr double Slope = 72.56, Rest = 3, Sweep = 93;
     const FVector2D Pivots[] = {{52,-4},{-10,-4}};
     const double Reaches[] = {56,50};
     // The windscreen of skyline_body.py, by cm across and cm up its slope.
@@ -80,7 +80,7 @@ void FSkylineWipers::Build(USceneComponent* Chassis,FVector Road,const TArray<TP
 {
     Glass.Fit(Finishes,{TEXT("r34:window"),TEXT("r34:rear")},{88,88},{-61/Slope,39.3/Slope},22);
     const FVector4f Reach[2] = {FVector4f(Pivots[0].X,Pivots[0].Y,7,Reaches[0]),FVector4f(Pivots[1].X,Pivots[1].Y,7,Reaches[1])};
-    Glass.SetWipers(Reach,{-1.f,-1.f},Rest,Arc);
+    Glass.SetWipers(Reach,{-1.f,-1.f},Rest,Sweep);
     if (!FApp::CanEverRender()) return;
     auto* Finish = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Vehicles/M_Coachwork.M_Coachwork"));
     for (int32 I=0; I<2; ++I)
@@ -108,7 +108,7 @@ void FSkylineWipers::Shape(int32 Index)
     if (!Part || FMath::IsNearlyEqual(Shown[Index],Blades[Index].Sweep(),1e-5)) return;
     const bool First = Shown[Index]<0;
     Shown[Index] = Blades[Index].Sweep();
-    const double Angle = FMath::DegreesToRadians(Rest+Arc*Shown[Index]);
+    const double Angle = FMath::DegreesToRadians(Rest+Sweep*Shown[Index]);
     const FVector2D Pivot = Pivots[Index], Along(-FMath::Cos(Angle),FMath::Sin(Angle)), Across(-Along.Y,Along.X);
     TArray<FVector> Points, Normals;
     TArray<int32> Faces;

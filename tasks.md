@@ -59,7 +59,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 
 - [x] **Real terrain and scenery:** measured heights, coast, lakes, roads, buildings and forests of Greater Helsinki around the airport.
 - [x] **Living traffic:** cars choose their way and overtake; air traffic control, and aircraft that keep apart.
-- [ ] **Handling calibration:** R34 and 737 tuned to published figures, with road bumps and suspension compliance.
+- [x] **Handling calibration:** R34 and 737 tuned to published figures, with road bumps and suspension compliance.
 - [ ] **Weather and seasons:** puddles in low spots, weather that differs by area, and winter with snow and ice.
 - [ ] **Deeper 737 systems:** electrical system, start-up sequence, and working versions of switches that are still decoration.
 

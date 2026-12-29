@@ -8,7 +8,7 @@
 namespace
 {
     FIntPoint Knot(const FVector& P) { return {FMath::RoundToInt32(P.X/100),FMath::RoundToInt32(P.Y/100)}; }
-    constexpr double Near = 9000, Fill = 70000, Lose = 95000, Cut = 900;
+    constexpr double RingNear = 9000, RingFar = 70000, RingLost = 95000, ViewCeiling = 900;
     FVector Bow(const FVector* C,double T) { return FMath::Lerp(FMath::Lerp(C[0],C[1],T),FMath::Lerp(C[1],C[2],T),T); }
 }
 
@@ -93,7 +93,7 @@ bool AHelsinkiTraffic::Choose(FCar& Car)
 // The way across the junction, from the end of one lane to the start of the next.
 void AHelsinkiTraffic::Bend(FCar& Car)
 {
-    const double Long = Along(Car.Way), Trim = FMath::Min(Cut,Long*.4), TrimNext = FMath::Min(Cut,Along(Car.Next)*.4);
+    const double Long = Along(Car.Way), Trim = FMath::Min(ViewCeiling,Long*.4), TrimNext = FMath::Min(ViewCeiling,Along(Car.Next)*.4);
     FVector A, B;
     const FVector P = On(Car.Way,Car.Back,Long-Trim,&A), Q = On(Car.Next,Car.NextBack,TrimNext,&B);
     Car.Curve[0] = P+FVector(-A.Y,A.X,0)*(Offset(Car.Way)-Car.Side);
@@ -114,7 +114,7 @@ bool AHelsinkiTraffic::Settle(FCar& Car,bool Anywhere)
 {
     for (int32 Try=0; Try<6; ++Try)
     {
-        const double Turn = Luck.FRandRange(0,UE_DOUBLE_TWO_PI), Far = Luck.FRandRange(Anywhere ? Near : Fill*.45,Fill);
+        const double Turn = Luck.FRandRange(0,UE_DOUBLE_TWO_PI), Far = Luck.FRandRange(Anywhere ? RingNear : RingFar*.45,RingFar);
         const FVector2D Aim = FVector2D(Viewer)+FVector2D(FMath::Cos(Turn),FMath::Sin(Turn))*Far;
         if (!Land->Beyond(Aim)) continue;
         TArray<int32> Found;
@@ -126,11 +126,11 @@ bool AHelsinkiTraffic::Settle(FCar& Car,bool Anywhere)
         const double Long = Along(Way);
         if (Long<3000) continue;
         const bool Back = !Land->Ways()[Way].OneWay && Luck.FRand()<.5f;
-        const double S = Luck.FRandRange(float(Cut),float(Long-Cut));
+        const double S = Luck.FRandRange(float(ViewCeiling),float(Long-ViewCeiling));
         FVector Course;
         const FVector P = On(Way,Back,S,&Course)+FVector(-Course.Y,Course.X,0)*Offset(Way);
         const double Away = FVector::Dist2D(P,Viewer);
-        if (Away<Near || Away>Lose || Land->Own(FVector2D(P),500)) continue;
+        if (Away<RingNear || Away>RingLost || Land->Own(FVector2D(P),500)) continue;
         bool Room = true;
         for (const FCar& Other : Cars) Room &= &Other==&Car || !Other.Body || FVector::DistSquared(Other.Body->GetComponentLocation(),P)>FMath::Square(1800.);
         if (!Room) continue;
@@ -192,7 +192,7 @@ void AHelsinkiTraffic::Roam(double Frame,double Wetness,const TArray<FVector>& O
     for (int32 I=Loop; I<Cars.Num(); ++I)
     {
         FCar& Car = Cars[I];
-        if (Car.Way>=0 && (High || FVector::Dist2D(CarPosition(I),Viewer)>Lose))
+        if (Car.Way>=0 && (High || FVector::Dist2D(CarPosition(I),Viewer)>RingLost))
         {
             Car.Way = -1;
             Car.Speed = 0;
@@ -221,7 +221,7 @@ void AHelsinkiTraffic::Roam(double Frame,double Wetness,const TArray<FVector>& O
         ++RoadUpdates;
         if (Car.Next<0 && !Choose(Car)) { Car.Way = -1; Car.Body->SetWorldLocation(FVector(I*1000.,3e6,-90000)); continue; }
         const auto& Way = Land->Ways()[Car.Way];
-        const double Long = Along(Car.Way), Trim = FMath::Min(Cut,Long*.4), End = Long-Trim;
+        const double Long = Along(Car.Way), Trim = FMath::Min(ViewCeiling,Long*.4), End = Long-Trim;
         const bool Crossing = Car.S>End;
         const double Braking = 420-160*Wetness;
         double Target = (Crossing ? FMath::Min(Limit(Car.Way),Limit(Car.Next)) : Limit(Car.Way))*(.86+.028*(I%9))*(1-.2*Wetness);
@@ -257,7 +257,7 @@ void AHelsinkiTraffic::Roam(double Frame,double Wetness,const TArray<FVector>& O
                 }
         };
         Follow(Car.Way*2+Car.Back,0);
-        if (Long-Car.S<12000) Follow(Car.Next*2+Car.NextBack,Long+(Car.Bend-Trim-FMath::Min(Cut,Along(Car.Next)*.4)));
+        if (Long-Car.S<12000) Follow(Car.Next*2+Car.NextBack,Long+(Car.Bend-Trim-FMath::Min(ViewCeiling,Along(Car.Next)*.4)));
         const double Open = Gap, Lead = Ahead;
 
         // Give way: to larger roads, to the right among equals, to whoever is already crossing, and to oncoming cars when turning left.
@@ -271,7 +271,7 @@ void AHelsinkiTraffic::Roam(double Frame,double Wetness,const TArray<FVector>& O
                 if (J==I || Other.Way<0 || Other.Next<0 || (Other.Way==Car.Way && Other.Back==Car.Back)) continue;
                 const auto& Theirs = Land->Ways()[Other.Way];
                 if (Knot(Other.Back ? Theirs.Points[0] : Theirs.Points.Last())!=Here) continue;
-                const double Left_ = Along(Other.Way)-FMath::Min(Cut,Along(Other.Way)*.4)-Other.S;
+                const double Left_ = Along(Other.Way)-FMath::Min(ViewCeiling,Along(Other.Way)*.4)-Other.S;
                 const bool Inside = Left_<0;
                 if (!Inside && Left_>FMath::Max(1500.,Other.Speed*3.2)) continue;
                 double Meet = 1e30;
@@ -298,7 +298,7 @@ void AHelsinkiTraffic::Roam(double Frame,double Wetness,const TArray<FVector>& O
                 FVector Course, Q;
                 if (S<=End) { Q = On(Car.Way,Car.Back,S,&Course); Q += FVector(-Course.Y,Course.X,0)*(Offset(Car.Way)-Car.Side); }
                 else if (S<End+Car.Bend) Q = Bow(Car.Curve,(S-End)/Car.Bend);
-                else { Q = On(Car.Next,Car.NextBack,S-End-Car.Bend+FMath::Min(Cut,Along(Car.Next)*.4),&Course); Q += FVector(-Course.Y,Course.X,0)*Offset(Car.Next); }
+                else { Q = On(Car.Next,Car.NextBack,S-End-Car.Bend+FMath::Min(ViewCeiling,Along(Car.Next)*.4),&Course); Q += FVector(-Course.Y,Course.X,0)*Offset(Car.Next); }
                 if (FVector::DistSquared2D(Q,P)<FMath::Square(260.)) { Gap = FMath::Min(Gap,Step-430); break; }
             }
         }
@@ -346,13 +346,13 @@ void AHelsinkiTraffic::Roam(double Frame,double Wetness,const TArray<FVector>& O
             const double Rest = Car.S-End-Car.Bend;
             const int32 Before = Car.Way;
             Car.Way = Car.Next; Car.Back = Car.NextBack;
-            Car.S = FMath::Min(Cut,Along(Car.Way)*.4)+Rest;
+            Car.S = FMath::Min(ViewCeiling,Along(Car.Way)*.4)+Rest;
             Car.Side = Car.Aim = Car.Wait = 0;
             Car.Next = -1;
             Turns += Before!=Car.Way;
             if (!Choose(Car)) { Car.Way = -1; Car.Body->SetWorldLocation(FVector(I*1000.,3e6,-90000)); continue; }
         }
-        if (Car.S<=Along(Car.Way)-FMath::Min(Cut,Along(Car.Way)*.4))
+        if (Car.S<=Along(Car.Way)-FMath::Min(ViewCeiling,Along(Car.Way)*.4))
         {
             P = On(Car.Way,Car.Back,Car.S,&Course);
             P += FVector(-Course.Y,Course.X,0)*(Offset(Car.Way)-Car.Side);
@@ -364,7 +364,7 @@ void AHelsinkiTraffic::Roam(double Frame,double Wetness,const TArray<FVector>& O
         }
         else
         {
-            const double T = (Car.S-(Along(Car.Way)-FMath::Min(Cut,Along(Car.Way)*.4)))/Car.Bend;
+            const double T = (Car.S-(Along(Car.Way)-FMath::Min(ViewCeiling,Along(Car.Way)*.4)))/Car.Bend;
             P = Bow(Car.Curve,T);
             Course = (Bow(Car.Curve,FMath::Min(1.,T+.05))-Bow(Car.Curve,FMath::Max(0.,T-.05))).GetSafeNormal();
         }

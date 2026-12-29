@@ -102,7 +102,7 @@ public:
         case 0:
             if (T<2) return false;
             Test.TestTrue(TEXT("First gear sits forward and left"),Lever.Pitch<-8 && Lever.Roll<-6);
-            Test.TestEqual(TEXT("Wheel centred"),Car->SteeringWheelAngle,0.f);
+            Test.TestEqual(TEXT("Wheel centred"),Car->SteeringWheelAngle,0.f,.1f);
             Key(EKeys::D,true);
             break;
         case 1:

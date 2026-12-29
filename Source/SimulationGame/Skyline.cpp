@@ -4,6 +4,8 @@
 #include "Race.h"
 #include "SimSettings.h"
 #include "R34Suspension.h"
+#include "RoadSurface.h"
+#include "Helsinki.h"
 #include "HelsinkiTraffic.h"
 #include "SimGameMode.h"
 #include "SkylineSound.h"
@@ -71,7 +73,8 @@ ASkyline::ASkyline()
     Damage = CreateDefaultSubobject<UCarDamage>(TEXT("Damage"));
     Drive = CreateDefaultSubobject<UR34Movement>(TEXT("Drive"));
     Drive->SetUpdatedComponent(Chassis);
-    Drive->Mass = 1560;
+    // The car as weighed, with its driver.
+    Drive->Mass = 1560+75;
     Drive->ChassisWidth = 178;
     Drive->ChassisHeight = 136;
     Drive->bEnableCenterOfMassOverride = true;
@@ -87,22 +90,25 @@ ASkyline::ASkyline()
     auto& Motor = Drive->EngineSetup;
     Motor.MaxRPM = 8000;
     Motor.EngineIdleRPM = 900;
-    Motor.MaxTorque = 392;
+    // Quoted at 392 N m and 280 hp; road tests need about 340 hp to be explained.
+    Motor.MaxTorque = 455;
     auto* Curve = Motor.TorqueCurve.GetRichCurve();
     Curve->Reset();
     Curve->AddKey(0,0.42f);
     Curve->AddKey(1800,0.55f);
     Curve->AddKey(3200,0.84f);
     Curve->AddKey(4400,1.f);
-    Curve->AddKey(5500,0.9f);
-    Curve->AddKey(6800,0.738f);
-    Curve->AddKey(8000,0.56f);
+    Curve->AddKey(5500,0.94f);
+    Curve->AddKey(6800,0.80f);
+    Curve->AddKey(7500,0.71f);
+    Curve->AddKey(8000,0.60f);
     auto& Box = Drive->TransmissionSetup;
     Box.bUseAutomaticGears = false;
     Box.ForwardGearRatios = {3.827f,2.36f,1.685f,1.312f,1.f,0.793f};
     Box.ReverseGearRatios = {3.28f};
     Box.FinalRatio = 3.545f;
-    Box.GearChangeTime = 0.24f;
+    Box.GearChangeTime = 0.20f;
+    Box.TransmissionEfficiency = .9f;
 
     // Wheel offsets are in chassis space. No skeletal animation is required.
     const FName Names[] = {TEXT("FL"), TEXT("FR"), TEXT("RL"), TEXT("RR")};
@@ -218,7 +224,13 @@ void ASkyline::FeelGround()
         const FWheelStatus& Wheel = Drive->GetWheelState(I);
         if (Wheel.bInContact && !Wheel.ContactPoint.IsNearlyZero()) Soft[I] = !Game->Map.Firm(FVector2D(Wheel.ContactPoint));
     }
-    CastChecked<UR34Movement>(Drive)->SetGround(Soft);
+    // One question for the whole car: which kind of road is it on?
+    const FVector Here = GetActorLocation();
+    const float Paved = FMath::Abs(Here.Y-Helsinki::Runway)<3000 && Here.X>-20000 && Here.X<320000 ? RoadSurface::Runway :
+        Game->Track.Contains(Here) ? RoadSurface::Circuit : Game->Land.Own(FVector2D(Here)) ? RoadSurface::Street : RoadSurface::Lane;
+    float Rough[4];
+    for (int32 I=0; I<4; ++I) Rough[I] = Soft[I]>.5f ? RoadSurface::Turf : Paved;
+    CastChecked<UR34Movement>(Drive)->SetGround(Soft,Rough);
 }
 
 int32 ASkyline::SkidMarkCount() const
@@ -738,7 +750,7 @@ void ASkyline::Tick(float DeltaSeconds)
         // Negative camber leans the top of either wheel towards the centreline.
         const FTransform Upright(FRotator(0,Wheel->GetSteerAngle(),0).Quaternion()
             * FQuat(FVector::ForwardVector,FMath::DegreesToRadians(Side*Corner.Camber)),
-            Drive->WheelSetups[I].AdditionalOffset+FVector(Damage->Corners[I].Back,-Side*Damage->Corners[I].In,Corner.Travel));
+            Drive->WheelSetups[I].AdditionalOffset+FVector(Damage->Corners[I].Back+Corner.Shift,-Side*Damage->Corners[I].In,Corner.Travel));
         WheelUprights[I]->SetRelativeTransform(Upright);
         Wheels[I]->SetRelativeRotation(FRotator(Wheel->GetRotationAngle(),0,0));
         Suspension.Pose(I,Upright,Corner.Travel,FMath::DegreesToRadians(Wheel->GetRotationAngle()));

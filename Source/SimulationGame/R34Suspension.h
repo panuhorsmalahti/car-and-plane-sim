@@ -18,6 +18,8 @@ struct FR34Corner
     float TireLoad = 0;    // N
     float Camber = 0;      // degrees relative to the body, negative leans the top inboard
     float Toe = 0;         // degrees, toe-in positive
+    float Give = 0;        // degrees the bushes let the wheel steer, right positive
+    float Shift = 0;       // cm the bushes let the hub move forward
     bool Contact = false;
 };
 
@@ -61,6 +63,7 @@ struct FR34Telemetry
     Tire::FEnvironment Environment;
     float FrontRightLeak = 1;
     float Soft[4] = {};    // 1 where that wheel stands on grass
+    float Rough[4] = {};   // unevenness against a good public road
     FR34Damage Damage;
     float Shock[4] = {};   // N s spent above the overload of a corner, until read
     FR34Air Air;
@@ -82,6 +85,10 @@ namespace R34Suspension
     float ElasticForce(bool Front, float TravelMetres, float StaticForce);
     float Camber(bool Front, float Travel);
     float Toe(bool Front, float Travel);
+    // Rubber bushes in the arms, with the tyre's forces in N at the hub. Under side force the front wheels
+    // steer a little out of the bend and the rear ones into it; braking pulls the rear wheels to toe-in.
+    float SteerGive(bool Front, float Fx, float Fy, float Side);
+    float CamberGive(float Fy, float Side);
 }
 
 UCLASS()
@@ -94,7 +101,7 @@ public:
     FR34Corner Corner(int32 Wheel) const;
     FR34Tire TireState(int32 Wheel) const;
     Brake::FState BrakeState(int32 Wheel) const;
-    void SetGround(const float (&Soft)[4]);
+    void SetGround(const float (&Soft)[4],const float (&Rough)[4]);
     void SetTireEnvironment(const Tire::FEnvironment& Environment,float FrontRightLeak);
     void SetAirEnvironment(const FR34Air& Air);
     void SetDamage(const FR34Damage& Damage);

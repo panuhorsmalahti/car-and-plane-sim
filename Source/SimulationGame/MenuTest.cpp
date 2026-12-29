@@ -120,7 +120,7 @@ public:
             Test.TestTrue(TEXT("Seated in the flight deck"),Jet->Inside());
             Test.TestTrue(TEXT("Stationary on the runway, lined up"),S.onGround && S.groundKnots<1 &&
                 FMath::Abs(FRotator::NormalizeAxis(S.heading))<1 && FVector::Dist2D(Jet->GetActorLocation(),AAirliner::Start)<300);
-            Test.TestTrue(TEXT("Engines running, take-off flaps set"),S.running[0] && S.running[1] && FMath::Abs(S.flaps-.25)<.02);
+            Test.TestTrue(TEXT("Engines running, take-off flaps set"),S.running[0] && S.running[1] && FMath::Abs(S.flaps-.375)<.02);
             Test.TestEqual(TEXT("No cautions waiting"),Jet->Cautions(),FString());
             Picture(TEXT("Menu_Fly.png"));
             break;

@@ -113,7 +113,7 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
     Mark(EDeckControl::Extra,{1489.4,-18.75,80.5},
         FString::Printf(TEXT("Standby altimeter %d hPa   Wheel to set"),StandbyBaro),0,TEXT("STBY BARO"));
     Mark(EDeckControl::Gear,{1483,19,Controls.gear>.5 ? 77. : 99.},Controls.gear>.5 ? TEXT("Gear   DOWN") : TEXT("Gear   UP"));
-    Mark(EDeckControl::Flaps,FlapHandle->GetRelativeTransform().TransformPosition({-2,0,12}),FString::Printf(TEXT("Flaps   %.0f%%   Click to cycle"),Controls.flaps*100));
+    Mark(EDeckControl::Flaps,FlapHandle->GetRelativeTransform().TransformPosition({-2,0,12}),FString::Printf(TEXT("Flaps   %d   Click to cycle"),Handling::FlapDegrees(Controls.flaps)));
     Mark(EDeckControl::Spoiler,SpoilerHandle->GetRelativeTransform().TransformPosition({-2,0,12}),SpoilerLatched ? TEXT("Speed brake   Extended") : TEXT("Speed brake   Retracted"));
     Mark(EDeckControl::Thrust,ThrustLevers->GetRelativeTransform().TransformPosition(FVector(-6,0,23)),
         FString::Printf(TEXT("Thrust   %.0f%%   Wheel +/-   Click for idle"),Controls.throttle*100));
@@ -265,9 +265,11 @@ void AAirliner::OperateControl(int Direction)
         break;
     case EDeckControl::Flaps:
         if (Direction<0 && BusPowered() && (HydraulicPower(1) || SwitchOn(TEXT("ALT FLAPS"))))
-            Controls.flaps = FMath::Max(0.,Controls.flaps-.25);
-        else if (Direction>=0) CycleFlaps();
-        ClickFeedback = BusPowered() ? FString::Printf(TEXT("Flaps %.0f%%"),Controls.flaps*100) : TEXT("Bus off");
+            Controls.flaps = FMath::Max(0,Handling::Detent(Controls.flaps)-1)/double(Handling::Detents-1);
+        else if (Direction>0 && BusPowered() && (HydraulicPower(1) || SwitchOn(TEXT("ALT FLAPS"))))
+            Controls.flaps = FMath::Min(Handling::Detents-1,Handling::Detent(Controls.flaps)+1)/double(Handling::Detents-1);
+        else if (Direction==0) CycleFlaps();
+        ClickFeedback = BusPowered() ? FString::Printf(TEXT("Flaps %d"),Handling::FlapDegrees(Controls.flaps)) : TEXT("Bus off");
         break;
     case EDeckControl::Spoiler:
         SpoilerLatched = !SpoilerLatched;

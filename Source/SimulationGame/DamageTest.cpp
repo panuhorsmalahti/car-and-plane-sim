@@ -359,7 +359,7 @@ private:
     TArray<AActor*> Props;
     FVector From = FVector::ZeroVector;
     double Next = 0, Straight = 0, Coasted = 0, First = 0, Water = 0;
-    static constexpr double Lane = -60000;
+    static constexpr double Lane = 60000;
     int32 Stage = 0, Index = 0, Shots = 0;
 };
 

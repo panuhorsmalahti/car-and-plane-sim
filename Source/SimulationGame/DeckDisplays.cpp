@@ -116,6 +116,14 @@ void AAirliner::DrawFlightScales(UCanvas* Canvas,int32 Side)
         D.Line({600,Y},{Tick%5 ? 616. : 630.,Y});
         if (!(Tick%5)) D.Text(678,Y,FString::FromInt(Tick*100),27);
     }
+    if (!State.onGround)
+    {
+        // Amber below a safe margin, red where the stick shaker starts.
+        const double Shake = 1.06*Handling::Stall(State.flaps,State.massKg)*FMath::Sqrt(FMath::Max(State.load,.5)), Safe = 1.2*Shake;
+        const auto Tape = [Speed](double Knots) { return FMath::Clamp(338-(Knots-Speed)*3.25,96.,594.); };
+        if (Tape(Safe)<594) D.Fill(158,Tape(Safe),5,Tape(Shake)-Tape(Safe),InkAmber);
+        if (Tape(Shake)<594) D.Fill(158,Tape(Shake),9,594-Tape(Shake),FLinearColor(.9f,.03f,.02f));
+    }
     D.Fill(31,313,132,50);
     D.Box(31,313,132,50,InkWhite);
     D.Text(96,339,FString::Printf(TEXT("%03d"),FMath::RoundToInt32(Speed)),44);
@@ -350,7 +358,7 @@ void AAirliner::DrawEnginePage(UCanvas* Canvas,bool Lower)
         D.Text(384,471,TEXT("FUEL"),24,InkCyan);
         D.Text(384,507,FString::Printf(TEXT("%.1f T"),State.fuelKg/1000),32);
         D.Text(143,725,State.gear>.99 ? TEXT("GEAR DN") : State.gear<.01 ? TEXT("GEAR UP") : TEXT("TRANSIT"),28,InkGreen);
-        D.Text(384,725,FString::Printf(TEXT("FLAPS %.0f%%"),State.flaps*100),28,InkGreen);
+        D.Text(384,725,FString::Printf(TEXT("FLAPS %d"),Handling::FlapDegrees(State.flaps)),28,InkGreen);
         D.Text(625,725,Controls.spoilers ? TEXT("SPD BRK") : Controls.reverse ? TEXT("REV") :
             Controls.brake ? TEXT("BRAKE") : TEXT(""),28,InkAmber);
     }
