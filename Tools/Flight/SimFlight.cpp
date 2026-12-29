@@ -9,7 +9,7 @@ struct FlightModel
 {
     JSBSim::FGFDMExec sim;
     double north = 0, east = 0;
-    double temperatureC = 15, seaLevelHpa = 1013.25;
+    double temperatureC = 15, seaLevelHpa = 1013.25, groundM = 0;
 };
 
 FlightModel* FlightStart(const char* root, int cold)
@@ -96,11 +96,13 @@ int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* sta
         const double brake = c.brake*(1-(get("velocities/vg-fps")>8.44 ? 0.35*c.wetness : 0));
         set("fcs/left-brake-cmd-norm",brake);
         set("fcs/right-brake-cmd-norm",brake);
+        if (model->groundM!=c.groundM) set("position/terrain-elevation-asl-ft",(model->groundM = c.groundM)/0.3048);
         if (!sim.Run()) return 0;
-        // Project local north/east velocities onto the flat prototype terrain.
+        // Project local north/east velocities onto the level map.
         s.north = model->north += get("velocities/v-north-fps")*0.3048*FlightDelta;
         s.east = model->east += get("velocities/v-east-fps")*0.3048*FlightDelta;
-        s.height = get("position/h-agl-ft")*0.3048;
+        s.aboveGround = get("position/h-agl-ft")*0.3048;
+        s.height = s.aboveGround+c.groundM;
         s.pitch = get("attitude/theta-deg");
         s.bank = get("attitude/phi-deg");
         s.heading = get("attitude/psi-deg");
@@ -135,7 +137,7 @@ int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* sta
         s.load = get("accelerations/Nz");
         s.lift = -get("forces/fbz-aero-lbs")/get("inertia/weight-lbs");
         return std::isfinite(s.north+s.east+s.height+s.bank+s.pitch+s.heading+s.knots+s.climbFpm)
-            && s.height > -1 && s.height < 50000;
+            && s.aboveGround > -1 && s.height < 50000;
     }
     catch (...) { return 0; }
 }

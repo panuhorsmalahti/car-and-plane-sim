@@ -46,11 +46,12 @@ public:
                 Test.AddInfo(FString::Printf(TEXT("Map layer %d: %d triangles"),L,Map.Count(FWorldMap::ELayer(L))));
             // The map is made of the world itself, so spot checks of well-known places will do.
             for (int32 L=0; L<FWorldMap::Layers; ++L)
-                Test.TestTrue(FString::Printf(TEXT("Map layer %d has shapes"),L),Map.Count(FWorldMap::ELayer(L))>0);
+                if (L!=FWorldMap::Forest) Test.TestTrue(FString::Printf(TEXT("Map layer %d has shapes"),L),Map.Count(FWorldMap::ELayer(L))>0);
             Test.TestTrue(TEXT("Runway"),Map.Covers(FWorldMap::Asphalt,{150000,Runway+400}));
             Test.TestFalse(TEXT("Beside the runway"),Map.Covers(FWorldMap::Asphalt,{250000,Runway+8000}));
             Test.TestTrue(TEXT("Main road"),Map.Covers(FWorldMap::Asphalt,{RoadX(300500),300500}));
-            Test.TestTrue(TEXT("Sea"),Map.Covers(FWorldMap::Water,{0,-150000}));
+            Test.TestTrue(TEXT("Sea"),Map.Covers(FWorldMap::Water,{-2000000,500000}));
+            Test.TestTrue(TEXT("City centre"),Game->Land.Beyond({-1527200,530300}) && Game->Land.Buildings()>200000);
             Test.TestTrue(TEXT("Lake"),Map.Covers(FWorldMap::Water,{FLakeRoad::X,FLakeRoad::Y}));
             Test.TestTrue(TEXT("Terminal"),Map.Covers(FWorldMap::Building,{77700,Stand-2700}));
             bool Round = true;

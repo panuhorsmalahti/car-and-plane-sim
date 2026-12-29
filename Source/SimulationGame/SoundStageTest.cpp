@@ -186,7 +186,7 @@ public:
             if (Device) { Listener = MakeShared<FStageListener>(); Device->RegisterSubmixBufferListener(Listener.ToSharedRef(),Device->GetMainSubmixObject()); }
             Next = Now;
         }
-        const FVector Hangar(0,Helsinki::Stand+1200,100), Garage(Helsinki::HomeX+600,Helsinki::HomeY+260,100), OpenAir(Helsinki::HomeX-20000,Helsinki::HomeY-14000,100);
+        const FVector Hangar(0,Helsinki::Stand+1200,100), Garage(Helsinki::HomeX+600,Helsinki::HomeY+260,100), OpenAir(250000,Helsinki::Runway+9000,100);
         struct FStep { const TCHAR* Name; FVector At, From; double Long; };
         const FStep Steps[] = {
             {TEXT("right"),OpenAir,{0,700,0},1.6}, {TEXT("left"),OpenAir,{0,-700,0},1.6}, {TEXT("ahead"),OpenAir,{700,0,0},1.6}, {TEXT("behind"),OpenAir,{-700,0,0},1.6},

@@ -197,7 +197,7 @@ bool AAirliner::PanelLamp(FName Key,bool& Lit) const
 
 bool AAirliner::GearHorn() const
 {
-    return !State.onGround && State.flaps>.6 && State.gear<.5 && State.height<300;
+    return !State.onGround && State.flaps>.6 && State.gear<.5 && State.aboveGround<300;
 }
 
 FString AAirliner::PanelWindow(FName Key) const

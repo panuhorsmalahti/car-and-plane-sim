@@ -36,6 +36,8 @@ public:
     void AddPaving(FVector2D Centre,FVector2D Size);
     int32 Count(ELayer Layer) const { return Shapes[Layer].Num()/3; }
     bool Covers(ELayer Layer,FVector2D Ground) const;
+    // The surveyed land around the game's own ground.
+    const struct FLand* Land = nullptr;
     // Asphalt, concrete and painted kerbs: hard enough to take a tyre mark.
     bool Firm(FVector2D Ground) const { return Covers(Asphalt,Ground) || Covers(Concrete,Ground) || Covers(Paint,Ground); }
     // The same with the bare soil along roads and runways, where nothing is planted.

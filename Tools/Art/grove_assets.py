@@ -15,7 +15,7 @@ g.out(SUBSURFACE_COLOR=g.code('return C*float3(.95,1.03,.44)*1.15;', F3, C=tone)
 g.save()
 
 look = assets.load_asset(f'{ROOT}/M_Grove')
-for name in [f'Grove{kind}{variant}' for kind in ('Pine', 'Spruce', 'Birch', 'Under') for variant in range(2)]:
+for name in [f'{group}{kind}{variant}' for group in ('Grove', 'Sparse') for kind in ('Pine', 'Spruce', 'Birch', 'Under') for variant in range(2) if (group, kind) != ('Sparse', 'Under')]:
     options = u.FbxImportUI()
     for key, value in dict(import_mesh=True, import_materials=False, import_textures=False, import_as_skeletal=False).items():
         options.set_editor_property(key, value)

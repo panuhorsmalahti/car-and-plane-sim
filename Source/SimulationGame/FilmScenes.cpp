@@ -543,6 +543,25 @@ void AFilm::Inspect()
         if (Jets.Num()) Look(Side(*Jets[0],{3900,-2700,-90}),Side(*Jets[0],{300,0,150}),58);
     };
     Add(TEXT("view_air"),1,[](double) {}).Begin = [this] { Mine(); Look({-60000,-30000,26000},{20000,-75000,0},62); };
+    // Anywhere, from the command line: -FilmAt=x,y,height above the land,heading,pitch;... in metres and degrees.
+    FString Spots;
+    FParse::Value(FCommandLine::Get(),TEXT("FilmAt="),Spots,false);
+    TArray<FString> Each;
+    Spots.ParseIntoArray(Each,TEXT(";"));
+    for (int32 I=0; I<Each.Num(); ++I)
+    {
+        TArray<FString> V;
+        Each[I].ParseIntoArray(V,TEXT(","));
+        if (V.Num()<5) continue;
+        FVector From(FCString::Atod(*V[0])*100,FCString::Atod(*V[1])*100,0);
+        const FVector Way = FRotator(FCString::Atod(*V[4]),FCString::Atod(*V[3]),0).Vector();
+        const double Up = FCString::Atod(*V[2])*100;
+        Add(*FString::Printf(TEXT("at%d"),I),2.5,[=,this](double)
+        {
+            const FVector Eye = From+FVector(0,0,Game->Land.Top(FVector2D(From))+Up);
+            Look(Eye,Eye+Way*5000,62);
+        }).Begin = [this] { Mine(); };
+    }
     Add(TEXT("view_lake"),1,[](double) {}).Begin = [this]
     {
         Mine();

@@ -32,7 +32,7 @@ void FDeckGuidance::Select(const FString& Key,int32 Direction,const FlightState&
         const bool UseCws = Key.StartsWith(TEXT("CWS"));
         const int32 Desired = Key.EndsWith(TEXT("A")) ? 1 : 2;
         if (Channel==Desired && Cws==UseCws) Disengage();
-        else if (!State.onGround && State.height>35)
+        else if (!State.onGround && State.aboveGround>35)
         {
             Channel = Desired;
             Cws = UseCws;

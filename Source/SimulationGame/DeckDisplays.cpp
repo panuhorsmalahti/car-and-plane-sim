@@ -232,7 +232,7 @@ void AAirliner::DrawNavigation(UCanvas* Canvas,int32 Side)
     if (Terrain[Side])
     {
         D.Text(100,600,TEXT("TERR"),26,InkCyan);
-        for (int32 X=-6;(State.height-3.3)/.3048<2500 && X<=6;++X)
+        for (int32 X=-6;(State.aboveGround-3.3)/.3048<2500 && X<=6;++X)
             for (int32 Y=-6;Y<=6;++Y)
             {
                 const auto P = Map((FMath::FloorToInt(State.north/500)+X)*500.,(FMath::FloorToInt(State.east/500)+Y)*500.);

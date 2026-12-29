@@ -45,7 +45,7 @@ FUndergrowth::EGround FUndergrowth::Ground(ASimGameMode& Game,FVector2D P)
     if (Game.Track.Contains(FVector(P,0)))
         // The circuit's woods are drawn as field.
         return Map.Covers(FWorldMap::Field,P) ? Forest : Any(FWorldMap::Water,350) ? Shore : Bare;
-    if (P.Y<-5000) return Any(FWorldMap::Water,500) ? Shore : P.Y>-72000 && FMath::Abs(P.X)<52000 ? Yard : Open;
+    if (P.Y<-5000 && !Game.Land.Beyond(P)) return Any(FWorldMap::Water,500) ? Shore : P.Y>-72000 && FMath::Abs(P.X)<52000 ? Yard : Open;
     if (Any(FWorldMap::Water,450)) return Shore;
     if (Map.Covers(FWorldMap::Forest,P)) return Forest;
     if (Map.Covers(FWorldMap::Field,P)) return Bare;
@@ -94,7 +94,7 @@ void FUndergrowth::Follow(ASimGameMode& Game,FVector Eye)
         Build(Game);
         if (Failed) return;
     }
-    const bool Low = Eye.Z<16000;
+    const bool Low = Eye.Z-Game.Land.Height(FVector2D(Eye))<16000;
     if (Groups[0]->GetVisibleFlag()!=Low) for (auto& Group : Groups) Group->SetVisibility(Low);
     if (!Low) return;
     const FIntPoint Middle(FMath::FloorToInt32(Eye.X/Square),FMath::FloorToInt32(Eye.Y/Square));
@@ -125,11 +125,12 @@ void FUndergrowth::Follow(ASimGameMode& Game,FVector Eye)
                 if (Grows) Grows = Luck<Share[Ground(Game,P)][K]*FMath::Clamp(float(Patch*1.8),.1f,1.8f);
                 FTransform Where(FQuat::Identity,FVector(0,0,-100000),FVector(.001));
                 FHitResult Hit;
+                const double Land = Grows ? Game.Land.Height(P) : 0;
                 if (Grows)
                 {
                     FCollisionQueryParams Query(SCENE_QUERY_STAT(PlantGround),false);
-                    Grows = Game.GetWorld()->LineTraceSingleByChannel(Hit,FVector(P,Circuit ? 6000 : 400),FVector(P,-500),ECC_WorldStatic,Query) && Hit.ImpactNormal.Z>.6 &&
-                        (Circuit ? !(Hit.GetComponent() && Hit.GetComponent()->IsA<UStaticMeshComponent>()) : Hit.ImpactPoint.Z<12);
+                    Grows = Game.GetWorld()->LineTraceSingleByChannel(Hit,FVector(P,Circuit ? 6000 : Land+400),FVector(P,Land-500),ECC_WorldStatic,Query) && Hit.ImpactNormal.Z>.6 &&
+                        (Circuit ? !(Hit.GetComponent() && Hit.GetComponent()->IsA<UStaticMeshComponent>()) : Hit.ImpactPoint.Z<Land+12);
                 }
                 if (Grows)
                 {

@@ -250,6 +250,25 @@ The home, garage and handling oval were moved beside the airport, so the drive f
 
 Run `./Build.ps1 -TestWorld` for a headless check or `.\SimulationGame.exe --test-world` for the rendered version. The test samples road clearance and ground support, operates the hangar door, boards the plane, runs a full accelerated circuit and verifies the walker, car and stand on return. It uses test placements between walking checkpoints. Logs are in `Saved/Logs/WorldTest.log` and `Saved/Logs/LauncherTest.log` respectively.
 
+## Greater Helsinki
+
+A 41 × 41 km square of the real country surrounds the airport: measured heights, the coast with its islands, lakes, 5,480 km of roads, 228,000 building parts with their real outlines and heights, and forests of pine, spruce and birch where they grow. Another 82 km square of land and sea lies behind it. The ground reaches from the Gulf of Finland, 38 m below the runway, to hills 60 m above it.
+
+Every road can be driven. Leave the city streets by the roads on the west and north sides, or the lake loop by its west side. The ground, roads and walls near you, your car and low aircraft are solid. The 737 knows the height of the ground below, for its radio altimeter and for crashes.
+
+The airport, home, race circuit, lake road and the streets of the town are the game's own and lie on level ground in the middle. The runway points north, not along the real 04/22.
+
+Sources, all open data:
+
+- Heights: Elevation model 10 m, © National Land Survey of Finland, CC BY 4.0
+- Land cover: Corine 2018, © Finnish Environment Institute (SYKE), CC BY 4.0
+- Trees: Multi-source national forest inventory, © Natural Resources Institute Finland (Luke), CC BY 4.0
+- Satellite picture: contains modified Copernicus Sentinel data 2022
+- Buildings: © Helsinki Region Environmental Services Authority (HSY) and the cities, CC BY 4.0
+- Roads, further buildings and names: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. The road, building and name data in `Content/Land/Helsinki.land` stays under that licence.
+
+To rebuild it, run `Tools/Land/download.py` and `Tools/Land/helsinki.py` (Python with numpy, scipy, pillow, tifffile, imagecodecs, shapely and mapbox-earcut), `Tools/Land/houses.py` in Blender, then `Tools/Art/land_assets.py` in the editor. The automation test `Simulation.World.Land` checks heights, water, the edge of the level ground, solid roads and streaming cost.
+
 ## Graphics
 
 The game renders with DirectX 12 Shader Model 6, virtual shadow maps and Nanite trees and grass.

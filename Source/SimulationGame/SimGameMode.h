@@ -20,6 +20,7 @@
 #include "Rehearsal.h"
 #include "Undergrowth.h"
 #include "Woods.h"
+#include "Land.h"
 #include "SimGameMode.generated.h"
 
 namespace VehicleMesh { struct FPanelMesh; }
@@ -33,6 +34,9 @@ public:
     FLakeRoad Lake;
     FRaceTrack Track;
     FWoods Woods;
+    FLand Land;
+    // Everyone who needs solid ground: the camera, cars, people and aircraft low down.
+    void Tread(bool Force=false);
     FSummerWeather Weather;
     FSunClock Clock;
     // 1 when street lamps and headlamps are lit.

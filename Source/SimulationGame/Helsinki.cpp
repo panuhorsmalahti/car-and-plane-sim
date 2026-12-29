@@ -86,9 +86,21 @@ void ASimGameMode::BuildHelsinki()
         Lay(Verge,Road,A-T,B+T,Verge_,Z-.7,FMath::Max(0.,Start-.3));
         Lay(Asphalt,Road,A-T,B+T,Width,Z,FMath::Max(0.,Start-.3));
     };
-    for (int I=-20; I<20; ++I)
-        for (int J=-20; J<20; ++J)
-            Rect(Grass,I*100000.+50000,J*100000.+50000,100000,100000,-3);
+    // The game's own ground is level. The surveyed land around it meets its edge.
+    for (const FBox2D& Plot : Land.OwnGround())
+    {
+        const FVector2D Size = Plot.GetSize();
+        const int32 NX = FMath::CeilToInt32(Size.X/100000), NY = FMath::CeilToInt32(Size.Y/100000);
+        for (int32 I=0; I<NX; ++I)
+            for (int32 J=0; J<NY; ++J)
+                Rect(Grass,Plot.Min.X+(I+.5)*Size.X/NX,Plot.Min.Y+(J+.5)*Size.Y/NY,Size.X/NX,Size.Y/NY,-3);
+    }
+    // Whether something this large fits on it.
+    auto Fits = [&](FVector P,double Half)
+    {
+        for (const FVector2D& Way : {FVector2D(0,0),FVector2D(1,1),FVector2D(1,-1),FVector2D(-1,1),FVector2D(-1,-1)}) if (!Land.Own(FVector2D(P)+Way*Half)) return false;
+        return true;
+    };
     // Trees are one metre tall meshes carrying their own materials (Tools/Art/trees.py).
     auto Species = [&](const TCHAR* Path)
     {
@@ -140,7 +152,7 @@ void ASimGameMode::BuildHelsinki()
     {
         double H = Random.FRandRange(780,1740);
         auto* Kind = Deciduous ? Birch : Random.FRand()>0.5 ? Pine : Spruce;
-        if (Track.Occupies(P)) return;
+        if (Track.Occupies(P) || !Fits(P,300)) return;
         Part(Kind,P,{H,H,H},FMath::Fmod(H*97.,360.));
     };
     auto* Frame = Batch({0.8f,0.8f,0.76f});
@@ -293,8 +305,6 @@ void ASimGameMode::BuildHelsinki()
         for (int Column=0; Column<=4; ++Column) OnStreet |= FMath::Abs(X-(-50400.+Column*24000))<620;
         if (!OnStreet) Part(Kind,{X,Y,0},{H,H,H},Turn);
     }
-    Lay(Water,Road,{-495000,-169000,0},{495000,-169000,0},190000,1);
-    for (int I=-8; I<8; ++I) Rect(Concrete,I*9800.,-79400,1350,13600,3);
     const FVector Church(56000,-58400,0);
     // Modelled in Tools/Art/cathedral.py after the real one; its steps face the city.
     FVehicleArt Minster;
@@ -322,7 +332,7 @@ void ASimGameMode::BuildHelsinki()
         {
             // The compiler may evaluate arguments in any order; the layout stream must not depend on it.
             const double Deep = Random.FRandRange(6500,28500), Long = Random.FRandRange(8500,43000);
-            Lay(I%4 ? Field : Meadow,Road,{X-Long/2,Y,0},{X+Long/2,Y,0},Deep,(I%4 ? -1.5 : -0.5)+I*.0004,-1,I);
+            if (Fits({X,Y,0},FMath::Max(Deep,Long)/2)) Lay(I%4 ? Field : Meadow,Road,{X-Long/2,Y,0},{X+Long/2,Y,0},Deep,(I%4 ? -1.5 : -0.5)+I*.0004,-1,I);
         }
         if (I%7==0 && !Lake.NearRoad({X,Y,0},9500))
         {
@@ -330,11 +340,10 @@ void ASimGameMode::BuildHelsinki()
             bool Afloat = false;
             for (const FVector2D& Middle : {FVector2D(44500,398000),FVector2D(-295000,245000),FVector2D(372000,330000),FVector2D(-520000,515000),FVector2D(512000,753000)})
                 Afloat |= FMath::Square((X-Middle.X)/52000)+FMath::Square((Y-Middle.Y)/76000)<1;
-            if (!Afloat) Block({X,Y,0},Tall,I%3==0);
+            if (!Afloat && Fits({X,Y,0},2000)) Block({X,Y,0},Tall,I%3==0);
         }
     }
-    for (const FVector Center : {FVector(44500,398000,1),FVector(-295000,245000,1),
-        FVector(372000,330000,1),FVector(-520000,515000,1),FVector(512000,753000,1)})
+    for (const FVector Center : {FVector(44500,398000,1),FVector(-520000,515000,1)})
     {
         auto Shore = [&](int I)
         {
@@ -467,41 +476,20 @@ void ASimGameMode::BuildHelsinki()
         if (!Lake.NearRoad({X,Y,0},1200)) Tree({X,Y,0},I%6==0);
     }
 
-    // Southern Finland is mostly forest: stands of spruce, pine and birch between the fields.
-    // A separate stream leaves the rest of the layout where it was.
-    FRandomStream Chance(737800);
-    Woods.Begin(Region);
     // Settings > Graphics > Foliage thins the forests from the next start.
     const int Foliage = FMath::Clamp(UGameUserSettings::GetGameUserSettings()->GetFoliageQuality(),0,3);
-    const double Density = Foliage==0 ? .12 : Foliage==1 ? .3 : Foliage==2 ? .6 : 1.;
-    const FVector Lakes[] = {{44500,398000,0},{-295000,245000,0},{372000,330000,0},{-520000,515000,0},{512000,753000,0}};
-    for (int Stand_=0; Stand_<1700; ++Stand_)
+    const double Density = Foliage==0 ? .2 : Foliage==1 ? .45 : Foliage==2 ? .8 : 1.;
+    // Around all this lies the real country, with its woods.
+    Woods.Begin(Region);
+    Woods.Settle = [this](FVector& P)
     {
-        const FVector Centre(Chance.FRandRange(-900000,900000),Chance.FRandRange(8000,965000),0);
-        const double Across = Chance.FRandRange(7000,25000);
-        // Clear of the road corridor, the airport, the home course and every lake.
-        if (FMath::Abs(Centre.X)<80000+Across) continue;
-        if (Centre.X>-220000 && Centre.X<460000 && FMath::Abs(Centre.Y-Runway)<90000+Across) continue;
-        if (FMath::Abs(Centre.X-HomeX)<65000 && Centre.Y>HomeY-30000 && Centre.Y<HomeY+60000) continue;
-        bool Wet = Lake.NearRoad(Centre,Across+2500);
-        for (const FVector& Water_ : Lakes)
-            Wet |= FMath::Square((Centre.X-Water_.X)/(52000+Across))+FMath::Square((Centre.Y-Water_.Y)/(76000+Across))<1;
-        if (Wet) continue;
-        Map.AddForest(FVector2D(Centre),FVector2D(Across,Across*.7));
-        Ground.Oval(VehicleMesh::Wood,{Centre.X,Centre.Y,.1+Stand_*.0002},FVector2D(Across+900,Across*.7+900),Stand_);
-        const int Count = FMath::RoundToInt(FMath::Square(Across/1000.)*.9*Density/GroveTrees);
-        const int Main = Chance.RandRange(0,2);
-        for (int I=0; I<Count; ++I)
-        {
-            // The whole grove stands on the forest floor.
-            const double Angle = Chance.FRandRange(0,2*UE_DOUBLE_PI), Far = FMath::Sqrt(Chance.FRand());
-            const FVector Middle = Centre+FVector(Far*(Across-3000)*FMath::Cos(Angle),Far*(Across*.7-3000)*FMath::Sin(Angle),0);
-            const double Turn = Chance.FRandRange(0,360);
-            const float Size = Chance.FRandRange(.92f,1.08f);
-            Woods.Plant(Middle,Turn,Size,Main,Chance.RandRange(0,GroveVariants-1));
-        }
-    }
-    Woods.Finish();
+        const FVector2D At(P);
+        const auto Floor = Land.Floor(At);
+        if (Land.Own(At,200) || Floor==FLand::Street || Floor==FLand::House || Floor==FLand::Lake || Floor==FLand::Verge) return false;
+        P.Z = Land.Height(At)-10;
+        return true;
+    };
+    Land.Build(Region,Woods,Density);
 
     // Short access road (about 1 km from the garage) joining the relocated
     // handling course to the airport parking approach and Hangar 01.

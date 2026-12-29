@@ -35,11 +35,11 @@ bool FLawn::Plant(ASimGameMode& Game,FIntPoint Cell,FTransform& Where) const
     if ((Circuit ? Map.Covers(FWorldMap::Field,Middle) : Map.Covers(FWorldMap::Forest,Middle)) && GetTypeHash(Cell*7)%100>22) return false;
     FHitResult Hit;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(LawnGround),false);
-    const double Top = Circuit ? 6000 : 400;
-    if (!Game.GetWorld()->LineTraceSingleByChannel(Hit,FVector(Middle,Top),FVector(Middle,-500),ECC_WorldStatic,Query)) return false;
+    const double Ground = Game.Land.Height(Middle), Top = Circuit ? 6000 : Ground+400;
+    if (!Game.GetWorld()->LineTraceSingleByChannel(Hit,FVector(Middle,Top),FVector(Middle,Ground-500),ECC_WorldStatic,Query)) return false;
     if (Hit.ImpactNormal.Z<.8) return false;
-    // Not on top of the barriers. Outside the circuit the land is flat: anything higher is a roof, a car or a wall.
-    if (Circuit ? Hit.GetComponent() && Hit.GetComponent()->IsA<UStaticMeshComponent>() : Hit.ImpactPoint.Z>12) return false;
+    // Not on top of the barriers. Outside the circuit anything higher than the land is a roof, a car or a wall.
+    if (Circuit ? Hit.GetComponent() && Hit.GetComponent()->IsA<UStaticMeshComponent>() : Hit.ImpactPoint.Z>Ground+12) return false;
     const uint32 Seed = GetTypeHash(Cell);
     FQuat Turn(FVector::UpVector,(Seed%4)*UE_HALF_PI);
     Turn = FQuat::FindBetweenNormals(FVector::UpVector,Hit.ImpactNormal)*Turn;
@@ -75,7 +75,7 @@ void FLawn::Follow(ASimGameMode& Game,FVector Eye)
     }
     auto* Group = Blades.Get();
     // Too small to see from the air.
-    const bool Low = Eye.Z<7000;
+    const bool Low = Eye.Z-Game.Land.Height(FVector2D(Eye))<7000;
     if (Group->GetVisibleFlag()!=Low) Group->SetVisibility(Low);
     if (!Low) return;
     const FIntPoint Middle(FMath::FloorToInt32(Eye.X/Square),FMath::FloorToInt32(Eye.Y/Square));

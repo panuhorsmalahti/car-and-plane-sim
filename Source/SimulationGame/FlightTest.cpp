@@ -540,7 +540,7 @@ bool FB738Test::RunTest(const FString& Parameters)
     Fmc.Update(Position);
     TestEqual(TEXT("Flight plan sequences at the active fix"),Fmc.Leg,1);
     FDeckGuidance Mcp;
-    Position.height = 180;
+    Position.height = Position.aboveGround = 180;
     Position.running[0] = Position.running[1] = 1;
     Position.heading = Position.track = 350;
     Position.knots = 180;

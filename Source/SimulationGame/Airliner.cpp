@@ -212,7 +212,7 @@ void AAirliner::CycleFlaps()
     if (BusPowered() && (HydraulicPower(1) || SwitchOn(TEXT("ALT FLAPS"))))
         Controls.flaps = Controls.flaps>=1 ? 0 : Controls.flaps+.25;
 }
-void AAirliner::ToggleGear() { if (BusPowered() && Fed(TEXT("GEAR")) && HydraulicPower(0) && !State.onGround && State.height>8) Controls.gear = 1-Controls.gear; }
+void AAirliner::ToggleGear() { if (BusPowered() && Fed(TEXT("GEAR")) && HydraulicPower(0) && !State.onGround && State.aboveGround>8) Controls.gear = 1-Controls.gear; }
 
 FVector AAirliner::Door() const
 {
@@ -379,7 +379,8 @@ void AAirliner::Tick(float Seconds)
         }
         if (Game)
         {
-            const FVector Wind = Game->Weather.Wind(State.height);
+            const FVector Wind = Game->Weather.Wind(State.aboveGround);
+            Controls.groundM = Game->Land.Top({State.north*100,Start.Y+State.east*100})/100;
             Controls.northWindMps = Wind.X;
             Controls.eastWindMps = Wind.Y;
             Controls.downWindMps = -Wind.Z;
@@ -400,7 +401,7 @@ void AAirliner::Tick(float Seconds)
         FlightInput Sent = Controls;
         ApplyPanelControls(Sent);
         Sent.throttle *= 1-.02*AntiIceCount();
-        if (!FlightStep(Model,&Sent,&State) || State.height<1.4 || (State.height<3.4 && FMath::Abs(State.bank)>12))
+        if (!FlightStep(Model,&Sent,&State) || State.aboveGround<1.4 || (State.aboveGround<3.4 && FMath::Abs(State.bank)>12))
         {
             Failed = true;
             Parked = false;
@@ -429,7 +430,7 @@ void AAirliner::BendWings(double Seconds)
 {
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
     // The runway shakes them with speed; so does the air under cumulus and in rain, less so higher up.
-    const double Low = FMath::Clamp(1-State.height/3500,0.,1.), Storm = Game ? Game->Weather.Rain : 0;
+    const double Low = FMath::Clamp(1-State.aboveGround/3500,0.,1.), Storm = Game ? Game->Weather.Rain : 0;
     const double Rough = State.onGround ? .35*FMath::Clamp(State.groundKnots/140,0.,1.) : .10+Low*(.14+.75*Storm);
     Surfaces.Flex({State.lift,State.load,Controls.roll,State.knots,Rough},Seconds);
     HangOnWings();
@@ -457,10 +458,10 @@ void AAirliner::UpdateHeat(float Dt)
     if (!Game) return;
     const FTransform& Body = GetActorTransform();
     // Both engines blow on the grass as long as they are near it. Reversers turn the fan air forwards.
-    if (const double N1 = FMath::Max(State.n1Left,State.n1Right); N1>8 && State.height<25)
+    if (const double N1 = FMath::Max(State.n1Left,State.n1Right); N1>8 && State.aboveGround<25)
     {
         const bool Back = Controls.reverse && State.onGround;
-        const float Push = float(FMath::Pow(FMath::Clamp(N1/95,0.,1.),1.3)*FMath::Clamp((25-State.height)/12,0.,1.));
+        const float Push = float(FMath::Pow(FMath::Clamp(N1/95,0.,1.),1.3)*FMath::Clamp((25-State.aboveGround)/12,0.,1.));
         Game->Trod.Blow(Body.TransformPosition(FVector(Back ? 100 : 20,0,-112)),Body.GetUnitAxis(EAxis::X)*(Back ? 1 : -1),float((Back ? .35 : 1)*(2500+105*N1)),Push);
     }
     if (!FApp::CanEverRender()) return;
@@ -484,7 +485,7 @@ void AAirliner::FeelMotion(float Dt)
     Motion.Velocity = FVector(Fast,0,State.climbFpm*.00508);
     Motion.Inside = View==1;
     // Slab joints and the texture of the runway, then the air on a rough day.
-    Motion.Rough = State.onGround ? float(FMath::Clamp(Fast/75,0.,1.))*.8f : .03f+(Game ? .45f*Game->Weather.Rain*float(FMath::Clamp(1-State.height/3500,0.,1.)) : 0.f);
+    Motion.Rough = State.onGround ? float(FMath::Clamp(Fast/75,0.,1.))*.8f : .03f+(Game ? .45f*Game->Weather.Rain*float(FMath::Clamp(1-State.aboveGround/3500,0.,1.)) : 0.f);
     if (Controls.spoilers>.3 && !State.onGround) Motion.Rough += .18f;
     if (State.onGround && Flown) Feel.Knock(float(FMath::Clamp(-Sinking/900,.10,1.)));
     Flown = !State.onGround;

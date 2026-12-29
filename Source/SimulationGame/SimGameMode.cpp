@@ -165,9 +165,10 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     }
     for (double Sign : {-1.,1.}) HB({Sign*21000,32000,45},{38000,60,90},Trim);
     // Giant scaled cube LODs can cover paint. Keep collision separate from the tiled visual ground.
-    Box({0,516000,-25},{2000000,968000,50},{0.095f,0.205f,0.055f})->SetActorHiddenInGame(true);
-    // The same level under the city; the slab below is only a safety net and lies deeper.
-    Box({0,-109000,-25},{2000000,282000,50},{0.095f,0.205f,0.055f})->SetActorHiddenInGame(true);
+    if (!Land.Load()) UE_LOG(LogTemp,Error,TEXT("Content/Land/Helsinki.land is missing: the world ends at the airport"));
+    Map.Land = &Land;
+    for (const FBox2D& Part : Land.OwnGround())
+        Box(FVector(Part.GetCenter(),-60),FVector(Part.GetSize(),120),{0.095f,0.205f,0.055f})->SetActorHiddenInGame(true);
     BuildHelsinki();
     if (Pavement)
     {
@@ -177,7 +178,7 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
         Plain->SetScalarParameterValue(TEXT("Roads"),0);
         Approach->GetStaticMeshComponent()->SetMaterial(0,Plain);
     }
-    Box({0,0,-115},{4000000,4000000,200},{0.095f,0.205f,0.055f})->SetActorHiddenInGame(true);
+    if (!Land.Ready()) Box({0,0,-100},{4000000,4000000,200},{0.095f,0.205f,0.055f});
     if (UGameplayStatics::HasOption(Options,TEXT("Fly")))
     {
         World->SpawnActor<ASkyline>(FVector(HX-420,HY+140,75),FRotator(0,90,0));
@@ -268,6 +269,19 @@ void ASimGameMode::EndPlay(const EEndPlayReason::Type Reason)
     FWorldDelegates::OnWorldPostActorTick.Remove(EachFrame);
     FWorldDelegates::OnWorldTickEnd.Remove(AfterFrame);
     Super::EndPlay(Reason);
+}
+
+void ASimGameMode::Tread(bool Force)
+{
+    const auto* PC = GetWorld()->GetFirstPlayerController();
+    if (!PC || !PC->PlayerCameraManager) return;
+    const FVector Eye = Force && PC->GetPawn() ? PC->GetPawn()->GetActorLocation() : PC->PlayerCameraManager->GetCameraLocation();
+    TArray<FVector> Solid;
+    auto Add = [&](const FVector& P) { if (P.Z-Land.Height(FVector2D(P))<40000) Solid.Add(P); };
+    Add(Eye);
+    for (TActorIterator<ASkyline> It(GetWorld()); It; ++It) Add(It->GetActorLocation());
+    for (TActorIterator<AWalker> It(GetWorld()); It; ++It) Add(It->GetActorLocation());
+    Land.Stream(Eye,Solid);
 }
 
 void ASimGameMode::BindMenuKeys()
@@ -497,6 +511,7 @@ void ASimGameMode::Tick(float Seconds)
             Lake.Stream(RegionActor,Cube,TreeShape,Surface,Player->GetActorLocation(),Seconds);
     if (const auto* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
         Woods.Stream(PC->PlayerCameraManager->GetCameraLocation(),Seconds);
+        Tread();
     Weather.Advance(Seconds);
     Clock.Advance(Seconds,FSimSettings::Get().TimeRate);
     UpdateDaylight();

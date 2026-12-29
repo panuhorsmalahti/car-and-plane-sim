@@ -43,8 +43,8 @@ bool FWoodsTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Everything within 650 m is loaded"),Gap>65000);
     TestTrue(TEXT("Most of the trees are not"),Most>0 && Most<All/4);
     TestTrue(TEXT("Regions come and go"),Changes>10);
-    // Out at sea nothing is left; back home it all returns at once.
-    Woods.Stream({0,-900000,1000},Tick);
+    // Beyond the map nothing is left; back home it all returns at once.
+    Woods.Stream({0,-9000000,1000},Tick);
     TestEqual(TEXT("Unloaded behind"),Woods.Loaded(),0);
     Woods.Stream(From,Tick);
     TestTrue(TEXT("Loaded after a jump"),Woods.Clear(From)>=FWoods::Load);

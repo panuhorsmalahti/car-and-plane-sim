@@ -25,38 +25,36 @@ UInstancedStaticMeshComponent* FWoods::Batch(const TCHAR* Mesh) const
     return Group;
 }
 
-void FWoods::Plant(FVector At,double Turn,float Size,int32 Main,int32 Variant)
+void FWoods::Plant(FVector At,double Turn,float Size,int32 Main,int32 Variant,bool Sparse,FVector Up)
 {
     auto& Region = Land.FindOrAdd(FIntPoint(FMath::FloorToInt32(At.X/RegionSize),FMath::FloorToInt32(At.Y/RegionSize)));
-    Region.Groves.Add({FTransform(FRotator(0,Turn,0),At,FVector(Size)),FMath::Clamp(Main,0,2)*GroveVariants+Variant%GroveVariants});
+    Region.Groves.Add({FTransform(FQuat::FindBetweenNormals(FVector::UpVector,Up)*FQuat(FRotator(0,Turn,0)),At,FVector(Size)),FMath::Clamp(Main,0,2)*GroveVariants+Variant%GroveVariants,Sparse});
     // The crowns reach about forty metres from the middle, and twenty up.
     Region.Bounds += FBox(At-FVector(4000,4000,0),At+FVector(4000,4000,2000));
     ++Planted;
 }
 
-void FWoods::Finish()
+void FWoods::Sketch(FRegion& Region)
 {
-    for (auto& Pair : Land)
+    Region.Seen = true;
+    for (int32 Pattern=0; Pattern<6*GroveVariants; ++Pattern)
     {
-        auto& Region = Pair.Value;
-        for (int32 Pattern=0; Pattern<3*GroveVariants; ++Pattern)
+        const bool Sparse = Pattern>=3*GroveVariants;
+        const int32 Own = Pattern%(3*GroveVariants), Main = Own/GroveVariants;
+        TArray<FTransform> Places;
+        for (const auto& Grove : Region.Groves) if (Grove.Pattern==Own && Grove.Sparse==Sparse) Places.Add(Grove.Where);
+        if (Places.IsEmpty()) continue;
+        auto Add = [&](const TCHAR* Part)
         {
-            TArray<FTransform> Places;
-            for (const auto& Grove : Region.Groves) if (Grove.Pattern==Pattern) Places.Add(Grove.Where);
-            if (Places.IsEmpty()) continue;
-            const int32 Main = Pattern/GroveVariants;
-            auto Add = [&](const TCHAR* Part)
-            {
-                auto* Group = Batch(*FString::Printf(TEXT("SM_Grove%s%d"),Part,Pattern%GroveVariants));
-                Group->bAffectDistanceFieldLighting = false;
-                Group->AddInstances(Places,false);
-                Group->RegisterComponent();
-                Region.Far.Add(Group);
-            };
-            Add(SingleTrees[Main]+3);
-            // The spruces among birches.
-            if (Main==Birch) Add(TEXT("Under"));
-        }
+            auto* Group = Batch(*FString::Printf(TEXT("SM_%s%s%d"),Sparse ? TEXT("Sparse") : TEXT("Grove"),Part,Own%GroveVariants));
+            Group->bAffectDistanceFieldLighting = false;
+            Group->AddInstances(Places,false);
+            Group->RegisterComponent();
+            Region.Far.Add(Group);
+        };
+        Add(SingleTrees[Main]+3);
+        // The spruces among birches.
+        if (Main==Birch && !Sparse) Add(TEXT("Under"));
     }
 }
 
@@ -64,8 +62,17 @@ void FWoods::Raise(FRegion& Region)
 {
     TArray<FTransform> Places[3];
     for (const auto& Grove : Region.Groves)
-        for (const FGroveTree& Tree : GrovePatterns[Grove.Pattern])
-            Places[Tree.Kind].Add(FTransform(FRotator(0,Tree.Turn,0),FVector(Tree.X,Tree.Y,0),FVector(Tree.High/100))*Grove.Where);
+        for (int32 I=0; I<(Grove.Sparse ? SparseTrees : GroveTrees); ++I)
+        {
+            const FGroveTree& Tree = GrovePatterns[Grove.Pattern][I];
+            FTransform Where = FTransform(FRotator(0,Tree.Turn,0),FVector(Tree.X,Tree.Y,0),FVector(Tree.High/100))*Grove.Where;
+            FVector At = Where.GetLocation();
+            if (Settle && !Settle(At)) continue;
+            // Trees stand upright, whatever the slope.
+            Where.SetLocation(At);
+            Where.SetRotation(FQuat(FRotator(0,Tree.Turn+Grove.Where.Rotator().Yaw,0)));
+            Places[Tree.Kind].Add(Where);
+        }
     for (int32 Kind=0; Kind<3; ++Kind)
     {
         if (Places[Kind].IsEmpty()) continue;
@@ -96,11 +103,24 @@ void FWoods::Stream(FVector Eye,double Seconds)
     LastEye = Eye;
     Started = true;
     FRegion* Next = nullptr;
-    double Nearest = FMath::Square(Load);
+    FRegion* Faint = nullptr;
+    double Nearest = FMath::Square(Load), Dimmest = FMath::Square(Sight);
     for (auto& Pair : Land)
     {
         auto& Region = Pair.Value;
         const double Away = FMath::Min(Region.Bounds.ComputeSquaredDistanceToPoint(Eye),Region.Bounds.ComputeSquaredDistanceToPoint(Ahead));
+        if (!Region.Seen)
+        {
+            if (Away<FMath::Square(150000.) || (Jumped && Away<FMath::Square(Sight))) Sketch(Region);
+            else if (Away<Dimmest) { Dimmest = Away; Faint = &Region; }
+        }
+        else if (Away>FMath::Square(Blind))
+        {
+            Fell(Region);
+            for (auto& Group : Region.Far) if (Group.IsValid()) Group->DestroyComponent();
+            Region.Far.Reset();
+            Region.Seen = false;
+        }
         if (!Region.Near.IsEmpty())
         {
             if (Away>FMath::Square(Drop)) Fell(Region);
@@ -112,6 +132,7 @@ void FWoods::Stream(FVector Eye,double Seconds)
         }
     }
     if (Next) Raise(*Next);
+    else if (Faint) Sketch(*Faint);
 }
 
 int32 FWoods::Loaded() const
