@@ -103,10 +103,10 @@ bool FStageModelTest::RunTest(const FString&)
     TestTrue(TEXT("Above does not sound like ahead"),FMath::Abs(Above.Edge[0]-Front.Edge[0])>.02f);
     TestTrue(TEXT("A sound all around has no side"),FMath::IsNearlyEqual(Around.Loud[0],Around.Loud[1],.001f) && Around.Lag==0);
 
-    const FVector2f Hangar = Ring({28,3.4f,4500,.4f,.5f}), Garage = Ring({5,.7f,6000,.4f,.5f}), Cabin = Ring({2,.12f,2500,.1f,.05f}), Field = Ring({20,.3f,5000,0,0});
-    AddInfo(FString::Printf(TEXT("Rings for %.2f s in the hangar, %.2f s in the garage, %.2f s in a cabin; strength %.2f %.2f %.2f, field %.4f"),Hangar.X,Garage.X,Cabin.X,Hangar.Y,Garage.Y,Cabin.Y,Field.Y));
+    const FVector2f Hangar = Ring({28,3.4f,4500,.4f,.5f}), Garage = Ring({5,.7f,6000,.4f,.5f}), Cabin = Ring({2,.12f,2500,.1f,.05f}), OpenAir = Ring({20,.3f,5000,0,0});
+    AddInfo(FString::Printf(TEXT("Rings for %.2f s in the hangar, %.2f s in the garage, %.2f s in a cabin; strength %.2f %.2f %.2f, field %.4f"),Hangar.X,Garage.X,Cabin.X,Hangar.Y,Garage.Y,Cabin.Y,OpenAir.Y));
     TestTrue(TEXT("A hangar rings on, a garage is short"),Hangar.X>1.8f && Hangar.X<4.2f && Garage.X>.3f && Garage.X<1.1f);
-    TestTrue(TEXT("Open air does not answer"),Field.Y<1e-3f && Cabin.Y<.4f*Garage.Y);
+    TestTrue(TEXT("Open air does not answer"),OpenAir.Y<1e-3f && Cabin.Y<.4f*Garage.Y);
 
     auto Hear = [](auto& Model,auto In,int32 Seconds,int32 Wide)
     {
@@ -186,13 +186,13 @@ public:
             if (Device) { Listener = MakeShared<FStageListener>(); Device->RegisterSubmixBufferListener(Listener.ToSharedRef(),Device->GetMainSubmixObject()); }
             Next = Now;
         }
-        const FVector Hangar(0,Helsinki::Stand+1200,100), Garage(Helsinki::HomeX+600,Helsinki::HomeY+260,100), Field(Helsinki::HomeX-20000,Helsinki::HomeY-14000,100);
+        const FVector Hangar(0,Helsinki::Stand+1200,100), Garage(Helsinki::HomeX+600,Helsinki::HomeY+260,100), OpenAir(Helsinki::HomeX-20000,Helsinki::HomeY-14000,100);
         struct FStep { const TCHAR* Name; FVector At, From; double Long; };
         const FStep Steps[] = {
-            {TEXT("right"),Field,{0,700,0},1.6}, {TEXT("left"),Field,{0,-700,0},1.6}, {TEXT("ahead"),Field,{700,0,0},1.6}, {TEXT("behind"),Field,{-700,0,0},1.6},
+            {TEXT("right"),OpenAir,{0,700,0},1.6}, {TEXT("left"),OpenAir,{0,-700,0},1.6}, {TEXT("ahead"),OpenAir,{700,0,0},1.6}, {TEXT("behind"),OpenAir,{-700,0,0},1.6},
             {TEXT("hangar"),Hangar,{600,0,0},2.5}, {TEXT("garage"),Garage,{180,0,0},2.5}, {TEXT("wall"),Garage,{0,1400,0},1.6},
             {TEXT("lake"),{FLakeRoad::JunctionX-5900,FLakeRoad::Y-3300,150},{700,0,0},1.6}, {TEXT("apron"),{-2300,Helsinki::Stand+4300,150},{700,0,0},1.6}, {TEXT("town"),{0,20000,150},{700,0,0},1.6},
-            {TEXT("crash"),Field,{700,0,0},2.2}, {TEXT("later"),Field,{700,0,0},5}};
+            {TEXT("crash"),OpenAir,{700,0,0},2.2}, {TEXT("later"),OpenAir,{700,0,0},5}};
         if (Step>=0 && Now>=Next)
         {
             const TArray<float> Got = Listener ? Listener->Stop() : TArray<float>();

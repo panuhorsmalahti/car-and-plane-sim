@@ -1149,7 +1149,20 @@ void AFilm::Portrait()
     auto Aim = [this](double)
     {
         const FTransform& Body = Car->GetActorTransform();
-        Look(Body.TransformPosition({640,-520,48}),Body.TransformPosition({5,-1,16}),32);
+        const FVector Eye = Body.TransformPosition({700,-500,22});
+        Look(Eye,Body.TransformPosition({-20,-25,84}),44);
+        // One of the airliners climbs out over the trees.
+        auto* Traffic = Game->Traffic.Get();
+        if (!Traffic || Traffic->Flights.IsEmpty()) return;
+        Traffic->SetActorTickEnabled(false);
+        auto& Flight = Traffic->Flights[0];
+        const FRotator View = GetActorRotation();
+        const FVector Way = (View+FRotator(7.6,5.5,0)).Vector();
+        Flight.Root->SetWorldLocationAndRotation(Eye+Way*15500,FRotator(9,View.Yaw+122,-4));
+        Flight.Glow->SetVisibility(false);
+        Flight.Gear.Pose(0);
+        Flight.Surfaces.Pose({.25,0,.1,0,0,false},0);
+        Flight.Surfaces.Hold(.5,.5);
     };
     auto& Rest = Add(TEXT("rest"),.02,Aim);
     Rest.Begin = [=,this]

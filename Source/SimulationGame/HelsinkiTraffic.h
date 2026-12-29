@@ -27,6 +27,7 @@ public:
 
 private:
     friend class FTrafficSequence;
+    friend class AFilm;
     struct FFlight
     {
         USceneComponent* Root = nullptr;
