@@ -55,11 +55,10 @@ private:
     {
         UBoxComponent* Body = nullptr;
         FVector A, B;
-        double Distance = 0, Phase = 0;
+        double Distance = 0, Speed = 0;
+        double Pause = 0;               // seconds left of turning round
         bool Crossing = false;
-        USceneComponent* Legs[2] = {};
-        USceneComponent* Arms[2] = {};
-        USceneComponent* Umbrella = nullptr;
+        class UPersonRig* Figure = nullptr;
     };
     TArray<FPedestrian> People;
     void BuildPeople(UMaterialInterface* Surface);

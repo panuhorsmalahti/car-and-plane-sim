@@ -50,7 +50,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [x] **Physical exposure:** real light units and exposure values, with eye adaptation between cabin, tunnel, day and night.
 - [x] **Colour grading:** compare the current curve with AgX or ACES, and grade each weather and time of day.
 - [x] **Grass interaction:** blades bend under wheels, feet and jet blast.
-- [ ] **Pedestrians:** skinned characters with walk blending and foot placement in place of simple figures.
+- [x] **Pedestrians:** skinned characters with walk blending and foot placement in place of simple figures.
 - [x] **Flexible 737 wings:** wing bend with lift and small shakes in turbulence.
 - [x] **Crash debris:** more fractured glass, plastic and trim, with dust at the point of impact.
 - [x] **Photo mode:** free camera with aperture, focal length, depth of field and lens effects (depth of field in replays too).

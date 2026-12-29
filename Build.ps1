@@ -86,6 +86,7 @@ if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Brakes' '/Engine/Maps
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.Cabin' '/Engine/Maps/Entry?Drive' 'CabinTest' }
 if ($TestFlight) { Invoke-SimulationCheck 'Simulation.Flight.B738' '/Engine/Maps/Entry?Fly' 'FlightTest' }
 if ($TestTraffic) { Invoke-SimulationCheck 'Simulation.Helsinki.Traffic' '/Engine/Maps/Entry?Airport' 'TrafficTest' }
+if ($TestTraffic) { Invoke-SimulationCheck 'Simulation.Helsinki.People' '/Engine/Maps/Entry?Airport' 'PeopleTest' }
 if ($TestWorld) { Invoke-SimulationCheck 'Simulation.Helsinki.RoundTrip' '/Engine/Maps/Entry?Airport' 'WorldTest' }
 if ($TestCold) { Invoke-SimulationCheck 'Simulation.Flight.ColdStart' '/Engine/Maps/Entry?Fly?Cold' 'ColdTest' }
 if ($Play) {

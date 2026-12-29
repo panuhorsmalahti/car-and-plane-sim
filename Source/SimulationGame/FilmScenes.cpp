@@ -1,4 +1,5 @@
 #include "Film.h"
+#include "PersonRig.h"
 #include "Components/RectLightComponent.h"
 #include "Airliner.h"
 #include "EngineUtils.h"
@@ -1101,6 +1102,43 @@ void AFilm::InspectWorld()
 }
 
 // The whole picture first, then its parts in rows from the top. Time stands still, so that the parts fit together.
+void AFilm::People()
+{
+    TArray<UPersonRig*> All;
+    for (TActorIterator<AHelsinkiTraffic> It(GetWorld()); It; ++It) It->GetComponents(All);
+    if (All.Num()<7) return;
+    // Beside one of them as they go: from the front quarter, from the side, and at the feet.
+    auto Beside = [this,All](const TCHAR* Name,int32 Who,FVector From,FVector To,double Fov,float Rain,double Length=2)
+    {
+        auto& Shot = Add(Name,Length,[=,this](double)
+        {
+            const FTransform& Body = All[Who]->GetComponentTransform();
+            // It follows the body but not its turns.
+            const FVector At = Body.GetLocation();
+            Look(At+From,At+To,Fov);
+        });
+        Shot.Settle = 2;
+        Shot.Begin = [=,this]
+        {
+            Game->Weather.Mode = Rain>0 ? FSummerWeather::Shower : FSummerWeather::Clear;
+            Game->Weather.Rain = Game->Weather.Wetness = Rain;
+            // They only walk where the player can see them.
+            Driving = false;
+            Car->PlaceAt(FTransform(FRotator(0,90,0),All[Who]->GetComponentLocation()+FVector(-900,-900,80)));
+            Mine();
+        };
+    };
+    Beside(TEXT("front"),6,{420,-240,150},{0,0,92},38,0);
+    Beside(TEXT("side"),4,{0,-560,110},{0,0,92},36,0);
+    Beside(TEXT("feet"),2,{20,-190,40},{10,0,30},40,0);
+    Beside(TEXT("face"),2,{120,-45,165},{0,0,152},36,0,1);
+    Beside(TEXT("umbrella"),4,{380,-260,150},{0,0,115},40,1);
+    Beside(TEXT("parking"),1,{520,-300,130},{0,60,85},42,0);
+    Beside(TEXT("shoes"),1,{60,-190,30},{10,0,22},40,0);
+    Beside(TEXT("back"),6,{-420,-240,150},{0,0,92},38,0);
+    Beside(TEXT("group"),4,{620,-420,150},{0,150,100},46,0);
+}
+
 void AFilm::Portrait()
 {
     constexpr int32 Side = 5;

@@ -91,6 +91,7 @@ private:
     void InspectJet();
     void InspectWorld();
     void InspectCar();                             // stills for checking models and effects, not in the film
+    void People();                                 // those on foot, close up
     void Portrait();                               // the car in parts, for Tools/Film/portrait.py to join
     void Key(FKey Button);
     ASkyline* Car = nullptr;
