@@ -64,8 +64,8 @@ g.out(EMISSIVE_COLOR=g.code('''
 float R = length(UV-.5)*2;
 float Far = length(P);
 float K = saturate(1-R*R);
-return Colour*K*K*Dark*smoothstep(Near,Near*1.5+1,Far);
-''', F3, UV=g.node('TextureCoordinate'), Colour=carried(g, rgb), P=near(g), Dark=g.world('Dark'), Near=g.scalar('Near', 9000.)))
+return Colour*K*K*Dark*Real*smoothstep(Near,Near*1.5+1,Far);
+''', F3, UV=g.node('TextureCoordinate'), Colour=carried(g, rgb), P=near(g), Dark=g.world('Dark'), Real=g.world('Lamp'), Near=g.scalar('Near', 9000.)))
 g.save()
 
 # Lamps on their own housing. With an Elevation set, one shows white from above that angle and red from below.
@@ -76,6 +76,11 @@ float3 Tint = Angle>0 && Up<sin(radians(Angle)) ? float3(1,.012,.004) : Color;
 return Tint*lerp(1.6*(1-Night),4.5,Dark);
 ''', F3, Color=g.color(1, .93, .78), Angle=g.scalar('Elevation', 0.), P=near(g), Dark=g.world('Dark'), Night=g.scalar('Night', 0.)),
       BASE_COLOR=g.node('Constant3Vector', constant=u.LinearColor(.02, .02, .02, 1)), ROUGHNESS=.3)
+g.save()
+
+# The diffuser of a ceiling light.
+g = Graph('M_Tube')
+g.out(EMISSIVE_COLOR=g.code('return C*Glow;', F3, C=g.color(1, .95, .85), Glow=g.scalar('Glow', 0.)), BASE_COLOR=g.node('Constant3Vector', constant=u.LinearColor(.7, .7, .68, 1)), ROUGHNESS=.4)
 g.save()
 
 # The beam of a pair of European headlamps, for a spot light with an outer cone of 42 degrees. Dipped light stops at

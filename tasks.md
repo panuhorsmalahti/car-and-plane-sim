@@ -46,9 +46,9 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [x] **Specular anti-aliasing:** calm shimmer on fine trim, mesh grilles and distant glass.
 - [x] **Cabin shadow artefacts:** smooth shadow edges on the seats, and no ragged light along the Skyline's door armrests (that one was a fold in the model).
 - [x] **Cabin occlusion:** baked occlusion and bent normals for the car cabin and flight deck, to ground small parts without Lumen.
-- [ ] **Area lights indoors:** rect lights with real units and colour temperatures in the garage and hangars.
-- [ ] **Physical exposure:** real light units and exposure values, with eye adaptation between cabin, tunnel, day and night.
-- [ ] **Colour grading:** compare the current curve with AgX or ACES, and grade each weather and time of day.
+- [x] **Area lights indoors:** rect lights with real units and colour temperatures in the garage and hangars.
+- [x] **Physical exposure:** real light units and exposure values, with eye adaptation between cabin, tunnel, day and night.
+- [x] **Colour grading:** compare the current curve with AgX or ACES, and grade each weather and time of day.
 - [x] **Grass interaction:** blades bend under wheels, feet and jet blast.
 - [ ] **Pedestrians:** skinned characters with walk blending and foot placement in place of simple figures.
 - [x] **Flexible 737 wings:** wing bend with lift and small shakes in turbulence.

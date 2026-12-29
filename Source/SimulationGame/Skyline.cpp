@@ -125,12 +125,6 @@ ASkyline::ASkyline()
     Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("DriveCamera"));
     Camera->SetupAttachment(Boom, USpringArmComponent::SocketName);
     Camera->FieldOfView = 78;
-    Camera->PostProcessSettings.bOverride_AutoExposureMethod = true;
-    Camera->PostProcessSettings.AutoExposureMethod = AEM_Manual;
-    Camera->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
-    Camera->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
-    Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
-    Camera->PostProcessSettings.AutoExposureBias = -0.25f;
 }
 
 UPawnMovementComponent* ASkyline::GetMovementComponent() const { return Drive; }

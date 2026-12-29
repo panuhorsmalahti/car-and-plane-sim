@@ -1,5 +1,5 @@
 #include "UseTarget.h"
-#include "Components/PointLightComponent.h"
+#include "Components/LightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -16,10 +16,11 @@ AUseTarget::AUseTarget()
     Button->SetCollisionProfileName(TEXT("BlockAllDynamic"));
 }
 
-void AUseTarget::Configure(AActor* Panel, UPointLightComponent* Lamp)
+void AUseTarget::Configure(AActor* Panel, TConstArrayView<ULightComponent*> Lamps)
 {
     Door = Panel;
-    Light = Lamp;
+    Lights.Reset();
+    for (auto* Lamp : Lamps) Lights.Add(Lamp);
     if (Door) ClosedPosition = Door->GetActorLocation();
     SetActorTickEnabled(Door != nullptr);
 }
@@ -27,19 +28,19 @@ void AUseTarget::Configure(AActor* Panel, UPointLightComponent* Lamp)
 void AUseTarget::ConfigureHangar(AActor* Panel)
 {
     Hangar = true;
-    Configure(Panel,nullptr);
+    Configure(Panel,{});
 }
 
 FString AUseTarget::Prompt() const
 {
     if (Hangar) return State.OpenRequested ? TEXT("Close hangar entrance") : TEXT("Open hangar entrance");
-    if (Light) return Light->IsVisible() ? TEXT("Turn light off") : TEXT("Turn light on");
+    if (Lights.Num()) return Lights[0]->IsVisible() ? TEXT("Turn light off") : TEXT("Turn light on");
     return State.OpenRequested ? TEXT("Close garage") : TEXT("Open garage");
 }
 
 void AUseTarget::ActivateTarget()
 {
-    if (Light) Light->ToggleVisibility();
+    for (auto& Light : Lights) Light->ToggleVisibility();
     if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>()) Game->Soundscape.Flick();
     if (Door) State.OpenRequested = !State.OpenRequested;
 }

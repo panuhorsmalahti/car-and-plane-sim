@@ -446,6 +446,7 @@ void AAirliner::BuildOverhead(const FVehicleArt& Art)
         else { LampCards.Add(-1); LampColours.Add(FLinearColor::Black); }
         AircraftLights.Add(Light);
         LampPlaces.Add(Position);
+        LampPower.Add(Intensity);
         AircraftLightKeys.Add(Key);
     };
     for (double S : {-1.,1.})
@@ -552,6 +553,7 @@ void AAirliner::UpdateOverhead()
         const FQuat Turn(FVector(.786,0,.618).GetSafeNormal(),FMath::DegreesToRadians(Side ? -Sweep : Sweep));
         Wipers[Side]->SetRelativeLocationAndRotation(Hub-Turn.RotateVector(Hub),Turn);
     }
+    const float Real = GetWorld()->GetAuthGameMode<ASimGameMode>()->Sight.Lamp;
     for (int32 I=0;I<AircraftLights.Num();++I)
     {
         const FName Key = AircraftLightKeys[I];
@@ -567,6 +569,7 @@ void AAirliner::UpdateOverhead()
         if (Key==TEXT("EMER LT")) Lit = Fed(Key) && (Setting(Key)==2 || (Setting(Key)==1 && !Power));
         if (Key==TEXT("DOME LT") || Key==TEXT("CABIN LT") || Key==TEXT("EMER LT")) Lit &= Inside();
         AircraftLights[I]->SetVisibility(Lit);
+        if (Lit) AircraftLights[I]->SetIntensity(LampPower[I]*Real);
         if (LampCards[I]>=0) LampGlow->Shine(LampCards[I],Lit ? LampColours[I] : FLinearColor::Black);
     }
 }

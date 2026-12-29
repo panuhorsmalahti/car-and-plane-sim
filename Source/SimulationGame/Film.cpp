@@ -62,7 +62,6 @@ void AFilm::BeginPlay()
     Car = PC ? Cast<ASkyline>(PC->GetPawn()) : nullptr;
     Jet = PC ? Cast<AAirliner>(PC->GetPawn()) : nullptr;
     if (!Game || !(Car || Jet)) { UE_LOG(LogTemp,Error,TEXT("Film needs a car or an aircraft to start in")); return; }
-    if (auto* Eyes = PC->GetPawn()->FindComponentByClass<UCameraComponent>()) Usual = Eyes->PostProcessSettings.AutoExposureBias;
     FString Scene;
     FParse::Value(FCommandLine::Get(),TEXT("Film="),Scene);
     int32 End;
@@ -144,6 +143,7 @@ void AFilm::NextShot()
     Mixed.Reset();
     FSimSettings::Get().Hud = Shot.Hud;
     FSimSettings::Get().ControlHints = false;
+    FSimSettings::Get().Mirrors = true;
     // Rain and the race lights are drawn with the instruments, the tower's messages too.
     PC->MyHUD->bShowHUD = Shot.Hud || Car;
     Adapt(0);
@@ -203,6 +203,7 @@ void AFilm::Tick(float Seconds)
     Sound(Roll);
     if (Roll)
     {
+        if (!Recorded) UE_LOG(LogTemp,Display,TEXT("Film light %s: %.1f lux, EV %.1f, unit %.6f, lamp %.3f, eye %+.2f"),*Shot.Name,Game->Sight.Lux,FEyesight::Exposure(Game->Sight.Lux),Game->Sight.Unit,Game->Sight.Lamp,Game->Sight.Stops);
         if (!Stills || Recorded%30==0) FScreenshotRequest::RequestScreenshot(false);
         ++Recorded;
     }
@@ -289,7 +290,8 @@ void AFilm::Mine()
 
 void AFilm::Adapt(float Stops)
 {
-    if (auto* Eyes = PC->GetPawn()->FindComponentByClass<UCameraComponent>()) Eyes->PostProcessSettings.AutoExposureBias = Usual+Stops;
+    // The game opens the eye by about half a stop in a cabin; pictures ask for a little more.
+    Game->Sight.Extra = FMath::Max(0.f,Stops-.45f);
 }
 
 void AFilm::Cut(AActor* Subject)

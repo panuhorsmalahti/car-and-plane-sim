@@ -1,4 +1,5 @@
 #include "AirframeHinges.h"
+#include "SimGameMode.h"
 #include "HelsinkiTraffic.h"
 #include "Helsinki.h"
 #include "VehicleArt.h"
@@ -164,6 +165,7 @@ void AHelsinkiTraffic::Fly(double Dt,const FSummerWeather& Weather,const TArray<
             for (int32 I : {2,3}) Flight.Glow->Shine(I,FLinearColor(1.f,1.f,1.f)*Strobe);
             for (int32 I : {4,5}) Flight.Glow->Shine(I,FLinearColor(1.f,.05f,.03f)*Beacon);
             for (int32 I : {6,7}) Flight.Glow->Shine(I,FLinearColor(1.f,.96f,.88f)*(Landing ? 6.f : 0.f));
+            Flight.Beam->SetIntensity(22000*GetWorld()->GetAuthGameMode<ASimGameMode>()->Sight.Lamp);
             Flight.Beam->SetVisibility(Landing && Flight.Height<60);
         }
         Flight.Airframe->Hear(Pose,Ear,false);

@@ -5,7 +5,7 @@
 #include "GarageState.h"
 #include "UseTarget.generated.h"
 
-class UPointLightComponent;
+class ULightComponent;
 
 UCLASS()
 class AUseTarget : public AActor
@@ -13,7 +13,7 @@ class AUseTarget : public AActor
     GENERATED_BODY()
 public:
     AUseTarget();
-    void Configure(AActor* Panel, UPointLightComponent* Lamp);
+    void Configure(AActor* Panel, TConstArrayView<ULightComponent*> Lamps);
     void ConfigureHangar(AActor* Panel);
     void ActivateTarget();
     FString Prompt() const;
@@ -23,7 +23,7 @@ private:
     UPROPERTY()
     TObjectPtr<AActor> Door;
     UPROPERTY()
-    TObjectPtr<UPointLightComponent> Light;
+    TArray<TObjectPtr<ULightComponent>> Lights;
     FVector ClosedPosition = FVector::ZeroVector;
     FGarageState State;
     bool Hangar = false, Moving = false;

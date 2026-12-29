@@ -1,5 +1,6 @@
 // Glareshield, main panel, throttle quadrant and aft electronic panel controls.
 #include "Airliner.h"
+#include "SimGameMode.h"
 #include "Algo/Find.h"
 #include "OverheadLayout.h"
 #include "Components/PointLightComponent.h"
@@ -245,11 +246,12 @@ void AAirliner::UpdatePanels()
 
     const bool Power = BusPowered();
     const double Panel = Level(Setting(TEXT("MAIN PANEL BRT")));
-    for (auto& Lamp : DeckLights) Lamp->SetIntensity(.38f*Panel);
+    const float Real = GetWorld()->GetAuthGameMode<ASimGameMode>()->Sight.Lamp;
+    for (auto& Lamp : DeckLights) Lamp->SetIntensity(.38f*Panel*Real);
     for (int32 I=0;I<MapLights.Num();++I)
     {
         const FName Key = I ? TEXT("MAP LT R") : TEXT("MAP LT L");
-        MapLights[I]->SetIntensity(Setting(Key)*.42f);
+        MapLights[I]->SetIntensity(Setting(Key)*.42f*Real);
         MapLights[I]->SetVisibility(Power && Inside() && SwitchOn(Key));
     }
     // What stops at once when its breaker is pulled.
@@ -259,7 +261,7 @@ void AAirliner::UpdatePanels()
     if (Guidance.Engaged() && (!Fed(TEXT("TRIM AUTO")) || (!Fed(TEXT("CMD A")) && !Fed(TEXT("CMD B"))))) Guidance.Disengage();
     if (PedestalLight)
     {
-        PedestalLight->SetIntensity(Setting(TEXT("FLOOD"))*.45f);
+        PedestalLight->SetIntensity(Setting(TEXT("FLOOD"))*.45f*Real);
         PedestalLight->SetVisibility(Power && Inside() && SwitchOn(TEXT("FLOOD")));
     }
     for (const auto& Pair : DeckMaterials)

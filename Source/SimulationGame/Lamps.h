@@ -37,7 +37,7 @@ struct FLamplight
     // Pool is the radius of the patch it lights on the ground, seen from afar. Zero for none.
     void Add(const FPost& Post,float Pool,float Size=26);
     void Finish();
-    void Follow(FVector Eye,FVector Look,float Dark);
+    void Follow(FVector Eye,FVector Look,float Dark,float Real);
     int32 Count() const { return Posts.Num(); }
     int32 Lit() const { return Shining; }
     UGlowCards* Cards() const { return Glow; }

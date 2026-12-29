@@ -434,6 +434,10 @@ Grass bends (`Trodden.h`). A map of the 64 m around the camera tells every blade
 
 Asphalt has depth within 17 m of the camera: `relief` in `road_materials.py` marches the line of sight through the stones (about 5 mm) and cracks (over 1 cm), moves the pictures to match and adds the small shadows the sun casts. Paint on the road follows the same relief. Joints between paving passes and repairs are still flat.
 
+Light levels and exposure (`Eyesight.h`): the outdoor light is known in lux for every height of the sun and cloud cover, and lamps are given in candelas, lumens and kelvin. The scene keeps units of its own. Lamps are scaled by the root of the real ratio, which keeps half of the real gap in stops: headlamps vanish in sunlight, and garages do not turn black. A light meter at the eye and at what it looks at opens or closes the exposure over a second or so. **F7** shows lux, EV and the eye's adaptation. The garage has four 4000 K battens on its switch and Hangar 01 has high-bay lamps, all rectangular area lights; `Ceiling` in `Daylight.cpp` adds more rooms.
+
+The grade follows the hour and the weather: noon, low sun, night, cloud and lit rooms each have a white balance, colour and contrast of their own. The filmic curve was compared with plain ACES and AgX and kept, as AgX looked flat and grey here.
+
 Vehicle surfaces up close:
 
 - **Grain:** `Tools/Art/trim.py` makes leather and plastic (`M_Trim`) and fabrics (`M_Cloth`). Two sizes of grain are measured on the mesh itself, and fade before they get smaller than a pixel. Tyres, castings and concrete have a fine layer of their own.

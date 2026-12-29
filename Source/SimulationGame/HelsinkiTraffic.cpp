@@ -310,7 +310,7 @@ void AHelsinkiTraffic::LightCars(float Lit)
         // One that has closed up behind the player would light the whole cabin.
         const float Room = FMath::Square(FMath::Clamp(float(Near[I].Key/1800),.2f,1.f));
         CarBeams[I]->SetCastShadows(I<2);
-        CarBeams[I]->SetIntensity(3200*Lit*Room*FMath::Clamp(float((22000-Near[I].Key)/6000),0.f,1.f));
+        CarBeams[I]->SetIntensity(3200*GetWorld()->GetAuthGameMode<ASimGameMode>()->Sight.Lamp*Lit*Room*FMath::Clamp(float((22000-Near[I].Key)/6000),0.f,1.f));
     }
 }
 

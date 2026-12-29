@@ -114,7 +114,7 @@ void FLamplight::Finish()
     Holds.Init(-1,Lights.Num());
 }
 
-void FLamplight::Follow(FVector Eye,FVector Look,float Dark)
+void FLamplight::Follow(FVector Eye,FVector Look,float Dark,float Real)
 {
     Shining = 0;
     if (Lights.IsEmpty()) return;
@@ -146,7 +146,7 @@ void FLamplight::Follow(FVector Eye,FVector Look,float Dark)
     auto Shine = [&](int32 I,float Share)
     {
         const FPost& Post = Posts[Holds[I]];
-        Lights[I]->SetIntensity(Post.Candela*Share*Dark);
+        Lights[I]->SetIntensity(Post.Candela*Share*Dark*Real);
         Lights[I]->SetCastShadows(Solid.Contains(Holds[I]));
         ++Shining;
     };
@@ -313,6 +313,7 @@ void UCarLamps::Set(const FState& State,float Dt)
     if (!Glow) return;
     // The eye is dazzled less by day.
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    const float Real = Game ? Game->Sight.Lamp : 1.f;
     const float Adapted = Game ? FMath::Lerp(.35f,1.f,Game->Clock.Dark()) : 1.f;
     for (const FHalo& Halo : Halos) Glow->Shine(Halo.Card,Halo.Colour*(Power(Halo.Side,Halo.Kind)*Adapted));
     for (int32 I=0; I<Beams.Num(); ++I)
@@ -320,7 +321,7 @@ void UCarLamps::Set(const FState& State,float Dt)
         auto Of = [&](int32 K) { return Beams.Num()>1 ? Power(I,K) : (Power(0,K)+Power(1,K))*.5f; };
         const float Low = Of(Dip), Main = Of(High), Both = FMath::Max(Low,Main);
         Beams[I]->SetVisibility(Both>.01f);
-        Beams[I]->SetIntensity((Beams.Num()>1 ? 4200.f : 7000.f)*Both*(1+1.6f*Main));
+        Beams[I]->SetIntensity((Beams.Num()>1 ? 4200.f : 7000.f)*Both*(1+1.6f*Main)*Real);
         if (Patterns.IsValidIndex(I)) Patterns[I]->SetScalarParameterValue(TEXT("High"),Main);
     }
     for (auto& Light : Rear)
@@ -331,7 +332,7 @@ void UCarLamps::Set(const FState& State,float Dt)
         const float Peak = Sum.GetMax();
         Light->SetVisibility(Peak>.02f);
         if (Peak<=.02f) continue;
-        Light->SetIntensity(Peak);
+        Light->SetIntensity(Peak*Real);
         Light->SetLightColor(Sum/Peak);
     }
 }

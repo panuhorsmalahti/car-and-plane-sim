@@ -55,8 +55,6 @@ void ASimGameMode::BuildLamplight(TFunctionRef<void(FVector,FVector)> Metal)
             const FVector At(SX*2700,Stand+SY*2620,1880);
             Metal(At-FVector(0,SY*30,-14),{190,60,40});
             Lamplight.Add({At,FVector(SX*.25,SY*.72,-.66).GetSafeNormal(),LampCool,6000,8000,62,2},2700,54);
-            // Inside, under the roof.
-            Lamplight.Add({FVector(SX*1500,Stand+SY*1150,1880),FVector(0,0,-1),LampCool,1100,3400,76},0,40);
         }
     // Hangar door, car park and walkway.
     Lamplight.Add({FVector(1300,Stand-2560,330),FVector(0,-.35,-.94).GetSafeNormal(),LampWarm,70,1700,72},420,16);

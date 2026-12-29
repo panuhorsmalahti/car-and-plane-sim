@@ -1,8 +1,10 @@
 #include "SimGameMode.h"
+#include "Components/PointLightComponent.h"
 #include "SimSettings.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/RectLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -88,8 +90,11 @@ void ASimGameMode::BuildDaylight()
     Grade = Lens;
     auto& Look = Lens->Settings;
 #define SET(Name,Value) Look.bOverride_##Name = true; Look.Name = Value
+    // Compared with plain ACES (weaker blacks) and AgX (flat and grey in these scenes) on 29 December 2026, and kept.
     // Filmic curve: deep but open blacks, a long shoulder that keeps colour in bright clouds and paint.
     SET(FilmSlope,.90f); SET(FilmToe,.61f); SET(FilmShoulder,.30f); SET(FilmBlackClip,.0f); SET(FilmWhiteClip,.04f);
+    // FEyesight sets the exposure.
+    SET(AutoExposureMethod,AEM_Manual); SET(AutoExposureApplyPhysicalCameraExposure,false); SET(AutoExposureBias,FEyesight::Base);
     SET(WhiteTemp,6250.f);
     SET(ColorSaturation,FVector4(1.09,1.09,1.09,1));
     SET(ColorContrast,FVector4(1.09,1.09,1.09,1));
@@ -203,6 +208,7 @@ void ASimGameMode::UpdateDaylight()
     Moonlight->SetIntensity(.34f*Moonshine*(1-.96f*Cover));
     Ambient->SetIntensity(Level);
     Ambient->SetLightColor(Look.Shade/Peak(Look.Shade));
+    Sight.Outside(High,Cover,(Sunlight->IsVisible() ? Sunlight->Intensity*float(FMath::Max(0.,Way.Z)) : 0)+(Moonlight->IsVisible() ? Moonlight->Intensity*float(FMath::Max(0.,Moon.Z)) : 0),Level*UE_PI);
     LampLevel = FMath::Max(Dark,.8f*FMath::Clamp(Cover*1.4f-.5f,0.f,1.f));
     if (WorldState)
     {
@@ -212,6 +218,7 @@ void ASimGameMode::UpdateDaylight()
         State->SetScalarParameterValue(TEXT("Wetness"),Weather.Wetness);
         State->SetScalarParameterValue(TEXT("Rain"),Weather.Rain);
         State->SetScalarParameterValue(TEXT("Dark"),LampLevel);
+        State->SetScalarParameterValue(TEXT("Lamp"),Sight.Lamp);
         // The photograph is the sky of someone on the ground. On the way up it gives way to clouds with a place in the world,
         // the same ones whose shade drifts over the land.
         const auto* Viewer = GetWorld()->GetFirstPlayerController();
@@ -278,6 +285,22 @@ void ASimGameMode::UpdateDaylight()
         Lens.bOverride_DynamicGlobalIlluminationMethod = Lens.bOverride_ReflectionMethod = true;
         Lens.DynamicGlobalIlluminationMethod = Trace ? EDynamicGlobalIlluminationMethod::Lumen : EDynamicGlobalIlluminationMethod::None;
         Lens.ReflectionMethod = Trace ? EReflectionMethod::Lumen : EReflectionMethod::ScreenSpace;
+        // The grade of the hour: neutral at noon, warm light with open shadows when the sun is low, less colour for eyes in the
+        // dark, soft and cool under cloud, and white balanced to the lamps in a lit room.
+        struct FTone
+        {
+            float White, Colour, Contrast; FVector3f High, Low;
+            FTone To(const FTone& B,float T) const
+            { return {FMath::Lerp(White,B.White,T),FMath::Lerp(Colour,B.Colour,T),FMath::Lerp(Contrast,B.Contrast,T),FMath::Lerp(High,B.High,T),FMath::Lerp(Low,B.Low,T)}; }
+        };
+        static const FTone Noon{6250,1.09f,1.09f,{1.02f,1,.965f},{.96f,1,1.05f}}, Gold{6350,1.10f,1.05f,{1.05f,1,.93f},{1.03f,1,.93f}},
+            Late{6200,.86f,1.08f,{1.03f,1,.95f},{.97f,1,1.02f}}, Grey{6450,.99f,1.04f,{1,1,1},{.98f,1,1.03f}}, Lamps{5000,1.f,1.05f,{1,1,1},{1,1,1}};
+        const FTone Tone = Noon.To(Gold,1-FMath::SmoothStep(7.f,24.f,High)).To(Late,1-FMath::SmoothStep(-7.f,-1.f,High)).To(Grey,Cover*(1-.6f*Dark)).To(Lamps,Sight.Indoors);
+        Lens.WhiteTemp = Tone.White;
+        Lens.ColorSaturation = FVector4(Tone.Colour,Tone.Colour,Tone.Colour,1);
+        Lens.ColorContrast = FVector4(Tone.Contrast,Tone.Contrast,Tone.Contrast,1);
+        Lens.ColorGainHighlights = FVector4(Tone.High.X,Tone.High.Y,Tone.High.Z,1);
+        Lens.ColorGainShadows = FVector4(Tone.Low.X,Tone.Low.Y,Tone.Low.Z,1);
         const float Blur = FSimSettings::Get().MotionBlur;
         Grade->Settings.bOverride_MotionBlurAmount = true;
         Grade->Settings.MotionBlurAmount = .7f*Blur;
@@ -306,5 +329,117 @@ void ASimGameMode::UpdateDaylight()
     {
         Sward.Follow(*this,PC->PlayerCameraManager->GetCameraLocation());
         Wild.Follow(*this,PC->PlayerCameraManager->GetCameraLocation());
+    }
+}
+
+TArray<ULightComponent*> ASimGameMode::Ceiling(const FBox& Room,TConstArrayView<FVector> Places,FVector2D Size,float Lumens,float Kelvin)
+{
+    FEyesight::FRoom Lit;
+    Lit.Box = Room;
+    Lit.Lumens = Lumens*Places.Num();
+    TArray<ULightComponent*> Made;
+    auto* Holder = GetWorld()->SpawnActor<AActor>();
+    auto* Root = NewObject<USceneComponent>(Holder);
+    Holder->SetRootComponent(Root);
+    Root->RegisterComponent();
+    const FLinearColor Tone = FLinearColor::MakeFromColorTemperature(Kelvin);
+    for (const FVector& Place : Places)
+    {
+        auto* Light = NewObject<URectLightComponent>(Holder);
+        Light->SetupAttachment(Root);
+        Light->SetMobility(EComponentMobility::Movable);
+        Light->SetWorldLocationAndRotation(Place-FVector(0,0,6),FRotator(-90,0,0));
+        Light->SetIntensityUnits(ELightUnits::Lumens);
+        // Width runs along Y once the light looks down.
+        Light->SetSourceWidth(float(Size.Y));
+        Light->SetSourceHeight(float(Size.X));
+        Light->SetBarnDoorAngle(88);
+        Light->SetBarnDoorLength(2);
+        Light->SetUseTemperature(true);
+        Light->SetTemperature(Kelvin);
+        Light->SetAttenuationRadius(float(FMath::Max(1200.,Room.GetSize().Size()*.75)));
+        Light->SetVolumetricScatteringIntensity(.3f);
+        Light->RegisterComponent();
+        Made.Add(Light);
+        Lit.Lights.Add(Light);
+        FFitting Fitting{Light,nullptr,Lumens};
+        if (FApp::CanEverRender())
+        {
+            // The diffuser, and a white tray around it.
+            for (const bool Tube : {true,false})
+            {
+                auto* Mesh = NewObject<UStaticMeshComponent>(Holder);
+                Mesh->SetupAttachment(Root);
+                Mesh->SetMobility(EComponentMobility::Movable);
+                Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
+                Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Mesh->SetCastShadow(false);
+                Mesh->SetWorldLocation(Place+FVector(0,0,Tube ? -3 : 1));
+                Mesh->SetWorldScale3D(FVector(Size.X+(Tube ? 0 : 5),Size.Y+(Tube ? 0 : 5),Tube ? 3 : 7)/100);
+                Mesh->RegisterComponent();
+                auto* Look = Mesh->CreateDynamicMaterialInstance(0,LoadObject<UMaterialInterface>(nullptr,Tube ? TEXT("/Game/Environment/M_Tube.M_Tube") : TEXT("/Game/Environment/M_Paint.M_Paint")));
+                Look->SetVectorParameterValue(TEXT("Color"),Tube ? Tone : FLinearColor(.75f,.75f,.73f));
+                if (Tube) Fitting.Tube = Look;
+            }
+        }
+        Fittings.Add(Fitting);
+    }
+    // Without traced light the ceiling would be black: a third of the light comes back from below.
+    auto* Floor = NewObject<URectLightComponent>(Holder);
+    Floor->SetupAttachment(Root);
+    Floor->SetMobility(EComponentMobility::Movable);
+    const FVector Centre = Room.GetCenter(), Wide = Room.GetSize();
+    Floor->SetWorldLocationAndRotation(FVector(Centre.X,Centre.Y,Room.Min.Z+3),FRotator(90,0,0));
+    Floor->SetIntensityUnits(ELightUnits::Lumens);
+    Floor->SetSourceWidth(float(Wide.Y*.85));
+    Floor->SetSourceHeight(float(Wide.X*.85));
+    Floor->SetBarnDoorAngle(88);
+    Floor->SetBarnDoorLength(2);
+    Floor->SetUseTemperature(true);
+    Floor->SetTemperature(Kelvin*.93f);
+    Floor->SetAttenuationRadius(float(FMath::Max(1000.,Wide.Size()*.6)));
+    Floor->SetCastShadows(false);
+    Floor->SetSpecularScale(0);
+    Floor->SetVolumetricScatteringIntensity(0);
+    Floor->RegisterComponent();
+    Lit.Floor = Floor;
+    Sight.Rooms.Add(Lit);
+    return Made;
+}
+
+void ASimGameMode::ShineInside()
+{
+    const auto* PC = GetWorld()->GetFirstPlayerController();
+    const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+    for (const FFitting& Fitting : Fittings)
+    {
+        auto* Light = Fitting.Light.Get();
+        if (!Light) continue;
+        const float Lumens = Fitting.Lumens*Sight.Lamp;
+        if (!FMath::IsNearlyEqual(Light->Intensity,Lumens,Lumens*.004f)) Light->SetIntensity(Lumens);
+        Light->SetCastShadows(FVector::Dist(Light->GetComponentLocation(),Eye)<12000);
+        // A diffuser is far brighter than the room it lights: lumens over pi and its area, held to what a screen can bear.
+        if (auto* Tube = Fitting.Tube.Get())
+        {
+            const float Area = Light->SourceWidth*Light->SourceHeight/10000;
+            Tube->SetScalarParameterValue(TEXT("Glow"),Light->IsVisible() ? FMath::Min(Lumens/(UE_PI*Area),14.f/FMath::Pow(2.f,Sight.Stops)) : 0.f);
+        }
+    }
+    const bool Traced = Grade && Grade->Settings.DynamicGlobalIlluminationMethod==EDynamicGlobalIlluminationMethod::Lumen;
+    for (const auto& Room : Sight.Rooms)
+        if (auto* Floor = Room.Floor.Get())
+        {
+            Floor->SetVisibility(Room.On() && !Traced);
+            const float Lumens = Room.Lumens*Sight.Lamp*.3f;
+            if (!FMath::IsNearlyEqual(Floor->Intensity,Lumens,Lumens*.004f)) Floor->SetIntensity(Lumens);
+        }
+    const bool Within = Sight.Room(Eye)!=nullptr;
+    // Through the open door comes daylight, and under a roof the sky reaches fewer corners.
+    const double Open = GarageDoor.IsValid() ? FMath::Clamp((GarageDoor->GetActorLocation().Y-DoorShut)/300,0.,1.) : 1.;
+    if (Bounced.IsValid()) Bounced->SetIntensity(float(FMath::Lerp(.25,2.4,Open))*FMath::Min(1.f,Clock.Look().Shade.GetMax()/.47f));
+    if (Ambient)
+    {
+        const float Least = Within ? .16f : .38f;
+        if (Ambient->MinOcclusion!=Least) { Ambient->SetMinOcclusion(Least); Ambient->OcclusionMaxDistance = Within ? 2500.f : 900.f; Ambient->MarkRenderStateDirty(); }
     }
 }

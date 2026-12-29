@@ -1,4 +1,5 @@
 #include "Skyline.h"
+#include "SimGameMode.h"
 #include "SimSettings.h"
 #include "R34MirrorLayout.h"
 #include "VehicleArt.h"
@@ -33,6 +34,12 @@ void ASkyline::BuildMirrors(const FVehicleArt& Art,FVector Road)
         Capture->PostProcessSettings = Camera->PostProcessSettings;
         Capture->PostProcessSettings.bOverride_MotionBlurAmount = true;
         Capture->PostProcessSettings.MotionBlurAmount = 0;
+        // The eye's own exposure, set at each capture.
+        Capture->PostProcessSettings.bOverride_AutoExposureMethod = true;
+        Capture->PostProcessSettings.AutoExposureMethod = AEM_Manual;
+        Capture->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+        Capture->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
+        Capture->PostProcessSettings.bOverride_AutoExposureBias = true;
         Capture->TextureTarget = Image;
         Capture->bCaptureEveryFrame = false;
         Capture->bCaptureOnMovement = false;
@@ -102,6 +109,13 @@ bool ASkyline::CaptureMirror(int32 Index,const FVector& Eye)
         FPlane(-CenterX/HalfWidth,-CenterY/HalfHeight,0,1),
         FPlane(0,0,Near,0));
     Capture->CustomNearClippingPlane = Near;
+    // The picture in the glass has been exposed once. Take the eye's part out again, or it would count twice.
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    const float Stops = Game ? Game->Sight.Stops+Game->Sight.Extra : 0.f;
+    Capture->PostProcessSettings.AutoExposureBias = FEyesight::Base+Stops;
+    for (int32 I=0; I<Surface->GetNumMaterials(); ++I)
+        if (auto* Glass = Cast<UMaterialInstanceDynamic>(Surface->GetMaterial(I)))
+            Glass->SetScalarParameterValue(TEXT("Reflectance"),(Definition.Convex ? .87f : .91f)*FMath::Pow(2.f,-Stops));
     Capture->CaptureScene();
     return true;
 }

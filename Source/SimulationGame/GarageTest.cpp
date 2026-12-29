@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "SimGameMode.h"
 #include "Walker.h"
 #include "Helsinki.h"
 #include "Camera/CameraComponent.h"
@@ -145,6 +146,7 @@ public:
             break;
         case 4:
             CheckPrompt(TEXT("None"));
+            World->GetAuthGameMode<ASimGameMode>()->Clock.Set(24.4f);
             Place(150,0);
             NextTime = Now + 1.6;
             break;
@@ -154,6 +156,15 @@ public:
             break;
         case 6:
             Capture(TEXT("GarageInside.png"));
+            {
+                // At night the lit garage is some five hundred times brighter than the yard, and the eye closes to it.
+                auto* Game = World->GetAuthGameMode<ASimGameMode>();
+                Test.AddInfo(FString::Printf(TEXT("Lit garage: %.0f lux, EV %.1f, eye %+.1f stops"),Game->Sight.Lux,FEyesight::Exposure(Game->Sight.Lux),Game->Sight.Stops));
+                Test.TestTrue(TEXT("Workshop light on the floor"),Game->Sight.Lux>100 && Game->Sight.Lux<400);
+                Test.TestTrue(TEXT("The eye closes in a lit room"),Game->Sight.Stops<-2);
+                Test.TestTrue(TEXT("Noon, dusk and night in lux"),FEyesight::OpenGround(48,0)>70000 && FMath::IsWithin(FEyesight::OpenGround(0,0),300.f,700.f) && FEyesight::OpenGround(-12,0)<1);
+                Game->Clock.Set(FSunClock::PhotoHour);
+            }
             Key(EKeys::W, false);
             Test.TestTrue(TEXT("Walk through open doorway"), Walker->GetActorLocation().X > Helsinki::HomeX+390);
             break;

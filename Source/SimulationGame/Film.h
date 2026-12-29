@@ -85,6 +85,5 @@ private:
     ASimGameMode* Game = nullptr;
     class APlayerController* PC = nullptr;
     FVector Held = FVector::ZeroVector, Smooth = FVector::ZeroVector;
-    float Usual = 0;
     UTyreTrace::FLandingGear FurrowTest;
 };

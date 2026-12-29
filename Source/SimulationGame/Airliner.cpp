@@ -34,13 +34,6 @@ AAirliner::AAirliner()
     Wheels->SetupAttachment(Hull);
     Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("FlightCamera"));
     Camera->SetupAttachment(Hull);
-    auto& Exposure = Camera->PostProcessSettings;
-    Exposure.bOverride_AutoExposureMethod = true;
-    Exposure.AutoExposureMethod = AEM_Manual;
-    Exposure.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
-    Exposure.AutoExposureApplyPhysicalCameraExposure = false;
-    Exposure.bOverride_AutoExposureBias = true;
-    Exposure.AutoExposureBias = -0.25f;
 }
 
 void AAirliner::BeginPlay()

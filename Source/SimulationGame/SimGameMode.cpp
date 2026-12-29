@@ -121,25 +121,30 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     Bounce->SetIntensityUnits(ELightUnits::Candelas);
     Bounce->SetIntensity(3.f);
     Bounced = Bounce;
-    auto* Fixture = World->SpawnActor<APointLight>(FVector(HX+600,HY+0,260), FRotator::ZeroRotator);
-    auto* Lamp = CastChecked<UPointLightComponent>(Fixture->GetLightComponent());
-    Lamp->SetMobility(EComponentMobility::Movable);
-    Lamp->SetIntensityUnits(ELightUnits::Candelas);
-    Lamp->SetIntensity(24.f);
-    Lamp->SetVisibility(false);
+    GarageDoor = Door;
+    DoorShut = Door->GetActorLocation().Y;
+    // Two rows of fluorescent battens, 4500 lumens each. The switch by the door turns them on.
+    TArray<FVector> Battens;
+    for (double X : {455.,745.}) for (double Y : {-265.,265.}) Battens.Add({HX+X,HY+Y,295});
+    TArray<ULightComponent*> Lamps = Ceiling(FBox(FVector(HX+312,HY-530,0),FVector(HX+890,HY+530,300)),Battens,{24,150},4500,4000);
+    for (auto* Lamp : Lamps) Lamp->SetVisibility(false);
+    // Hangar 01: high-bay lamps under the roof trusses, always on. Each stands for several: 21 of 28,000 lumens in all.
+    TArray<FVector> Bays;
+    for (double X : {-2400.,-960.,960.,2400.}) for (double Y : {-1300.,1300.}) Bays.Add({X,Helsinki::Stand+Y,1700});
+    Ceiling(FBox(FVector(-3100,Helsinki::Stand-2480,0),FVector(3100,Helsinki::Stand+2480,1900)),Bays,{60,240},73500,5000);
 
     // Through-wall switches are reachable from either side of the entrance.
-    auto Switch = [&](double Y, AActor* Panel, UPointLightComponent* Bulb, FVector Color)
+    auto Switch = [&](double Y, AActor* Panel, TConstArrayView<ULightComponent*> Bulbs, FVector Color)
     {
         auto* Button = World->SpawnActor<AUseTarget>(FVector(HX+325,HY+Y,160), FRotator::ZeroRotator);
         Button->SetActorScale3D({0.86,0.32,0.44});
-        Button->Configure(Panel, Bulb);
+        Button->Configure(Panel, Bulbs);
         auto* Mesh = CastChecked<UStaticMeshComponent>(Button->GetRootComponent());
         Mesh->SetMaterial(0, Surface);
         Mesh->SetVectorParameterValueOnMaterials(TEXT("Color"), Color);
     };
-    Switch(-190, Door, nullptr, {0.1,0.55,0.9});
-    Switch(-240, nullptr, Lamp, {1,0.65,0.1});
+    Switch(-190, Door, {}, {0.1,0.55,0.9});
+    Switch(-240, nullptr, Lamps, {1,0.65,0.1});
     // Connect the driveway to the oval with a 10 m wide access road.
     const FLinearColor Asphalt(0.055f,0.062f,0.073f);
     HB({0,-2990,55},{6000,20,114},Trim);
@@ -241,6 +246,7 @@ void ASimGameMode::BeginPlay()
         if (World!=GetWorld()) return;
         if (const auto* PC = World->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
             Trod.Follow(*this,PC->PlayerCameraManager->GetCameraLocation(),World->IsPaused() ? 0.f : Dt);
+        if (Grade) Sight.Advance(World->IsPaused() ? 0.f : Dt,*Grade);
         Rainfall.Update(*this,World->IsPaused() ? 0.f : Dt);
         Surroundings.Update(*this,World->IsPaused() ? 0.f : Dt);
         Soundscape.Update(*this,World->IsPaused() ? 0.f : Dt);
@@ -471,8 +477,9 @@ void ASimGameMode::Tick(float Seconds)
     Clock.Advance(Seconds,FSimSettings::Get().TimeRate);
     UpdateDaylight();
     if (const auto* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
-        Lamplight.Follow(PC->PlayerCameraManager->GetCameraLocation(),PC->PlayerCameraManager->GetCameraRotation().Vector(),LampLevel);
-    if (Bounced.IsValid()) Bounced->SetIntensity(3.f*FMath::Min(1.f,Clock.Look().Shade.GetMax()/.47f));
+        Lamplight.Follow(PC->PlayerCameraManager->GetCameraLocation(),PC->PlayerCameraManager->GetCameraRotation().Vector(),LampLevel,Sight.Lamp);
+    Sight.Meter(*this);
+    ShineInside();
 }
 
 void ASimHUD::DrawHUD()
@@ -576,6 +583,9 @@ void ASimHUD::DrawHUD()
             DrawText(FString::Printf(TEXT("%.0f FPS    %.1f ms    Lake detail %d / %d"),
                 FPS,1000/FPS,Game->Lake.Active,Game->Lake.Chunks.Num()),FLinearColor::White,
                 Canvas->SizeX-330,Canvas->SizeY-145);
+            DrawRect(FLinearColor(0,0,0,.8f),Canvas->SizeX-343,Canvas->SizeY-188,323,31);
+            DrawText(FString::Printf(TEXT("%.0f lux    EV %.1f    eye %+.1f stops"),Game->Sight.Lux,FEyesight::Exposure(Game->Sight.Lux),Game->Sight.Stops),
+                FLinearColor::White,Canvas->SizeX-330,Canvas->SizeY-179);
         }
         if (Game->Traffic && PlayerOwner->GetPawn() && PlayerOwner->GetPawn()->GetActorLocation().Y>Helsinki::HomeY+29000)
         {

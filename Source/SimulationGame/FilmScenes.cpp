@@ -1,4 +1,5 @@
 #include "Film.h"
+#include "Components/RectLightComponent.h"
 #include "Airliner.h"
 #include "EngineUtils.h"
 #include "CarDamage.h"
@@ -100,7 +101,7 @@ void AFilm::Studio()
         while (!Car->Inside()) Car->NextView();
         Mine();
         // Eyes get used to the shade in here.
-        GetCameraComponent()->PostProcessSettings.AutoExposureBias += .9f;
+        Adapt(.9f);
     };
     auto In = [this](FVector From,FVector To,double Fov)
     {
@@ -619,6 +620,59 @@ void AFilm::Inspect()
     Spot(TEXT("prop_ramp"),{38000+7200+5600,Helsinki::Stand+4100,200},{38000+7200+2600,Helsinki::Stand+2700,150},72);
     Spot(TEXT("garage"),{Helsinki::HomeX+340,Helsinki::HomeY+120,165},{Helsinki::HomeX+900,Helsinki::HomeY-250,110},86);
     Spot(TEXT("garage_out"),{Helsinki::HomeX+880,Helsinki::HomeY-420,170},{Helsinki::HomeX+300,Helsinki::HomeY+60,130},86);
+    // The picture of the launcher's loading screen: the car on the circuit.
+    for (int32 Kind=0; Kind<3; ++Kind)
+    {
+        const FTransform Pose = Game->Track.Pose(438,Kind==2 ? -150 : 60,62);
+        auto& Shot = Add(*FString::Printf(TEXT("load_%d"),Kind),.4,[=,this](double)
+        {
+            const FVector From[] = {{680,390,80},{600,470,62},{700,-380,85}};
+            Look(Car->GetActorTransform().TransformPosition(From[Kind]),Car->GetActorTransform().TransformPosition({10,Kind==2 ? -15. : 15.,Kind==1 ? 20. : 14.}),37);
+        });
+        Shot.Begin = [=,this]
+        {
+            while (Car->Inside()) Car->NextView();
+            Mine();
+            Car->Repair();
+            Car->PlaceAt(FTransform(FRotator(Pose.Rotator().Pitch,Pose.Rotator().Yaw+(Kind==2 ? 14 : 10),0),Pose.GetLocation()));
+            Car->Held = true;
+            Game->Weather.Mode = FSummerWeather::Clear; Game->Weather.Rain = Game->Weather.Wetness = Game->Weather.Mist = 0;
+            Game->Clock.Set(Kind==2 ? 12.5f : 16.2f);
+        };
+        Shot.Settle = 2;
+    }
+    // The same places by the hour, with the lights on: (name, from, to, lens, hour, cover)
+    auto Hour = [this](const TCHAR* Name,FVector From,FVector To,double Fov,float Clock,float Rain=0)
+    {
+        auto& Shot = Add(Name,.4,[=,this](double) { Look(From,To,Fov); });
+        Shot.Begin = [=,this]
+        {
+            Mine();
+            Game->Clock.Set(Clock);
+            Game->Weather.Mode = Rain>0 ? FSummerWeather::Shower : FSummerWeather::Clear;
+            Game->Weather.Rain = Game->Weather.Wetness = Rain; Game->Weather.Mist = 0;
+            for (auto& Fitting : Game->Fittings) if (Fitting.Light.IsValid()) Fitting.Light->SetVisibility(true);
+        };
+        Shot.Settle = 1.5;
+    };
+    const FVector HomeAt(Helsinki::HomeX,Helsinki::HomeY,0), HangarAt(0,Helsinki::Stand,0);
+    for (const bool Late : {false,true})
+    {
+        const float When = Late ? 24.4f : FSunClock::PhotoHour;
+        Hour(Late ? TEXT("lit_garage_night") : TEXT("lit_garage"),HomeAt+FVector(340,120,165),HomeAt+FVector(900,-250,110),86,When);
+        Hour(Late ? TEXT("lit_garage_out_night") : TEXT("lit_garage_out"),HomeAt+FVector(880,-420,170),HomeAt+FVector(300,60,130),86,When);
+        Hour(Late ? TEXT("lit_hangar_night") : TEXT("lit_hangar"),HangarAt+FVector(2900,300,190),HangarAt+FVector(-2600,-1500,560),85,When);
+        Hour(Late ? TEXT("lit_hangar_out_night") : TEXT("lit_hangar_out"),HangarAt+FVector(-6500,5200,250),HangarAt+FVector(0,1500,700),60,When);
+    }
+    {
+        const FVector From(Column(2)+900,Row(9)+60,170), To(Column(2)+2400,Row(9)-60,120);
+        Hour(TEXT("hour_noon"),From,To,64,FSunClock::PhotoHour);
+        Hour(TEXT("hour_low"),From,To,64,20.2f);
+        Hour(TEXT("hour_sunset"),From,To,64,21.55f);
+        Hour(TEXT("hour_night"),From,To,64,24.4f);
+        Hour(TEXT("hour_dawn"),From,To,64,5.35f);
+        Hour(TEXT("hour_rain"),From,To,64,FSunClock::PhotoHour,1);
+    }
     Spot(TEXT("prop_hangar"),{2900,Helsinki::Stand+300,190},{-2600,Helsinki::Stand-1500,560},85);
     Spot(TEXT("prop_hangar2"),{-2900,Helsinki::Stand-1900,190},{300,Helsinki::Stand+2300,260},85);
     // Where the airport's tarmac ends and the grass begins.
@@ -781,6 +835,12 @@ void AFilm::InspectJet()
             Look(Body.TransformPosition(From),Body.TransformPosition(To),Fov);
         }).Begin = [this] { while (!Jet->Inside()) Jet->ChangeView(); Mine(); };
     };
+    Add(TEXT("deck_night"),.1,[=,this](double)
+    {
+        const FTransform& Body = Jet->GetActorTransform();
+        Look(Body.TransformPosition({1335,-20,165}),Body.TransformPosition({1470,-30,135}),88);
+    }).Begin = [this] { while (!Jet->Inside()) Jet->ChangeView(); Mine(); Game->Clock.Set(24.4f); };
+    Add(TEXT("deck_day"),.1,[](double) {}).Begin = [this] { Game->Clock.Set(FSunClock::PhotoHour); };
     Deck(TEXT("deck_left"),{1370,-49,157},{1460,-100,140},82);
     Deck(TEXT("deck_seat"),{1390,-49,162},{1490,-60,151},76);
     Deck(TEXT("deck_right"),{1370,49,157},{1460,100,140},82);
@@ -798,7 +858,7 @@ void AFilm::InspectCar()
         Car->Held = true;
         while (Car->Inside()!=Within) Car->NextView();
         Mine();
-        if (Within) GetCameraComponent()->PostProcessSettings.AutoExposureBias += .9f;
+        if (Within) Adapt(.9f);
     };
     auto View = [=,this](const TCHAR* Name,FVector From,FVector To,double Fov,double Heading,bool Within=false)
     {
@@ -833,6 +893,12 @@ void AFilm::InspectCar()
     View(TEXT("cab_passenger"),{-20,-20,66},{60,-45,48},62,100,true);
     View(TEXT("cab_gauges"),{-16,34,62},{45,33,45},46,100,true);
     View(TEXT("cab_stack"),{-14,8,58},{46,2,34},46,100,true);
+    Add(TEXT("cab_night"),.1,[=,this](double)
+    {
+        const FTransform& Body = Car->GetActorTransform();
+        Look(Body.TransformPosition({-45,34,68}),Body.TransformPosition({70,30,40}),76);
+    }).Begin = [=,this] { Stand(100,true); Game->Clock.Set(24.4f); };
+    Add(TEXT("cab_day"),.1,[](double) {}).Begin = [this] { Game->Clock.Set(FSunClock::PhotoHour); };
     View(TEXT("cab_console"),{-45,12,75},{10,0,20},50,100,true);
     View(TEXT("cab_door"),{-25,20,62},{-5,85,30},76,100,true);
     View(TEXT("cab_doorleft"),{-25,-20,62},{-5,-85,30},76,100,true);
@@ -884,7 +950,7 @@ void AFilm::InspectWorld()
             Car->Held = true;
             while (Car->Inside()!=Within) Car->NextView();
             Mine();
-            if (Within) GetCameraComponent()->PostProcessSettings.AutoExposureBias += .9f;
+            if (Within) Adapt(.9f);
         };
     };
     auto On = [this](int32 I) { const FVector D = Road[I+2]-Road[I]; return FTransform(FRotator(0,D.Rotation().Yaw,0),Road[I]+FVector(0,0,62)); };
@@ -923,7 +989,7 @@ void AFilm::InspectWorld()
             Car->Pilot = {true,1,0,0};
             while (Car->Inside()!=Within) Car->NextView();
             Mine();
-            if (Within) GetCameraComponent()->PostProcessSettings.AutoExposureBias += .9f;
+            if (Within) Adapt(.9f);
         };
     };
     Run(TEXT("spray"),{-1300,-420,170},{200,0,40},50,false,false);

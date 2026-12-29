@@ -80,6 +80,7 @@ private:
     void BendWings(double Seconds);
     void HangOnWings();
     TArray<FVector> LampPlaces;
+    TArray<float> LampPower;       // candelas
     void UpdateAirframeSound(const FVector& Ear,bool OnBoard,double Seconds);
     FlightModel* Model = nullptr;
     FlightInput Controls;

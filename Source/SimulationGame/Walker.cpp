@@ -21,14 +21,6 @@ AWalker::AWalker()
     Camera->SetupAttachment(GetRootComponent());
     Camera->SetRelativeLocation(FVector(0, 0, 72));
     Camera->bUsePawnControlRotation = true;
-    // Keep the doorway and driveway at a consistent exposure as the lamp switches.
-    auto& Exposure = Camera->PostProcessSettings;
-    Exposure.bOverride_AutoExposureMethod = true;
-    Exposure.AutoExposureMethod = AEM_Manual;
-    Exposure.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
-    Exposure.AutoExposureApplyPhysicalCameraExposure = false;
-    Exposure.bOverride_AutoExposureBias = true;
-    Exposure.AutoExposureBias = 0.75f;
     BaseEyeHeight = 72;
     bUseControllerRotationYaw = true;
     auto* Movement = GetCharacterMovement();

@@ -16,6 +16,7 @@
 #include "WorldMap.h"
 #include "Lawn.h"
 #include "Trodden.h"
+#include "Eyesight.h"
 #include "Undergrowth.h"
 #include "SimGameMode.generated.h"
 
@@ -71,6 +72,7 @@ public:
     void ToggleMap();
     FWorldMap Map;
     FTrodden Trod;               // grass that is pressed down
+    FEyesight Sight;             // real light levels and the exposure
     FMainMenu Front;
     FSettingsMenu Menu;
 private:
@@ -137,6 +139,15 @@ private:
     void StreetLamp(FVector At,FVector Over,bool City);
     float LampLevel = 0;
     TWeakObjectPtr<class UPointLightComponent> Bounced;     // daylight in the garage
+    TWeakObjectPtr<AActor> GarageDoor;
+    double DoorShut = 0;
+    // Lights a room from fittings in the ceiling: rectangles that shine down, in lumens and kelvin.
+    TArray<class ULightComponent*> Ceiling(const FBox& Room,TConstArrayView<FVector> Places,FVector2D Size,float Lumens,float Kelvin);
+    struct FFitting { TWeakObjectPtr<class URectLightComponent> Light; TWeakObjectPtr<class UMaterialInstanceDynamic> Tube; float Lumens = 0; };
+    TArray<FFitting> Fittings;
+    void ShineInside();
+    friend struct FEyesight;
+    friend class AFilm;
     void UpdateDaylight();
     UPROPERTY()
     TObjectPtr<class UMaterialInstanceDynamic> Pavement;

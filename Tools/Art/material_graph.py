@@ -13,6 +13,7 @@ SCALARS = dict(
     Wetness=0,      # water on open ground, 0 to 1
     Rain=0,         # falling now, 0 to 1
     Dark=0,         # 1 when lamps and windows are lit
+    Lamp=1,         # what is left of the light of a lamp for an eye used to the light of the hour (FEyesight)
     Overcast=0,     # how closed the cloud layer is, 0 to 1
     Aloft=0,        # 0 under the photographed sky, 1 among real clouds
 )
