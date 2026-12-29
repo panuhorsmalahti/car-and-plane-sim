@@ -16,12 +16,12 @@
 
 namespace
 {
-    constexpr float Still = .002f;
-    constexpr double Patience = 30;     // s for one step; a first start may have to compile everything
+    constexpr float RehearsalPace = .002f;
+    constexpr double RehearsalWait = 30;     // s for one step; a first start may have to compile everything
 
-    bool Known = false;
+    bool bRehearsed = false;
 
-    int32 Compiling()
+    int32 ShadersLeft()
     {
         int32 Jobs = int32(PipelineStateCache::NumActivePrecacheRequests());
 #if WITH_EDITOR
@@ -69,7 +69,7 @@ void FRehearsal::Enter(ASimGameMode& Game)
     AAirliner* Jet = Cast<AAirliner>(PC->GetPawn());
     for (TActorIterator<AAirliner> It(World); It && !Jet; ++It) Jet = *It;
     // Wipers, lamps and drops on the glass need time to pass. An aircraft in the air cannot wait for them.
-    UGameplayStatics::SetGlobalTimeDilation(World,(Step==Shower || Step==Night) && !Cast<AAirliner>(PC->GetPawn()) ? 1.f : Still);
+    UGameplayStatics::SetGlobalTimeDilation(World,(Step==Shower || Step==Night) && !Cast<AAirliner>(PC->GetPawn()) ? 1.f : RehearsalPace);
     switch (Step)
     {
     case Effects:
@@ -151,7 +151,7 @@ void FRehearsal::Advance(ASimGameMode& Game)
         // Weather and lamps must follow at once.
         Interval = Game.GetActorTickInterval();
         Game.SetActorTickInterval(0);
-        UGameplayStatics::SetGlobalTimeDilation(Game.GetWorld(),Still);
+        UGameplayStatics::SetGlobalTimeDilation(Game.GetWorld(),RehearsalPace);
     }
     // The player's own views, one after the other and back to the first.
     if (Step==Views && Frames%8==0)
@@ -167,10 +167,10 @@ void FRehearsal::Advance(ASimGameMode& Game)
         }
     }
     const int32 Least = Step==Back ? 20 : Step==Views ? 42 : Step==Shower || Step==Night ? 30 : 12;
-    if (Frames<Least || (Compiling()>0 && Now-Began<Patience)) return;
+    if (Frames<Least || (ShadersLeft()>0 && Now-Began<RehearsalWait)) return;
     if (Step==Last) { Finish(Game); return; }
     // Once is enough; a new game later on only settles.
-    Step = Step==Settle && Known ? int32(Back) : Step+1;
+    Step = Step==Settle && bRehearsed ? int32(Back) : Step+1;
     Frames = 0;
     Began = Now;
     Enter(Game);
@@ -183,6 +183,6 @@ void FRehearsal::Finish(ASimGameMode& Game)
     Game.SetActorTickInterval(Interval);
     if (Eye.IsValid()) Eye->Destroy();
     On = false;
-    Known = true;
+    bRehearsed = true;
     UE_LOG(LogTemp,Display,TEXT("Rehearsal took %.1f s; the player moved %.0f cm"),FPlatformTime::Seconds()-Start,FVector::Dist(Place,PC->GetPawn()->GetActorLocation()));
 }

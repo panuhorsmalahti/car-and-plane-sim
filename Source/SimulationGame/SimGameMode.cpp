@@ -499,7 +499,7 @@ void ASimGameMode::Tick(float Seconds)
     if (const auto* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
         Lamplight.Follow(PC->PlayerCameraManager->GetCameraLocation(),PC->PlayerCameraManager->GetCameraRotation().Vector(),LampLevel,Sight.Lamp);
     Sight.Meter(*this);
-    ShineInside();
+    ShineInside(Seconds);
 }
 
 void ASimHUD::DrawHUD()

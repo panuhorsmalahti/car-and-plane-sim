@@ -149,9 +149,9 @@ private:
     double DoorShut = 0;
     // Lights a room from fittings in the ceiling: rectangles that shine down, in lumens and kelvin.
     TArray<class ULightComponent*> Ceiling(const FBox& Room,TConstArrayView<FVector> Places,FVector2D Size,float Lumens,float Kelvin);
-    struct FFitting { TWeakObjectPtr<class URectLightComponent> Light; TWeakObjectPtr<class UMaterialInstanceDynamic> Tube; float Lumens = 0; };
+    struct FFitting { TWeakObjectPtr<class URectLightComponent> Light; TWeakObjectPtr<class UMaterialInstanceDynamic> Tube; float Lumens = 0; int32 Room = 0; bool Sharp = true; };
     TArray<FFitting> Fittings;
-    void ShineInside();
+    void ShineInside(float Seconds);
     friend struct FEyesight;
     friend class AFilm;
     friend class APhotoMode;

@@ -362,7 +362,9 @@ TArray<ULightComponent*> ASimGameMode::Ceiling(const FBox& Room,TConstArrayView<
         Light->RegisterComponent();
         Made.Add(Light);
         Lit.Lights.Add(Light);
-        FFitting Fitting{Light,nullptr,Lumens};
+        // Of many lamps every other one, crosswise, makes do without shadows below the highest quality.
+        const int32 Turn = Lit.Lights.Num()-1;
+        FFitting Fitting{Light,nullptr,Lumens,Sight.Rooms.Num(),Places.Num()<=4 || (Turn/2+Turn)%2==0};
         if (FApp::CanEverRender())
         {
             // The diffuser, and a white tray around it.
@@ -383,6 +385,27 @@ TArray<ULightComponent*> ASimGameMode::Ceiling(const FBox& Room,TConstArrayView<
             }
         }
         Fittings.Add(Fitting);
+    }
+    // One lamp as large as the ceiling's row of them. From outside nobody can tell, at a fraction of the cost.
+    if (Places.Num()>1)
+    {
+        const FBox Span(Places.GetData(),Places.Num());
+        auto* Whole = NewObject<URectLightComponent>(Holder);
+        Whole->SetupAttachment(Root);
+        Whole->SetMobility(EComponentMobility::Movable);
+        Whole->SetWorldLocationAndRotation(Span.GetCenter()-FVector(0,0,6),FRotator(-90,0,0));
+        Whole->SetIntensityUnits(ELightUnits::Lumens);
+        Whole->SetSourceWidth(float(Span.GetSize().Y+Size.Y));
+        Whole->SetSourceHeight(float(Span.GetSize().X+Size.X));
+        Whole->SetBarnDoorAngle(88);
+        Whole->SetBarnDoorLength(2);
+        Whole->SetUseTemperature(true);
+        Whole->SetTemperature(Kelvin);
+        Whole->SetAttenuationRadius(float(FMath::Max(1200.,Room.GetSize().Size()*.75)));
+        Whole->SetVolumetricScatteringIntensity(.3f);
+        Whole->SetVisibility(false);
+        Whole->RegisterComponent();
+        Lit.Whole = Whole;
     }
     // Without traced light the ceiling would be black: a third of the light comes back from below.
     auto* Floor = NewObject<URectLightComponent>(Holder);
@@ -407,17 +430,33 @@ TArray<ULightComponent*> ASimGameMode::Ceiling(const FBox& Room,TConstArrayView<
     return Made;
 }
 
-void ASimGameMode::ShineInside()
+void ASimGameMode::ShineInside(float Seconds)
 {
     const auto* PC = GetWorld()->GetFirstPlayerController();
     const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+    for (auto& Room : Sight.Rooms)
+        if (auto* Whole = Room.Whole.Get())
+        {
+            Room.Near = FMath::FInterpConstantTo(Room.Near,Room.Box.ExpandBy(FVector(800,800,400)).IsInside(Eye) ? 1.f : 0.f,Seconds,2.f);
+            const float Lumens = Room.Lumens*Sight.Lamp*(1-Room.Near);
+            Whole->SetVisibility(Room.On() && Room.Near<1);
+            if (!FMath::IsNearlyEqual(Whole->Intensity,Lumens,Lumens*.004f)) Whole->SetIntensity(Lumens);
+            Whole->SetCastShadows(FVector::Dist(Whole->GetComponentLocation(),Eye)<25000);
+        }
     for (const FFitting& Fitting : Fittings)
     {
         auto* Light = Fitting.Light.Get();
         if (!Light) continue;
         const float Lumens = Fitting.Lumens*Sight.Lamp;
-        if (!FMath::IsNearlyEqual(Light->Intensity,Lumens,Lumens*.004f)) Light->SetIntensity(Lumens);
-        Light->SetCastShadows(FVector::Dist(Light->GetComponentLocation(),Eye)<12000);
+        const float Near = Sight.Rooms[Fitting.Room].Near, Shines = Lumens*Near;
+        if (!FMath::IsNearlyEqual(Light->Intensity,Shines,Shines*.004f)) Light->SetIntensity(Shines);
+        // The switch works its visibility, so it is put out of sight by distance instead.
+        if (const float Reach = Near>0 ? 0.f : 1.f; Light->MaxDrawDistance!=Reach)
+        {
+            Light->MaxDrawDistance = Reach;
+            Light->MarkRenderStateDirty();
+        }
+        Light->SetCastShadows(Fitting.Sharp || Scalability::GetQualityLevels().ShadowQuality>=4);
         // A diffuser is far brighter than the room it lights: lumens over pi and its area, held to what a screen can bear.
         if (auto* Tube = Fitting.Tube.Get())
         {

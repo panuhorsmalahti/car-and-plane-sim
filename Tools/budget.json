@@ -1,0 +1,7 @@
+{
+  "about": "Milliseconds a frame may take on the graphics card at 1920 x 1080 and 100 % render scale, on the reference card.",
+  "card": "GTX 1060 3GB",
+  "levels": {"Low": 16.7, "Medium": 22.2, "High": 28.6, "Default": 33.3, "Epic": 40.0},
+  "cpu": 16.7,
+  "worse": 0.05
+}

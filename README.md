@@ -276,6 +276,35 @@ For frame rate, shadows and anti-aliasing default to High and everything else to
 
 Raise **Graphics > Render scale** and the individual levels on faster hardware. **Restore default settings** returns to this profile. Settings saved by earlier builds move to it once. The car mirrors render without Lumen, contact shadows, bloom or distant objects, at most one per frame and only while on screen.
 
+### Frame budget
+
+`Tools/budget.json` sets how many milliseconds a frame may take on the graphics card at each quality level. `Tools/budget.py` records eleven scenes, lists the cost by kind of work and marks what is over. Record before and after a change and compare the two:
+
+```
+python Tools/budget.py record before
+python Tools/budget.py record after
+python Tools/budget.py compare before after
+```
+
+`--levels Low,Epic` and `--scenes Cabin,Rain` narrow it down. Milliseconds on a GTX 1060 3GB at 1920 x 1080 and 100% render scale, 29 December 2026:
+
+| Scene | Low | Medium | High | Default | Epic |
+|---|---:|---:|---:|---:|---:|
+| **Budget** | **16.7** | **22.2** | **28.6** | **33.3** | **40.0** |
+| Home | 10.3 | 20.4 | 28.1 | 31.0 | 53.5 |
+| Crossing | 12.0 | 26.0 | 33.9 | 37.3 | 67.0 |
+| Approach | 10.9 | 19.5 | 30.8 | 37.7 | 55.7 |
+| Lake | 12.1 | 21.9 | 31.1 | 33.4 | 56.7 |
+| Town | 10.6 | 18.1 | 24.4 | 25.8 | 36.8 |
+| Rain | 12.9 | 32.3 | 44.2 | 48.8 | 117.5 |
+| Night | 12.9 | 34.4 | 42.3 | 48.6 | 71.8 |
+| Hangar | 15.6 | 39.7 | 56.4 | 59.8 | 89.9 |
+| Grid | 13.3 | 27.0 | 38.9 | 40.3 | 72.6 |
+| Cabin | 16.6 | 30.4 | 38.8 | 43.4 | 66.7 |
+| Cockpit | 16.2 | 27.4 | 34.3 | 38.8 | 56.8 |
+
+Low fits, apart from the cabin at its limit. The higher levels are over in most scenes, mainly through shadows, and the hangar and rain are the furthest off.
+
 ## Lake road and performance
 
 Drive across the handling oval and out the same opening used for the airport. **Turn left for the lake** or right for the hangar. The new road runs west for about 4 km to the east shore. Follow either direction around the loop, or drive straight into the parking area and walk to the jetty between the sauna and cafe. Return via the east junction. The branch and loop total **8.53 km** of two-way pavement. This is a fictional summer destination. Buildings are exterior scenery and the water is a visual surface.

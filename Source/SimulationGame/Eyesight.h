@@ -29,6 +29,8 @@ struct FEyesight
     {
         FBox Box = FBox(ForceInit);
         TArray<TWeakObjectPtr<URectLightComponent>> Lights;
+        TWeakObjectPtr<URectLightComponent> Whole;      // stands for all of them while nobody is near
+        float Near = 1;         // 1 when the lamps shine one by one
         TWeakObjectPtr<URectLightComponent> Floor;      // what the floor and walls send back up
         float Lumens = 0;
         bool On() const;
