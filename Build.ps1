@@ -93,6 +93,7 @@ if ($TestFlight) { Invoke-SimulationCheck 'Simulation.Flight.B738' '/Engine/Maps
 if ($TestTraffic) { Invoke-SimulationCheck 'Simulation.Helsinki.Traffic' '/Engine/Maps/Entry?Airport' 'TrafficTest' }
 if ($TestTraffic) { Invoke-SimulationCheck 'Simulation.Helsinki.People' '/Engine/Maps/Entry?Airport' 'PeopleTest' }
 if ($TestWorld) { Invoke-SimulationCheck 'Simulation.Helsinki.RoundTrip' '/Engine/Maps/Entry?Airport' 'WorldTest' }
+if ($TestWorld) { Invoke-SimulationCheck 'Simulation.World.Streaming' '/Engine/Maps/Entry?Airport' 'StreamingTest' }
 if ($TestCold) { Invoke-SimulationCheck 'Simulation.Flight.ColdStart' '/Engine/Maps/Entry?Fly?Cold' 'ColdTest' }
 if ($Play) {
     & $Launcher

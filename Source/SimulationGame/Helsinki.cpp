@@ -1,4 +1,5 @@
 #include "Helsinki.h"
+#include "GrovePatterns.h"
 #include "Scenery.h"
 #include "HelsinkiTraffic.h"
 #include "SimGameMode.h"
@@ -468,15 +469,16 @@ void ASimGameMode::BuildHelsinki()
 
     // Southern Finland is mostly forest: stands of spruce, pine and birch between the fields.
     // A separate stream leaves the rest of the layout where it was.
-    FRandomStream Woods(737800);
+    FRandomStream Chance(737800);
+    Woods.Begin(Region);
     // Settings > Graphics > Foliage thins the forests from the next start.
     const int Foliage = FMath::Clamp(UGameUserSettings::GetGameUserSettings()->GetFoliageQuality(),0,3);
     const double Density = Foliage==0 ? .12 : Foliage==1 ? .3 : Foliage==2 ? .6 : 1.;
     const FVector Lakes[] = {{44500,398000,0},{-295000,245000,0},{372000,330000,0},{-520000,515000,0},{512000,753000,0}};
     for (int Stand_=0; Stand_<1700; ++Stand_)
     {
-        const FVector Centre(Woods.FRandRange(-900000,900000),Woods.FRandRange(8000,965000),0);
-        const double Across = Woods.FRandRange(7000,25000);
+        const FVector Centre(Chance.FRandRange(-900000,900000),Chance.FRandRange(8000,965000),0);
+        const double Across = Chance.FRandRange(7000,25000);
         // Clear of the road corridor, the airport, the home course and every lake.
         if (FMath::Abs(Centre.X)<80000+Across) continue;
         if (Centre.X>-220000 && Centre.X<460000 && FMath::Abs(Centre.Y-Runway)<90000+Across) continue;
@@ -487,16 +489,19 @@ void ASimGameMode::BuildHelsinki()
         if (Wet) continue;
         Map.AddForest(FVector2D(Centre),FVector2D(Across,Across*.7));
         Ground.Oval(VehicleMesh::Wood,{Centre.X,Centre.Y,.1+Stand_*.0002},FVector2D(Across+900,Across*.7+900),Stand_);
-        const int Count = FMath::RoundToInt(FMath::Square(Across/1000.)*.9*Density);
-        const int Main = Woods.RandRange(0,2);
+        const int Count = FMath::RoundToInt(FMath::Square(Across/1000.)*.9*Density/GroveTrees);
+        const int Main = Chance.RandRange(0,2);
         for (int I=0; I<Count; ++I)
         {
-            const double Angle = Woods.FRandRange(0,2*UE_DOUBLE_PI), Far = Across*FMath::Sqrt(Woods.FRand());
-            const double H = Woods.FRandRange(900,1900);
-            auto* Kinds = Woods.FRand()<.6f ? (Main==0 ? Pine : Main==1 ? Spruce : Birch) : Spruce;
-            Part(Kinds,Centre+FVector(Far*FMath::Cos(Angle),Far*FMath::Sin(Angle)*.7,0),{H,H,H},Woods.FRandRange(0,360));
+            // The whole grove stands on the forest floor.
+            const double Angle = Chance.FRandRange(0,2*UE_DOUBLE_PI), Far = FMath::Sqrt(Chance.FRand());
+            const FVector Middle = Centre+FVector(Far*(Across-3000)*FMath::Cos(Angle),Far*(Across*.7-3000)*FMath::Sin(Angle),0);
+            const double Turn = Chance.FRandRange(0,360);
+            const float Size = Chance.FRandRange(.92f,1.08f);
+            Woods.Plant(Middle,Turn,Size,Main,Chance.RandRange(0,GroveVariants-1));
         }
     }
+    Woods.Finish();
 
     // Short access road (about 1 km from the garage) joining the relocated
     // handling course to the airport parking approach and Hangar 01.

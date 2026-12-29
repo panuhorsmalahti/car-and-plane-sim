@@ -19,6 +19,7 @@
 #include "Eyesight.h"
 #include "Rehearsal.h"
 #include "Undergrowth.h"
+#include "Woods.h"
 #include "SimGameMode.generated.h"
 
 namespace VehicleMesh { struct FPanelMesh; }
@@ -31,6 +32,7 @@ public:
     ASimGameMode();
     FLakeRoad Lake;
     FRaceTrack Track;
+    FWoods Woods;
     FSummerWeather Weather;
     FSunClock Clock;
     // 1 when street lamps and headlamps are lit.

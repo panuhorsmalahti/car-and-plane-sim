@@ -493,6 +493,8 @@ void ASimGameMode::Tick(float Seconds)
     if (FApp::CanEverRender() && RegionActor)
         if (auto* Player = UGameplayStatics::GetPlayerPawn(this,0))
             Lake.Stream(RegionActor,Cube,TreeShape,Surface,Player->GetActorLocation(),Seconds);
+    if (const auto* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+        Woods.Stream(PC->PlayerCameraManager->GetCameraLocation(),Seconds);
     Weather.Advance(Seconds);
     Clock.Advance(Seconds,FSimSettings::Get().TimeRate);
     UpdateDaylight();
