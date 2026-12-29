@@ -200,13 +200,21 @@ def flank(x,z):
     # How far the blister reaches: short above the wheel, long into the door, longest at the rear.
     reach=23+((44 if x<0 else 27)*(side/max(dist,.01))**1.6 if d<0 else 0)
     flare=1-ease((dist-RADIUS-2.2)/reach)
-    flare*=ease((z-20)/20)*min(1.,max(0.,(h-z)/9))
+    # Fades out towards the belt without a kink, which would show as a bent line in reflections.
+    t=min(1.,max(0.,(h-z)/14))
+    flare*=ease((z-20)/20)*t*(2-t)
     y+=flare*max(0,89.17-y)
     return min(y,89.17)
 
 def sides(s):
     def point(x,z,offset=0):
         return V((x,s*(flank(x,z)+offset),z))
+    def pressed(_,corners):
+        h=.05
+        # The top edge rolls over into the next panel, so its shading is left to the blend.
+        return [None if p.z>belt(p.x)-.5 else
+                V(((flank(p.x-h,p.z)-flank(p.x+h,p.z))/(2*h),s,(flank(p.x,p.z-h)-flank(p.x,p.z+h))/(2*h))) for p in corners]
+    first=faces_of(P)
     # Contour-conforming strips follow each tire instead of covering it.
     for l,r in [(-EDGE_X,EDGE_X)]:
         rows=[]
@@ -215,6 +223,7 @@ def sides(s):
             bottom=interp(x,[(-224,22),(-185,23),(-171,25),(-95,26),(95,26),(171,25),(199,23)])
             rows.append([point(x,z) for z in steps(bottom,h,38)])
         grid(P,rows,out=s*Y)
+        shade(P,first,pressed)
     for cx in (-133.25,133.25):
         rows=[]
         lip=[]
@@ -223,7 +232,9 @@ def sides(s):
             z=AXLE+RADIUS*sin(a)
             lip.append(point(x,z))
             rows.append([point(x,h) for h in steps(z,belt(x),24)])
+        first=faces_of(P)
         grid(P,rows,out=s*Y)
+        shade(P,first,pressed)
         lip=[point(cx-RADIUS,25)]+lip+[point(cx+RADIUS,25)]
         grid(P,[[p,p-Y*s*.8-Z*.23,p-Y*s*2.7-Z*.45,p-Y*s*4.8] for p in lip],out=-Z)
         line(K,[p-Y*s*4.5 for p in lip],.35,8)

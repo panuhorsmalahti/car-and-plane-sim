@@ -137,8 +137,10 @@ def shrink(loop,by):
     k=[1-2*by/(b-a) for a,b in zip(lo,hi)]
     return [(c.x+(p[0]-c.x)*k[0],c.y+(p[1]-c.y)*k[1]) for p in loop]
 
-def sheet(mat,outline,holes,off,du=1.9,dz=1.25,skin=skin,creases=()):
-    """Triangulate a cut-out region of the skin. Triangle edges follow the creases, so they stay sharp."""
+def sheet(mat,outline,holes,off,du=1.9,dz=1.25,skin=skin,creases=(),finer=0):
+    """Triangulate a cut-out region of the skin. Triangle edges follow the creases, so they stay sharp.
+
+    Each finer pass halves the edges across which the surface bends, so that highlights end in clean lines."""
     loops=[divide(outline)]+[divide(h) for h in holes]
     points,edges=[],[]
     for loop in loops:
@@ -162,7 +164,29 @@ def sheet(mat,outline,holes,off,du=1.9,dz=1.25,skin=skin,creases=()):
             q=(u,z)
             if inside(q,loops[0]) and not any(inside(q,h) for h in loops[1:]) and clear(q): points.append(q)
     coords,_,faces,*_=delaunay_2d_cdt([V(p) for p in points],edges,[],0,.001)
-    verts=[skin(u,z,off(u,z)) for u,z in coords]
+    def within(c): return inside(c,loops[0]) and not any(inside(c,h) for h in loops[1:])
+    def place(p): return skin(p[0],p[1],off(p[0],p[1]))
+    for _ in range(finer):
+        added,seen=[],set()
+        for tri in faces:
+            if not within(sum((coords[i] for i in tri),V((0,0)))/3): continue
+            for i,j in zip(tri,tri[1:]+tri[:1]):
+                key=(min(i,j),max(i,j))
+                if key in seen: continue
+                seen.add(key)
+                a,b=place(coords[i]),place(coords[j])
+                if (b-a).length<.3: continue
+                m=(coords[i]+coords[j])/2
+                # How far the true surface lies from the flat edge, against its length.
+                if (place(m)-(a+b)/2).length>max(.006,.012*(b-a).length): added.append(m)
+        if not added: break
+        points.extend(tuple(p) for p in added)
+        coords,_,faces,*_=delaunay_2d_cdt([V(p) for p in points],edges,[],0,.001)
+    verts=[place(p) for p in coords]
+    def upright(p):
+        h=.04
+        n=(place((p[0]+h,p[1]))-place((p[0]-h,p[1]))).cross(place((p[0],p[1]+h))-place((p[0],p[1]-h)))
+        return n if n.dot(skin(p[0],p[1],1)-skin(p[0],p[1],0))>0 else -n
     kept=[]
     for tri in faces:
         c=sum((coords[i] for i in tri),V((0,0)))/3
@@ -172,7 +196,14 @@ def sheet(mat,outline,holes,off,du=1.9,dz=1.25,skin=skin,creases=()):
         # Face away from the car on the nose and round the corners alike.
         if (b-a).cross(d-a).dot(skin(c.x,c.y,1)-skin(c.x,c.y,0))<0: tri=tri[::-1]
         kept.append(tuple(tri))
+    first=faces_of(mat)
     add(mat,verts,kept,True)
+    if finer:
+        # Taken a little inside each face, so that a crease keeps a side of its own on either face.
+        def corners(i,_):
+            c=sum((coords[k] for k in kept[i]),V((0,0)))/3
+            return [upright(coords[k].lerp(c,min(.5,.12/max(1e-6,(c-coords[k]).length)))) for k in kept[i]]
+        shade(mat,first,corners)
     return loops
 
 def recess(loop,off,depth,mat=P,skin=skin,inward=-X):
@@ -452,8 +483,8 @@ def nose():
         for u in (39.4,40.,40.6): creases.append([(s*u,z) for z in steps(19,54.2,26)])
         # Ends of the duct, and the crest and shoulder of the blade.
         for u in steps(*DUCT_OUT,3): creases.append([(s*u,z) for z in steps(29.4,38.2,8)])
-        for up in (0,1.3): creases.append([(s*u,blade(u)+up) for u in steps(along(83),END-.6,16)])
-    loops=sheet(P,outline,holes+signals+slots,bumper_off,1.25,1.,creases=creases)
+        for up in (0,.45,.9,1.3,1.75,2.3,2.9,3.6): creases.append([(s*u,blade(u)+up) for u in steps(along(77.5),END-.6,30)])
+    loops=sheet(P,outline,holes+signals+slots,bumper_off,1.25,1.,creases=creases,finer=4)
     # Top of the bumper, folded in under the lamp.
     for s in (-1,1):
         ledge=[]
@@ -489,8 +520,9 @@ def nose():
             pts=[V(a).lerp(V(b),t)+V((cu,cz)) for t in steps(0,1,4)]
             line('r34:mesh',[skin(p.x,p.y,bumper_off(p.x,cz))-X*3.9 for p in pts],.09,5)
     for s,loop in zip((-1,1),signals):
-        recess(loop,bumper_off,1.4)
-        inner=shrink(loop,.25)
+        middle=[sum(p[i] for p in loop)/len(loop) for i in (0,1)]
+        recess(loop,bumper_off,1.4,inward=skin(*middle,-1)-skin(*middle,0))
+        inner=shrink(loop,.35)
         glass=lambda u,z:bumper_off(u,z)-.55
         sheet('lamp:turn'+('R' if s>0 else 'L'),inner,[],glass,1.2,1.2)
         edge(inner,glass,.16)

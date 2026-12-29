@@ -26,6 +26,7 @@ paint = {
     'horizon': (.014,.168,.52,0,.43,.56), 'earth': (.29,.105,.032,0,.52,.45)
 }
 meshes = {}
+exact = {}       # (layer, finish) -> face -> normals of its corners, where the surface is known as a formula
 group = 'Body'
 
 def part(name):
@@ -44,6 +45,15 @@ def add(mat, vertices, faces, smooth=False, out=None, uvs=None):
                 f = f[::-1]
         polys.append(tuple(base+i for i in f))
         flags.append(smooth)
+
+def shade(mat,first,normals):
+    """Give the faces added since first the normals of the true surface: normals(face, corner points) lists one a corner, or None."""
+    points,polys,_,_=meshes[(group,mat)]
+    for i in range(first,len(polys)):
+        exact.setdefault((group,mat),{})[i]=[n and V(n).normalized() for n in normals(i-first,[points[k] for k in polys[i]])]
+
+def faces_of(mat):
+    return len(meshes[(group,mat)][1]) if (group,mat) in meshes else 0
 
 def panel(m,a,b,c,d,out):
     add(m,[a,b,c,d],[(0,1,2,3)],out=out)
@@ -189,8 +199,8 @@ def label(m,p,text,h,right=Y,up=Z):
     pts,faces=letters(text)
     add(m,[V(p)+h*(v.x*right+v.y*up) for v in pts],faces,out=up.cross(right))
 
-def blended_normals(data,finish,crease=50):
-    """Shade separately built body patches as one pressed surface."""
+def blended_normals(data,finish,known={},crease=50):
+    """Shade separately built body patches as one pressed surface. Known normals, by face and vertex, stay as they are."""
     limit=cos(crease*pi/180)
     def key(i):
         return tuple(round(c*4) for c in data.vertices[i].co)
@@ -209,6 +219,18 @@ def blended_normals(data,finish,crease=50):
             for n,angle in around[key(i)]:
                 if n.dot(poly.normal)>limit: total+=n*angle
             normals[(poly.index,i)]=total.normalized() if total.length else poly.normal
+    fixed={}
+    for (face,i),n in known.items():
+        normals[(face,i)]=n
+        fixed.setdefault(key(i),[]).append(n)
+    edge=cos(16*pi/180)
+    held=set(known)
+    for corner,n in normals.items():
+        if corner in held or key(corner[1]) not in fixed: continue
+        best=max(fixed[key(corner[1])],key=n.dot)
+        if best.dot(n)>edge:
+            normals[corner]=best
+            held.add(corner)
     neighbours={}
     for poly in data.polygons:
         ring=[key(i) for i in poly.vertices]
@@ -222,6 +244,9 @@ def blended_normals(data,finish,crease=50):
         updated={}
         for k,corners in shared.items():
             for corner,n in corners:
+                if corner in held:
+                    updated[corner]=n
+                    continue
                 total=n*2
                 for other in neighbours[k]:
                     for _,m in shared.get(other,()):
@@ -255,7 +280,9 @@ def export(name):
         verts=bytearray()
         indices=bytearray()
         lookup={}
-        blend=blended_normals(data,finish) if finish=='r34:paint' else None
+        # Known normals in Blender's mirrored space, by face and vertex.
+        known={(f,i):V((n.x,-n.y,n.z)) for f,ns in exact.get((layer,finish),{}).items() for i,n in zip(faces[f],ns) if n}
+        blend=blended_normals(data,finish,known) if finish=='r34:paint' else None
         for tri in data.loop_triangles:
             if tri.area<1e-6: continue          # slivers left by cutting shapes into cells
             face=data.polygons[tri.polygon_index]

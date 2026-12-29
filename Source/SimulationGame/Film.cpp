@@ -104,6 +104,9 @@ void AFilm::BeginPlay()
         Scalability::FQualityLevels Best;
         Best.SetFromSingleQualityLevel(4);
         Best.ResolutionQuality = 100;
+        // The highest level always has Lumen: one below it where a shot asks for none.
+        float Bounce = 1;
+        if (FParse::Value(FCommandLine::Get(),TEXT("FilmLight="),Bounce) && Bounce<.5f) Best.GlobalIlluminationQuality = Best.ReflectionQuality = 3;
         Scalability::SetQualityLevels(Best);
     }
     // How light bounces, for this run only.

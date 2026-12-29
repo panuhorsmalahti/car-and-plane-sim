@@ -1,7 +1,7 @@
 """Join the parts that -Film=portrait saves into one large picture.
 
 SimulationGame.uproject /Engine/Maps/Entry?Drive?Film -game -RenderOffscreen -ResX=1600 -ResY=900 -ForceRes
-    -Film=portrait -FilmStills -FilmLight=1
+    -Film=portrait -FilmStills -FilmLight=0
 python portrait.py <Saved/Film/portrait> <out.jpg> [width]
 """
 import sys
