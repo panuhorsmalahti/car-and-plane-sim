@@ -68,7 +68,8 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 
 - [x] **Frame budget:** set a target per quality level, and profile each scene on the GPU before and after every task.
 - [x] **PSO precaching:** compile shaders during loading, to avoid stutter the first time an effect appears.
-- [ ] **Upscaler options:** offer DLSS, FSR and XeSS beside temporal super resolution, with frame generation where supported.
-- [ ] **Dynamic resolution:** optional, off by default, to hold a chosen frame rate.
-- [ ] **Distant scenery:** impostors or merged HLOD meshes for forests and city blocks.
-- [ ] **World streaming:** load regions as needed once the map grows beyond Helsinki, the airport and the circuit.
+- [x] **Upscaler options:** Intel XeSS beside temporal super resolution, on any make of card, with frame generation where supported.
+- [ ] **DLSS and FSR:** add them once NVIDIA and AMD release plugins for Unreal 5.9. On 29 December 2026 there was a beta for a 5.9 preview and nothing newer than 5.8.
+- [x] **Dynamic resolution:** optional, off by default, to hold a chosen frame rate.
+- [x] **Distant scenery:** distant forest is merged into groves. City blocks stay as they are: leaving them out beyond 600 m saved 0.1 ms.
+- [x] **World streaming:** forests load by region around and ahead of the player, over the whole map.

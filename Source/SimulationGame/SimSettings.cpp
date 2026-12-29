@@ -3,6 +3,7 @@
 #include "RHI.h"
 #include "Engine/Engine.h"
 #include "GameFramework/GameUserSettings.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
@@ -14,6 +15,17 @@
 namespace
 {
     const TCHAR* SettingsSection = TEXT("SimulationGame.Settings");
+
+    // Switches of plugins that may not be there.
+    bool Reads(const TCHAR* Name)
+    {
+        const auto* Switch = IConsoleManager::Get().FindConsoleVariable(Name);
+        return Switch && Switch->GetBool();
+    }
+    void Turn(const TCHAR* Name,float Value)
+    {
+        if (auto* Switch = IConsoleManager::Get().FindConsoleVariable(Name)) Switch->Set(Value,ECVF_SetByGameSetting);
+    }
 }
 
 FSimSettings& FSimSettings::Get()
@@ -31,6 +43,7 @@ template<typename VisitorType> void FSimSettings::Visit(FSimSettings& S,VisitorT
     V(TEXT("Headphones"),S.Headphones);
     V(TEXT("Hud"),S.Hud); V(TEXT("Radar"),S.Radar); V(TEXT("ControlHints"),S.ControlHints); V(TEXT("Mph"),S.Mph);
     V(TEXT("Mirrors"),S.Mirrors); V(TEXT("Gamma"),S.Gamma); V(TEXT("MotionBlur"),S.MotionBlur); V(TEXT("Light"),S.Light);
+    V(TEXT("Upscaler"),S.Upscaler); V(TEXT("FrameGeneration"),S.FrameGeneration); V(TEXT("HoldRate"),S.HoldRate);
     V(TEXT("ViewSpeed"),S.ViewSpeed); V(TEXT("ViewTurn"),S.ViewTurn); V(TEXT("ViewShake"),S.ViewShake); V(TEXT("Rumble"),S.Rumble);
     V(TEXT("RearWing"),S.RearWing); V(TEXT("TimeRate"),S.TimeRate); V(TEXT("RaceLaps"),S.RaceLaps);
     V(TEXT("Damage"),S.Damage); V(TEXT("CarPanels"),S.CarPanels);
@@ -74,6 +87,39 @@ void FSimSettings::Apply() const
     UPasserSound::Volume.Store(Master*World);
     UOutdoorSound::Volume.Store(Master*World);
     if (GEngine) GEngine->DisplayGamma = Gamma;
+    ApplyResolution();
+}
+
+bool FSimSettings::HasXeSS() { return Reads(TEXT("r.XeSS.Supported")); }
+bool FSimSettings::CanGenerateFrames() { return Reads(TEXT("r.XeFG.Supported")); }
+bool FSimSettings::GeneratesFrames() { return CanGenerateFrames() && Reads(TEXT("r.XeFG.OverrideSwapChain")); }
+
+void FSimSettings::ApplyResolution() const
+{
+    auto* User = GEngine && FApp::CanEverRender() ? GEngine->GetGameUserSettings() : nullptr;
+    if (!User) return;
+    float Current,Scale,Low,High;
+    User->GetResolutionScaleInformationEx(Current,Scale,Low,High);
+    if (Scale<=0) Scale = 100;
+    const bool Holds = HoldRate>0;
+    if (Holds)
+    {
+        Turn(TEXT("r.DynamicRes.FrameTimeBudget"),1000/HoldRate);
+        Turn(TEXT("r.DynamicRes.MinScreenPercentage"),50);
+        Turn(TEXT("r.DynamicRes.MaxScreenPercentage"),Scale);
+    }
+    User->SetDynamicResolutionEnabled(Holds);
+    GEngine->SetDynamicResolutionUserSetting(Holds);
+    if (HasXeSS())
+    {
+        // Its quality levels are trained for 1.3, 1.5, 1.7 and 2 times the size, and one for none.
+        const float Middle = Holds ? (Scale+50)/2 : Scale;
+        Turn(TEXT("r.XeSS.Quality"),Middle>=95 ? 6 : Middle>=72 ? 5 : Middle>=63 ? 4 : Middle>=55 ? 3 : 2);
+        Turn(TEXT("r.XeSS.Enabled"),Upscaler>.5f);
+    }
+    const bool Between = FrameGeneration && GeneratesFrames();
+    Turn(TEXT("r.XeLL.Enabled"),Between);
+    Turn(TEXT("r.XeFG.Enabled"),Between);
 }
 
 void FSimSettings::UsePerformanceGraphics(UGameUserSettings& User)

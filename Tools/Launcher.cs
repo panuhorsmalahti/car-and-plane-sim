@@ -98,19 +98,23 @@ internal static class Launcher
 {
     // The engine can only take up ray tracing while it starts, and prepares every material for it.
     // So it is asked for only after it was chosen under Options > Graphics.
-    private static string RayTracing(string folder)
+    // Generated frames need a window of their own kind from the start, which nobody else should have to carry.
+    private static string Graphics(string folder)
     {
-        string saved = Path.Combine(folder, @"Saved\Config\WindowsEditor\GameUserSettings.ini");
+        string saved = Path.Combine(folder, @"Saved\Config\WindowsEditor\GameUserSettings.ini"), rays = "", frames = " -XeFGOverrideSwapChainDisabled";
         double kind;
         if (File.Exists(saved))
             foreach (string line in File.ReadAllLines(saved))
+            {
+                if (line.Trim().Equals("FrameGeneration=True", StringComparison.OrdinalIgnoreCase)) frames = "";
                 if (line.StartsWith("Light=") && double.TryParse(line.Substring(6), System.Globalization.NumberStyles.Float,
                     System.Globalization.CultureInfo.InvariantCulture, out kind) && kind > 1.5)
                 {
                     const string section = "[/Script/Engine.RendererSettings]:";
-                    return " -ini:Engine:" + section + "r.RayTracing=True," + section + "r.SkinCache.CompileShaders=True," + section + "r.RayTracing.Shadows.Supported=True";
+                    rays = " -ini:Engine:" + section + "r.RayTracing=True," + section + "r.SkinCache.CompileShaders=True," + section + "r.RayTracing.Shadows.Supported=True";
                 }
-        return "";
+            }
+        return rays + frames;
     }
 
     [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
@@ -156,7 +160,7 @@ internal static class Launcher
             bool damageTest = args.Length == 1 && args[0] == "--test-damage";
             if (damageTest) options = " /Engine/Maps/Entry?Drive";
             test |= damageTest;
-            options += " -game -windowed -ResX=1280 -ResY=720" + RayTracing(folder);
+            options += " -game -windowed -ResX=1280 -ResY=720" + Graphics(folder);
             if (test)
                 options += " -RenderOffscreen -unattended -nosplash -NoP4" +
                     " -ExecCmds=\"Automation RunTests Simulation." +

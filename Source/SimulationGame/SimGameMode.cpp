@@ -254,6 +254,8 @@ void ASimGameMode::BeginPlay()
         Soundscape.Update(*this,World->IsPaused() ? 0.f : Dt);
     });
     AfterFrame = FWorldDelegates::OnWorldTickEnd.AddWeakLambda(this,[this](UWorld* World,ELevelTick,float) { if (World==GetWorld()) Surroundings.Draw(World); });
+    // The engine's advice to level designers has no place over the game.
+    GAreScreenMessagesEnabled = false;
     FSimSettings::Get().Load();
     FSimSettings::Get().Apply();
     FSimSettings::UpgradeGraphics();

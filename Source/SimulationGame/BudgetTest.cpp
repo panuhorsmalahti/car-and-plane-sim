@@ -97,6 +97,9 @@ public:
                 int32 Level = -1;
                 FParse::Value(FCommandLine::Get(),TEXT("Level="),Level);
                 FSimSettings::UsePerformanceGraphics(*User);
+                // Measured at a fixed size, with the upscaler that everybody has.
+                FSimSettings::Get().HoldRate = FSimSettings::Get().Upscaler = 0;
+                FSimSettings::Get().ApplyResolution();
                 if (Level>=0 && Level<=4) User->SetOverallScalabilityLevel(Level);
                 User->SetResolutionScaleValueEx(100);
                 User->ApplyNonResolutionSettings();

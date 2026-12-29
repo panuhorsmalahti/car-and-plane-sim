@@ -4,6 +4,7 @@
 #include "Camera/CameraComponent.h"
 #include "CanvasItem.h"
 #include "Components/SceneCaptureComponent2D.h"
+#include "Engine/Engine.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -68,6 +69,8 @@ bool APhotoMode::Begin(ASimGameMode& Game)
         Photo->Finder->ShowFlags.SetAtmosphere(false);
         Photo->Finder->RegisterComponent();
     }
+    // Pictures get the full render scale: nothing moves, so there is no frame rate to hold.
+    if (GEngine) GEngine->PauseDynamicResolution();
     UGameplayStatics::SetGamePaused(&Game,true);
     PC->SetViewTarget(Photo);
     Photo->Apply();
@@ -83,6 +86,7 @@ void APhotoMode::End()
         PC->PlayerCameraManager->SetGameCameraCutThisFrame();
     }
     if (auto* Quality = BlurQuality(); Quality && Blur<2) Quality->Set(Blur,ECVF_SetByScalability);
+    if (GEngine) GEngine->ResumeDynamicResolution();
     if (Game)
     {
         Game->Sight.Extra = 0;

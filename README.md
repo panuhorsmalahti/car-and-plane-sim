@@ -141,7 +141,7 @@ Both are drawn from the geometry the world is built from. **Options > Game > Rad
 Open it with **Options** in the main menu. Use the arrows or WASD to select and change, **Q / E** to switch pages, or the mouse.
 
 - **Display:** window mode, resolution, vertical sync, frame rate limit and gamma.
-- **Graphics:** quality preset, render scale, each quality group and live car mirrors.
+- **Graphics:** quality preset, render scale, [upscaler, frame generation and dynamic resolution](#upscaling-and-dynamic-resolution), each quality group and live car mirrors.
 - **Audio:** master, car engine, tyre, road and rain, surroundings, and jet volume.
 - **Controls:** mouse sensitivity, inverted Y and field of view for each camera.
 - **Game:** HUD, control hints, speed units, weather and frame rate display.
@@ -288,6 +288,35 @@ For frame rate, shadows and anti-aliasing default to High and everything else to
 
 Raise **Graphics > Render scale** and the individual levels on faster hardware. **Restore default settings** returns to this profile. Settings saved by earlier builds move to it once. The car mirrors render without Lumen, contact shadows, bloom or distant objects, at most one per frame and only while on screen.
 
+### Upscaling and dynamic resolution
+
+- **Upscaler:** *Unreal TSR* is the default. *Intel XeSS* works on cards of any make. Install it once with `powershell -ExecutionPolicy Bypass -File Tools/GetXeSS.ps1` (252 MB, under Intel's licence), then run `./Build.ps1`. At 100% render scale it took about 4 ms less than TSR on a GTX 1060 3GB at 1920 x 1080. At 60% the two cost about the same.
+- **Frame generation:** XeSS draws frames in between, where the card supports it. It takes effect at the next start of `SimulationGame.exe`. It adds a little delay to the controls. It has been switched on in a short test on a GTX 1060, but its smoothness has not been judged.
+- **Dynamic resolution:** holds a chosen frame rate by lowering the render scale, down to 50% and never above **Render scale**. Off by default. Photo mode always uses the full scale.
+- DLSS and FSR are not offered: neither has a finished plugin for Unreal 5.9 yet.
+
+`./Build.ps1 -TestResolution` goes through the upscalers and checks that the resolution gives way and recovers.
+
+### Forests
+
+About 200,000 to 340,000 trees stand in groves of sixteen, depending on **Foliage**. Single trees load by region within 700 m of the camera and a few seconds ahead of it, and unload beyond 900 m. Farther off a grove is one light mesh with the same trees in the same places, drawn as far as the horizon (`Woods.cpp`, `Tools/Art/groves.py`, `grove_assets.py`). `./Build.ps1 -TestWorld` includes a flight across the map that checks the loading.
+
+On a GTX 1060 3GB at 1920 x 1080 and the default settings, milliseconds a frame on the graphics card before and after (29 December 2026, one run each):
+
+| Scene | Before | After |
+|---|---:|---:|
+| Home | 31.0 | 27.8 |
+| Crossing | 37.3 | 34.0 |
+| Approach | 37.7 | 29.1 |
+| Lake | 33.4 | 31.0 |
+| Town | 25.8 | 24.1 |
+| Rain | 48.8 | 42.7 |
+| Night | 48.6 | 41.0 |
+| Hangar | 59.8 | 54.4 |
+| Grid | 40.3 | 37.5 |
+| Cabin | 43.4 | 40.6 |
+| Cockpit | 38.8 | 35.4 |
+
 ### Frame budget
 
 `Tools/budget.json` sets how many milliseconds a frame may take on the graphics card at each quality level. `Tools/budget.py` records eleven scenes, lists the cost by kind of work and marks what is over. Record before and after a change and compare the two:
@@ -331,7 +360,7 @@ Drive across the handling oval and out the same opening used for the airport. **
 
 Run rendered checks separately. Search **Scene benchmark** in `Saved/Logs/LauncherTest.log` after each run. The benchmark warms each fixed view for three seconds and measures six seconds of frame intervals, reporting mean FPS, 95th-percentile frame time and background car updates per frame. The lake test also measures the initial four-second acceleration and saves LakeDrive.png and LakePier.png under Saved/Screenshots/WindowsEditor.
 
-The road, ground collision, landmarks and vehicles persist. The game loads detailed forest and roadside posts in up to two sections per 10 Hz tick, out of 54. It looks two seconds ahead up to 1 km, loads within 570 m of that predicted path and unloads beyond 780 m to avoid repeated changes at the boundary. Distant cars update at 10 Hz beyond 200 m. Nearby cars update every frame. This runtime system covers the procedural lake corridor. The rest of the map still uses resident geometry with distance culling. World Partition and baked HLOD remain future work.
+The road, ground collision, landmarks and vehicles persist. The game loads detailed forest and roadside posts in up to two sections per 10 Hz tick, out of 54. It looks two seconds ahead up to 1 km, loads within 570 m of that predicted path and unloads beyond 780 m to avoid repeated changes at the boundary. Distant cars update at 10 Hz beyond 200 m. Nearby cars update every frame. This runtime system covers the procedural lake corridor. The forests on the rest of the map load by region ([Forests](#forests)). Ground, buildings and roads stay loaded.
 
 ### Local performance sample
 

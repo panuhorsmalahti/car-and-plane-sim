@@ -17,6 +17,12 @@ struct FSimSettings
     // The card can trace rays, and the game was started with it on.
     static bool CanTraceRays();
     static bool TracesRays();
+    float Upscaler = 0;  // 0 Unreal's temporal super resolution, 1 Intel XeSS where its plugin is installed (Tools/GetXeSS.ps1)
+    bool FrameGeneration = false;   // XeSS frames in between, taken up by the launcher at the next start
+    float HoldRate = 0;  // frames a second that the render scale gives way to, 0 for a fixed scale
+    static bool HasXeSS();
+    static bool CanGenerateFrames();        // the card and the plugin can
+    static bool GeneratesFrames();          // and the game was started for it
     float MotionBlur = .5f;  // outside the cabins, 0 off to 1
     float RaceLaps = 3;
     float Damage = 2;    // crashes: 0 off, 1 bodywork only, 2 full
@@ -28,6 +34,8 @@ struct FSimSettings
     void Save() const;
     // Pushes the values that live in engine globals and the sound generators.
     void Apply() const;
+    // Fits the upscaler and the dynamic resolution to the render scale.
+    void ApplyResolution() const;
     // Epic except shadows and anti-aliasing at High, at native resolution. Lower render scales stay a choice in the settings.
     static void UsePerformanceGraphics(class UGameUserSettings& User);
     // Moves settings saved before the performance defaults over to them, once.

@@ -25,6 +25,7 @@ namespace
 
     void Commit()
     {
+        FSimSettings::Get().ApplyResolution();
         User()->ApplyNonResolutionSettings();
         if (!GIsAutomationTesting) User()->SaveSettings();
     }
@@ -209,6 +210,41 @@ void FSettingsMenu::Build(ASimGameMode& Game)
         [](int32 Direction)
         {
             User()->SetResolutionScaleValueEx(FMath::Clamp(RenderScale()+Direction*10,50.f,100.f));
+            Commit();
+        }});
+    Graphics.Items.Add({TEXT("Upscaler"),
+        []
+        {
+            if (!FSimSettings::HasXeSS()) return FString(TEXT("Unreal TSR"));
+            return FString(FSimSettings::Get().Upscaler>.5f ? TEXT("Intel XeSS") : TEXT("Unreal TSR"));
+        },
+        [](int32)
+        {
+            if (!FSimSettings::HasXeSS()) return;
+            auto& Wanted = FSimSettings::Get();
+            Wanted.Upscaler = Wanted.Upscaler>.5f ? 0 : 1;
+            Keep();
+        }});
+    if (FSimSettings::CanGenerateFrames())
+        Graphics.Items.Add({TEXT("Frame generation"),
+            []
+            {
+                const bool On = FSimSettings::Get().FrameGeneration;
+                return FString(!On ? TEXT("Off") : FSimSettings::GeneratesFrames() ? TEXT("XeSS") : TEXT("XeSS (restart)"));
+            },
+            [](int32) { auto& Wanted = FSimSettings::Get(); Wanted.FrameGeneration = !Wanted.FrameGeneration; Keep(); }});
+    Graphics.Items.Add({TEXT("Dynamic resolution"),
+        []
+        {
+            const float Rate = FSimSettings::Get().HoldRate;
+            return Rate>0 ? FString::Printf(TEXT("Hold %.0f FPS"),Rate) : FString(TEXT("Off"));
+        },
+        [](int32 Direction)
+        {
+            const TArray<float> Rates = {0,30,45,60,90,120,144};
+            const int32 Index = FMath::Max(0,Rates.IndexOfByKey(FSimSettings::Get().HoldRate));
+            FSimSettings::Get().HoldRate = Rates[(Index+Direction+Rates.Num())%Rates.Num()];
+            Keep();
             Commit();
         }});
 #define QUALITY(Label,Name) Graphics.Items.Add(Quality(TEXT(Label), \
@@ -448,10 +484,12 @@ void FSettingsMenu::Draw(AHUD& Hud,UCanvas& Canvas,float Width,float Height)
     MoreAreas.Init(FBox2D(ForceInit),Items.Num());
     TrackAreas.Init(FBox2D(ForceInit),Items.Num());
     auto Area = [](float X,float Y,float W,float H) { return FBox2D(FVector2D(X,Y),FVector2D(X+W,Y+H)); };
+    // Long pages stand closer together, clear of the key hints.
+    const float Pitch = FMath::Min(55.f,826.f/FMath::Max(1,Items.Num()));
     for (int32 I=0; I<Items.Num(); ++I)
     {
         const FItem& Item = Items[I];
-        const float Top = (180+I*55)*U, Tall = 51*U, Mid = Top+Tall/2;
+        const float Top = (180+I*Pitch)*U, Tall = (Pitch-4)*U, Mid = Top+Tall/2;
         const bool Chosen = I==Row;
         RowAreas.Add(Area(Left,Top,Column,Tall));
         Rect(Left,Top,Column,Tall,Chosen ? Lit : Faint);

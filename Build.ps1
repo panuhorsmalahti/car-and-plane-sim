@@ -11,6 +11,7 @@ param(
     [switch]$TestDamage,
     [switch]$TestShaders,
     [switch]$TestSound,
+    [switch]$TestResolution,
     [switch]$TestWorld,
     [switch]$TestTraffic,
     [switch]$TestCold,
@@ -73,6 +74,7 @@ if ($TestMap) { Invoke-SimulationCheck 'Simulation.Map.World' '/Engine/Maps/Entr
 if ($TestDamage) { Invoke-SimulationCheck 'Simulation.Damage.Crush' '/Engine/Maps/Entry?Drive' 'CrushTest' }
 if ($TestDamage) { Invoke-SimulationCheck 'Simulation.Damage.Crash' '/Engine/Maps/Entry?Drive' 'CrashTest' }
 if ($TestShaders) { Invoke-SimulationCheck 'Simulation.Menu.Shaders' '/Engine/Maps/Entry?Drive' 'ShaderTest' @('-RenderOffscreen','-ResX=1600','-ResY=900','-Rehearse','-nosound') }
+if ($TestResolution) { Invoke-SimulationCheck 'Simulation.Performance.Resolution' '/Engine/Maps/Entry?Drive' 'ResolutionTest' @('-RenderOffscreen','-ResX=1600','-ResY=900','-nosound') }
 if ($TestSound) { Invoke-SimulationCheck 'Simulation.Sound.Stage' '/Engine/Maps/Entry' 'StageTest' }
 if ($TestSound) { Invoke-SimulationCheck 'Simulation.Sound.Rooms' '/Engine/Maps/Entry?Airport' 'RoomsTest' @('-RenderOffscreen','-ResX=1600','-ResY=900') }
 if ($TestMenu) { Invoke-SimulationCheck 'Simulation.Menu.NewGame' '/Engine/Maps/Entry' 'MenuTest' }

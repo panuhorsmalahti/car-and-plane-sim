@@ -1,5 +1,6 @@
 Binaries/
 /SimulationGame.exe
+/Plugins/XeSS/
 DerivedDataCache/
 __pycache__/
 Intermediate/
