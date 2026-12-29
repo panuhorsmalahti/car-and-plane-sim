@@ -1,4 +1,4 @@
-# Helsinki Drive and Flight
+# Racing and flight sim
 
 ![The Skyline GT-R R34 at Ahvenisto, rendered in the game's engine](Screenshots/skyline-r34.jpg)
 
