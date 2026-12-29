@@ -239,6 +239,8 @@ void ASimGameMode::BeginPlay()
     EachFrame = FWorldDelegates::OnWorldPostActorTick.AddWeakLambda(this,[this](UWorld* World,ELevelTick,float Dt)
     {
         if (World!=GetWorld()) return;
+        if (const auto* PC = World->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+            Trod.Follow(*this,PC->PlayerCameraManager->GetCameraLocation(),World->IsPaused() ? 0.f : Dt);
         Rainfall.Update(*this,World->IsPaused() ? 0.f : Dt);
         Surroundings.Update(*this,World->IsPaused() ? 0.f : Dt);
         Soundscape.Update(*this,World->IsPaused() ? 0.f : Dt);

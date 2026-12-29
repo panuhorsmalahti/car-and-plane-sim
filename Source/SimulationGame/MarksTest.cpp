@@ -65,12 +65,23 @@ public:
             if (Hard)
             {
                 Test.TestTrue(TEXT("Tarmac takes rubber and no mud"),Laid>12 && Muddy==0);
+                Test.TestEqual(TEXT("There is no grass to press on tarmac"),World->GetAuthGameMode<ASimGameMode>()->Trod.Pressed(At),0.f);
                 Test.TestTrue(TEXT("Burning tyres smoke"),Car->SmokePuffs()-SmokeBefore>12);
                 Test.TestTrue(TEXT("Tyres squeal on tarmac"),Squeal>.4f);
             }
             else
             {
                 Test.TestTrue(TEXT("Grass takes mud and no rubber"),Laid==0 && Muddy>12);
+                // The wheels lay the grass down, and most of it stays. A footprint is gone after half a minute.
+                auto* Game = World->GetAuthGameMode<ASimGameMode>();
+                auto Deepest = [&] { float Down = 0; for (int32 I=-40; I<=40; ++I) Down = FMath::Max(Down,Game->Trod.Pressed(At+FVector2D(I*5,(I%2)*75))); return Down; };
+                const FVector2D Foot = At+FVector2D(0,600);
+                Game->Trod.Press(Foot,Foot,20,.85f,0);
+                const float Wheel = Deepest(), Step = Game->Trod.Pressed(Foot), Under = Game->Trod.Brushed(At);
+                Game->Trod.Follow(*Game,PC->PlayerCameraManager->GetCameraLocation(),30);
+                Test.AddInfo(FString::Printf(TEXT("Grass under the wheels %.2f, later %.2f; footprint %.2f, later %.2f; under the car %.2f"),Wheel,Deepest(),Step,Game->Trod.Pressed(Foot),Under));
+                Test.TestTrue(TEXT("Wheels and feet press the grass"),Wheel>.9f && Step>.75f && Under>.5f);
+                Test.TestTrue(TEXT("Tracks last and footprints do not"),Deepest()>.45f && Game->Trod.Pressed(Foot)<.05f);
                 Test.TestTrue(TEXT("Grass leaves mud on the car"),Car->Grime[1]>0 && Car->Grime[0]>.1f);
                 Test.TestEqual(TEXT("No tyre smoke on grass"),Car->SmokePuffs()-SmokeBefore,0);
                 Test.TestEqual(TEXT("Tyres are quiet on grass"),Squeal,0.f);

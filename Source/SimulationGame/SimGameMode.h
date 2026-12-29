@@ -15,6 +15,7 @@
 #include "SettingsMenu.h"
 #include "WorldMap.h"
 #include "Lawn.h"
+#include "Trodden.h"
 #include "Undergrowth.h"
 #include "SimGameMode.generated.h"
 
@@ -69,6 +70,7 @@ public:
     // N opens the map over the running game and frees the mouse for it.
     void ToggleMap();
     FWorldMap Map;
+    FTrodden Trod;               // grass that is pressed down
     FMainMenu Front;
     FSettingsMenu Menu;
 private:
@@ -107,6 +109,7 @@ private:
     float Aloft = 0;
     FLawn Sward;
     FUndergrowth Wild;
+    friend class FTrodden;
     float SkyBlend = 0, SkyTurn = 0;
     int32 LightKind = -1;
     struct FHotJet { FVector At, Way; float Length, Strength; };

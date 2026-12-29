@@ -461,8 +461,16 @@ void AAirliner::HangOnWings()
 void AAirliner::UpdateHeat(float Dt)
 {
     auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
-    if (!Game || !FApp::CanEverRender()) return;
+    if (!Game) return;
     const FTransform& Body = GetActorTransform();
+    // Both engines blow on the grass as long as they are near it. Reversers turn the fan air forwards.
+    if (const double N1 = FMath::Max(State.n1Left,State.n1Right); N1>8 && State.height<25)
+    {
+        const bool Back = Controls.reverse && State.onGround;
+        const float Push = float(FMath::Pow(FMath::Clamp(N1/95,0.,1.),1.3)*FMath::Clamp((25-State.height)/12,0.,1.));
+        Game->Trod.Blow(Body.TransformPosition(FVector(Back ? 100 : 20,0,-112)),Body.GetUnitAxis(EAxis::X)*(Back ? 1 : -1),float((Back ? .35 : 1)*(2500+105*N1)),Push);
+    }
+    if (!FApp::CanEverRender()) return;
     for (int32 I=0; I<2; ++I)
     {
         const double Side = I ? 1 : -1, N1 = I ? State.n1Right : State.n1Left;

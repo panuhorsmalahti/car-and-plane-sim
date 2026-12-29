@@ -24,6 +24,8 @@ VECTORS = dict(
     Shadow=(150000, 0, 0, 0),       # height the cloud shade falls from, and how dark it is
     Grid=(0, 0, 10240, 0),           # corner and width of the map of roofs around the camera, height it is relative to
     BoxAt=(0, 0, -100000, 0),       # the vehicle around the player: middle, then axes with half sizes
+    BlastAt=(0, 0, 0, 0),           # between the engines of a jet near the ground, and how hard it blows
+    BlastWay=(-1, 0, 0, 1000),      # the way it blows, and how far
     BoxX=(1, 0, 0, 1), BoxY=(0, 1, 0, 1), BoxZ=(0, 0, 1, 1),
 )
 
@@ -182,6 +184,33 @@ if (D.z<0) D.xy = (1-abs(D.yx))*float2(D.x<0 ? -1 : 1,D.y<0 ? -1 : 1);
 return normalize(D);
 ''', F3, B=(shade, 'B'), A=(shade, 'A'))
         return (shade, 'G'), way
+
+    def lean(self, foot, tall):
+        """Which way grass and plants are pushed from upright, in xy, and in z how far down, 0 to 1 (FTrodden). Tall ones also bend under a car."""
+        picture = self.node('TextureObjectParameter', parameter_name='Trod', texture=assets.load_asset('/Game/Vehicles/Textures/T_R34_GRAIN'),
+                            sampler_type=S.SAMPLERTYPE_LINEAR_COLOR)
+        return self.code('''
+float2 Push = 0;
+if (On>.5)
+{
+  float2 Off = abs(P.xy-Eye.xy);
+  float4 T = Pic.SampleLevel(PicSampler,frac(P.xy/6400),0);
+  float Down = %s*saturate((2800-max(Off.x,Off.y))/300);
+  Push = normalize(T.rg*2-1+1e-4)*Down;
+}
+if (At.w>.01)
+{
+  // Two jets side by side. They spread, reach the ground some metres behind the engines and die away; the blades beat in them.
+  float3 Q = P-At.xyz; float Along = dot(Q.xy,Way.xy), Wide = 170+max(Along,0)*.13;
+  float Aside = (abs(dot(Q.xy,float2(-Way.y,Way.x)))-575)/Wide;
+  float Blow = At.w*exp(-Aside*Aside)*saturate((Along-150)/900)*saturate(1.15-Along/Way.w)*saturate(1.6-abs(Q.z)/Wide);
+  float Beat = .78+.16*sin(T1*31+Along*.021+P.y*.05)+.10*sin(T1*47+P.x*.083);
+  Push += Way.xy*Blow*Beat;
+}
+float Much = length(Push);
+return Much<.004 ? 0 : float3(Push/Much,saturate(Much));
+''' % ('max(T.b,T.a)' if tall else 'T.b'), F3, P=foot, Eye=self.node('CameraPositionWS'), On=self.scalar('Trodden', 0.), Pic=picture,
+                         At=self.world('BlastAt'), Way=self.world('BlastWay'), T1=self.node('Time'))
 
     def scalar(self, name, value):
         return self.node('ScalarParameter', parameter_name=name, default_value=value)

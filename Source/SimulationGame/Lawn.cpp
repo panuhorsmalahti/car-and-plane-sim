@@ -64,6 +64,7 @@ void FLawn::Follow(ASimGameMode& Game,FVector Eye)
         // Too fine for the shadow map; contact shadows ground it.
         Group->SetCastShadow(false);
         Group->bAffectDistanceFieldLighting = false;
+        if (auto* Look = Group->CreateDynamicMaterialInstance(0)) Game.Trod.Dress(*Look);
         Group->RegisterComponent();
         TArray<FTransform> Empty;
         Empty.Init(FTransform(FQuat::Identity,FVector(0,0,-100000),FVector(.001)),Side*Side);

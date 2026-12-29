@@ -168,8 +168,10 @@ float Gust = .5+.5*sin(dot(P.xy,Way)*.006-T*(1.2+Speed*.18))*sin(dot(P.xy,float2
 float2 W = float2(sin(T*1.9+P.x*.011+P.y*.007),cos(T*1.6+P.y*.013))*.35+float2(sin(T*4.3+P.x*.06),0)*.18;
 W += Way*min(Speed,14)*.16*(.25+Gust*Wind.w*1.3);
 float Up = saturate(L.z/10);
-return float3(W*Up*Up*1.6,-L.z*Sink);
-''', F3, P=g.node('WorldPosition'), Eye=g.node('CameraPositionWS'), L=local, T=g.node('Time'), Reach=g.scalar('Reach', 3500.), Wind=g.world('Wind'))
+// Pressed blades lie down about their roots, and only those that stand sway.
+float High = max(L.z-3,0), Turn = Lean.z*1.42;
+return float3(W*Up*Up*1.6*(1-Lean.z)+Lean.xy*High*sin(Turn),(cos(Turn)-1)*High-L.z*Sink);
+''', F3, P=g.node('WorldPosition'), Eye=g.node('CameraPositionWS'), L=local, T=g.node('Time'), Reach=g.scalar('Reach', 3500.), Wind=g.world('Wind'), Lean=g.lean(g.node('WorldPosition'), False))
 g.soaked(blade, .62, g.world('Wetness'), .30, .30, .25)
 g.out(SUBSURFACE_COLOR=g.code('return C*float3(.9,1,.5)*.55;', F3, C=blade), WORLD_POSITION_OFFSET=sway, NORMAL=g.code('return normalize(N*float3(1,1,abs(N.z)>.01?sign(N.z):1)+float3(0,0,.6));', F3, N=g.node('VertexNormalWS')))
 g.save()

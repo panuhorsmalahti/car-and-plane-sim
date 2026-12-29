@@ -553,6 +553,48 @@ void AFilm::Inspect()
         Spot(TEXT("shafts"),FVector(In,150),FVector(In,190)+FVector(FVector2D(Game->Clock.Sun()).GetSafeNormal()*1000,0),75);
         const int32 K = Game->Lake.Path.Num()/3;
         const FVector A = Game->Lake.Path[K], T = (Game->Lake.Path[K+1]-A).GetSafeNormal(), N = T^FVector::UpVector;
+        // Grass that has been driven through, tall and mown, walked on and blown flat.
+        auto Through = [this](const TCHAR* Name,FVector At,FVector Way,FVector From,FVector To,double Fov)
+        {
+            auto& Shot = Add(Name,.4,[=,this](double) { Look(From,To,Fov); });
+            Shot.Begin = [=,this]
+            {
+                Mine();
+                Car->PlaceAt(FTransform(Way.Rotation(),At+FVector(0,0,62)));
+                CastChecked<UBoxComponent>(Car->GetRootComponent())->SetPhysicsLinearVelocity(Way*900);
+            };
+            Shot.Settle = 2;
+        };
+        Through(TEXT("grass_tall"),A+N*900,T,A-T*250+N*700+FVector(0,0,190),A+T*900+N*920,64);
+        const FVector Mown(120000,Helsinki::Runway+6000,0);
+        Through(TEXT("grass_track"),Mown,FVector(1,0,0),Mown+FVector(-150,-90,110),Mown+FVector(500,20,0),60);
+        // The same lawn untouched, walked on, and rolled in a broad strip.
+        for (int32 Kind=0; Kind<3; ++Kind)
+        {
+            const TCHAR* const Names[] = {TEXT("grass_still"),TEXT("grass_feet"),TEXT("grass_rolled")};
+            const FVector Base = Mown+FVector(-2000-Kind*1500,0,0);
+            Add(Names[Kind],.4,[=,this](double)
+            {
+                const FVector2D P(Base);
+                if (Kind==1) for (int32 I=0; I<8; ++I) { const FVector2D F = P+FVector2D(20+I*70,I%2 ? 30 : 8); Game->Trod.Press(F,F+FVector2D(18,0),12,.85f,.8f); }
+                if (Kind==2) Game->Trod.Press(P+FVector2D(0,20),P+FVector2D(800,20),70,1,1);
+                // From the side: blades lying straight away from the eye look as if they stood.
+                Look(Base+FVector(250,-170,75),Base+FVector(250,20,0),62);
+            }).Begin = [this] { Mine(); };
+        }
+        for (const bool Blown : {false,true})
+        {
+            Add(Blown ? TEXT("grass_blast") : TEXT("grass_calm"),.4,[=,this](double)
+            {
+                if (Blown) Game->Trod.Blow(A-T*1300+N*1300+FVector(0,0,150),T,11000,1);
+                Look(A+T*3000+N*500+FVector(0,0,170),A+T*4200+N*1150,64);
+            }).Begin = [this] { Mine(); };
+            Add(Blown ? TEXT("lawn_blast") : TEXT("lawn_calm"),.4,[=,this](double)
+            {
+                if (Blown) Game->Trod.Blow(Mown+FVector(-7500,0,150),FVector(1,0,0),11000,1);
+                Look(Mown+FVector(-5600,300,60),Mown+FVector(-5300,650,0),50);
+            }).Begin = [this] { Mine(); };
+        }
         Spot(TEXT("wild_verge"),A+N*250+FVector(0,0,130),A+T*1500+N*1150+FVector(0,0,20),66);
         Spot(TEXT("wild_shore"),{FLakeRoad::JunctionX-5700,FLakeRoad::Y-3300,190},{FLakeRoad::JunctionX-7400,FLakeRoad::Y-4600,30},72);
         Spot(TEXT("water_edge"),{FLakeRoad::JunctionX-6100,FLakeRoad::Y+1200,170},{FLakeRoad::JunctionX-8200,FLakeRoad::Y+600,0},64);

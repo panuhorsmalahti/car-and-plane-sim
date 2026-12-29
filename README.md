@@ -430,6 +430,8 @@ The rendered test checks the wheelbase and tracks and captures `R34BodyFront.png
 
 The 737's wings bend (`WingFlex.h`). Each is a sprung mass driven by the lift and load factor from JSBSim: the tips rise about a metre in level flight, more in a hard pull, shake in rough air and dip at touchdown. The `Wing` layer and the flaps, slats, spoilers and ailerons share one curve, drawn by `M_Airframe`; the fans, lamps and engines follow it. The stiffness is an estimate, not Boeing data.
 
+Grass bends (`Trodden.h`). A map of the 64 m around the camera tells every blade which way it leans and how far. Wheel tracks stay down and return when you come back to them, up to the last 6,000 pieces; footprints rise within half a minute, and tall plants spring back after a car has passed over. Behind the 737's engines the grass flattens and flutters with thrust, ahead of them with the reversers out. `lean` in `material_graph.py` reads the map for `M_Grass` and `M_Plant`. Other aircraft do not blow on the grass.
+
 Vehicle surfaces up close:
 
 - **Grain:** `Tools/Art/trim.py` makes leather and plastic (`M_Trim`) and fabrics (`M_Cloth`). Two sizes of grain are measured on the mesh itself, and fade before they get smaller than a pixel. Tyres, castings and concrete have a fine layer of their own.

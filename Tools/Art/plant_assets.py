@@ -16,14 +16,18 @@ g = Graph('M_Plant', usage=('nanite', 'instanced_static_meshes'), two_sided=True
 local = g.node('LocalPosition')
 tone = g.code('return V.rgb*lerp(float3(.78,.84,.9),float3(1.25,1.1,.9),R)*lerp(.55,1.1,saturate(L.z/22));', F3, V=(g.node('VertexColor'), ''),
               R=g.node('PerInstanceRandom'), L=local)
+foot = g.node('TransformPosition', transform_source_type=u.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE,
+              transform_type=u.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+g.link(g.node('Constant3Vector', constant=u.LinearColor(0, 0, 0, 0)), foot, '')
 sway = g.code('''
 float Speed = length(Wind.xy); float2 Way = Wind.xy/max(Speed,.1);
 float Gust = .5+.5*sin(dot(P.xy,Way)*.006-T*(1.2+Speed*.18))*sin(dot(P.xy,float2(-Way.y,Way.x))*.0043+T*.4);
 float Up = max(L.z,0)/50, Bend = Up*Up/(1+Up*.6);
 float2 W = float2(sin(T*2.1+P.x*.013+P.y*.009),cos(T*1.7+P.y*.017))*.5+Way*min(Speed,14)*.42*(.25+Gust*Wind.w*1.3);
 W += float2(sin(T*6.1+P.x*.21+L.z*.3),sin(T*7.3+P.y*.19+L.z*.2))*.14*min(Speed,9)*.3;
-return float3(W*Bend*2.2,-length(W)*Bend*.35);
-''', F3, P=g.node('WorldPosition', world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS), L=local, T=g.node('Time'), Wind=g.world('Wind'))
+float High = max(L.z,0), Turn = Lean.z*1.38;
+return float3(W*Bend*2.2*(1-Lean.z)+Lean.xy*High*sin(Turn),-length(W)*Bend*.35*(1-Lean.z)+(cos(Turn)-1)*High);
+''', F3, P=g.node('WorldPosition', world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS), L=local, T=g.node('Time'), Wind=g.world('Wind'), Lean=g.lean(foot, True))
 g.soaked(tone, .60, g.world('Wetness'), .28, .28, .25)
 g.out(SUBSURFACE_COLOR=g.code('return C*float3(1,1,.55)*.7;', F3, C=tone), WORLD_POSITION_OFFSET=sway,
       NORMAL=g.code('return normalize(N*float3(1,1,sign(N.z+.01))+float3(0,0,.35));', F3, N=g.node('VertexNormalWS')))

@@ -72,6 +72,8 @@ void FUndergrowth::Build(ASimGameMode& Game)
         Group->SetCastShadow(Table[K].Shade);
         Group->bAffectDistanceFieldLighting = false;
         Group->SetWorldPositionOffsetDisableDistance(9000);
+        if (K!=Stone && K!=Deadwood && K!=Sapling)
+            for (int32 I=0; I<Group->GetNumMaterials(); ++I) if (auto* Look = Group->CreateDynamicMaterialInstance(I)) Game.Trod.Dress(*Look);
         Group->RegisterComponent();
         TArray<FTransform> Empty;
         Empty.Init(FTransform(FQuat::Identity,FVector(0,0,-100000),FVector(.001)),Side*Side*Table[K].Most);

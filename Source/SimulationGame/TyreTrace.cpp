@@ -122,6 +122,7 @@ void UTyreTrace::Rubber(FVector From,FVector To,float Width)
 void UTyreTrace::Furrow(FVector From,FVector To,float Width,float Dug)
 {
     ++Furrows;
+    if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>()) Game->Trod.Track(FVector2D(From),FVector2D(To),Width,1,.6f+.4f*Dug);
     Prepare();
     if (!Soil) return;
     const FVector Way = To-From;

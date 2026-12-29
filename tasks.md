@@ -49,7 +49,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [ ] **Area lights indoors:** rect lights with real units and colour temperatures in the garage and hangars.
 - [ ] **Physical exposure:** real light units and exposure values, with eye adaptation between cabin, tunnel, day and night.
 - [ ] **Colour grading:** compare the current curve with AgX or ACES, and grade each weather and time of day.
-- [ ] **Grass interaction:** blades bend under wheels, feet and jet blast.
+- [x] **Grass interaction:** blades bend under wheels, feet and jet blast.
 - [ ] **Pedestrians:** skinned characters with walk blending and foot placement in place of simple figures.
 - [x] **Flexible 737 wings:** wing bend with lift and small shakes in turbulence.
 - [ ] **Crash debris:** more fractured glass, plastic and trim, with dust at the point of impact.

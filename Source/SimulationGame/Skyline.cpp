@@ -247,6 +247,16 @@ void ASkyline::PlaceMark(UInstancedStaticMeshComponent& Marks,const FTransform& 
 void ASkyline::UpdateSkidMarks()
 {
     if (!SkidMarks || !MudTracks || Drive->GetNumWheels()<4) return;
+    auto& Ground = *GetWorld()->GetAuthGameMode<ASimGameMode>();
+    // Under the car tall plants go down, and the lawn right where the tyres stand.
+    if (FMath::Max(FMath::Max(Soft[0],Soft[1]),FMath::Max(Soft[2],Soft[3]))>.5f)
+    {
+        const FVector2D Here(GetActorLocation()), Ahead(GetActorForwardVector());
+        Ground.Trod.Brush(Here-Ahead*140,Here+Ahead*140,170);
+        for (int32 I=0; I<4; ++I)
+            if (const FWheelStatus& Wheel = Drive->GetWheelState(I); Soft[I]>.5f && Wheel.bInContact)
+                Ground.Trod.Press(FVector2D(Wheel.ContactPoint)-Ahead*8,FVector2D(Wheel.ContactPoint)+Ahead*8,26,1,.5f);
+    }
     // Rubber stays on hard ground when a tyre slides. Grass takes a track from any wheel, deeper when it slips.
     const float Speed = FMath::Abs(Drive->GetForwardSpeed());
     const float BrakeAssist = Drive->GetBrakeInput()*FMath::Clamp((Speed-450.f)/1200.f,0.f,1.f)*240.f;
@@ -286,6 +296,7 @@ void ASkyline::UpdateSkidMarks()
         {
             // A wheel going sideways ploughs a wider strip.
             const float Across = FMath::Abs(FMath::Sin(FMath::DegreesToRadians(Along.Yaw-GetActorRotation().Yaw)));
+            Ground.Trod.Track(FVector2D(Trail.LastPoint),FVector2D(Point),26+20*Across,1,.55f+.4f*Dug);
             PlaceMark(*MudTracks,FTransform(Along,Centre,FVector((Distance+3)/100,(44+30*Across)/100,1)),MaxMudTracks,MudWriteIndex,Dug);
         }
         else PlaceMark(*SkidMarks,FTransform(Along,Centre,FVector((Distance+2)/100,.23,.0018)),MaxSkidMarks,SkidMarkWriteIndex);
