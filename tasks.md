@@ -67,7 +67,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 ## Performance, to pay for the above
 
 - [ ] **Frame budget:** set a target per quality level, and profile each scene on the GPU before and after every task.
-- [ ] **PSO precaching:** compile shaders during loading, to avoid stutter the first time an effect appears.
+- [x] **PSO precaching:** compile shaders during loading, to avoid stutter the first time an effect appears.
 - [ ] **Upscaler options:** offer DLSS, FSR and XeSS beside temporal super resolution, with frame generation where supported.
 - [ ] **Dynamic resolution:** optional, off by default, to hold a chosen frame rate.
 - [ ] **Distant scenery:** impostors or merged HLOD meshes for forests and city blocks.

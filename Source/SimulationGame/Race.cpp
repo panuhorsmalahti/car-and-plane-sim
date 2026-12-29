@@ -185,6 +185,7 @@ void ARace::Tick(float Seconds)
     if (Phase==EPhase::Lights)
     {
         // Loading makes the first frames long. They must not eat the countdown.
+        if (GetWorld()->GetAuthGameMode<ASimGameMode>()->Rehearsal.Busy()) return;
         Clock += FMath::Min(Seconds,.1f);
         if (Clock<GreenAt) return;
         Phase = EPhase::Racing;

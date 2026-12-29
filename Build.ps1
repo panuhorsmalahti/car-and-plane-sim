@@ -9,6 +9,7 @@ param(
     [switch]$TestRace,
     [switch]$TestMap,
     [switch]$TestDamage,
+    [switch]$TestShaders,
     [switch]$TestWorld,
     [switch]$TestTraffic,
     [switch]$TestCold,
@@ -57,9 +58,9 @@ $Launcher = Join-Path $PSScriptRoot 'SimulationGame.exe'
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ "/out:$Launcher" "$PSScriptRoot\Tools\Launcher.cs"
 if ($LASTEXITCODE -ne 0) { throw 'Failed to build SimulationGame.exe.' }
 [IO.File]::WriteAllText("$PSScriptRoot\Binaries\EngineRoot.txt", (Resolve-Path $EngineRoot).Path)
-function Invoke-SimulationCheck($TestName, $Map, $LogName) {
+function Invoke-SimulationCheck($TestName, $Map, $LogName, $Device = @('-nullrhi')) {
     $Log = Join-Path $PSScriptRoot "Saved\Logs\$LogName.log"
-    & "$EngineRoot\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project $Map -game -unattended -nullrhi -nosound -nosplash -nopause -NoP4 "-abslog=$Log" "-ExecCmds=Automation RunTests $TestName" "-TestExit=Automation Test Queue Empty"
+    & "$EngineRoot\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project $Map -game -unattended @Device -nosound -nosplash -nopause -NoP4 "-abslog=$Log" "-ExecCmds=Automation RunTests $TestName" "-TestExit=Automation Test Queue Empty"
     if ($LASTEXITCODE -ne 0 -or !(Select-String -LiteralPath $Log -Pattern ("Result=\{Success\}.*Path=\{" + [regex]::Escape($TestName) + "\}") -Quiet)) {
         throw "$TestName failed or did not run. See $Log"
     }
@@ -70,6 +71,7 @@ if ($TestRace) { Invoke-SimulationCheck 'Simulation.Race.Ahvenisto' '/Engine/Map
 if ($TestMap) { Invoke-SimulationCheck 'Simulation.Map.World' '/Engine/Maps/Entry?Track' 'MapTest' }
 if ($TestDamage) { Invoke-SimulationCheck 'Simulation.Damage.Crush' '/Engine/Maps/Entry?Drive' 'CrushTest' }
 if ($TestDamage) { Invoke-SimulationCheck 'Simulation.Damage.Crash' '/Engine/Maps/Entry?Drive' 'CrashTest' }
+if ($TestShaders) { Invoke-SimulationCheck 'Simulation.Menu.Shaders' '/Engine/Maps/Entry?Drive' 'ShaderTest' @('-RenderOffscreen','-ResX=1600','-ResY=900','-Rehearse') }
 if ($TestMenu) { Invoke-SimulationCheck 'Simulation.Menu.NewGame' '/Engine/Maps/Entry' 'MenuTest' }
 if ($TestMenu) { Invoke-SimulationCheck 'Simulation.Menu.Photo' '/Engine/Maps/Entry?Drive' 'PhotoTest' }
 if ($TestTrack) { Invoke-SimulationCheck 'Simulation.Track.Ahvenisto' '/Engine/Maps/Entry?Track' 'TrackTest' }

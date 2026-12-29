@@ -176,6 +176,22 @@ void UCarDamage::Bare(UProceduralMeshComponent* Skin,bool Dented)
     for (const auto& Part : *Rigid) if (Part.IsValid()) Part->SetVisibility(!Dented);
 }
 
+void UCarDamage::Rehearse(bool On)
+{
+    if (Any()) return;
+    for (const auto& Pair : Covers) if (Pair.Key.IsValid()) Bare(Pair.Key.Get(),On);
+    if (!On)
+    {
+        if (Shards) Shards->Destroy();
+        Shards = nullptr;
+        return;
+    }
+    const FTransform& Body = GetOwner()->GetActorTransform();
+    if (auto* Litter = Mess())
+        for (int32 Kind=ACrashShards::Spark; Kind<=ACrashShards::Steel; ++Kind)
+            Litter->Scatter(Body.TransformPosition({380,0,20}),Body.GetUnitAxis(EAxis::X),FVector::ZeroVector,12,ACrashShards::EKind(Kind),60);
+}
+
 void UCarDamage::EndPlay(const EEndPlayReason::Type Reason)
 {
     // The pieces lie in the world, not on the car.

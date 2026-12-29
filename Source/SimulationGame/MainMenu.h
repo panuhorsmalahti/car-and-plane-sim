@@ -28,6 +28,8 @@ struct FMainMenu
     void Activate();
     void Hover(FVector2D At);
     void Click(ASimGameMode& Game,FVector2D At);
+    // The loading screen. Share is how far it has come, 0 to 1.
+    static void Wait(class AHUD& Hud,class UCanvas& Canvas,float Width,float Height,float Share);
     void Draw(AHUD& Hud,UCanvas& Canvas,const struct FRaceTrack& Track,float Width,float Height);
 
 private:

@@ -21,6 +21,7 @@ public:
     AAirliner();
     static const FVector Start;
     bool Inside() const { return View==1; }
+    void NextView() { ChangeView(); }
     bool ShowsSystems() const { return PanelOpen; }
     bool CleanCockpit() const { return Inside() && !CockpitHud && !PanelOpen; }
     bool UsingCursor() const { return Inside() && CursorMode; }

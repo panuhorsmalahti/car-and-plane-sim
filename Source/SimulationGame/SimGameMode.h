@@ -17,6 +17,7 @@
 #include "Lawn.h"
 #include "Trodden.h"
 #include "Eyesight.h"
+#include "Rehearsal.h"
 #include "Undergrowth.h"
 #include "SimGameMode.generated.h"
 
@@ -77,6 +78,7 @@ public:
     FWorldMap Map;
     FTrodden Trod;               // grass that is pressed down
     FEyesight Sight;             // real light levels and the exposure
+    FRehearsal Rehearsal;        // while loading
     FMainMenu Front;
     FSettingsMenu Menu;
 private:

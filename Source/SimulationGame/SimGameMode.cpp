@@ -245,6 +245,7 @@ void ASimGameMode::BeginPlay()
     EachFrame = FWorldDelegates::OnWorldPostActorTick.AddWeakLambda(this,[this](UWorld* World,ELevelTick,float Dt)
     {
         if (World!=GetWorld()) return;
+        Rehearsal.Advance(*this);
         if (const auto* PC = World->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
             Trod.Follow(*this,PC->PlayerCameraManager->GetCameraLocation(),World->IsPaused() ? 0.f : Dt);
         if (Grade) Sight.Advance(World->IsPaused() ? 0.f : Dt,*Grade);
@@ -256,6 +257,7 @@ void ASimGameMode::BeginPlay()
     FSimSettings::Get().Load();
     FSimSettings::Get().Apply();
     FSimSettings::UpgradeGraphics();
+    Rehearsal.Begin(*this);
     if (UGameplayStatics::HasOption(OptionsString,TEXT("Film"))) GetWorld()->SpawnActor<AFilm>();
 }
 
@@ -295,7 +297,7 @@ void ASimGameMode::BindMenuKeys()
 void ASimGameMode::ToggleMap()
 {
     auto* PC = GetWorld()->GetFirstPlayerController();
-    if (!PC || Front.Open() || Photo) return;
+    if (!PC || Front.Open() || Photo || Rehearsal.Busy()) return;
     Map.Open = !Map.Open;
     Map.Follow = true;
     if (!MapInput)
@@ -322,7 +324,7 @@ void ASimGameMode::MapZoom(double Steps)
 void ASimGameMode::TogglePhoto()
 {
     if (Photo) { Photo->End(); return; }
-    if (Front.Screen==FMainMenu::EScreen::Loading) return;
+    if (Front.Screen==FMainMenu::EScreen::Loading || Rehearsal.Busy()) return;
     if (Map.Open) ToggleMap();
     if (Front.Open())
     {
@@ -338,7 +340,7 @@ void ASimGameMode::ToggleMenu()
     using EScreen = FMainMenu::EScreen;
     if (Photo) { Photo->End(); return; }
     if (Map.Open) { ToggleMap(); return; }
-    if (Front.Screen==EScreen::Loading) return;
+    if (Front.Screen==EScreen::Loading || Rehearsal.Busy()) return;
     if (Front.Screen==EScreen::NewGame || Front.Screen==EScreen::Options)
     {
         Menu.Open = false;
@@ -522,10 +524,15 @@ void ASimHUD::DrawHUD()
         Canvas->SizeY = Tall;
     };
     // Tell the launcher to drop its loading screen once frames are settling.
-    if (FString Ready; ++DrawnFrames==20 && FParse::Value(FCommandLine::Get(),TEXT("ReadyFile="),Ready))
+    auto* Mode = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    if (Mode && Mode->Rehearsal.Busy())
+    {
+        FMainMenu::Wait(*this,*Canvas,Canvas->SizeX,Canvas->SizeY,Mode->Rehearsal.Share());
+        return;
+    }
+    if (FString Ready; ++DrawnFrames==2 && FParse::Value(FCommandLine::Get(),TEXT("ReadyFile="),Ready))
         FFileHelper::SaveStringToFile(TEXT("ready"),*Ready);
     const FSimSettings& Preferences = FSimSettings::Get();
-    auto* Mode = GetWorld()->GetAuthGameMode<ASimGameMode>();
     if (Mode && Mode->Photo) { Mode->Photo->Draw(*this,*Canvas); return; }
     if (Mode && Mode->Front.Open() && !Mode->Menu.Open)
     {

@@ -68,6 +68,22 @@ void FMainMenu::Click(ASimGameMode& Game,FVector2D At)
         }
 }
 
+void FMainMenu::Wait(AHUD& Hud,UCanvas& Canvas,float Width,float Height,float Share)
+{
+    const float U = FMath::Min(Width/1920.f,Height/1080.f);
+    const FLinearColor Accent = FLinearColor::FromSRGBColor(FColor(232,163,61));
+    FLinearColor Well = FLinearColor::White;
+    Well.A = .12f;
+    Hud.DrawRect(FLinearColor::FromSRGBColor(FColor(9,11,15)),0,0,Width,Height);
+    FCanvasTextItem Item(FVector2D(Width/2,Height/2),FText::FromString(TEXT("LOADING")),
+        FSlateFontInfo(LoadObject<UFont>(nullptr,TEXT("/Engine/EngineFonts/Roboto.Roboto")),FMath::Max(7,FMath::RoundToInt(30*U)),TEXT("Bold")),
+        FLinearColor::FromSRGBColor(FColor(236,239,243)));
+    Item.bCentreX = Item.bCentreY = true;
+    Canvas.DrawItem(Item);
+    Hud.DrawRect(Well,Width/2-160*U,Height/2+44*U,320*U,4*U);
+    Hud.DrawRect(Accent,Width/2-160*U,Height/2+44*U,320*U*FMath::Max(.04f,Share),4*U);
+}
+
 void FMainMenu::Draw(AHUD& Hud,UCanvas& Canvas,const FRaceTrack& Track,float Width,float Height)
 {
     // Same 1920 x 1080 sheet, colours and typeface as the settings.
@@ -91,13 +107,7 @@ void FMainMenu::Draw(AHUD& Hud,UCanvas& Canvas,const FRaceTrack& Track,float Wid
         Canvas.DrawItem(Item);
     };
     ItemAreas.Reset();
-    if (Screen==EScreen::Loading)
-    {
-        Rect(0,0,Width,Height,Colour(9,11,15));
-        Text(TEXT("LOADING"),Width/2,Height/2,30,White,true,true);
-        Rect(Width/2-60*U,Height/2+44*U,120*U,4*U,Accent);
-        return;
-    }
+    if (Screen==EScreen::Loading) { Wait(Hud,Canvas,Width,Height,0); return; }
 
     Rect(0,0,Width,Height,Colour(9,11,15,Screen==EScreen::Main ? 110 : 205));
     const float Left = 130*U;

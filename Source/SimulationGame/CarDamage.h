@@ -96,6 +96,8 @@ public:
     // Revs forced past the red line by the wheels. It costs power but never stops the engine.
     void OverRev(float Dt,float Rpm);
     void Advance(float Dt,float Speed,bool Running,float Coolant);
+    // Shows a dented skin and every kind of scrap once, unseen, while the game loads.
+    void Rehearse(bool On);
     // Everything as new.
     void Repair();
     // What marshals can do at the roadside: it drives again, but still looks like it feels.

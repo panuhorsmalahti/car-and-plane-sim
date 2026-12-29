@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Components/PoseableMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "PersonRig.generated.h"
 
 // Somebody on foot. The feet are planted in the world and the body moves over them, so they never slide; legs are solved from
@@ -14,6 +15,8 @@ public:
     static const TArray<FString>& Names();
     bool Dress(const FString& Name,float Seed);
     // Where the body is over the ground, the way it wants to face, and how fast it goes in cm/s.
+    // Puts the umbrella up at once.
+    void Shelter() { Raised = 1; if (Umbrella) Umbrella->SetVisibility(true); }
     void Advance(float Dt,const FVector& Place,const FVector& Facing,float Speed,bool Rain);
 
     struct FFoot
