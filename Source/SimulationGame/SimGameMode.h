@@ -70,6 +70,10 @@ public:
     void StartGame(const FString& Options);
     // N opens the map over the running game and frees the mouse for it.
     void ToggleMap();
+    // F10 stops the game and hands over a free camera.
+    void TogglePhoto();
+    UPROPERTY()
+    TObjectPtr<class APhotoMode> Photo;
     FWorldMap Map;
     FTrodden Trod;               // grass that is pressed down
     FEyesight Sight;             // real light levels and the exposure
@@ -148,6 +152,7 @@ private:
     void ShineInside();
     friend struct FEyesight;
     friend class AFilm;
+    friend class APhotoMode;
     void UpdateDaylight();
     UPROPERTY()
     TObjectPtr<class UMaterialInstanceDynamic> Pavement;

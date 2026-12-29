@@ -25,6 +25,7 @@ void FMainMenu::Show(ASimGameMode& Game,EScreen Next)
     {
         Add(TEXT("New game"),TEXT("Race the Skyline or fly the 737"),[](ASimGameMode& G) { G.Front.Show(G,EScreen::NewGame); });
         Add(TEXT("Options"),TEXT("Display, graphics, audio, controls and keys"),[](ASimGameMode& G) { G.OpenOptions(); });
+        Add(TEXT("Photo mode"),TEXT("Stop time and take pictures with a free camera"),[](ASimGameMode& G) { G.TogglePhoto(); });
         Add(TEXT("Quit"),TEXT("Close the game"),[](ASimGameMode& G)
         {
             UKismetSystemLibrary::QuitGame(&G,nullptr,EQuitPreference::Quit,false);

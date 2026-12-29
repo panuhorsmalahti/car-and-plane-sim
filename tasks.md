@@ -53,7 +53,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [ ] **Pedestrians:** skinned characters with walk blending and foot placement in place of simple figures.
 - [x] **Flexible 737 wings:** wing bend with lift and small shakes in turbulence.
 - [ ] **Crash debris:** more fractured glass, plastic and trim, with dust at the point of impact.
-- [ ] **Photo mode:** free camera with aperture, focal length, depth of field and lens effects (depth of field in replays too).
+- [x] **Photo mode:** free camera with aperture, focal length, depth of field and lens effects (depth of field in replays too).
 
 ## Audio
 

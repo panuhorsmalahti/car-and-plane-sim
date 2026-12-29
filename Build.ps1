@@ -71,6 +71,7 @@ if ($TestMap) { Invoke-SimulationCheck 'Simulation.Map.World' '/Engine/Maps/Entr
 if ($TestDamage) { Invoke-SimulationCheck 'Simulation.Damage.Crush' '/Engine/Maps/Entry?Drive' 'CrushTest' }
 if ($TestDamage) { Invoke-SimulationCheck 'Simulation.Damage.Crash' '/Engine/Maps/Entry?Drive' 'CrashTest' }
 if ($TestMenu) { Invoke-SimulationCheck 'Simulation.Menu.NewGame' '/Engine/Maps/Entry' 'MenuTest' }
+if ($TestMenu) { Invoke-SimulationCheck 'Simulation.Menu.Photo' '/Engine/Maps/Entry?Drive' 'PhotoTest' }
 if ($TestTrack) { Invoke-SimulationCheck 'Simulation.Track.Ahvenisto' '/Engine/Maps/Entry?Track' 'TrackTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.R34' '/Engine/Maps/Entry?Drive' 'DriveTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Sound.Engine' '/Engine/Maps/Entry?Drive' 'EngineSoundTest' }

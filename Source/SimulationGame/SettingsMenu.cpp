@@ -298,6 +298,7 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     Keys.Items.Add(Info(TEXT("Car: ignition, service, panel"),TEXT("I,  P,  M")));
     Keys.Items.Add(Info(TEXT("Camera"),TEXT("C view,  H centre,  J cabin HUD")));
     Keys.Items.Add(Info(TEXT("World map"),TEXT("N,  wheel zooms,  drag moves")));
+    Keys.Items.Add(Info(TEXT("Photo mode"),TEXT("F10")));
     Keys.Items.Add(Info(TEXT("On foot"),TEXT("WASD,  Shift walk,  Ctrl crouch,  E use")));
     Keys.Items.Add(Info(TEXT("Get in or out"),TEXT("Tab")));
     Keys.Items.Add(Info(TEXT("737: flaps, gear, circuit"),TEXT("F,  G,  T")));

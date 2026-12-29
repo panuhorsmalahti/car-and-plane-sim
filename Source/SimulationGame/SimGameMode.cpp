@@ -1,4 +1,5 @@
 #include "SimGameMode.h"
+#include "PhotoMode.h"
 #include "CarDamage.h"
 #include "Race.h"
 #include "Film.h"
@@ -276,6 +277,7 @@ void ASimGameMode::BindMenuKeys()
     };
     Bind(EKeys::Escape,&ASimGameMode::ToggleMenu);
     Bind(EKeys::N,&ASimGameMode::ToggleMap);
+    Bind(EKeys::F10,&ASimGameMode::TogglePhoto);
     Bind(EKeys::Up,&ASimGameMode::MenuUp);
     Bind(EKeys::W,&ASimGameMode::MenuUp);
     Bind(EKeys::Down,&ASimGameMode::MenuDown);
@@ -293,7 +295,7 @@ void ASimGameMode::BindMenuKeys()
 void ASimGameMode::ToggleMap()
 {
     auto* PC = GetWorld()->GetFirstPlayerController();
-    if (!PC || Front.Open()) return;
+    if (!PC || Front.Open() || Photo) return;
     Map.Open = !Map.Open;
     Map.Follow = true;
     if (!MapInput)
@@ -317,9 +319,24 @@ void ASimGameMode::MapZoom(double Steps)
     Map.Zoom(Steps,PC && PC->GetMousePosition(X,Y) && Map.Big.Screen.IsInside(FVector2D(X,Y)) ? FVector2D(X,Y) : Map.Big.Screen.GetCenter());
 }
 
+void ASimGameMode::TogglePhoto()
+{
+    if (Photo) { Photo->End(); return; }
+    if (Front.Screen==FMainMenu::EScreen::Loading) return;
+    if (Map.Open) ToggleMap();
+    if (Front.Open())
+    {
+        Menu.Open = false;
+        Front.Show(*this,FMainMenu::EScreen::Closed);
+        SetMouseFree(false);
+    }
+    if (!APhotoMode::Begin(*this)) UGameplayStatics::SetGamePaused(this,false);
+}
+
 void ASimGameMode::ToggleMenu()
 {
     using EScreen = FMainMenu::EScreen;
+    if (Photo) { Photo->End(); return; }
     if (Map.Open) { ToggleMap(); return; }
     if (Front.Screen==EScreen::Loading) return;
     if (Front.Screen==EScreen::NewGame || Front.Screen==EScreen::Options)
@@ -437,6 +454,7 @@ void ASimGameMode::StartRace(ASkyline& Car)
 
 void ASimGameMode::HideResults()
 {
+    if (Photo) return;
     if (Race && Race->Phase==ARace::EPhase::Over) Race->ShowResults = !Race->ShowResults;
 }
 
@@ -508,6 +526,7 @@ void ASimHUD::DrawHUD()
         FFileHelper::SaveStringToFile(TEXT("ready"),*Ready);
     const FSimSettings& Preferences = FSimSettings::Get();
     auto* Mode = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    if (Mode && Mode->Photo) { Mode->Photo->Draw(*this,*Canvas); return; }
     if (Mode && Mode->Front.Open() && !Mode->Menu.Open)
     {
         float X,Y;
@@ -610,8 +629,8 @@ void ASimHUD::DrawHUD()
         const FString Label = Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
         if (Preferences.ControlHints)
         {
-            DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,890,40);
-            DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Brake  Mouse Look  L Lights  K Main beam  Z/X Signal  V Wipers  C View  R Reset  F8 737  F9 Track  N Map  Esc Menu  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
+            DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,960,40);
+            DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Brake  Mouse Look  L Lights  K Main beam  Z/X Signal  V Wipers  C View  R Reset  F8 737  F9 Track  F10 Photo  N Map  Esc Menu  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
         }
         const FVector P = Car->GetActorLocation();
         // The garage is about 1 km south-west of Hangar 01; join the airport
@@ -656,7 +675,7 @@ void ASimHUD::DrawHUD()
     DrawRect(FLinearColor(0,0,0,0.75f), 16, 16, 700, 42);
     DrawText(TEXT("WASD  Run     Shift  Walk     Ctrl  Crouch     Space  Jump     Mouse  Look     E  Use     Tab  Board vehicle"), FLinearColor::White, 28, 28, nullptr, 1.15f);
     DrawRect(FLinearColor(0,0,0,0.75f), 16, 62, 330, 26);
-    DrawText(TEXT("F8  Jump to the 737     F9  Race track     N  Map"), FLinearColor::White, 28, 66);
+    DrawText(TEXT("F8  737     F9  Race track     F10  Photo     N  Map"), FLinearColor::White, 28, 66);
     if (Target)
     {
         DrawRect(FLinearColor(0,0,0,0.8f), X-100, Y+20, 200, 36);

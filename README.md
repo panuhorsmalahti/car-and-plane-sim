@@ -51,6 +51,10 @@ Press **Esc** to pause and open the main menu. Use the arrows or WASD and **Ente
 
 `./Build.ps1 -TestMenu` or `.\SimulationGame.exe --test-menu` walks through the menu, launches a race and flies a take-off. The rendered run saves Menu_*.png in `Saved/Screenshots/WindowsEditor`.
 
+## Photo mode
+
+**F10** or **Photo mode** in the main menu stops time and hands over a free camera. **WASD**, **Q** and **E** move it, the mouse aims and the wheel zooms. The arrow keys set the focal length, aperture, focus, exposure, tilt, vignette, grain and bloom. **F** switches auto focus, **H** hides the panel, a click takes the picture and **Esc** goes back to the game. Pictures are saved in `Saved/Photos`.
+
 ## Crash damage
 
 Hitting something bends the car, and it drives like it. The player's car and the race rivals share the same model:
@@ -186,6 +190,7 @@ Start directly on the course with `.\SimulationGame.exe --drive` in PowerShell. 
 | F8 | Testing shortcut: leave the car or walk straight to the 737's boarding door |
 | N | World map: wheel zooms, drag moves, right click follows |
 | F9 | Put the car on the grid at the Ahvenisto circuit, with you in it (from the car or on foot). During a race, start it again |
+| F10 | Photo mode: time stops and a free camera takes over |
 | Tab | Enter beside a door or exit while stopped |
 
 For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. Use **W** to back up. The clutch is assisted and remains automatic unless you hold **Shift**. With the clutch held, the gearbox opens into neutral so the engine can rev freely and a gear can be preselected; releasing **Shift** drops the clutch into that gear. The gearbox rejects shifts that would over-rev the engine or engage the opposite direction at speed. On hard ground, braking, wheelspin, handbrake slides and sideways skids trigger procedural tire squeal and leave persistent black skid marks on asphalt, concrete and kerbs, but not on grass (the newest 1,600 trail segments are kept).
