@@ -38,6 +38,7 @@ public:
     // A jet of hot gas this frame: its mouth, the way it blows, how far in cm, 0 to 1. The three that matter most are shown.
     void Warm(const FVector& At,const FVector& Way,float Length,float Strength) { Jets.Add({At,Way,Length,Strength}); }
     const FRainfall& Falling() const { return Rainfall; }
+    const FSoundStage& Ears() const { return Soundscape.Stage; }
     int32 LampsShining() const { return Lamplight.Lit(); }
     bool ShowStats = false;
     bool ColdStart = false;

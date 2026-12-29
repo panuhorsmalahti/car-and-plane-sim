@@ -5,6 +5,7 @@
 struct FSimSettings
 {
     float Master = 1, Engine = 1, Tires = 1, Jet = 1, Road = 1, World = 1;
+    bool Headphones = true;   // two ears for stereo; surround speakers place sounds themselves
     float Sensitivity = 1;
     bool InvertY = false;
     float DriverFov = 92, ChaseFov = 78, WalkFov = 90, CockpitFov = 94;

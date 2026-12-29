@@ -374,6 +374,7 @@ void UCarDamage::Strike(double Speed,double Sliding,const FVector& Point,const F
         if (Loud)
         {
             Sound->Hit.Store(FMath::Clamp(float(Total)/11,.12f,1.3f));
+            FSoundStage::Strike(FMath::Clamp(float(Total-2)/10,0.f,1.f)*FMath::Square(Sound->Gain.Load()));
             const FVector Going = GetOwner()->GetVelocity();
             if (auto* M = Mess())
             {

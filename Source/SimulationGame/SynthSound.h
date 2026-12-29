@@ -4,7 +4,9 @@
 #include "DeckSynth.h"
 #include "OutdoorSynth.h"
 #include "PasserSynth.h"
+#include "PlaceSynth.h"
 #include "RideSynth.h"
+#include "SoundStage.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "SynthSound.generated.h"
 
@@ -25,6 +27,8 @@ public:
     // Starts a sound that belongs to a place. The models work out their own loudness, so only the direction is left to
     // the engine: nothing is panned closer than Near cm.
     static UAudioComponent* Place(USoundWaveProcedural* Sound,USceneComponent* At,float Near);
+    // The same for a spot in the world, to be moved by hand, or with Near 0 for a sound all around.
+    static UAudioComponent* Spread(USoundWaveProcedural* Sound,AActor* Owner,float Near);
     virtual int32 OnGeneratePCMAudio(TArray<uint8>& Audio,int32 Count) override
     {
         Mix.SetNumUninitialized(Count,EAllowShrinking::No);
@@ -35,6 +39,7 @@ public:
         return Count;
     }
 protected:
+    static UAudioComponent* Prepare(USoundWaveProcedural* Sound,AActor* Owner,float Near);
     virtual void Fill(float*,int32) {}
 private:
     TArray<float> Mix;
@@ -110,6 +115,7 @@ class UOutdoorSound : public USynthSound
     GENERATED_BODY()
 public:
     UOutdoorSound(const FObjectInitializer& Init) : Super(Init) { NumChannels = 2; }
+    TAtomic<float> City{0.f}, Gulls{0.f};
     TAtomic<float> Rain{0.f}, Wind{0.f}, Trees{.5f}, Birds{0.f}, Roof{0.f}, Shut{0.f}, Wet{0.f}, Gain{0.f}, Weight{.5f}, Door{0.f};
     TAtomic<int32> Steps{0}, Ground{0}, Squeaks{0}, Clunks{0};
     static inline TAtomic<float> Volume{1.f};
@@ -117,6 +123,21 @@ protected:
     virtual void Fill(float* Out,int32 Count) override;
 private:
     FOutdoorSynth Synth;
+};
+
+// A shore or an apron at work.
+UCLASS()
+class UPlaceSound : public USynthSound
+{
+    GENERATED_BODY()
+public:
+    TAtomic<int32> Kind{0};
+    TAtomic<float> Wind{0.f}, Shut{0.f}, Gain{0.f}, Distance{10.f};
+    void Reseed(uint32 Seed) { Synth.Reseed(Seed); }    // before it plays
+protected:
+    virtual void Fill(float* Out,int32 Count) override;
+private:
+    FPlaceSynth Synth;
 };
 
 // Keeps the outdoor sound in step with the world and the player.
@@ -127,11 +148,21 @@ struct FSoundscape
     void Update(class ASimGameMode& Game,float Dt);
     void Flick() { if (Sound) ++Sound->Squeaks; }
     void DoorMoves(bool Moving);
+    FSoundStage Stage;
     // A listener sitting in a closed vehicle hears everything outside through its glass.
     static bool Enclosed(const UWorld* World);
 private:
     UPROPERTY()
     TObjectPtr<UOutdoorSound> Sound;
+    // Two stretches of the nearest shore, and the nearest ground power unit.
+    UPROPERTY()
+    TObjectPtr<UPlaceSound> Spots[3];
+    UPROPERTY()
+    TObjectPtr<UAudioComponent> SpotVoices[3];
+    void Surround(class ASimGameMode& Game,FVector Ear,float Dt);
+    FVector Water[2] = {};
+    bool Wet[2] = {};
+    float Woods = 0, Survey = 0;
     double Strode = 0;
     float Sinking = 0;
     bool Aloft = false, Moved = false;

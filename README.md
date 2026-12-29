@@ -104,9 +104,21 @@ Every other sound is computed as well. Each has its own plain C++ model, built f
 - **Traffic** (`PasserSynth.h`): the five nearest cars are heard, with their engine, tyres and spray, and drop in pitch as they pass. Vans knock like diesels.
 - **Crashes** (`CrashSynth.h`): a thump, sheet metal folding in many small cracks, breaking plastic, glass that keeps falling, and scraping.
 - **Flight deck** (`DeckSynth.h`): fire bell, steady gear horn, chimes, switches, cooling fans while there is power, rain on the windshield, wipers, radio static and Morse. `AirframeSynth.h` adds the wheels rolling over the slabs of the runway.
-- **Outdoors** (`OutdoorSynth.h`, stereo): rain on the ground or drumming on a roof, wind in the leaves, birds by day in fair weather, your own steps on hard ground and grass, the garage and hangar doors, and light switches. A closed cabin muffles all of it.
+- **Outdoors** (`OutdoorSynth.h`, stereo): rain on the ground or drumming on a roof, wind in the leaves, birds by day in fair weather, your own steps on hard ground and grass, the garage and hangar doors, and light switches. A closed cabin muffles all of it. Near Helsinki the city murmurs, quietest at night, and gulls join the birds.
+- **Places** (`PlaceSynth.h`): waves on the nearest shore, livelier in a wind, and a ground power unit on the apron with a truck backing up now and then.
 
-Sounds that belong to a place come from its direction. The levels are tuned by measurement and estimates, not by ear or against recordings. **Options > Audio** has a volume for road, wind and rain in the car and one for traffic, weather and birds. `Simulation.Sound.World` drives, brakes, sits in rain and walks away while it measures each sound, and saves the mix to `Saved/SoundTest.wav`.
+### Rooms, walls and ears
+
+`SoundStage.cpp` treats every sound on its way to the listener.
+
+- **3D sound for headphones** (**Options > Audio**, on by default): each sound reaches the two ears at slightly different times and with a different tone, so you can hear whether it is left, right or behind (`HeadSynth.h`). Turn it off for loudspeakers. With surround speakers the game uses those instead.
+- **Rooms** (`RoomSynth.h`): rays around the listener measure how large and how closed the space is. A hangar rings for almost three seconds, the garage for about half a second, a street between buildings a little, and an open field not at all. Cabins are nearly dry.
+- **Walls** make what is behind them quieter and duller.
+- **Crashes and warnings:** a hard crash dulls your hearing for a second or two. The fire bell and gear horn lower the other sounds in the 737.
+
+`./Build.ps1 -TestSound` checks the models, then stands in a field, the hangar, the garage, by the lake, on the apron and in town and measures what reaches the sound card.
+
+The levels are tuned by measurement and estimates, not by ear or against recordings. **Options > Audio** has a volume for road, wind and rain in the car and one for traffic, weather and birds. `Simulation.Sound.World` drives, brakes, sits in rain and walks away while it measures each sound, and saves the mix to `Saved/SoundTest.wav`.
 
 ## Grass
 

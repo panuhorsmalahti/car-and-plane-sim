@@ -235,6 +235,7 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     Audio.Items.Add(Volume(TEXT("Road, wind and rain in the car"),&FSimSettings::Road));
     Audio.Items.Add(Volume(TEXT("Traffic, weather and birds"),&FSimSettings::World));
     Audio.Items.Add(Volume(TEXT("Jet engines and wind"),&FSimSettings::Jet));
+    Audio.Items.Add(Toggle(TEXT("3D sound for headphones"),&FSimSettings::Headphones));
 
     FPage& Controls = Pages.Add_GetRef({TEXT("Controls")});
     Controls.Items.Add(Slider(TEXT("Mouse sensitivity"),&FSimSettings::Sensitivity,.2f,3,.1f,

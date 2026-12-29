@@ -269,6 +269,7 @@ void AFilm::Sound(bool Keep)
         // The player's own machine is always at full volume in the game; a camera away from it hears less.
         double Gain = 1;
         if (Watching && Holder==PC->GetPawn()) Gain = 1/(1+FMath::Square(FMath::Max(0.,FVector::Dist(Eye,Holder->GetActorLocation())/100-Near)/(Near*2.2)));
+        Gain *= FSoundStage::Level(&Source);
         Raw.Reset();
         Source.OnGeneratePCMAudio(Raw,Count*Source.NumChannels);
         const int16* Samples = reinterpret_cast<const int16*>(Raw.GetData());

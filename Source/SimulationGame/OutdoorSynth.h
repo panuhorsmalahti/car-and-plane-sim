@@ -10,6 +10,7 @@ struct FOutdoorSynth
     {
         float Rain = 0, Wind = 0;       // 0..1, m/s
         float Trees = .5f, Birds = 0;   // how much there is of either
+        float City = 0, Gulls = 0;      // streets in the distance; share of the birds that are gulls
         float Roof = 0, Shut = 0;       // under a roof; behind the glass of a vehicle
         float Wet = 0, Gain = 1;
         int Steps = 0, Ground = Hard; float Weight = .5f;   // of the last step
@@ -71,7 +72,9 @@ struct FOutdoorSynth
             const float Low = AirTo*Blow*.055f, Leaf = AirTo*Blow*Blow*In.Trees*.036f;
             L += Low*G[0].Run(WL,190+30*Blow,1.2f)+Leaf*(G[1].Run(WL,2100,1.2f)+.35f*G[2].Run(WL,4300,1.3f));
             R += Low*G[3].Run(WR,205+30*Blow,1.2f)+Leaf*(G[4].Run(WR,2300,1.2f)+.35f*G[5].Run(WR,4600,1.3f));
-            Sing(In.Birds*(1-Rain),L,R);
+            Town += (In.City-Town)*.00005f;
+            if (Town>.002f) Streets(WL,WR,L,R);
+            Sing(In.Birds*(1-Rain),In.Gulls,L,R);
             // Indoors the weather comes through the walls and drums on the roof.
             if (Roof>.001f)
             {
@@ -109,12 +112,28 @@ private:
             const float Wet = Tap(991)*.42f+Tap(1733)*.34f+Tap(2657)*.28f+Tap(3571)*.24f;
             Line[Head&4095] = Damp.Run(X+Wet*.55f,3200);
             ++Head;
-            return Wet*Share;
+            return Wet*Share*.5f;
         }
     };
     // Great tit, chaffinch, sparrow and a blackbird's slow whistle, near and far.
     struct FBird { float T = -1, Wait = 2, Pan = .5f, Near = .5f, Pitch = 1, Phase = 0; int Kind = 0; Synth::FSoft Air; };
-    void Sing(float Share,float& L,float& R)
+    // A city at a distance is a low murmur in which single cars and trams cannot be told apart, only their coming and going.
+    void Streets(float WL,float WR,float& L,float& R)
+    {
+        using namespace Synth;
+        const float Hum = Town*.050f;
+        float Pass[2] = {};
+        for (auto& C : Cars)
+        {
+            if ((C.T += 1/Rate)>C.Long) { C.T = -Dice.Range(0.f,5.f); C.Long = Dice.Range(5.f,11.f); C.Pan = Dice.Unit(); C.Big = Dice.Range(.3f,1.f); }
+            if (C.T<0) continue;
+            const float Near = std::sin(3.14159265f*C.T/C.Long), Loud = C.Big*Near*Near*Near, Pan = C.Pan+(.5f-C.Pan)*2*C.T/C.Long;
+            Pass[0] += Loud*(1-.7f*Pan); Pass[1] += Loud*(.3f+.7f*Pan);
+        }
+        L += Hum*(H[0].Run(WL,95,1.2f)*1.5f+H[1].Run(WL,260,1.3f)+H[2].Run(WL,780,1.2f)*.35f*(1+3*Pass[0]))+Town*Pass[0]*H[3].Run(WL,620,1.f)*.026f;
+        R += Hum*(H[4].Run(WR,102,1.2f)*1.5f+H[5].Run(WR,245,1.3f)+H[6].Run(WR,820,1.2f)*.35f*(1+3*Pass[1]))+Town*Pass[1]*H[7].Run(WR,660,1.f)*.026f;
+    }
+    void Sing(float Share,float Gulls,float& L,float& R)
     {
         using namespace Synth;
         for (auto& B : Flock)
@@ -123,7 +142,7 @@ private:
             {
                 B.Wait -= 1/Rate;
                 if (B.Wait>0 || Share<.03f) continue;
-                B.T = 0; B.Kind = int(Dice.Unit()*3.999f); B.Pan = Dice.Unit(); B.Near = Dice.Range(.12f,1.f); B.Pitch = Dice.Range(.94f,1.06f);
+                B.T = 0; B.Kind = Dice.Unit()<Gulls ? 4 : int(Dice.Unit()*3.999f); B.Pan = Dice.Unit(); B.Near = Dice.Range(.12f,1.f); B.Pitch = Dice.Range(.94f,1.06f);
             }
             float Hz = 0, E = 0, Long = 1;
             auto Hill = [](float X) { return X<=0 || X>=1 ? 0.f : std::sin(3.14159265f*X); };
@@ -144,13 +163,20 @@ private:
                 Long = 1.6f; const float P = B.T/.32f, U = (P-std::floor(P))/.28f;
                 Hz = 3300+1700*std::sin(3.14159265f*std::min(1.f,U*1.1f)); E = Hill(U)*.6f;
             }
+            else if (B.Kind==4)         // a gull: a long call, then shorter and shorter
+            {
+                Long = 3.4f; const float X = B.T/Long, P = X<.2f ? X/.2f : 1+std::pow((X-.2f)/.8f,.8f)*7, U = P-std::floor(P);
+                Hz = 1120+430*std::sin(3.14159265f*std::min(1.f,U*1.25f))-240*X; E = Hill(U/.82f)*(1-.55f*X);
+            }
             else                        // mellow phrases
             {
                 Long = 2.6f; static constexpr float Note[8] = {1950,2280,1760,2050,2420,1880,2160,1690};
                 const float P = B.T/.33f; const int K = std::min(7,int(P)); const float U = P-K;
                 Hz = Note[K]+90*std::sin(Tau*U); E = Hill(U/.86f)*.75f;
             }
-            const float S = B.Air.Run(Sine(Turn(B.Phase,Hz*B.Pitch))*E*E,2500+9000*B.Near)*B.Near*B.Near*Share*.075f;
+            const float Tone = Sine(Turn(B.Phase,Hz*B.Pitch));
+            // Gulls are hoarse: folding the wave adds the harmonics.
+            const float S = B.Air.Run((B.Kind==4 ? .55f*std::sin(3.4f*Tone+.5f) : Tone)*E*E,2500+9000*B.Near)*B.Near*B.Near*Share*.075f;
             L += S*std::sqrt(1-B.Pan); R += S*std::sqrt(B.Pan);
             B.T += 1/Rate;
             if (B.T>Long) { B.T = -1; B.Wait = Dice.Range(1.5f,11.f); }
@@ -165,6 +191,9 @@ private:
     Synth::FBand A[6], G[6], S1, S2, S3, D1, D2;
     Synth::FSoft T[2], Dull[2], Mist[2];
     FHall Hall;
+    struct FCar { float T = 0, Long = 0, Pan = .5f, Big = .5f; } Cars[3];
+    Synth::FBand H[8];
+    float Town = 0;
     FBird Flock[4];
     float Level = 0, Rain = 0, Roof = 0, Shut = 0, Rolling = 0, Gust = 0, Puff = 0, AirTo = 0, Lean = .5f;
     float Swish = 0, SwishHz = 2000, Slop = 0, Side = 1, P1 = 0, P2 = 0, P3 = 0;

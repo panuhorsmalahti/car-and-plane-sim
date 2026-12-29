@@ -1,5 +1,6 @@
 #include "SynthSound.h"
 #include "Airliner.h"
+#include "Helsinki.h"
 #include "SimGameMode.h"
 #include "Skyline.h"
 #include "Walker.h"
@@ -12,19 +13,35 @@
 UAudioComponent* USynthSound::Place(USoundWaveProcedural* Sound,USceneComponent* At,float Near)
 {
     if (!At || !At->GetOwner()) return nullptr;
-    auto* Voice = NewObject<UAudioComponent>(At->GetOwner());
+    UAudioComponent* Voice = Prepare(Sound,At->GetOwner(),Near);
+    Voice->SetupAttachment(At);
+    Voice->RegisterComponent();
+    Voice->Play();
+    return Voice;
+}
+
+UAudioComponent* USynthSound::Spread(USoundWaveProcedural* Sound,AActor* Owner,float Near)
+{
+    UAudioComponent* Voice = Prepare(Sound,Owner,Near);
+    Voice->RegisterComponentWithWorld(Owner->GetWorld());
+    Voice->Play();
+    return Voice;
+}
+
+UAudioComponent* USynthSound::Prepare(USoundWaveProcedural* Sound,AActor* Owner,float Near)
+{
+    auto* Voice = NewObject<UAudioComponent>(Owner);
     Voice->bAutoDestroy = false;
     Voice->bOverrideAttenuation = true;
     auto& Way = Voice->AttenuationOverrides;
     Way.bAttenuate = false;
     Way.bAttenuateWithLPF = false;
-    Way.bSpatialize = true;
+    Way.bSpatialize = Near>0;
     Way.NonSpatializedRadiusStart = Near*2.5f;
     Way.NonSpatializedRadiusEnd = Near;
+    if (FSoundStage::TwoEars()) Way.SpatializationAlgorithm = SPATIALIZATION_HRTF;
     Voice->SetSound(Sound);
-    Voice->SetupAttachment(At);
-    Voice->RegisterComponent();
-    Voice->Play();
+    FSoundStage::Join(Voice);
     return Voice;
 }
 
@@ -69,8 +86,16 @@ void UOutdoorSound::Fill(float* Out,int32 Count)
     FOutdoorSynth::FInput In;
     In.Rain = Rain.Load(); In.Wind = Wind.Load(); In.Trees = Trees.Load(); In.Birds = Birds.Load(); In.Roof = Roof.Load();
     In.Shut = Shut.Load(); In.Wet = Wet.Load(); In.Gain = Gain.Load()*Volume.Load(); In.Weight = Weight.Load(); In.Door = Door.Load();
+    In.City = City.Load(); In.Gulls = Gulls.Load();
     In.Steps = Steps.Load(); In.Ground = Ground.Load(); In.Squeaks = Squeaks.Load(); In.Clunks = Clunks.Load();
     Synth.Render(In,Out,Count/2);
+}
+
+void UPlaceSound::Fill(float* Out,int32 Count)
+{
+    FPlaceSynth::FInput In;
+    In.Kind = Kind.Load(); In.Wind = Wind.Load(); In.Shut = Shut.Load(); In.Gain = Gain.Load()*UOutdoorSound::Volume.Load(); In.Distance = Distance.Load();
+    Synth.Render(In,Out,Count);
 }
 
 bool FSoundscape::Enclosed(const UWorld* World)
@@ -91,6 +116,67 @@ void FSoundscape::DoorMoves(bool Moving)
     Sound->Door.Store(Moving ? 1.f : 0.f);
 }
 
+void FSoundscape::Surround(ASimGameMode& Game,FVector Ear,float Dt)
+{
+    using namespace Helsinki;
+    const FVector2D Here(Ear);
+    // Look round for water and woods now and then.
+    if ((Survey -= Dt)<=0)
+    {
+        Survey = .5f;
+        const auto& Map = Game.Map;
+        int32 Shade = 0;
+        for (int32 I=0; I<12; ++I) Shade += Map.Covers(FWorldMap::Forest,Here+FVector2D(I<4 ? 1200 : 4000,0).GetRotated(I*97.));
+        Woods = Shade/12.f;
+        Wet[0] = Wet[1] = false;
+        if (Map.Covers(FWorldMap::Water,Here)) { Wet[0] = true; Water[0] = {Ear.X,Ear.Y,20}; }
+        else for (int32 Pick=0; Pick<2; ++Pick)
+            for (double Far=250; Far<9500 && !Wet[Pick]; Far*=1.35)
+                for (int32 I=0; I<24 && !Wet[Pick]; ++I)
+                {
+                    const FVector2D P = Here+FVector2D(Far,0).GetRotated(I*15.);
+                    // The second stretch lies well to one side of the first.
+                    if (Pick && FVector2D::DotProduct((P-Here).GetSafeNormal(),(FVector2D(Water[0])-Here).GetSafeNormal())>.7) continue;
+                    if (!Map.Covers(FWorldMap::Water,P)) continue;
+                    Wet[Pick] = true; Water[Pick] = {P.X,P.Y,20};
+                }
+    }
+    const float Town = float(1-FMath::SmoothStep(45000.,240000.,Ear.Y));
+    // The streets are quietest at about half past three.
+    const float Awake = .62f-.38f*FMath::Cos((Game.Clock.Hour-3.5f)/24*2*UE_PI);
+    Sound->City.Store(Town*Awake);
+    Sound->Trees.Store(FMath::Lerp(.28f,1.15f,Woods));
+    Sound->Gulls.Store(FMath::Max(.38f*Town,Wet[0] ? .3f : .03f));
+
+    // The power units stand where Scenery.cpp parks them.
+    FVector Unit(-3000,Stand+4300,90);
+    for (int32 I=0; I<11; I+=2)
+        if (const FVector Next(42900.+I*7200,Stand+2450,90); FVector::DistSquared(Next,Ear)<FVector::DistSquared(Unit,Ear)) Unit = Next;
+    const float Shut = Enclosed(Game.GetWorld()) ? 1.f : 0.f;
+    for (int32 I=0; I<3; ++I)
+    {
+        const FVector At = I<2 ? Water[I] : Unit;
+        const float Metres = float(FVector::Dist(At,Ear)/100), Edge = I<2 ? 100.f : 320.f;
+        const float Gain = I<2 && !Wet[I] ? 0.f : (I<2 ? .8f*FMath::Min(1.f,5/(2+Metres)) : FMath::Min(1.f,9/FMath::Max(Metres,1.f)))*FMath::Clamp((Edge-Metres)/(Edge*.4f),0.f,1.f);
+        if (!Spots[I])
+        {
+            if (Gain<=0) continue;
+            Spots[I] = NewObject<UPlaceSound>(&Game);
+            Spots[I]->Kind.Store(I<2 ? FPlaceSynth::Shore : FPlaceSynth::Apron);
+            Spots[I]->Reseed(0x5AFE1A4Eu+I*7919);
+            SpotVoices[I] = USynthSound::Spread(Spots[I],&Game,I<2 ? 250 : 200);
+        }
+        Spots[I]->Gain.Store(Gain);
+        if (Gain<=0) continue;
+        Spots[I]->Wind.Store(float(Game.Weather.Wind(2).Size2D()));
+        Spots[I]->Shut.Store(Shut);
+        Spots[I]->Distance.Store(Metres);
+        // Glide along the shore instead of jumping from one find to the next.
+        const FVector Was = SpotVoices[I]->GetComponentLocation();
+        SpotVoices[I]->SetWorldLocation(FVector::Dist(Was,At)>12000 ? At : FMath::VInterpTo(Was,At,Dt,2.5f));
+    }
+}
+
 void FSoundscape::Update(ASimGameMode& Game,float Dt)
 {
     UWorld* World = Game.GetWorld();
@@ -99,7 +185,7 @@ void FSoundscape::Update(ASimGameMode& Game,float Dt)
     if (!Sound)
     {
         Sound = NewObject<UOutdoorSound>(&Game);
-        UGameplayStatics::PlaySound2D(World,Sound,1,1,0,nullptr,nullptr,false);
+        USynthSound::Spread(Sound,&Game,0);
     }
     const FVector Ear = PC->PlayerCameraManager->GetCameraLocation();
     const auto& Sky = Game.Weather;
@@ -116,6 +202,8 @@ void FSoundscape::Update(ASimGameMode& Game,float Dt)
     Sound->Roof.Store(Game.Falling().Covered(Ear) ? 1.f : 0.f);
     Sound->Shut.Store(Enclosed(World) ? 1.f : 0.f);
     if (DoorLeft>0 && (DoorLeft -= Dt)<=0) Sound->Door.Store(0.f);
+    Surround(Game,Ear,Dt);
+    Stage.Update(*World,*PC,Ear,Enclosed(World),Dt);
 
     const auto* Walker = Cast<AWalker>(PC->GetPawn());
     if (!Walker) { Strode = 0; Aloft = false; return; }
