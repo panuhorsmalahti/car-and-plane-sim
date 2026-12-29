@@ -77,7 +77,6 @@ void AAirliner::RestartJet()
     Battery = Requested[0] = Requested[1] = !Cold;
     Fault[0] = Fault[1] = false;
     ResetOverhead();
-    Charge = 100;
     Guided = Accelerated = false;
     Guide = {};
     EastOffset = 0;
@@ -85,6 +84,8 @@ void AAirliner::RestartJet()
     Controls.engineOn[0] = Controls.engineOn[1] = !Cold;
     State = {};
     Failed = !FlightStep(Model,&Controls,&State);
+    // Now that the engines are known to turn.
+    ResetPower();
     if (Failed) UE_LOG(LogTemp,Error,TEXT("Cannot initialize JSBSim from %s"),*Root);
     Parked = true;
     Pending = PitchTarget = BankTarget = FlightSeconds = 0;

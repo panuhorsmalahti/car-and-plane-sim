@@ -959,7 +959,7 @@ def make_switch_panel(panel):
             if len(positions) == 3:
                 for dy, value in zip((1.55, 0, -1.55), positions):
                     if value:
-                        text(d, x+1.05, y+dy, value, .5, anchor='lm')
+                        text(d, x+(1.55 if kind == 'guard' else 1.05), y+dy, value, .5, anchor='lm')
             else:
                 side = x+(1.55 if kind == 'guard' else 1.1)
                 text(d, side, y+1.45, positions[0], .5, anchor='lm')

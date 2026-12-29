@@ -16,8 +16,8 @@ namespace
         static const TArray<FCautionGroup> Groups =
         {
             {TEXT("FLT CONT"),{"LOW PRESS A","LOW PRESS B","YAW DAMPER OFF"}},
-            {TEXT("ELEC"),{"STBY PWR OFF","TRANSFER BUS 1","TRANSFER BUS 2","GEN 1 OFF BUS","GEN 2 OFF BUS"}},
-            {TEXT("APU"),{}},
+            {TEXT("ELEC"),{"STBY PWR OFF","TRANSFER BUS 1","TRANSFER BUS 2","SOURCE OFF 1","SOURCE OFF 2","DRIVE 1","DRIVE 2","BAT DISCHARGE","TR UNIT","ELEC FAULT"}},
+            {TEXT("APU"),{"BOTTLE APU"}},
             {TEXT("FUEL"),{"CTR PUMP L LOW","CTR PUMP R LOW","FUEL L AFT LOW","FUEL L FWD LOW","FUEL R FWD LOW","FUEL R AFT LOW"}},
             {TEXT("OVHT DET"),{"ENG1 FIRE","ENG2 FIRE"}},
             {TEXT("IRS"),{"IRS FAULT L","IRS FAULT R","IRS ON DC"}},
@@ -25,8 +25,8 @@ namespace
             {TEXT("AIR COND"),{"PACK L OFF","PACK R OFF","DUAL BLEED","BLEED 1 OFF","BLEED 2 OFF","AUTO FAIL","OFF SCHED"}},
             {TEXT("ANTI ICE"),{"PROBE A OFF","PROBE B OFF"}},
             {TEXT("HYD"),{"ENG HYD 1 LOW","ENG HYD 2 LOW","ELEC HYD A LOW","ELEC HYD B LOW"}},
-            {TEXT("ENG"),{}},
-            {TEXT("OVERHEAD"),{"EMER NOT ARMED"}},
+            {TEXT("ENG"),{"REVERSER 1","REVERSER 2","EEC 1 ALTN","EEC 2 ALTN","ENG CONTROL 1","ENG CONTROL 2"}},
+            {TEXT("OVERHEAD"),{"EMER NOT ARMED","PASS OXY ON","FLT REC OFF"}},
         };
         return Groups;
     }
@@ -71,7 +71,7 @@ bool AAirliner::OperatePanel(FName Key,int32 Direction,bool Value)
     if (Value)
     {
         const int32 Step = Direction ? Direction : 1;
-        if (Key==TEXT("RUDDER TRIM") && !Fed(Key)) { ClickFeedback = TEXT("No response: RUD TRIM breaker is pulled"); return true; }
+        if (Key==TEXT("RUDDER TRIM") && !Fed(Key)) { ClickFeedback = TEXT("No response: no power, or its breaker is pulled"); return true; }
         // Remembered only to turn the knob on screen.
         Settings.FindOrAdd(Key) += Step;
         for (int32 I=0;I<4;++I)
@@ -138,6 +138,15 @@ bool AAirliner::OperatePanel(FName Key,int32 Direction,bool Value)
         }
     }
     if (Key==TEXT("HORN CUTOUT")) HornSilenced = true;
+    if (Key==TEXT("LE TEST")) { SlatsUntil = FlightSeconds+2; ClickFeedback = TEXT("All slat lights on"); }
+    // The warning tests only answer on the ground.
+    const bool Mach = Name.StartsWith(TEXT("MACH TEST")), Stall = Name.StartsWith(TEXT("STALL TEST"));
+    if (Mach || Stall)
+    {
+        const bool Powered = Power.Live[Name.EndsWith(TEXT("1")) ? FJetElectrics::Transfer1 : FJetElectrics::Transfer2];
+        if (!State.onGround || !Powered) ClickFeedback = Powered ? TEXT("Inhibited in the air") : TEXT("No response: transfer bus off");
+        else { (Mach ? ClackUntil : ShakeUntil) = FlightSeconds+2; ClickFeedback = Mach ? TEXT("Overspeed clacker") : TEXT("Stick shaker"); }
+    }
     if (Key==TEXT("IDENT")) IdentUntil = FlightSeconds+18;
     if (Key==TEXT("TRIM RESET"))
     {
@@ -219,9 +228,11 @@ void AAirliner::ApplyPanelControls(FlightInput& Sent) const
 {
     Sent.roll = FMath::Clamp(Sent.roll+AileronTrim*.012,-1.,1.);
     Sent.yaw = FMath::Clamp(Sent.yaw+RudderTrim*.008,-1.,1.);
-    if (SwitchOn(TEXT("PARK BRAKE"))) Sent.brake = 1;
+    if (Setting(TEXT("PARK BRAKE"))) Sent.brake = 1;
+    // In the alternate mode the engine control allows a little too much thrust.
+    if (!Setting(TEXT("EEC 1")) || !Setting(TEXT("EEC 2"))) Sent.throttle = FMath::Min(1.,Sent.throttle*1.03);
     const int32 Selected = Setting(TEXT("AUTOBRAKE"));
-    if (State.onGround && Sent.throttle<.02 && BusPowered() && Fed(TEXT("AUTOBRAKE")))
+    if (State.onGround && Sent.throttle<.02 && Fed(TEXT("AUTOBRAKE")))
     {
         const double Braking[] = {1,0,.25,.4,.6,1};
         // Rejected take-off brakes only above 80 knots; landing settings from 30.
@@ -244,7 +255,6 @@ void AAirliner::UpdatePanels()
     }
     if (FuelAtReset<=0) FuelAtReset = State.fuelKg;
 
-    const bool Power = BusPowered();
     const double Panel = Level(Setting(TEXT("MAIN PANEL BRT")));
     const float Real = GetWorld()->GetAuthGameMode<ASimGameMode>()->Sight.Lamp;
     for (auto& Lamp : DeckLights) Lamp->SetIntensity(.38f*Panel*Real);
@@ -252,17 +262,17 @@ void AAirliner::UpdatePanels()
     {
         const FName Key = I ? TEXT("MAP LT R") : TEXT("MAP LT L");
         MapLights[I]->SetIntensity(Setting(Key)*.42f*Real);
-        MapLights[I]->SetVisibility(Power && Inside() && SwitchOn(Key));
+        MapLights[I]->SetVisibility(Inside() && SwitchOn(Key));
     }
     // What stops at once when its breaker is pulled.
-    if (!Fed(TEXT("APU START"))) ApuStarted = false;
+    if (!Whole(TEXT("APU START"))) ApuStarted = false;
     if (!Fed(TEXT("A/T"))) { Guidance.AutoThrottle = false; Guidance.Thrust = FDeckGuidance::EThrust::Manual; }
     if (!Fed(TEXT("FD"))) Guidance.Director[0] = Guidance.Director[1] = false;
     if (Guidance.Engaged() && (!Fed(TEXT("TRIM AUTO")) || (!Fed(TEXT("CMD A")) && !Fed(TEXT("CMD B"))))) Guidance.Disengage();
     if (PedestalLight)
     {
         PedestalLight->SetIntensity(Setting(TEXT("FLOOD"))*.45f*Real);
-        PedestalLight->SetVisibility(Power && Inside() && SwitchOn(TEXT("FLOOD")));
+        PedestalLight->SetVisibility(Inside() && SwitchOn(TEXT("FLOOD")));
     }
     for (const auto& Pair : DeckMaterials)
     {
@@ -281,7 +291,7 @@ void AAirliner::UpdatePanels()
                 Material->SetScalarParameterValue(TEXT("Gain"),2.8*Level(Setting(TEXT("FO UPPER BRT"))));
             else
                 Material->SetScalarParameterValue(TEXT("Glow"),
-                    (Text==TEXT("tex:OVERHEAD") || Text==TEXT("tex:IRS") ? .55 : .35)*Level(Setting(TEXT("BACKGROUND BRT")))*(Power && PanelLights && Fed(TEXT("BACKGROUND BRT"))));
+                    (Text==TEXT("tex:OVERHEAD") || Text==TEXT("tex:IRS") ? .55 : .35)*Level(Setting(TEXT("BACKGROUND BRT")))*(PanelLights && Fed(TEXT("BACKGROUND BRT"))));
         }
     }
     // Annunciators dim with the lights switch.

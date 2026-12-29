@@ -2,7 +2,7 @@
 
 namespace
 {
-    constexpr float Round = 540;                 // seconds from one clear spell to the next
+    constexpr float FrontCycle = 540;                 // seconds from one clear spell to the next
     constexpr double Pace = 2000;                // cm/s that the fronts move
     constexpr float Ploughed = .34f;             // snow left on winter roads: packed patches between bare wheel tracks
     const FVector2D Course(.80,.60);             // from the south-west
@@ -47,7 +47,7 @@ FSimWeather::EMode FSimWeather::Due(FVector2D Place) const
     if (Mode!=Auto) return Mode;
     auto Ragged = [](FVector2D P) { return 55*FMath::Sin(P.X/310000+1.7*FMath::Sin(P.Y/470000))+35*FMath::Sin(P.Y/230000+P.X/520000); };
     const double Behind = FVector2D::DotProduct(Place-Origin,Course)/Pace+Ragged(Place)-Ragged(Origin);
-    const double Time = FMath::Fmod(FMath::Fmod(Clock-Behind,double(Round))+Round,double(Round));
+    const double Time = FMath::Fmod(FMath::Fmod(Clock-Behind,double(FrontCycle))+FrontCycle,double(FrontCycle));
     return Time<180 ? Clear : Time<315 ? Shower : Time<390 ? Fog : Clear;
 }
 
@@ -81,7 +81,7 @@ void FSimWeather::Advance(float Seconds,FVector2D Place)
 {
     // Wherever the game starts, it starts fine.
     if (!Placed) { Placed = true; Origin = Last = Place; }
-    Clock = FMath::Fmod(Clock+Seconds,Round);
+    Clock = FMath::Fmod(Clock+Seconds,FrontCycle);
     if (Mode!=Auto) Cells.Reset();
     else
     {

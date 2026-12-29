@@ -5,6 +5,7 @@
 #include "Circuit.h"
 #include "DeckComputer.h"
 #include "DeckGuidance.h"
+#include "JetElectrics.h"
 #include "GearRig.h"
 #include "AirframeRig.h"
 #include "TyreTrace.h"
@@ -106,10 +107,33 @@ private:
     bool Accelerated = false;
     bool Battery = true, PanelOpen = false;
     bool Requested[2] = {true,true}, Fault[2] = {};
-    double Charge = 100;
-    bool BusPowered() const;
+    FJetElectrics Power;
+    double ElectricDue = 0;
+    bool BusPowered() const { return Power.Any(); }
+    // Works out the buses again; also right after a switch is thrown.
+    void Electrify(double Seconds=0);
+    void ResetPower();
+    bool DriveGone[2] = {}, PassOxygen = false;
+    // Engine start: air to the starter, fuel and spark, and what the engine control does about a bad one.
+    bool Cranking[2] = {}, Assisted[2] = {}, FuelCut[2] = {}, Early[2] = {};
+    double StartHeat[2] = {}, Unlit[2] = {}, ApuCooling = 0;
+    void UpdateStart(int32 Side,double Seconds);
+    bool Sparking(int32 Side) const;
+    void MoveStartLever(int32 Side);
+    FString StartStep() const;
+    // Fire switches: pulled they shut everything of their engine, turned they empty a bottle into it.
+    bool FirePulled[3] = {}, BottleUsed[3] = {};
+    void OperateFire(int32 Unit,int32 Direction);
+    UPROPERTY()
+    TArray<TObjectPtr<USceneComponent>> FireHandles;
+    double ClackUntil = 0, ShakeUntil = 0, SlatsUntil = 0, Restowing = 0;
+    TMap<FName,double> Springs;
+    // Other aircraft as the transponder sees them, and how fast they climb.
+    TMap<int32,FVector2D> Climbing;
+    void DrawTraffic(class UCanvas* Canvas,int32 Side,const FVector2D& Centre,double Radius) const;
     bool Ready() const;
     friend class FB738Sequence;
+    friend class FJetStartSequence;
     friend class AFilm;
     enum class EDeckControl { None, Battery, Lights, LeftEngine, RightEngine, Gear, Flaps,
                               Spoiler, Thrust, Circuit, Level, Cdu, CduFocus, Mcp, Efis, Overhead, Trim, Fire, Extra };
@@ -168,12 +192,15 @@ private:
     TSet<FName> OpenGuards;
     int32 Setting(FName Key) const;
     void SetSetting(FName Key,int32 Position);
-    // False while a pulled circuit breaker cuts the power to a switch, lamp, gauge, screen or circuit.
+    // False while a pulled circuit breaker or a dead bus leaves a switch, lamp, gauge, screen or circuit without power.
     bool Fed(FName Key) const;
     bool SwitchOn(FName Key) const;
     bool ApuPower() const;
     bool GroundPower() const;
-    bool TransferBus(int32 Side) const;
+    bool TransferBus(int32 Side) const { return Power.Live[FJetElectrics::Transfer1+Side]; }
+    // Whole while no breaker of it is pulled, whatever the buses do.
+    bool Whole(FName Key) const;
+    bool ApuReady() const;
     bool IsolationOpen() const;
     bool DuctPressure(int32 Side) const;
     bool PackRunning(int32 Side) const;
@@ -277,12 +304,12 @@ private:
     void DrawRadioAids(class UCanvas* Canvas,int32 Side,bool Primary);
     bool GearHorn() const;
     // Six percent above the stalling speed for the weight, flaps and turn.
-    bool StickShaker() const { return !State.onGround && !Failed && State.knots<1.06*Handling::Stall(State.flaps,State.massKg)*FMath::Sqrt(FMath::Max(State.load,.5)); }
+    bool StickShaker() const { return (!State.onGround && !Failed && State.knots<1.06*Handling::Stall(State.flaps,State.massKg)*FMath::Sqrt(FMath::Max(State.load,.5))) || FlightSeconds<ShakeUntil; }
     void UpdatePedestal();
     bool CockpitHud = false;
     void ToggleCockpitHud() { CockpitHud = !CockpitHud; }
     void TogglePanel() { PanelOpen = !PanelOpen; }
-    void ToggleBattery() { Battery = !Battery; PanelOpen = true; }
+    void ToggleBattery() { Battery = !Battery; PanelOpen = true; Electrify(); }
     void LeftSwitch() { ToggleEngine(0); }
     void RightSwitch() { ToggleEngine(1); }
     void FailLeft() { FailEngine(0); }

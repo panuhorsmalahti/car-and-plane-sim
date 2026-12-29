@@ -4,23 +4,23 @@
 
 namespace
 {
-    constexpr int32 Dots = 256;
+    constexpr int32 SheetDots = 256;
     struct FPatches
     {
         TArray<uint8> Data;
         FPatches()
         {
-            if (FFileHelper::LoadFileToArray(Data,*(FPaths::ProjectContentDir()/TEXT("Environment/Patches.bin"))) && Data.Num()==Dots*Dots) return;
+            if (FFileHelper::LoadFileToArray(Data,*(FPaths::ProjectContentDir()/TEXT("Environment/Patches.bin"))) && Data.Num()==SheetDots*SheetDots) return;
             UE_LOG(LogTemp,Error,TEXT("Content/Environment/Patches.bin is missing: no puddles"));
-            Data.Init(127,Dots*Dots);
+            Data.Init(127,SheetDots*SheetDots);
         }
         float At(double X,double Y,double Size,double Sin,double Cos) const
         {
-            const double U = (X*Cos-Y*Sin)/Size*Dots-.5, V = (X*Sin+Y*Cos)/Size*Dots-.5;
+            const double U = (X*Cos-Y*Sin)/Size*SheetDots-.5, V = (X*Sin+Y*Cos)/Size*SheetDots-.5;
             const double Fu = FMath::FloorToDouble(U), Fv = FMath::FloorToDouble(V);
-            const int32 I = int32(int64(Fu)&(Dots-1)), J = int32(int64(Fv)&(Dots-1)), K = (I+1)&(Dots-1), L = (J+1)&(Dots-1);
+            const int32 I = int32(int64(Fu)&(SheetDots-1)), J = int32(int64(Fv)&(SheetDots-1)), K = (I+1)&(SheetDots-1), L = (J+1)&(SheetDots-1);
             const float A = float(U-Fu), B = float(V-Fv);
-            return FMath::Lerp(FMath::Lerp(float(Data[J*Dots+I]),float(Data[J*Dots+K]),A),FMath::Lerp(float(Data[L*Dots+I]),float(Data[L*Dots+K]),A),B)/255;
+            return FMath::Lerp(FMath::Lerp(float(Data[J*SheetDots+I]),float(Data[J*SheetDots+K]),A),FMath::Lerp(float(Data[L*SheetDots+I]),float(Data[L*SheetDots+K]),A),B)/255;
         }
     };
 }

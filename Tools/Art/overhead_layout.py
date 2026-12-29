@@ -20,8 +20,8 @@ def panel(key, centre, up, width, length, printed=True, right=(0., 1., 0.), base
 
 panel('OVERHEAD', L.OVERHEAD_CENTER, L.OVERHEAD_UP, 107., 64.)
 # Inertial reference selectors sit on the overhead just aft of the main panel.
-# It lies flat against the roof lining, whose face is at 191.5.
-panel('IRS', (1380.4, 0., 189.9), (-1., 0., 0.), 34., 17.)
+# With them the engine controls, passenger oxygen, recorder and warning tests. All lie flat against the roof lining at 191.5.
+panel('IRS', (1374.9, 0., 189.9), (-1., 0., 0.), 42., 28.)
 for side, key in ((-1, 'GLAREL'), (1, 'GLARER')):
     centre = tuple(c + n*1.15 for c, n in zip((L.MCP_CENTER[0], side*75., L.MCP_CENTER[2]), L.MCP_NORMAL))
     panel(key, centre, L.MCP_UP, 22., 7.3, base=(51, 53, 55))
@@ -108,25 +108,35 @@ for i, (name, title) in enumerate((('FUEL L AFT', 'AFT 1'), ('FUEL L FWD', 'FWD 
 
 # Column 2: electrical.
 module('ELECTRICAL', 21.5, .3, 20.8, 51.4)
-window('DC METER', 27.0, 4.2, 8.4)
-window('AC METER', 36.8, 4.2, 8.4)
-control('DC SOURCE', 27.0, 9.3, 'knob', 0, ('BAT', 'STBY', 'TR1', 'TR2'), 'DC')
-control('AC SOURCE', 36.8, 9.3, 'knob', 2, ('GRD', 'APU', 'GEN1', 'GEN2'), 'AC')
-control('BATTERY', 27.0, 17.0, 'guard', 1, ('OFF', 'ON'), 'BAT')
-control('STBY PWR', 36.8, 17.0, 'guard', 1, ('OFF', 'AUTO'), 'STANDBY POWER')
-lamp('BAT DISCHARGE', 27.0, 21.0, 'BAT|DISCHARGE')
-lamp('STBY PWR OFF', 36.8, 21.0, 'STANDBY|PWR OFF')
-control('GRD PWR', 27.0, 26.3, title='GRD PWR')
-control('BUS TIE', 36.8, 26.3, default=1, positions=('OFF', 'AUTO'), title='BUS TRANS')
-lamp('GRD POWER AVAIL', 27.0, 30.2, 'GRD POWER|AVAILABLE', 'blue', w=6.0)
-lamp('TRANSFER BUS 1', 33.8, 30.2, 'XFER BUS|OFF')
-lamp('TRANSFER BUS 2', 39.2, 30.2, 'XFER BUS|OFF')
-for i, (name, title, off) in enumerate((('GEN 1', 'GEN 1', 'GEN OFF|BUS'), ('APU GEN', 'APU GEN', 'APU GEN|OFF BUS'),
-                                        ('GEN 2', 'GEN 2', 'GEN OFF|BUS'))):
-    x = 25.4 + i*6.5
-    control(name, x, 37.4, default=0 if name == 'APU GEN' else 1, title=title)
-    lamp(name + ' OFF BUS', x, 41.5, off, 'blue' if name == 'APU GEN' else 'amber', w=5.2)
-gauge('APU EGT', 31.9, 46.9, 3.3, 'APU EGT', 0, 800, (0, 200, 400, 600, 800))
+window('DC METER', 27.0, 3.9, 8.4)
+window('AC METER', 36.8, 3.9, 8.4)
+control('DC SOURCE', 27.0, 8.2, 'knob', 2, ('STBY', 'BUS', 'BAT', 'TR1', 'TR2', 'TR3'), 'DC')
+control('AC SOURCE', 36.8, 8.2, 'knob', 2, ('STBY', 'GRD', 'GEN1', 'APU', 'GEN2', 'INV'), 'AC')
+lamp('BAT DISCHARGE', 25.2, 12.3, 'BAT|DISCHARGE', w=5.0)
+lamp('TR UNIT', 31.9, 12.3, 'TR|UNIT', w=5.0)
+lamp('ELEC FAULT', 38.6, 12.3, 'ELEC', w=5.0)
+control('BATTERY', 25.2, 16.7, 'guard', 1, ('OFF', 'ON'), 'BAT')
+control('CAB UTIL', 31.9, 16.7, default=1, title='CAB / UTIL')
+control('PASS SEAT', 38.6, 16.7, default=1, title='IFE / SEAT')
+control('DRIVE 1', 25.2, 22.4, 'guard', 1, ('DISC', 'NORM'), 'DRIVE 1')
+control('STBY PWR', 31.9, 22.4, 'guard', 2, ('BAT', 'OFF', 'AUTO'), 'STANDBY')
+control('DRIVE 2', 38.6, 22.4, 'guard', 1, ('DISC', 'NORM'), 'DRIVE 2')
+lamp('DRIVE 1', 25.2, 27.4, 'DRIVE', w=5.0)
+lamp('STBY PWR OFF', 31.9, 27.4, 'STANDBY|PWR OFF', w=5.4)
+lamp('DRIVE 2', 38.6, 27.4, 'DRIVE', w=5.0)
+MOMENTARY = ('OFF', '', 'ON')
+control('GRD PWR', 26.6, 31.8, 'sw3', 1, MOMENTARY, 'GRD POWER')
+lamp('GRD POWER AVAIL', 31.9, 30.6, 'GRD POWER|AVAILABLE', 'blue', w=5.6)
+control('BUS TIE', 37.4, 31.8, 'guard', 1, ('OFF', 'AUTO'), 'BUS TRANS')
+for side, x in ((1, 24.9), (2, 38.9)):
+    lamp('TRANSFER BUS %d' % side, x, 37.2, 'XFER BUS|OFF', w=5.2, h=1.7)
+    lamp('SOURCE OFF %d' % side, x, 39.1, 'SOURCE|OFF', w=5.2, h=1.7)
+    lamp('GEN %d OFF BUS' % side, x, 41.0, 'GEN OFF|BUS', 'blue', w=5.2, h=1.7)
+    control('GEN %d' % side, x, 45.4, 'sw3', 1, MOMENTARY, 'GEN %d' % side)
+lamp('APU GEN OFF BUS', 31.9, 36.6, 'APU GEN|OFF BUS', 'blue', w=5.2, h=1.7)
+control('APU GEN 1', 29.4, 41.6, 'sw3', 1, MOMENTARY, 'APU GEN')
+control('APU GEN 2', 34.4, 41.6, 'sw3', 1, MOMENTARY, 'APU GEN')
+gauge('APU EGT', 31.9, 47.5, 2.7, 'APU EGT', 0, 800, (0, 200, 400, 600, 800))
 
 # Column 3: anti-ice, hydraulics, cabin signs.
 module('ANTI-ICE', 42.7, .3, 20.8, 25.4)
@@ -265,6 +275,8 @@ for name, x, y in (('COM1', 0, 0), ('COM2', 32, 0), ('NAV1', 0, 17), ('NAV2', 32
 module('FIRE PROTECTION', 16.2, .2, 15.6, 16.6)
 control('FIRE TEST', 20.6, 7.6, 'sw3', 1, ('FAULT', 'OFF', 'FIRE'), 'TEST')
 control('BELL CUTOUT', 27.2, 7.6, 'push', title='BELL CUTOUT')
+for x, name, legend in ((19.8, 'L', 'L BOTTLE|DISCH'), (24.0, 'APU', 'APU BTL|DISCH'), (28.2, 'R', 'R BOTTLE|DISCH')):
+    lamp('BOTTLE ' + name, x, 11.2, legend, w=3.8, h=1.6)
 lamp('ENG1 FIRE', 19.8, 13.6, 'ENG 1|FIRE', 'red', w=3.8, h=2.4)
 lamp('APU FIRE', 24.0, 13.6, 'APU|FIRE', 'red', w=3.8, h=2.4)
 lamp('ENG2 FIRE', 28.2, 13.6, 'ENG 2|FIRE', 'red', w=3.8, h=2.4)
@@ -298,17 +310,56 @@ control('TRIM RESET', 37.0, 60.0, 'push', title='ZERO TRIM')
 
 
 on('IRS')
-module('IRS MODE SELECT', .2, .2, 33.6, 16.6)
-for side, x in (('L', 8.0), ('R', 26.0)):
-    control('IRS ' + side, x, 7.4, 'knob', 2, ('OFF', 'ALIGN', 'NAV', 'ATT'), 'IRS ' + side)
-    lamp('IRS ALIGN ' + side, x - 3.2, 13.8, 'ALIGN', 'green', w=4.6)
-    lamp('IRS FAULT ' + side, x + 3.2, 13.8, 'FAULT', 'amber', w=4.6)
-lamp('IRS ON DC', 17.0, 13.8, 'ON|DC', 'amber', w=4.0)
+module('IRS MODE SELECT', .2, .2, 25.6, 14.0)
+for side, x in (('L', 6.4), ('R', 19.6)):
+    control('IRS ' + side, x, 6.2, 'knob', 2, ('OFF', 'ALIGN', 'NAV', 'ATT'), 'IRS ' + side)
+    lamp('IRS ALIGN ' + side, x - 2.4, 11.8, 'ALIGN', 'green', w=3.8)
+    lamp('IRS FAULT ' + side, x + 2.4, 11.8, 'FAULT', 'amber', w=3.8)
+lamp('IRS ON DC', 13.0, 11.8, 'ON|DC', 'amber', w=2.6)
+module('LE DEVICES', 26.0, .2, 15.8, 14.0)
+for i, (name, legend, colour) in enumerate((('LE TRANSIT', 'TRANSIT', 'amber'), ('LE EXT', 'EXT', 'green'), ('LE FULL', 'FULL EXT', 'green'))):
+    lamp(name, 29.0 + i*4.9, 4.2, legend, colour, w=4.4, h=1.6)
+control('LE TEST', 33.9, 8.0, 'push', title='TEST')
+for i, name in enumerate(('L', 'N', 'R')):
+    lamp('GEAR ' + name, 29.0 + i*4.9, 11.8, {'L': 'LEFT|GEAR', 'N': 'NOSE|GEAR', 'R': 'RIGHT|GEAR'}[name], 'green', w=4.4)
+module('ENGINE', .2, 14.4, 17.0, 13.4)
+for side, x in ((1, 4.6), (2, 12.8)):
+    control('EEC %d' % side, x, 19.4, 'guard', 1, ('ALTN', 'ON'), 'EEC %d' % side)
+    lamp('EEC %d ALTN' % side, x, 24.0, 'ALTN', w=5.0, h=1.3)
+    lamp('REVERSER %d' % side, x, 25.5, 'REVERSER', w=5.0, h=1.3)
+    lamp('ENG CONTROL %d' % side, x, 27.0, 'ENG CONTROL', w=5.0, h=1.3)
+module('PASS OXYGEN', 17.4, 14.4, 7.6, 13.4)
+control('PASS OXY', 21.2, 19.4, 'guard', 0, ('NORM', 'ON'), 'MASKS')
+lamp('PASS OXY ON', 21.2, 25.4, 'PASS|OXY ON', w=4.8)
+module('RECORDER', 25.2, 14.4, 7.4, 13.4)
+control('FLT REC', 28.9, 19.4, 'guard', 0, ('NORM', 'TEST'), 'FLIGHT')
+lamp('FLT REC OFF', 28.9, 25.4, 'OFF', w=4.4)
+module('WARN TEST', 32.8, 14.4, 9.0, 13.4)
+for i in (1, 2):
+    control('MACH TEST %d' % i, 35.2 + (i-1)*4.4, 19.6, 'push', title='MACH %d' % i)
+    control('STALL TEST %d' % i, 35.2 + (i-1)*4.4, 24.6, 'push', title='STALL %d' % i)
 
 
 # (name, amperes, what it feeds). A pulled breaker takes the power from every key it feeds: switches, lamps,
 # gauges, windows and screens by their own names, and circuits that AAirliner::Fed is asked about.
 BREAKERS = {}
+# The buses, in the order of FJetElectrics, and where each breaker gets its current. One without an entry has a source of its own.
+BUSES = ('XFER1', 'XFER2', 'MAIN', 'GALLEY', 'STBYAC', 'DC1', 'DC2', 'STBYDC', 'BAT', 'SWHOT', 'HOT')
+SUPPLY = {}
+for bus, labels in (
+        ('XFER1', 'YAW DAMPER,PED FLOOD,PANEL,BACKGROUND,TANK 1 AFT,TANK 2 FWD,CTR LEFT,FUEL TEMP,ELEC HYD B,ALT FLAPS,MAIN TRIM,RUD TRIM,ISOL VALVE,'
+                  'WINDOW L,PROBE A,WING ICE,LANDING L,TAXI,TURN OFF,ANTI COLL,DUCT PRESS,WING LIGHT'),
+        ('XFER2', 'NAV 2,A/P STAB TRIM,CDU 2,TANK 1 FWD,TANK 2 AFT,CTR RIGHT,ELEC HYD A,AIL TRIM,WINDOW R,PROBE B,LANDING R,STROBE'),
+        ('XFER1 XFER2', 'FLT DIR,CABIN LIGHT'), ('XFER1 XFER2 STBYAC', 'IGNITION'), ('XFER1 BAT', 'POSITION'),
+        ('MAIN', 'LOGO'), ('STBYAC', 'CDU 1,NAV 1,ATC XPDR'), ('STBYAC SWHOT', 'IRS LEFT'), ('XFER2 SWHOT', 'IRS RIGHT'),
+        ('STBYDC', 'CAPT PFD,CAPT ND,UPPER DU,COM 1,AUDIO CAPT,SPOILER A'), ('DC1', 'A/P A,A/T,SEAT BELTS,NO SMOKING'),
+        ('DC2', 'LOWER DU,COM 2,AUDIO F/O,A/P B,F/O PFD,F/O ND,SPOILER B,AUTOBRAKE'), ('DC1 DC2', 'MCP DISPLAY,PRESS AUTO,WIPERS'),
+        ('BAT', 'STBY ATT,STBY ASI,STBY ALT,INTERPHONE,START VLV 1,START VLV 2,APU CONTROL,MASTER CAUT,FIRE DETECT,FIRE BELL,GEAR HORN,GEAR LIGHTS,'
+                'CHIME,LIGHTS TEST,MAP CAPT,MAP F/O,COMPASS,DC METER,AC METER,CROSSFEED,PACK LEFT,PACK RIGHT,BLEED 1,BLEED 2,APU BLEED,PRESS MAN,'
+                'ENG ICE 1,ENG ICE 2,GEAR LEVER'),
+        ('SWHOT', 'DOME,WHEEL WELL'), ('HOT', 'CLOCK')):
+    for label in labels.split(','):
+        SUPPLY['CB ' + label] = sum(1 << BUSES.index(b) for b in bus.split())
 
 
 def breakers(title, y, h, row):
@@ -330,7 +381,7 @@ for i, (title, row) in enumerate((
     ('AUTOFLIGHT', (('A/P A', 5, 'CMD A'), ('A/P B', 5, 'CMD B'), ('A/T', 5, 'A/T'), ('FLT DIR', 3, 'FD'), ('MCP DISPLAY', 2, 'MCP'),
         ('A/P STAB TRIM', 5, 'TRIM AUTO'), ('YAW DAMPER', 5, 'YAW DAMPER'), ('IRS LEFT', 7, 'IRS L'))),
     ('ENGINE START AND GENERATION', (('START VLV 1', 5, 'START 1'), ('START VLV 2', 5, 'START 2'), ('IGNITION', 5, 'IGNITION'), ('APU CONTROL', 7, 'APU START'),
-        ('APU GEN', 5, 'APU GEN'), ('GEN 1', 5, 'GEN 1'), ('GEN 2', 5, 'GEN 2'), ('BUS TIE', 5, 'BUS TIE'))),
+        ('APU GEN', 5, 'APU GEN 1', 'APU GEN 2'), ('GEN 1', 5, 'GEN 1'), ('GEN 2', 5, 'GEN 2'), ('BUS TIE', 5, 'BUS TIE'))),
     ('CAUTION AND WARNING', (('MASTER CAUT', 3, 'CAUTION L', 'CAUTION R'), ('FIRE DETECT', 5, 'FIRE TEST'), ('FIRE BELL', 3, 'FIRE BELL'), ('GEAR HORN', 3, 'GEAR HORN'),
         ('GEAR LIGHTS', 2, 'GEAR LIGHTS'), ('CHIME', 1, 'CHIME'), ('LIGHTS TEST', 5, 'LAMP TEST'), ('CLOCK', 1, 'scr:CLOCK'))),
     ('FLIGHT DECK LIGHTS', (('DOME', 5, 'DOME LT'), ('PED FLOOD', 3, 'FLOOD'), ('PANEL', 5, 'PANEL LT'), ('BACKGROUND', 5, 'BACKGROUND BRT'),
@@ -377,3 +428,4 @@ def knob_angle(index, count):
 
 assert len({c[0] for c in CONTROLS}) == len(CONTROLS)
 assert len({c[0] for c in LAMPS}) == len(LAMPS)
+assert set(SUPPLY) <= set(BREAKERS), set(SUPPLY) - set(BREAKERS)

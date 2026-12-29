@@ -862,6 +862,39 @@ void AFilm::InspectJet()
     Panel(TEXT("panel_side"),{1385,-46,132},{1418,-84,82},70);
     Panel(TEXT("panel_mask"),{1385,46,130},{1412,82,76},50);
     Shots.Last().Begin = [this] { while (!Jet->Inside()) Jet->ChangeView(); Jet->Settings.Add(TEXT("OXY MASK R"),1); Jet->Settings.Add(TEXT("MAP LT R"),2); Jet->Settings.Add(TEXT("CB TANK 1 AFT"),0); Mine(); };
+    // On the battery, and then with the auxiliary power unit on both buses and engine 2 turning on its starter.
+    Panel(TEXT("panel_battery"),{1330,0,100},{1400,0,200},84);
+    Shots.Last().Begin = [this] { while (!Jet->Inside()) Jet->ChangeView(); if (!Jet->Requested[0]) { Jet->Battery = true; Jet->Electrify(); } Mine(); };
+    auto Alive = [this]
+    {
+        while (!Jet->Inside()) Jet->ChangeView();
+        Jet->Battery = Jet->ApuStarted = true;
+        Jet->ApuSpool = 1;
+        Jet->ApuExhaust = 390;
+        Jet->SetSetting(TEXT("APU START"),1);
+        Jet->SetSetting(TEXT("APU BLEED"),1);
+        Jet->OperateOverhead(TEXT("APU GEN 1"),1);
+        Jet->OperateOverhead(TEXT("APU GEN 2"),1);
+        Jet->FirePulled[0] = true;
+        Mine();
+    };
+    Panel(TEXT("panel_elec"),{1375,-21,142},{1412,-21,181},56);
+    Shots.Last().Begin = Alive;
+    Panel(TEXT("panel_irs"),{1345,0,148},{1376,0,190},58);
+    Panel(TEXT("panel_fire"),{1338,0,112},{1375,0,66},52);
+    // The map with the ground below on the left and other aircraft on both.
+    Panel(TEXT("panel_map"),{1462,-33,112},{1500,-34.5,102},56);
+    Shots.Last().Begin = [this]
+    {
+        while (!Jet->Inside()) Jet->ChangeView();
+        Jet->SetSetting(TEXT("XPDR MODE"),2);
+        Jet->Terrain[0] = true;
+        Jet->MapRange[0] = 20;
+        Mine();
+        Jet->State.height += 520;
+        Jet->State.aboveGround += 520;
+        Jet->State.onGround = 0;
+    };
     Panel(TEXT("panel_yoke"),{1370,-52,130},{1470,-52,70},70);
     Panel(TEXT("panel_eye"),{1385,-52,128},{1540,-40,100},84);
     // Configured for landing: flaps, slats, spoilers and a turn to the left.

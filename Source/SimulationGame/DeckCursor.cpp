@@ -120,13 +120,12 @@ AAirliner::FDeckHit AAirliner::PickControl(AHUD* Hud) const
     for (int I=0; I<2; ++I)
     {
         Mark(EDeckControl::Trim,TrimWheels[I]->GetRelativeLocation()+FVector(0,0,13.6),FString::Printf(TEXT("Trim %.1f   Wheel +/-"),Controls.trim*10));
-        Mark(EDeckControl::Fire,{1384,I ? 10. : -10.,68},I ? TEXT("Engine 2 fire cutoff") : TEXT("Engine 1 fire cutoff"),I);
-        const TCHAR* Mode = Fault[I] ? TEXT("FAILED") : !Requested[I] ? TEXT("OFF") :
-            State.running[I] ? TEXT("RUN") : TEXT("START");
+        Mark(EDeckControl::Fire,{1384,I ? 10. : -10.,68},FString::Printf(TEXT("Engine %d fire switch   %s"),I+1,FirePulled[I*2] ? TEXT("PULLED   Wheel: discharge a bottle") : TEXT("Click to pull")),I*2);
+        const TCHAR* Mode = Fault[I] ? TEXT("FAILED") : State.running[I] ? TEXT("RUN") : FuelCut[I] ? TEXT("ABORT") : Requested[I] ? TEXT("IDLE") : TEXT("CUTOFF");
         Mark(I ? EDeckControl::RightEngine : EDeckControl::LeftEngine,{1409.5,I ? 2.8 : -2.8,73.4},
-            FString::Printf(TEXT("Engine %d   %s   Click to start or cut"),I+1,Mode));
+            FString::Printf(TEXT("Start lever %d   %s   N2 %.0f%%"),I+1,Mode,State.n2[I]));
     }
-    Mark(EDeckControl::Fire,{1384,0,68},TEXT("APU fire cutoff"),2);
+    Mark(EDeckControl::Fire,{1384,0,68},FirePulled[1] ? TEXT("APU fire switch   PULLED   Wheel: discharge the bottle") : TEXT("APU fire switch   Click to pull"),1);
     // Outline only the control that a click would operate.
     if (Hud && Selected.Id!=EDeckControl::None && Selected.Id!=EDeckControl::Cdu)
     {
@@ -150,7 +149,7 @@ void AAirliner::OperateControl(int Direction)
         const auto Under = Picked.Id;
         if (!(Under==EDeckControl::Overhead && OverheadTurns(FName(*Picked.Key))) &&
             Under!=EDeckControl::Thrust && Under!=EDeckControl::Mcp && Under!=EDeckControl::Efis &&
-            Under!=EDeckControl::Flaps && Under!=EDeckControl::Trim &&
+            Under!=EDeckControl::Flaps && Under!=EDeckControl::Trim && Under!=EDeckControl::Fire &&
             !(Under==EDeckControl::Extra && Picked.Key==TEXT("STBY BARO")))
         {
             ZoomView(Direction);
@@ -206,6 +205,7 @@ void AAirliner::OperateControl(int Direction)
     {
     case EDeckControl::Battery:
         Battery = !Battery;
+        Electrify();
         ClickFeedback = Battery ? TEXT("Battery on") : TEXT("Battery off");
         break;
     case EDeckControl::Lights:
@@ -214,16 +214,8 @@ void AAirliner::OperateControl(int Direction)
         break;
     case EDeckControl::LeftEngine:
     case EDeckControl::RightEngine:
-    {
-        const int I = Id==EDeckControl::LeftEngine ? 0 : 1;
-        const bool Open = PanelOpen;
-        const bool Before = Requested[I];
-        ToggleEngine(I);
-        PanelOpen = Open;
-        ClickFeedback = Before==Requested[I] ? TEXT("Check power, idle, fuel and faults") :
-            Requested[I] ? TEXT("Starting") : TEXT("Fuel cutoff");
+        MoveStartLever(Id==EDeckControl::LeftEngine ? 0 : 1);
         break;
-    }
     case EDeckControl::Circuit:
     {
         const bool Before = Guided;
@@ -248,20 +240,7 @@ void AAirliner::OperateControl(int Direction)
         ClickFeedback = FString::Printf(TEXT("Trim %.1f"),Controls.trim*10);
         break;
     case EDeckControl::Fire:
-        if (Hit.Side==2)
-        {
-            ApuStarted = false;
-            SetSetting(TEXT("APU START"),0);
-        }
-        else
-        {
-            Fault[Hit.Side] = true;
-            // The extinguisher goes with the handle.
-            Burning[Hit.Side] = false;
-            Requested[Hit.Side] = false;
-            Guidance.Disengage();
-        }
-        ClickFeedback = TEXT("Fuel cutoff");
+        OperateFire(Hit.Side,Direction);
         break;
     case EDeckControl::Flaps:
         if (Direction<0 && BusPowered() && (HydraulicPower(1) || SwitchOn(TEXT("ALT FLAPS"))))

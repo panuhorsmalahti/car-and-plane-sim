@@ -268,9 +268,10 @@ public:
                 Jet->OperateOverhead(TEXT("BATTERY"));
                 Test.TestTrue(TEXT("Second click throws the guarded switch"),Jet->Battery!=SavedBattery);
                 Jet->OperateOverhead(TEXT("BATTERY"));
-                Jet->SetSetting(TEXT("GEN 1"),0);
+                Jet->ResetPower();
+                Jet->OperateOverhead(TEXT("GEN 1"),-1);
                 Test.TestTrue(TEXT("Generator off lights its lamp"),Jet->LampOn(TEXT("GEN 1 OFF BUS")));
-                Jet->SetSetting(TEXT("GEN 1"),1);
+                Jet->OperateOverhead(TEXT("GEN 1"),1);
                 Test.TestFalse(TEXT("Generator on clears its lamp"),Jet->LampOn(TEXT("GEN 1 OFF BUS")));
                 // Every breaker cuts what it names, and pushing it in again restores it.
                 for (const auto& Breaker : DeckBreakers)
@@ -281,6 +282,8 @@ public:
                     Test.TestTrue(FString::Printf(TEXT("%s cuts its circuit"),Breaker.Name),Dead);
                     Jet->OperateOverhead(Breaker.Name);
                     Test.TestTrue(FString::Printf(TEXT("%s restores its circuit"),Breaker.Name),Jet->Fed(Breaker.Feeds[0]));
+                    // A generator that lost its breaker has to be put back on its bus.
+                    Jet->ResetPower();
                 }
                 Jet->OperateOverhead(TEXT("CB TANK 1 AFT"));
                 Test.TestTrue(TEXT("A pump without power lights low pressure"),Jet->LampOn(TEXT("FUEL L AFT LOW")));
@@ -313,6 +316,7 @@ public:
                 Jet->SetSetting(TEXT("PACK R"),1);
                 Test.TestTrue(TEXT("Running engines pressurise both ducts"),
                     Jet->DuctPressure(0) && Jet->DuctPressure(1) && Jet->GaugeValue(TEXT("DUCT PRESS"))>20);
+                Jet->Acknowledged.Reset();
                 Jet->SetSetting(TEXT("YAW DAMPER"),0);
                 Test.TestTrue(TEXT("A caution lights master caution and its system light"),
                     Jet->LampOn(TEXT("CAUTION L")) && Jet->LampOn(TEXT("SA FLT CONT")));

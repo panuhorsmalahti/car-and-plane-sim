@@ -230,12 +230,22 @@ void AAirliner::UpdateAvionics(float Seconds)
 {
     UpdateOxygen(Seconds);
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    if (Game && Game->Traffic && Seconds>0)
+    {
+        const TArray<FTransform> Places = Game->Traffic->FlightPlaces();
+        for (int32 I=0;I<Places.Num();++I)
+        {
+            const double Z = Places[I].GetLocation().Z/100;
+            FVector2D& Rate = Climbing.FindOrAdd(I,FVector2D(Z,0));
+            Rate = {Z,FMath::Lerp(Rate.Y,FMath::Clamp((Z-Rate.X)/Seconds,-30.,30.),FMath::Min(1.f,Seconds))};
+        }
+    }
     Raining = Game && Game->Weather.Rain>.5;
     // Cold or wet air clouds an unheated window; heat clears it quickly.
     const bool Damp = State.totalAirC<0 || (Game && (Game->Weather.Rain>.3 || Game->Weather.Mist>.3));
     for (int32 I=0;I<2;++I)
     {
-        const bool Heated = SwitchOn(I ? TEXT("WINDOW R") : TEXT("WINDOW L")) && TransferBus(I);
+        const bool Heated = SwitchOn(I ? TEXT("WINDOW R") : TEXT("WINDOW L"));
         WindowFog[I] = FMath::Clamp(WindowFog[I]+Seconds*(Heated ? -.2 : SwitchOn(I ? TEXT("WSHLD AIR R") : TEXT("WSHLD AIR L")) && PackRunning(I) ? -.07 : Damp ? .06 : -.03),0.,1.);
     }
     for (int32 I=0;I<2;++I)
@@ -274,7 +284,7 @@ void AAirliner::UpdateAvionics(float Seconds)
     CabinSigns = Signs;
     const bool Occupied = Inside() && IsPlayerControlled();
     DeckAudio->Gain.Store(Occupied ? 1.f : 0.f);
-    DeckAudio->Power.Store(BusPowered());
+    DeckAudio->Power.Store(Power.Ac());
     DeckAudio->Air.Store(float(FMath::Max(double(State.knots),0.)*.514444));
     const auto* World = GetWorld()->GetAuthGameMode<ASimGameMode>();
     DeckAudio->Rain.Store(World && !World->Falling().Covered(GetActorLocation()) ? World->Weather.Liquid() : 0.f);
@@ -286,6 +296,8 @@ void AAirliner::UpdateAvionics(float Seconds)
     DeckAudio->Breath.Store(!Occupied || OxygenPsi<=0 ? 0.f : OxygenTest!=0 ? 2.f : MaskOn(0) ? 1.f : 0.f);
     DeckAudio->Horn.Store(Occupied && GearHorn() && !HornSilenced && Fed(TEXT("GEAR HORN")));
     DeckAudio->Shaker.Store(Occupied && StickShaker());
+    // The clacker warns from 340 knots or Mach 0.82.
+    DeckAudio->Clack.Store(Occupied && (FlightSeconds<ClackUntil || (!State.onGround && Power.Ac() && (State.knots>340 || State.trueKnots>.82*661.5*FMath::Sqrt(FMath::Max(.7,(Controls.temperatureC-State.height*.0065+273.15)/288.15))))));
     float Static = 0;
     for (const TCHAR* Source : {TEXT("VHF1"),TEXT("VHF2"),TEXT("FLT"),TEXT("CAB"),TEXT("PA"),TEXT("SVC")})
         if (Listening(Source)) Static = .25f;
@@ -293,7 +305,7 @@ void AAirliner::UpdateAvionics(float Seconds)
     if (FlightSeconds<SquelchUntil) Static = 1.5f;
     DeckAudio->Hiss.Store(Occupied ? Static : 0.f);
     // The selected igniters tick while a starter is turning.
-    const bool Starting = (Requested[0] && !State.running[0]) || (Requested[1] && !State.running[1]);
+    const bool Starting = (Requested[0] && Cranking[0]) || (Requested[1] && Cranking[1]);
     IgniterClock += Seconds;
     const double Spacing = Setting(TEXT("IGNITION"))==1 ? .14 : .28;
     if (Starting && Occupied && IgniterClock>Spacing)
@@ -318,6 +330,51 @@ void AAirliner::DrawRadio(AHUD& Hud,float Width) const
     Hud.GetTextSize(LastMessage,W,H);
     Hud.DrawRect(FLinearColor(0,0,0,.6f),(Width-W)/2-10,18,W+20,H+8);
     Hud.DrawText(LastMessage,FLinearColor(.75f,.9f,1.f),(Width-W)/2,22);
+}
+
+// Aircraft that answer the transponder: open far away, filled within six miles, amber when they come close, with their
+// height above or below in hundreds of feet and an arrow while they climb or descend.
+void AAirliner::DrawTraffic(UCanvas* Canvas,int32 Side,const FVector2D& Centre,double Radius) const
+{
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    if (!Game || !Game->Traffic) return;
+    UFont* Font = GEngine->GetSmallFont();
+    const FVector Here = GetActorLocation();
+    const double Rad = FMath::DegreesToRadians(State.track), Scale = Radius/(MapRange[Side]*1852.);
+    const TArray<FTransform> Places = Game->Traffic->FlightPlaces();
+    for (int32 I=0;I<Places.Num();++I)
+    {
+        const FVector Apart = (Places[I].GetLocation()-Here)/100;
+        // Those on the ground do not answer.
+        if (Places[I].GetLocation().Z/100-Game->Land.Top(FVector2D(Places[I].GetLocation()))/100<120) continue;
+        const FVector2D P = Centre+FVector2D(Apart.Y*FMath::Cos(Rad)-Apart.X*FMath::Sin(Rad),-Apart.X*FMath::Cos(Rad)-Apart.Y*FMath::Sin(Rad))*Scale;
+        if (P.X<20 || P.X>748 || P.Y<110 || P.Y>705) continue;
+        const double Miles = Apart.Size2D()/1852, Feet = Apart.Z/.3048;
+        if (FMath::Abs(Feet)>9000) continue;
+        const bool Close = !State.onGround && Miles<3.3 && FMath::Abs(Feet)<850, Near = Miles<6 && FMath::Abs(Feet)<1200;
+        const FLinearColor Ink = Close ? FLinearColor(.36f,.168f,.016f) : FLinearColor(.33f,.34f,.35f);
+        if (Close) for (int32 A=0;A<18;++A)
+        {
+            const double T = A*UE_DOUBLE_PI/9;
+            Canvas->K2_DrawLine(P,P+FVector2D(FMath::Cos(T),FMath::Sin(T))*10,4,Ink);
+        }
+        else for (int32 A=0;A<(Near ? 6 : 1);++A)
+        {
+            const double R = 11-A*2;
+            const FVector2D C[] = {P-FVector2D(0,R),P+FVector2D(R,0),P+FVector2D(0,R),P-FVector2D(R,0)};
+            for (int32 K=0;K<4;++K) Canvas->K2_DrawLine(C[K],C[(K+1)%4],3,Ink);
+        }
+        const float Size = 22.f/FMath::Max(1.f,Font->GetMaxCharHeight());
+        Canvas->K2_DrawText(Font,FString::Printf(TEXT("%+03d"),FMath::RoundToInt32(Feet/100)),P+FVector2D(0,Feet>=0 ? -25 : 25),{Size,Size},Ink,0,FLinearColor::Transparent,FVector2D::ZeroVector,true,true);
+        const FVector2D* Rate = Climbing.Find(I);
+        if (Rate && FMath::Abs(Rate->Y)>2.5)
+        {
+            const double Up = Rate->Y>0 ? -1 : 1;
+            const FVector2D Tip = P+FVector2D(20,12*Up);
+            Canvas->K2_DrawLine(P+FVector2D(20,-12*Up),Tip,3,Ink);
+            for (double S : {-1.,1.}) Canvas->K2_DrawLine(Tip,Tip+FVector2D(6*S,-8*Up),3,Ink);
+        }
+    }
 }
 
 // Drawn over the finished primary flight or navigation display.
@@ -401,7 +458,8 @@ void AAirliner::DrawRadioAids(UCanvas* Canvas,int32 Side,bool Primary)
         Text(384,420,IrsFault[Side] ? TEXT("IRS FAULT") : TEXT("MAP"),48,Amber);
         return;
     }
-    if (Setting(TEXT("XPDR MODE"))!=2) Text(92,690,TEXT("TCAS OFF"),26,Amber);
+    if (Setting(TEXT("XPDR MODE"))!=2 || !Fed(TEXT("XPDR"))) Text(92,690,TEXT("TCAS OFF"),26,Amber);
+    else DrawTraffic(Canvas,Side,FVector2D(384,Centered[Side] ? 389 : 632),Centered[Side] ? 262 : 505);
     // One bearing pointer for each VOR selector that is up.
     const FVector2D Centre(384,Centered[Side] ? 389 : 632);
     for (int32 Radio=0;Radio<2;++Radio)

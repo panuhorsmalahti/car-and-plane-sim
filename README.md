@@ -187,9 +187,18 @@ Press **M** to expand the systems panel. **7** and **8** inject failures only wh
 
 **Skyline.** Press **I** and wait for RUNNING. Fuel consumption depends on throttle and speed. A leaking cooling system leads to reduced torque and eventually a seized engine. A puncture progressively lowers the front-right tire pressure and grip. Repeated hard braking causes [brake](#brakes) fade. Use **I** to switch off before leaving the car if you want to avoid idle fuel use. An empty tank or seized engine requires service.
 
-**737.** In the cold start, switch on the battery with **I**. Leave throttle at idle and press **1** and **2** once each. Watch N2 rise and wait for both engines to show RUN before using **T** for the guided circuit. Each starter spools its own JSBSim engine before fuel is admitted. Either running engine powers the bus. Switching off the battery with both engines off blanks the electronic readouts and prevents starting. An engine cut or failure returns guidance to manual control at normal speed. A normal cut allows a restart at idle with power available. A failure stays latched until service. Aircraft service keeps the current fuel load. **R** resets the aircraft on the runway.
+**737.** The **M** panel names the next step of the start-up at any time. The quick way: battery on with **I**, throttle at idle, then **1** and **2** once each. The ground crew then does the rest, generators, fuel pumps and inertial reference included. Wait for both engines to show RUN before using **T** for the guided circuit. The real way uses the switches (right click for the cursor):
 
-These are simplified simulator controls with accelerated wear and thermal behavior. The single electrical bus, automatic starter sequence and failure modes are gameplay approximations. The parked aircraft simulation pauses when unoccupied. The marked cockpit switches use these same simulator systems.
+1. BAT on. The battery alone feeds the captain's screens and the standby buses for about 50 minutes.
+2. GRD POWER on, or APU to START (wheel) and, after half a minute, both APU GEN switches on.
+3. Fuel pumps on, IRS selectors to NAV on the aft overhead.
+4. APU BLEED on, both packs off.
+5. ENGINE START 2 to GRD (wheel down). When N2 passes 22%, click start lever 2 behind the thrust levers. The switch springs back at 56%. Then engine 1.
+6. GEN 1 and GEN 2 on, packs AUTO, probe heat on, APU BLEED and APU off.
+
+Fuel before 20% N2 gives a hot start: the exhaust passes 725 °C and the engine control shuts the fuel off. Put the lever to CUTOFF, let the starter cool the engine and try again. With the EEC switch at ALTN nothing protects the engine. The left igniters need a transfer bus, the right ones also work from the battery.
+
+These are simplified simulator controls with accelerated wear and thermal behavior. The failure modes are gameplay approximations. The parked aircraft simulation pauses when unoccupied. The marked cockpit switches use these same simulator systems.
 
 Run `./Build.ps1 -TestDrive` for cooling, brake fade, tire pressure, fuel exhaustion, service, restored torque, the optional clutch, tire-squeal synthesis, skid marks and cabin mouse look. `./Build.ps1 -TestFlight` checks native engine starts, thrust loss, restart, an airborne failure and cockpit mouse look in Unreal. `./Build.ps1 -TestCold` checks the cold aircraft startup and service controls.
 
@@ -510,15 +519,18 @@ In the 737 captain view, look toward a panel before right-clicking. Move the cro
 
 - Look up for the **forward overhead**, printed and laid out like the NG panel: flight controls and fuel, electrical, anti-ice, hydraulics, cabin signs, air conditioning, cabin pressure, and the lights and engine start strip. Click a control, or turn selectors with the wheel. Red-guarded switches need one click to lift the cover and another to throw them.
   - Annunciators, meters, gauges and digital windows follow the simulation: pumps and generators, bus transfer, crossfeed, hydraulic pressure, bleed ducts and packs, APU exhaust temperature, cabin altitude and differential pressure.
-  - **ENG START** at GRD needs duct pressure: use APU bleed (or ground power on the stand); for the second engine switch a pack off or open the isolation valve. Keys 1 / 2 remain a shortcut that skips this.
+  - **Electrical:** the two engine generators, the APU and ground power each feed a transfer bus, never two on one. The generator switches are sprung: ON takes the bus from whatever fed it. With BUS TRANS at AUTO one source feeds both, and the galleys are shed. Three rectifiers, the battery charger, the standby inverter and eleven buses follow from that (`JetElectrics.h`), and every circuit breaker hangs on its real bus, so screens, pumps, heaters and radios go dark with it. The meters read any source or rectifier. DRIVE disconnects a generator until ground service.
+  - **ENG START** at GRD needs duct pressure with both packs off: use APU bleed, or ground power on the stand. Keys 1 / 2 are a shortcut that skips this.
+  - **Aft overhead:** inertial reference, slat and gear lights with a test, engine control (EEC), passenger oxygen (drops by itself above 14,000 ft of cabin), flight recorder and the overspeed and stall warning tests. The clacker also sounds above 340 kt or Mach 0.82.
   - Anti-ice bleed costs a little thrust, the wipers sweep, and armed emergency lighting comes on if power is lost. 
 - **Glareshield:** fire warning, master caution and system annunciators follow the overhead. Press master caution to acknowledge, a system light to recall, fire warning to silence.
 - **Main panel:** display selectors and brightness knobs change what the six screens show; N1 and speed reference bugs, fuel flow/used and autobrake (RTO to MAX) work.
+- **Fire switches:** click to pull one, which shuts that engine's fuel, hydraulics, bleed and generator, then turn it with the wheel to discharge the left or right bottle.
 - **Behind the thrust levers:** parking brake, stabiliser trim cutouts and gear horn cutout.
 - **Aft electronic panel** (look down and back): COM and NAV radios with tune and transfer, transponder, fire test, audio selectors, pedestal flood light, lamp test, aileron and rudder trim.
   - **ILS and VOR:** NAV 110.30 is the runway 36 ILS (localiser, glideslope and DME on the flight display); 114.20 is a VOR with a bearing pointer on the map.
   - **Yokes and instruments:** autopilot disconnect, trim and push-to-talk buttons on both yokes; click any clock to start, stop and reset the chronometer; wheel over the standby altimeter to set its pressure.
-  - **EFIS:** WXR (returns only in rain), STA, WPT, ARPT, DATA, POS, TERR, FPV, MTRS and the VOR1/VOR2 selectors all change the displays.
+  - **EFIS:** WXR (returns only in rain), STA, WPT, ARPT, DATA, POS, TERR, FPV, MTRS and the VOR1/VOR2 selectors all change the displays. TERR colours the ground by how far it lies below the aircraft. With the transponder at TA/RA the map shows other aircraft with their height difference, amber when they come close.
   - **Radio:** with VHF1 or VHF2 selected on an audio panel, tune 135.075 for weather information, 118.6 for the tower (which reacts to your transponder code and mode) or 121.7 for ground. NAV1 / NAV2 plays the station identifier in Morse.
   - **Sound:** fire bell, gear horn, caution and cabin chimes, switch clicks and equipment fans. **IRS** selectors sit on the aft overhead; off or realigning removes attitude and map, and alignment needs a parked aircraft (about 20 seconds).
   - Unheated forward windows fog up in rain, mist or freezing air, and an unheated probe gives an airspeed disagreement in heavy rain. FLT, CAB, PA and SVC on the audio panels reach the first officer, cabin crew, passenger address and ground crew.
@@ -596,7 +608,7 @@ Press **C** once from the 737 chase camera for the left seat. The flight deck wa
 - The quadrant follows the photographs: white thrust levers with cross handles and reverse levers, the speed brake and flap levers beside them with their scales, and smooth trim wheels outboard. The dimmers on the shelf under the displays work.
 - The 104 circuit breakers on the side walls behind the seats (P18 left, P6 right) work: right click for the cursor, look back and click one to pull it, and again to push it in. Each cuts what it names, from screens, radios and pumps to the gear lever.
 - Each side console has a map light, windshield air and crew oxygen. Click the red grips to put the mask on. Above 12,000 ft of cabin altitude the pilot slowly loses sight and then consciousness without it: about 20 minutes at 18,000 ft, 45 seconds at 35,000 ft. The bottle runs down with use.
-- The paired thrust levers follow throttle demand. The gear handle follows the gear command, and the three green lamps follow the shared gear extension state and bus power. Warm panel lighting follows bus power in the captain view.
+- The paired thrust levers follow throttle demand. The gear handle follows the gear command, and the three green lamps follow the gear and the battery bus. The panel lighting needs transfer bus 1.
 - Window and cockpit materials use PBR trim, printed decals, emissive screen textures and glass.
 
 The exterior follows the photographs of N35204: the step of the nose at the windscreen, the straight-edged panes, the long fillet ahead of the fin and the globe, whose stripes and circles were measured from its pole. `Tools/Art/airframe.py` holds the measured shape (39.5 m long, 12.5 m high, standing 1.4 m clear of the ground) and `airliner.py` builds it. Flaps with their track fairings, slats, spoilers, ailerons, elevators and the rudder are separate parts that `AirframeRig` moves with the controls, about hinges that the script writes to `AirframeHinges.h`. The flight deck is roomier than the slim real nose, so it is drawn only for an eye inside it.
@@ -611,7 +623,7 @@ The exterior follows the photographs of N35204: the step of the nose at the wind
 
 Select HDG SEL for heading or LNAV for the next executed fix. ALT HLD captures the current altitude. V/S uses the selected rate and altitude, LVL CHG uses the selected altitude, and VNAV uses the CDU cruise profile. Arm A/T before selecting SPEED or N1. Use FD for steering cues and CMD A or B in flight to couple the selected modes to the controls. Click the active CMD button again or press Home to disconnect. The in-game VOR LOC and APP modes use the local runway centreline and approach slope. These are simplified guidance modes for this field.
 
-The flight deck is still an approximation rather than a photorealistic, certification-accurate replica. The local navigation display uses true headings and a flat test field. Altitude is relative to the field. Unmarked switches remain decorative and exterior livery, reflections and lighting still need further passes. Cabin geometry, lighting, texture depth and trim still need further refinement for photorealism.
+The flight deck is still an approximation rather than a photorealistic, certification-accurate replica. The navigation display uses true headings. Altitude is relative to the field. Exterior livery, reflections and lighting still need further passes. Cabin geometry, lighting, texture depth and trim still need further refinement for photorealism.
 
 The game loads the committed meshes, textures and Unreal materials from `Content/Vehicles`. The Blender scripts generate geometry in centimetres, with independent layers for moving parts. Generated source textures live in `Tools/Art/Textures`. To regenerate from PowerShell with Blender 5.2, NumPy and Pillow installed:
 

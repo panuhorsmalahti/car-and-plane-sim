@@ -456,9 +456,9 @@ def build_overhead():
         labels = ','.join(f'TEXT("{n}")' for n in positions)
         lines.append(f'    {{TEXT("{name}"),{vec(panel_point(by_key[on], x, y, .66))},{order.index(on)},'
                      f'EOverheadKind::{kinds[kind]},{default},{len(positions)},{{{labels}}}}},')
-    lines += ['};', 'struct FDeckBreaker { const TCHAR* Name; const TCHAR* Feeds[4]; };', 'inline const FDeckBreaker DeckBreakers[] =', '{']
+    lines += ['};', 'struct FDeckBreaker { const TCHAR* Name; int32 Amps; uint32 Buses; const TCHAR* Feeds[4]; };', 'inline const FDeckBreaker DeckBreakers[] =', '{']
     for name, (amps, feeds) in O.BREAKERS.items():
-        lines.append('    {TEXT("%s"),{%s}},' % (name, ','.join('TEXT("%s")' % f for f in feeds)))
+        lines.append('    {TEXT("%s"),%d,%d,{%s}},' % (name, amps, O.SUPPLY.get(name, 0), ','.join('TEXT("%s")' % f for f in feeds)))
     mask = [panel_point(by_key[key], O.MASK[0], O.MASK[1], .7) for key in ('SIDEL', 'SIDER')]
     lines += ['};', 'inline const FVector OxygenMasks[] = {%s};' % ','.join(vec(m) for m in mask),
               'inline const FOverheadLamp OverheadLampNames[] =', '{']
@@ -634,14 +634,15 @@ def build_pedestal():
     for y in (-17.6, -5, 5, 17.6):
         for x in (1380.4, 1387.6):
             fastener(V((x, y, 66.35)), Z)
-    for y, name in ((-10,'1'), (0,'APU'), (10,'2')):
+    for k, (y, name) in enumerate(((-10,'1'), (0,'APU'), (10,'2'))):
+        part('FlightDeck')
         wbox('ck_black', (1384, y, 66.5), (7.4, 3.9, .7), .3)
-        wbox('red', (1384, y, 68.1), (6.6, 2.5, 3.0), .7)
-        if len(name)==1:
-            label('white', (1384, y, 69.71), name, 2.3, Y, X)
-        else:
-            for i, letter in enumerate(name):
-                label('white', (1386-i*2, y, 69.71), letter, 1.7, Y, X)
+        part('FireHandle%d' % k)    # stands on its shaft at the origin; pulled up, then turned to fire a bottle
+        wbox('ck_metal', (0, 0, -1.6), (1.5, 1.5, 3.4), .3)
+        wbox('red', (0, 0, 1.3), (6.6, 2.5, 3.0), .7)
+        for i, letter in enumerate(name):
+            label('white', ((len(name)-1)-i*2, 0, 2.91), letter, 2.3 if len(name)==1 else 1.7, Y, X)
+    part('FlightDeck')
 
 # ------------------------------------------------------------------------ yokes
 def build_yoke_columns():

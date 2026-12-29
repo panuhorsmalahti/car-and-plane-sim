@@ -7,7 +7,7 @@ struct FDeckSynth
 {
     struct FInput
     {
-        bool Bell = false, Horn = false, Power = false, Shaker = false;
+        bool Bell = false, Horn = false, Power = false, Shaker = false, Clack = false;
         int Chimes = 0, Clicks = 0;
         float Hiss = 0, Rain = 0, Air = 0, Wipe = 0, Breath = 0;   // Air in m/s, Wipe as in FRideSynth, Breath 1 through a mask, 2 a steady flow
         uint64_t Code = 0; int Units = 0;               // Morse, a tenth of a second per bit from the lowest
@@ -46,6 +46,8 @@ struct FDeckSynth
             if (In.Bell) { Clap -= Step; if (Clap<=0) { Clap = .077f*Dice.Range(.96f,1.04f); Blows.Add(Gong,0,Dice.Range(.8f,1.f),.22f); } } else Clap = 0;
             // The stick shaker: an unbalanced motor rattling the column.
             if (In.Shaker) { Rattle -= Step; if (Rattle<=0) { Rattle = .043f*Dice.Range(.95f,1.05f); Blows.Add(Panel,0,Dice.Range(1.5f,1.9f),1.1f); Blows.Add(Toggle,.004f,Dice.Range(.4f,.6f),.2f); } } else Rattle = 0;
+            // The overspeed clacker: a hard tongue seven times a second.
+            if (In.Clack) { Tongue -= Step; if (Tongue<=0) { Tongue = .143f; Blows.Add(Toggle,0,2.6f,.10f); Blows.Add(Panel,.002f,1.1f,.5f); Blows.Add(Toggle,.028f,1.7f,.10f); } } else Tongue = 0;
             Blows.Step(Dice);
             S += Body[Gong].Run(Blows.Push[Gong])*.105f+Body[Toggle].Run(Blows.Push[Toggle])*.115f+Body[Panel].Run(Blows.Push[Panel])*.10f;
             // The gear horn is steady and nasal.
@@ -105,6 +107,6 @@ private:
     Synth::TBody<6> Body[Bodies];
     Synth::FDrumming Pane;
     Synth::FBand H1, H2, H3, F1, F2, F3, R1, R2, V1, V2, B1, B2, B3;
-    float Level = 0, Fans = 0, Rain = 0, Wipe = 0, Horn = 0, Clap = 0, Rattle = 0, ChimeAge = 10, Beat = 0, Key = 0, Lung = 0, Draw = 0, Blow = 0;
+    float Level = 0, Fans = 0, Rain = 0, Wipe = 0, Horn = 0, Clap = 0, Rattle = 0, Tongue = 0, ChimeAge = 10, Beat = 0, Key = 0, Lung = 0, Draw = 0, Blow = 0;
     float P1 = 0, P2 = 0, P3 = 0, P4 = 0, P5 = 0, P6 = 0, P7 = 0, P8 = 0, P9 = 0, P10 = 0, P11 = 0;
 };

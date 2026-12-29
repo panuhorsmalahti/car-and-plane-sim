@@ -3,7 +3,8 @@
 // Plain data across the Unreal / JSBSim module boundary. SI position, aviation instruments.
 struct FlightInput
 {
-    int engineOn[2] = {1,1};
+    int engineOn[2] = {1,1};        // fuel and spark
+    int crank[2] = {1,1};           // air to the starter
     double northWindMps = 0, eastWindMps = 0, downWindMps = 0, wetness = 0;
     double slick = 0;     // share of the braking that snow and ice take away
     double temperatureC = 15, seaLevelHpa = 1013.25, humidityPct = 0;

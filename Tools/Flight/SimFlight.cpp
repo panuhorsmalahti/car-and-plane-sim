@@ -59,10 +59,10 @@ int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* sta
         for (int i=0; i<2; ++i)
         {
             // Let JSBSim spin the core on the starter before admitting fuel.
-            const bool start = c.engineOn[i] && !get(running[i]);
+            const bool start = (c.engineOn[i] || c.crank[i]>1) && c.crank[i] && !get(running[i]);
             set("propulsion/active_engine",i);
             set("propulsion/starter_cmd",start);
-            set("propulsion/cutoff_cmd",!c.engineOn[i] || (start && get(spool[i])<=15));
+            set("propulsion/cutoff_cmd",!c.engineOn[i] || (!get(running[i]) && get(spool[i])<=15));
         }
         set("propulsion/active_engine",-1);
         const bool ground = get("gear/wow") > 0;

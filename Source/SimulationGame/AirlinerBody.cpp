@@ -229,8 +229,8 @@ void AAirliner::BuildJet()
 void AAirliner::UpdateDeck(double Seconds)
 {
     if (Fans.Num()!=2) return;
-    const bool Power = BusPowered();
-    for (auto& Lamp : DeckLights) Lamp->SetVisibility(Power && PanelLights && Fed(TEXT("PANEL LT")) && Inside() && IsPlayerControlled());
+    const bool Powered = BusPowered();
+    for (auto& Lamp : DeckLights) Lamp->SetVisibility(Powered && PanelLights && Fed(TEXT("PANEL LT")) && Inside() && IsPlayerControlled());
     const auto* World_ = GetWorld()->GetAuthGameMode<ASimGameMode>();
     const float Daylight = World_ ? FMath::Min(1.f,World_->Clock.Look().Shade.GetMax()/.47f) : 1.f;
     for (auto& Fill : DaylightFill)
@@ -242,13 +242,13 @@ void AAirliner::UpdateDeck(double Seconds)
     UpdateOverhead();
     UpdatePedestal();
     GearHandle->SetRelativeLocation({1491,19,Controls.gear>.5 ? 77. : 99.});
-    DownLocks->SetVisibility(Power && State.gear>.99 && Fed(TEXT("GEAR LIGHTS")));
+    DownLocks->SetVisibility(Powered && State.gear>.99 && Fed(TEXT("GEAR LIGHTS")));
     if (Tiller) Tiller->SetRelativeRotation(FRotator(State.onGround ? -Controls.yaw*95. : 0.,0,0));
     ThrustLevers->SetRelativeRotation(FRotator(-Controls.throttle*38.,0,0));
-    if (BodyMesh) BodyMesh->SetScalarParameterValueOnMaterials(TEXT("Power"),Power ? 1.f : 0.f);
+    if (BodyMesh) BodyMesh->SetScalarParameterValueOnMaterials(TEXT("Power"),Powered ? 1.f : 0.f);
     for (const auto& Pair : DeckMaterials)
         if (Pair.Value && !Fed(Pair.Key)) Pair.Value->SetScalarParameterValue(TEXT("Power"),0.f);
-    for (auto& Display : InstrumentsText) Display->SetVisibility(Power && Fed(Display==Compass ? TEXT("COMPASS") : TEXT("MCP")));
+    for (auto& Display : InstrumentsText) Display->SetVisibility(Powered && Fed(Display==Compass ? TEXT("COMPASS") : TEXT("MCP")));
     for (int I=0; I<2; ++I)
     {
         const double S = I ? 1. : -1.;
@@ -268,7 +268,7 @@ void AAirliner::UpdateDeck(double Seconds)
     }
     if (GetWorld()->GetTimeSeconds()<NextDisplay) return;
     NextDisplay = GetWorld()->GetTimeSeconds()+.08;
-    if (Power && Inside() && IsPlayerControlled())
+    if (Powered && Inside() && IsPlayerControlled())
         for (auto& Display : Displays) Display->FastUpdateResource();
     const int32 Heading = ((FMath::RoundToInt(State.heading)%360)+360)%360;
     Compass->SetText(FText::FromString(FString::Printf(TEXT("%03d"),Heading)));
@@ -294,7 +294,7 @@ void AAirliner::UpdateMcp()
             McpPointers[Rotary]->SetRelativeRotation(FQuat(McpNormal,FMath::DegreesToRadians(double(Angles[Rotary]))));
             ++Rotary;
         }
-        else McpLamps[Button++]->SetVisibility(BusPowered() && Guidance.Lit(Control.Name));
+        else McpLamps[Button++]->SetVisibility(Fed(TEXT("MCP")) && Guidance.Lit(Control.Name));
     }
 }
 
@@ -408,8 +408,6 @@ void AAirliner::RenderPfd(UCanvas* Canvas,int32 Width,int32 Height,int32 Side)
 void AAirliner::RenderStbyAdi(UCanvas* Canvas,int32 Width,int32 Height)
 {
     if (!Canvas || !WhiteTexture) return;
-    // Without standby power the horizon is dark unless the main buses are live.
-    if (!SwitchOn(TEXT("STBY PWR")) && !TransferBus(0) && !TransferBus(1)) return;
     const float S=Width/256.f;
     auto P=[S](float X,float Y) { return FVector2D(X*S,Y*S); };
     const FLinearColor Sky(0.0064f,0.104f,0.279f,1), Ground(0.121f,0.048f,0.0154f,1);

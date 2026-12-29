@@ -252,13 +252,21 @@ void AAirliner::DrawNavigation(UCanvas* Canvas,int32 Side)
     }
     if (Terrain[Side])
     {
+        // Ground within two thousand feet below shows green, close below amber, and above the aircraft red.
+        const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+        const double Cell = Range*1852/20;
+        for (int32 X=-20; Game && X<=20; ++X) for (int32 Y=-20; Y<=20; ++Y)
+        {
+            const double N = (FMath::FloorToDouble(State.north/Cell)+X)*Cell, E = (FMath::FloorToDouble(State.east/Cell)+Y)*Cell;
+            const auto P = Map(N,E);
+            if (!Visible(P) || FVector2D::Distance(P,Center)>Radius) continue;
+            const double Below = (State.height-Game->Land.Top(FVector2D(N*100,Start.Y+E*100))/100)/.3048;
+            if (Below>(State.onGround ? -60 : 2000)) continue;
+            const double Dot = Radius/20;
+            const FLinearColor Ink = Below<-300 ? InkRed*.7f : Below<(State.gear>.5 ? 250 : 500) ? InkAmber*.6f : InkGreen*(Below<1000 ? .4f : .2f);
+            for (int32 K=0;K<4;++K) D.Fill(P.X+(K%2 ? .22 : -.28)*Dot,P.Y+(K/2 ? .22 : -.28)*Dot,Dot*.24,Dot*.24,Ink);
+        }
         D.Text(100,600,TEXT("TERR"),26,InkCyan);
-        for (int32 X=-6;(State.aboveGround-3.3)/.3048<2500 && X<=6;++X)
-            for (int32 Y=-6;Y<=6;++Y)
-            {
-                const auto P = Map((FMath::FloorToInt(State.north/500)+X)*500.,(FMath::FloorToInt(State.east/500)+Y)*500.);
-                if (Visible(P)) D.Fill(P.X-2,P.Y-2,4,4,InkGreen*.45f);
-            }
     }
     for (const auto& Station : Navaids)
     {
@@ -337,12 +345,14 @@ void AAirliner::DrawEnginePage(UCanvas* Canvas,bool Lower)
         const double N1 = I ? State.n1Right : State.n1Left;
         const auto Color = State.running[I] ? InkGreen : InkAmber;
         D.Dial({X,199},119,Lower ? State.n2[I] : N1,110,Lower ? TEXT("N2") : TEXT("N1"),Color);
-        D.Text(X,351,Fault[I] ? TEXT("FAIL") : State.running[I] ? TEXT("RUN") :
-            Requested[I] ? (Setting(TEXT("IGNITION"))==0 ? TEXT("START  IGN L") :
+        D.Text(X,351,Fault[I] ? TEXT("FAIL") : State.running[I] ? TEXT("RUN") : FuelCut[I] ? TEXT("START ABORT") :
+            Cranking[I] && !Requested[I] ? TEXT("START VALVE OPEN") : Requested[I] ? (Setting(TEXT("IGNITION"))==0 ? TEXT("START  IGN L") :
             Setting(TEXT("IGNITION"))==2 ? TEXT("START  IGN R") : TEXT("START  IGN L+R")) : TEXT("OFF"),28,Color);
         if (!Lower)
         {
-            D.Dial({X,504},108,State.exhaustC[I],1000,TEXT("EGT"),State.exhaustC[I]>920 ? InkAmber : InkWhite);
+            // While starting the limit is 725 degrees.
+            const double Gas = State.exhaustC[I]+StartHeat[I];
+            D.Dial({X,504},108,Gas,1000,TEXT("EGT"),Gas>950 || (!State.running[I] && Gas>725) ? InkRed : Gas>920 ? InkAmber : InkWhite);
             D.Text(X,652,Setting(TEXT("FUEL FLOW"))==2 ?
                 FString::Printf(TEXT("%.0f KG USED"),FMath::Max(0.,FuelAtReset-State.fuelKg)*.5) :
                 FString::Printf(TEXT("%.0f KG/H"),State.flowKgHour[I]),29);
