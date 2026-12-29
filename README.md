@@ -432,6 +432,8 @@ The 737's wings bend (`WingFlex.h`). Each is a sprung mass driven by the lift an
 
 Grass bends (`Trodden.h`). A map of the 64 m around the camera tells every blade which way it leans and how far. Wheel tracks stay down and return when you come back to them, up to the last 6,000 pieces; footprints rise within half a minute, and tall plants spring back after a car has passed over. Behind the 737's engines the grass flattens and flutters with thrust, ahead of them with the reversers out. `lean` in `material_graph.py` reads the map for `M_Grass` and `M_Plant`. Other aircraft do not blow on the grass.
 
+Asphalt has depth within 17 m of the camera: `relief` in `road_materials.py` marches the line of sight through the stones (about 5 mm) and cracks (over 1 cm), moves the pictures to match and adds the small shadows the sun casts. Paint on the road follows the same relief. Joints between paving passes and repairs are still flat.
+
 Vehicle surfaces up close:
 
 - **Grain:** `Tools/Art/trim.py` makes leather and plastic (`M_Trim`) and fabrics (`M_Cloth`). Two sizes of grain are measured on the mesh itself, and fade before they get smaller than a pixel. Tyres, castings and concrete have a fine layer of their own.

@@ -537,6 +537,9 @@ void AFilm::Inspect()
     auto Spot = [this](const TCHAR* Name,FVector From,FVector To,double Fov) { Add(Name,.6,[=,this](double) { Look(From,To,Fov); }).Begin = [this] { Mine(); }; };
     Spot(TEXT("road_edge"),{Helsinki::HomeX+20000,Helsinki::HomeY+35250,150},{Helsinki::HomeX+20900,Helsinki::HomeY+34700,0},62);
     Spot(TEXT("road_street"),{Column(2)+900,Row(9)+60,170},{Column(2)+2400,Row(9)-60,0},64);
+    Spot(TEXT("near_road"),{Helsinki::HomeX+20300,Helsinki::HomeY+34980,60},{Helsinki::HomeX+20420,Helsinki::HomeY+34900,0},60);
+    Spot(TEXT("near_street"),{Column(2)+1500,Row(9)+60,75},{Column(2)+1680,Row(9)-10,0},60);
+    Spot(TEXT("near_grit"),{Column(2)+1500,Row(9)+60,28},{Column(2)+1540,Row(9)+45,0},50);
     Spot(TEXT("road_runway"),{4000,Helsinki::Runway-600,700},{26000,Helsinki::Runway+300,0},60);
     Spot(TEXT("road_field"),{-120000,250000,9000},{-160000,290000,0},64);
     {

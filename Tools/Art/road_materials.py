@@ -42,16 +42,79 @@ def place(g):
     return [g.node('TextureCoordinate', coordinate_index=i) for i in range(3)]
 
 
+RELIEF = '''
+struct FRelief
+{
+  Texture2D Stone, Worn; SamplerState S; float2 Dx, Dy; float Broken;
+  float Tap(Texture2D T,float2 Q,float Size,float Turn,bool Blue)
+  {
+    float s,c; sincos(Turn,s,c); float2x2 M = float2x2(c,-s,s,c)/Size;
+    float4 V = T.SampleGrad(S,mul(M,Q),mul(M,Dx),mul(M,Dy)); return Blue ? V.b : V.r;
+  }
+  // Centimetres below the tops of the stones: 4 mm between stones, over a centimetre in a crack.
+  float Down(float2 Q)
+  {
+    float D = (1-Tap(Stone,Q,190,0,true))*.55;
+    if (Broken>.01) D += max(Tap(Worn,Q,1024,.35,false),Tap(Worn,Q,1710,2.2,false)*.8)*Broken*1.25;
+    return D;
+  }
+};
+'''
+
+
+def relief(g, stain, kind):
+    """What the eye sees between the stones and down the cracks: how far to move the pictures (cm), and how much sun gets in."""
+    texture = lambda t: g.node('TextureObject', texture=t, sampler_type=MASK)
+    return g.code(RELIEF + '''
+float3 V = normalize(Eye-P);
+float Up = dot(V,N), Fade = saturate((1700-Depth)/900);
+if (Fade<=0 || Up<.03 || N.z<.8) return float3(0,0,1);
+FRelief R; R.Stone = A; R.Worn = B; R.S = ASampler; R.Dx = ddx(P.xy); R.Dy = ddy(P.xy);
+// As in the paint of the cracks below: only old asphalt has them.
+float Age = saturate(S2*.9+S3*.5-.25);
+bool Smooth = K.x>1.5 && K.x<2.5 || K.x>4.5;
+R.Broken = smoothstep(.30,.62,Age)*(Smooth ? .45 : 1);
+float Deep = .55+1.25*step(.01,R.Broken);
+// At a flat angle the eye runs over the tops; a short step keeps the picture from swimming.
+float2 Run = -(V-N*Up).xy/max(Up,.16)*Deep*Fade;
+int Steps = (int)lerp(30,12,Up);
+float Gap = 1./Steps, T = 0, Was = 0, D = 0;
+[loop] for (int I=0; I<Steps; ++I)
+{
+  D = R.Down(P.xy+Run*T)/Deep;
+  if (T>=D) break;
+  Was = D-T; T += Gap;
+}
+float Over = T-D;
+T = saturate(T-Gap*saturate(Over/max(Over+Was,1e-4)));
+float2 At = P.xy+Run*T;
+// Towards the sun: is anything higher in the way?
+float Lit = 1;
+if (Sun.z>.05)
+{
+  float Here = R.Down(At); float2 Way = Sun.xy/max(Sun.z,.22);
+  [loop] for (int J=1; J<=6; ++J)
+  {
+    float Rise = Here*J/6.; if (Rise<.02) break;
+    Lit = min(Lit,1-saturate((Here-Rise-R.Down(At+Way*Rise)-.03)*7));
+  }
+}
+return float3(Run*T,lerp(1,Lit,Fade));
+''', F3, P=g.node('WorldPosition'), Eye=g.node('CameraPositionWS'), N=g.node('VertexNormalWS'), Depth=g.node('PixelDepth'), S2=stain[1], S3=stain[2], K=kind,
+                  A=texture(maps['Tarmac'][2]), B=texture(wear), Sun=g.world('SunWay'))
+
+
 def tarmac(g):
     """Colour, normal, roughness and occlusion of asphalt in the world, with everything that has happened to it."""
     a, h, k = place(g)
-    near = g.photo('Tarmac', g.plane(190.))
+    stain = [(g.tap(patches, g.plane(size, turn), MASK), 'R') for size, turn in ((900., .2), (3100., 1.2), (14300., 2.1))]
+    shift = relief(g, stain, k)
+    near = g.photo('Tarmac', g.plane(190., 0., shift))
     wide = g.photo('Tarmac', g.plane(1130., .7))
     gravel = g.photo('Render', g.plane(150., .9))
-    marks = g.tap(wear, g.plane(1024., .35), MASK)
+    marks = g.tap(wear, g.plane(1024., .35, shift), MASK)
     # Laid again at another size and turn, so that no crack is seen twice.
-    more = g.tap(wear, g.plane(1710., 2.2), MASK)
-    stain = [(g.tap(patches, g.plane(size, turn), MASK), 'R') for size, turn in ((900., .2), (3100., 1.2), (14300., 2.1))]
+    more = g.tap(wear, g.plane(1710., 2.2, shift), MASK)
     wet, dist = g.soak(), g.node('PixelDepth')
     rings = g.code(SOAK + 'float K = saturate(1.3-Depth/2600); return K>0 ? Water.Rings(P.xy,T,Rain)*K : 0;', F2, P=g.node('WorldPosition'),
                    T=g.node('Time'), Rain=g.world('Rain'), Depth=dist)
@@ -141,9 +204,11 @@ T = lerp(T,Grit,Past.w);
 T = lerp(T,T*.62,Lid.z);
 T = lerp(T,float3(.060,.052,.046)*(.45+.9*Lid.y),Lid.x);
 T *= lerp(1,.50,saturate(Wet*1.3));
+// Small shadows of the stones, open to the sky; standing water hides them.
+T *= lerp(1,.45+.55*Relief.z,1-Pool);
 return lerp(T,T*.55,Pool);
 ''', F3, A=(near[0], 'RGB'), B=(wide[0], 'RGB'), G=(gravel[0], 'RGB'), S2=stain[1], S3=stain[2], Color=g.color(.05, .055, .06), Wet=wet,
-                   Pool=pool, Depth=dist, Past=past, Lid=lid)
+                   Pool=pool, Depth=dist, Past=past, Lid=lid, Relief=shift)
     normal = g.code('''
 float Far = saturate((Depth-500)/5000);
 float2 S = A.xy*(1.25-.9*Far)*(1-.45*Past.z)*(1-.5*saturate(Past.y))+B.xy*.45;
@@ -158,7 +223,7 @@ float Dry = lerp(.70,.96,M)-.12*S-.13*Past.z-.05*saturate(Past.y)+.1*Past.x;
 Dry = lerp(lerp(Dry,.97,Past.w),.42+.2*Lid.y,Lid.x);
 return lerp(lerp(Dry,.34,saturate(Wet)),.045,Pool);
 ''', F1, M=(near[2], 'G'), S=stain[1], Wet=wet, Pool=pool, Past=past, Lid=lid)
-    return dict(BASE_COLOR=color, NORMAL=normal, ROUGHNESS=rough, METALLIC=(lid, ''), AMBIENT_OCCLUSION=(near[2], 'R')), near, stain, wet, pool, past
+    return dict(BASE_COLOR=color, NORMAL=normal, ROUGHNESS=rough, METALLIC=(lid, ''), AMBIENT_OCCLUSION=(near[2], 'R')), near, stain, wet, pool, past, shift
 
 
 g = Graph('M_Pavement', two_sided=True, **PLAIN)
@@ -169,9 +234,9 @@ g.save()
 
 # Road paint: the same asphalt with thermoplastic on top, gone where wheels cross it and in the hollows between the stones.
 g = Graph('M_Marking', two_sided=True, **PLAIN)
-look, near, stain, wet, pool, past = tarmac(g)
+look, near, stain, wet, pool, past, shift = tarmac(g)
 _, _, kind = place(g)
-marks = g.tap(wear, g.plane(610., 1.1), MASK)
+marks = g.tap(wear, g.plane(610., 1.1, shift), MASK)
 left = g.code('''
 if (K.x<.5) return 1;
 float Old = S1*.5+S2*.35+S3*.3;

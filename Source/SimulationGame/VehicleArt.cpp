@@ -391,8 +391,8 @@ TMap<const FVehicleArt::FSurface*,TArray<FColor>> FVehicleArt::Occlusion() const
     }
     for (const auto& Group : Groups)
     {
-        const bool Cabin = Which==0 || !Group.Contains(TEXT("Body"));
-        const double Reach = Cabin ? 24 : 70;
+        const bool Within = Which==0 || !Group.Contains(TEXT("Body"));
+        const double Reach = Within ? 24 : 70;
         TArray<FVector3d> Points;
         TArray<FIndex3i> Faces;
         TArray<const FSurface*> Mine;

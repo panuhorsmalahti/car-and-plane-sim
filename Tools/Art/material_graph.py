@@ -218,9 +218,11 @@ return Much<.004 ? 0 : float3(Push/Much,saturate(Much));
     def color(self, *rgb):
         return self.node('VectorParameter', parameter_name='Color', default_value=u.LinearColor(*rgb, 1))
 
-    def plane(self, size, turn=0.):
-        """World coordinates on the ground in units of the picture."""
+    def plane(self, size, turn=0., shift=None):
+        """World coordinates on the ground in units of the picture, moved by so many centimetres."""
         world = self.node('WorldPosition')
+        if shift:
+            world = self.code('return P+float3(S.xy,0);', F3, P=world, S=shift)
         flat = self.node('ComponentMask', r=True, g=True, b=False, a=False)
         self.link(world, flat, '')
         uv = self.node('Divide', const_b=size)
