@@ -75,7 +75,7 @@ private:
     TArray<FVector> Strip;
     double Trailing = 1e9;              // closest two arrivals have come
     int32 GoneAround = 0, Avoided = 0;
-    void Fly(double Dt,const struct FSummerWeather& Weather,const TArray<FVector>& Players);
+    void Fly(double Dt,const struct FSimWeather& Weather,const TArray<FVector>& Players);
 
     struct FPedestrian
     {

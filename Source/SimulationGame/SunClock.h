@@ -1,17 +1,30 @@
 #pragma once
 #include "CoreMinimal.h"
 
-// Where the sun and moon stand over Helsinki in late July, and the colours of the sky for that height of the sun.
+// Where the sun and moon stand over Helsinki, and the colours of the sky for that height of the sun.
 // The clock starts at the hour the daytime sky was photographed.
 struct FSunClock
 {
     static constexpr float PhotoHour = 14.62f, PhotoYaw = 205.f, PhotoHeight = 47.9f;
     float Hour = PhotoHour, Aim = -1;
+    double Dec = 20.1, Noon = 13.45;     // late July
+
+    // Late July, early October, the middle of February and late April, each by the clock people keep then.
+    void Season(int32 Which)
+    {
+        static const double Tilt[] = {20.1,-5,-13,12}, Middle[] = {13.45,13.13,12.57,13.33};
+        Dec = Tilt[Which]; Noon = Middle[Which];
+    }
+    // Hours from sunrise to noon.
+    float HalfDay() const
+    {
+        return float(FMath::RadiansToDegrees(FMath::Acos(-FMath::Tan(FMath::DegreesToRadians(60.31))*FMath::Tan(FMath::DegreesToRadians(Dec))))/15);
+    }
 
     // Four times of day to step through: afternoon, sunset, night, sunrise.
     void Step()
     {
-        const float Stops[] = {5.35f,PhotoHour,21.55f,24.4f};
+        const float Stops[] = {float(Noon)-HalfDay()+.56f,PhotoHour,float(Noon)+HalfDay()-.56f,24.4f};
         for (float Stop : Stops) if (Stop>Goal()+.4f) { Aim = Stop; return; }
         Aim = Stops[0]+24;
     }
@@ -35,9 +48,9 @@ struct FSunClock
     // Towards the sun, north along X and east along Y.
     FVector Sun() const
     {
-        const double Lat = FMath::DegreesToRadians(60.31), Dec = FMath::DegreesToRadians(20.1), H = FMath::DegreesToRadians((Hour-13.45)*15);
-        return FVector(FMath::Cos(Lat)*FMath::Sin(Dec)-FMath::Sin(Lat)*FMath::Cos(Dec)*FMath::Cos(H),-FMath::Sin(H)*FMath::Cos(Dec),
-            FMath::Sin(Lat)*FMath::Sin(Dec)+FMath::Cos(Lat)*FMath::Cos(Dec)*FMath::Cos(H)).GetSafeNormal();
+        const double Lat = FMath::DegreesToRadians(60.31), Tilt = FMath::DegreesToRadians(Dec), H = FMath::DegreesToRadians((Hour-Noon)*15);
+        return FVector(FMath::Cos(Lat)*FMath::Sin(Tilt)-FMath::Sin(Lat)*FMath::Cos(Tilt)*FMath::Cos(H),-FMath::Sin(H)*FMath::Cos(Tilt),
+            FMath::Sin(Lat)*FMath::Sin(Tilt)+FMath::Cos(Lat)*FMath::Cos(Tilt)*FMath::Cos(H)).GetSafeNormal();
     }
     float Height() const { return float(FMath::RadiansToDegrees(FMath::Asin(Sun().Z))); }
     FVector Moon() const
@@ -59,7 +72,8 @@ struct FSunClock
             {14,{.095f,.19f,.43f},{.54f,.52f,.50f},{.9f,.62f,.36f},{8.4f,6.6f,4.7f},{.37f,.34f,.30f}},
             {28,{.105f,.225f,.52f},{.50f,.57f,.68f},{.35f,.30f,.22f},{10.4f,9.4f,8.1f},{.45f,.418f,.36f}},
             {42,{.105f,.235f,.56f},{.46f,.56f,.72f},{.2f,.18f,.15f},{11.f,10.582f,9.955f},{.47f,.4371f,.376f}}};
-        const float At = Height();
+        // Cold winter air holds little haze, so a low sun is whiter than the same one in summer.
+        const float Real = Height(), At = Real+(Dec<-10 ? 8*FMath::Clamp(Real/8,0.f,1.f) : 0.f);
         constexpr int32 Count = UE_ARRAY_COUNT(Table);
         if (At<=Table[0].Height) return Table[0];
         for (int32 I=1; I<Count; ++I)

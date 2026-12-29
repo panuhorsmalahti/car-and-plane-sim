@@ -73,10 +73,10 @@ public:
             if (Drawn) Race->LapCount = 1;
             // -RaceLaps=1 with -RaceWet or -RaceDry for a quick look at the drivers alone.
             FParse::Value(FCommandLine::Get(),TEXT("RaceLaps="),Race->LapCount);
-            if (FParse::Param(FCommandLine::Get(),TEXT("RaceDry"))) Game->Weather.Mode = FSummerWeather::Clear;
+            if (FParse::Param(FCommandLine::Get(),TEXT("RaceDry"))) Game->Weather.Mode = FSimWeather::Clear;
             if (FParse::Param(FCommandLine::Get(),TEXT("RaceWet")))
             {
-                Game->Weather.Mode = FSummerWeather::Shower;
+                Game->Weather.Mode = FSimWeather::Shower;
                 Game->Weather.Rain = Game->Weather.Wetness = 1;
             }
             // -RaceSlow puts a hesitant driver in the player's car, for the rivals to pass.

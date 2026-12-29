@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "LowSpots.h"
 
 // Unevenness of the ground, too fine for the collision meshes. The height spectrum follows ISO 8608:
 // amplitudes grow with the root of the wavelength, and each class is twice as rough as the one before.
@@ -31,6 +32,7 @@ namespace RoadSurface
         // A tyre rolls over anything much shorter than its own contact patch.
         for (float Wave = 16; Wave>.4f; Wave *= .5f)
             Sum += FMath::Sqrt(Wave)*Noise(X*2/Wave+Wave*37,Y*2/Wave-Wave*53);
-        return Rough*.00115f*Sum;
+        // Roads have worn hollows where water stands; those of the runway and the circuit are shallow.
+        return Rough*.00115f*Sum-(Rough<Turf ? LowSpots::Dip(LowSpots::Low(X*100,Y*100))*FMath::Min(1.f,Rough*Rough) : 0.f);
     }
 }

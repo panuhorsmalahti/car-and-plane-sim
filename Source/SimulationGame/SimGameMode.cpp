@@ -53,6 +53,9 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     ColdStart = UGameplayStatics::HasOption(Options,TEXT("Cold"));
     RaceStart = UGameplayStatics::HasOption(Options,TEXT("Race"));
     Depart = UGameplayStatics::HasOption(Options,TEXT("Depart"));
+    // A season asked for on the way in holds until the menu changes it.
+    static const TCHAR* Seasons[] = {TEXT("Summer"),TEXT("Autumn"),TEXT("Winter"),TEXT("Spring")};
+    for (int32 I=0; I<4; ++I) if (UGameplayStatics::HasOption(Options,Seasons[I]) || FParse::Param(FCommandLine::Get(),Seasons[I])) SeasonAsked = I;
     if (const FString Hour = UGameplayStatics::ParseOption(Options,TEXT("Hour")); !Hour.IsEmpty()) Clock.Set(FCString::Atof(*Hour));
     Surface = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Surface.M_Surface"));
     UWorld* World = GetWorld();
@@ -512,7 +515,13 @@ void ASimGameMode::Tick(float Seconds)
     if (const auto* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
         Woods.Stream(PC->PlayerCameraManager->GetCameraLocation(),Seconds);
         Tread();
-    Weather.Advance(Seconds);
+    {
+        const auto* PC = GetWorld()->GetFirstPlayerController();
+        Weather.SetSeason(FSimWeather::ESeason(SeasonAsked>=0 ? SeasonAsked : FMath::Clamp(FMath::RoundToInt32(FSimSettings::Get().Season),0,3)));
+        Clock.Season(Weather.Season);
+        if (PC && PC->PlayerCameraManager) Weather.Advance(Seconds,FVector2D(PC->PlayerCameraManager->GetCameraLocation()));
+        else Weather.Advance(Seconds);
+    }
     Clock.Advance(Seconds,FSimSettings::Get().TimeRate);
     UpdateDaylight();
     if (const auto* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
@@ -719,7 +728,7 @@ void ASimHUD::DrawHUD()
     }
 }
 
-void ASimHUD::DrawWeather(const FSummerWeather& Sky,bool Readout)
+void ASimHUD::DrawWeather(const FSimWeather& Sky,bool Readout)
 {
     FVector Eye;
     FRotator Look;
@@ -728,8 +737,9 @@ void ASimHUD::DrawWeather(const FSummerWeather& Sky,bool Readout)
     const float W = Canvas->SizeX;
     if (!Readout) return;
     DrawRect(FLinearColor(0,.01f,.03f,.78f),W-363,20,343,51);
-    DrawText(FString::Printf(TEXT("F5  %s   F6  %s   Rain %.0f%%   Wet %.0f%%   Wind %.0f m/s"),
-        *GetWorld()->GetAuthGameMode<ASimGameMode>()->Clock.Text(),Sky.Name(),Sky.Rain*100,Sky.Wetness*100,Wind.Size2D()),FLinearColor::White,W-352,29);
-    DrawText(FString::Printf(TEXT("Surface   %.0f C     %.0f hPa     Humidity %.0f%%"),
+    DrawText(FString::Printf(TEXT("F5  %s   F6  %s   %s %.0f%%   %s %.0f%%   Wind %.0f m/s"),
+        *GetWorld()->GetAuthGameMode<ASimGameMode>()->Clock.Text(),Sky.Name(),Sky.Frozen() ? TEXT("Snow") : TEXT("Rain"),Sky.Rain*100,
+        Sky.Frozen() ? TEXT("On roads") : TEXT("Wet"),(Sky.Frozen() ? Sky.Road : Sky.Wetness)*100,Wind.Size2D()),FLinearColor::White,W-352,29);
+    DrawText(FString::Printf(TEXT("%s   %.0f C     %.0f hPa     Humidity %.0f%%"),Sky.SeasonName(),
         Sky.TemperatureC(),Sky.PressureHpa(),Sky.HumidityPct()),FLinearColor(.67f,.85f,1),W-352,47);
 }

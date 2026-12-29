@@ -390,6 +390,8 @@ void AAirliner::Tick(float Seconds)
             Controls.eastWindMps = Wind.Y;
             Controls.downWindMps = -Wind.Z;
             Controls.wetness = Game->Weather.Wetness;
+            // The runway is swept and sanded, but never bare for long.
+            Controls.slick = Game->Weather.Frozen() ? FMath::Min(.85f,.25f+.6f*Game->Weather.Road) : 0.f;
             Controls.temperatureC = Game->Weather.TemperatureC();
             Controls.seaLevelHpa = Game->Weather.PressureHpa();
             Controls.humidityPct = Game->Weather.HumidityPct();

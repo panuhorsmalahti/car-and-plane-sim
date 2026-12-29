@@ -26,11 +26,12 @@ float Up = max(L.z,0)/50, Bend = Up*Up/(1+Up*.6);
 float2 W = float2(sin(T*2.1+P.x*.013+P.y*.009),cos(T*1.7+P.y*.017))*.5+Way*min(Speed,14)*.42*(.25+Gust*Wind.w*1.3);
 W += float2(sin(T*6.1+P.x*.21+L.z*.3),sin(T*7.3+P.y*.19+L.z*.2))*.14*min(Speed,9)*.3;
 float High = max(L.z,0), Turn = Lean.z*1.38;
-return float3(W*Bend*2.2*(1-Lean.z)+Lean.xy*High*sin(Turn),-length(W)*Bend*.35*(1-Lean.z)+(cos(Turn)-1)*High);
-''', F3, P=g.node('WorldPosition', world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS), L=local, T=g.node('Time'), Wind=g.world('Wind'), Lean=g.lean(foot, True))
+return float3(W*Bend*2.2*(1-Lean.z)+Lean.xy*High*sin(Turn),-length(W)*Bend*.35*(1-Lean.z)+(cos(Turn)-1)*High-min(Snow*32,30));   // snowed in
+''', F3, Snow=g.world('Snow'), P=g.node('WorldPosition', world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS), L=local, T=g.node('Time'), Wind=g.world('Wind'), Lean=g.lean(foot, True))
 g.soaked(tone, .60, g.world('Wetness'), .28, .28, .25)
 g.out(SUBSURFACE_COLOR=g.code('return C*float3(1,1,.55)*.7;', F3, C=tone), WORLD_POSITION_OFFSET=sway,
       NORMAL=g.code('return normalize(N*float3(1,1,sign(N.z+.01))+float3(0,0,.35));', F3, N=g.node('VertexNormalWS')))
+g.seasons('plant')
 g.save()
 
 # Granite with lichen, and moss where rain stays.
@@ -46,6 +47,7 @@ Rock = lerp(Rock,float3(.33,.34,.27),smoothstep(.62,.72,1-S)*.5);
 return lerp(Rock,float3(.052,.082,.018)*T*2.2,M);
 ''', F3, A=(near[0], 'RGB'), B=(grit[0], 'RGB'), T=(turf[0], 'RGB'), S=patch, M=moss, R=g.node('PerInstanceRandom')),
          g.code('return lerp(.62+.35*Q,.95,M);', F1, Q=(near[2], 'G'), M=moss), g.soak(), .45, .22, .35)
+g.seasons('ground')
 g.save()
 
 # The forest floor: needles and litter between cushions of moss, fading into the turf outside.
@@ -70,6 +72,7 @@ float Far = saturate((Depth-900)/7000);
 float2 S = lerp(lerp(K.xy*.7+D.xy*.8,A.xy*1.6,M),A.xy*1.3,1-In)*(1-.8*Far);
 return normalize(float3(N.xy+S,max(N.z,.2)));
 ''', F3, A=(near[1], 'RGB'), K=(bark[1], 'RGB'), D=(sand[1], 'RGB'), M=moss, In=inside, Depth=g.node('PixelDepth'), N=g.node('VertexNormalWS')))
+g.seasons('ground')
 g.save()
 
 looks = dict(Plant=assets.load_asset(f'{ROOT}/M_Plant'), Stone=assets.load_asset(f'{ROOT}/M_Stone'))

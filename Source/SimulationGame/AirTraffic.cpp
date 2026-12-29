@@ -7,7 +7,7 @@
 #include "Components/SpotLightComponent.h"
 #include "Airliner.h"
 #include "Algo/BinarySearch.h"
-#include "SummerWeather.h"
+#include "SimWeather.h"
 #include "AirframeSound.h"
 #include "SynthSound.h"
 #include "TurbofanSound.h"
@@ -194,7 +194,7 @@ void AHelsinkiTraffic::BuildFlights()
     }
 }
 
-void AHelsinkiTraffic::Fly(double Dt,const FSummerWeather& Weather,const TArray<FVector>& Players)
+void AHelsinkiTraffic::Fly(double Dt,const FSimWeather& Weather,const TArray<FVector>& Players)
 {
     using namespace Helsinki;
     Strip = Players;

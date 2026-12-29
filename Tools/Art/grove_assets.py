@@ -12,6 +12,7 @@ tone = g.code('return V.rgb*.25;', F3, V=(g.node('VertexColor'), ''))
 g.soaked(tone, .58, g.world('Wetness'), .22, .24, .28)
 g.out(SUBSURFACE_COLOR=g.code('return C*float3(.95,1.03,.44)*1.15;', F3, C=tone),
       NORMAL=g.code('return float3(0,0,F);', F3, F=g.node('TwoSidedSign')))
+g.seasons('grove')
 g.save()
 
 look = assets.load_asset(f'{ROOT}/M_Grove')

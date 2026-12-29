@@ -1,6 +1,9 @@
 #include "SimGameMode.h"
 #include "Components/PointLightComponent.h"
 #include "SimSettings.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "RenderingThread.h"
+#include "TextureResource.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -185,10 +188,41 @@ void ASimGameMode::ShowHeat(float Sun)
     Grade->Settings.WeightedBlendables.Array[0].Weight = Any && Scalability::GetQualityLevels().EffectsQuality>0 ? 1.f : 0.f;
 }
 
+// Clouds seen from the air are thick where it rains, and open elsewhere.
+void ASimGameMode::MapClouds()
+{
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Now-CloudsMapped<1) return;
+    CloudsMapped = Now;
+    static const TCHAR* Path = TEXT("/Game/Environment/T_Weather.T_Weather");
+    auto* Sheet = LoadObject<UTextureRenderTarget2D>(nullptr,Path);
+    auto* Target = Sheet ? Sheet->GameThread_GetRenderTargetResource() : nullptr;
+    if (!Target) return;
+    constexpr int32 Side = FSimWeather::Side;
+    TArray<float> Cover;
+    Cover.SetNumUninitialized(Side*Side);
+    const auto& Region = Weather.Region();
+    for (int32 I=0; I<Side*Side; ++I)
+    {
+        const FWeatherState& S = Region.IsEmpty() ? Weather : Region[I];
+        Cover[I] = FMath::Min(1.f,S.Rain+.7f*S.Mist);
+    }
+    ENQUEUE_RENDER_COMMAND(WeatherMap)([Target,Data=MoveTemp(Cover)](FRHICommandListImmediate& List)
+    {
+        if (FRHITexture* Texture = Target->GetRenderTargetTexture())
+            List.UpdateTexture2D(Texture,0,FUpdateTextureRegion2D(0,0,0,0,Side,Side),Side*sizeof(float),reinterpret_cast<const uint8*>(Data.GetData()));
+    });
+}
+
 void ASimGameMode::UpdateDaylight()
 {
     if (!Haze) return;
-    const float Cover = FMath::Min(1.f,Weather.Rain+.7f*Weather.Mist);
+    // Closed is the sky over the ground here. Above the tops of the clouds the sun shines whatever falls below them.
+    const float Closed = FMath::Min(1.f,Weather.Rain+.7f*Weather.Mist);
+    const auto* Viewer = GetWorld()->GetFirstPlayerController();
+    const double Height_ = Viewer && Viewer->PlayerCameraManager ? Viewer->PlayerCameraManager->GetCameraLocation().Z : 0;
+    const double Base = FMath::Lerp(155000.,90000.,double(Closed)), Top = Base+(1.1+1.1*Closed)*100000;
+    const float Cover = Closed*(1-FMath::SmoothStep(float(Top-60000),float(Top+20000),float(Height_)));
     const FSunClock::FLook Look = Clock.Look();
     const FVector Way = Clock.Sun(), Moon = Clock.Moon();
     const float Dark = Clock.Dark(), High = Clock.Height();
@@ -207,37 +241,46 @@ void ASimGameMode::UpdateDaylight()
     Moonlight->SetVisibility(High<=-1.5f && Cover<.98f);
     Moonlight->SetIntensity(.34f*Moonshine*(1-.96f*Cover));
     Ambient->SetIntensity(Level);
-    Ambient->SetLightColor(Look.Shade/Peak(Look.Shade));
+    // A closed sky is grey whatever the height of the sun behind it, except near sunset.
+    const float Grey_ = FMath::Max(Day,Cover*FMath::SmoothStep(3.f,11.f,High));
+    Ambient->SetLightColor(FMath::Lerp(Look.Shade/Peak(Look.Shade),FLinearColor(.93f,.97f,1.f),Grey_*(1-Day)));
     Sight.Outside(High,Cover,(Sunlight->IsVisible() ? Sunlight->Intensity*float(FMath::Max(0.,Way.Z)) : 0)+(Moonlight->IsVisible() ? Moonlight->Intensity*float(FMath::Max(0.,Moon.Z)) : 0),Level*UE_PI);
     LampLevel = FMath::Max(Dark,.8f*FMath::Clamp(Cover*1.4f-.5f,0.f,1.f));
+    if (FApp::CanEverRender()) MapClouds();
     if (WorldState)
     {
         auto* State = GetWorld()->GetParameterCollectionInstance(WorldState);
         // Calm air for flying still carries a light breeze through the leaves.
         const FVector Wind = Weather.Wind(4)+FVector(-1.9,.8,0)*(1+.35*FMath::Sin(Weather.Clock*.21)*FMath::Sin(Weather.Clock*.077));
         State->SetScalarParameterValue(TEXT("Wetness"),Weather.Wetness);
-        State->SetScalarParameterValue(TEXT("Rain"),Weather.Rain);
+        State->SetScalarParameterValue(TEXT("Rain"),Weather.Liquid());
+        State->SetScalarParameterValue(TEXT("Pools"),Weather.Pools);
+        State->SetScalarParameterValue(TEXT("Snow"),Weather.Snow);
+        State->SetScalarParameterValue(TEXT("RoadSnow"),Weather.Road);
+        State->SetScalarParameterValue(TEXT("Ice"),Weather.Ice);
+        // How yellow the leaves are, how bare the birches, and how faded the grass.
+        static const float Gold[] = {0,1,0,0}, Bare[] = {0,.15f,1,.8f}, Faded[] = {0,.45f,1,.75f};
+        State->SetScalarParameterValue(TEXT("Gold"),Gold[Weather.Season]);
+        State->SetScalarParameterValue(TEXT("Bare"),Bare[Weather.Season]);
+        State->SetScalarParameterValue(TEXT("Faded"),Faded[Weather.Season]);
         State->SetScalarParameterValue(TEXT("Dark"),LampLevel);
         State->SetScalarParameterValue(TEXT("Lamp"),Sight.Lamp);
         // The photograph is the sky of someone on the ground. On the way up it gives way to clouds with a place in the world,
         // the same ones whose shade drifts over the land.
-        const auto* Viewer = GetWorld()->GetFirstPlayerController();
-        const double Height_ = Viewer && Viewer->PlayerCameraManager ? Viewer->PlayerCameraManager->GetCameraLocation().Z : 0;
-        const double Base = FMath::Lerp(155000.,90000.,double(Cover));
         Aloft = FMath::SmoothStep(float(Base*.50),float(Base*.85),float(Height_));
         const FVector High_ = Weather.Wind(900);
         const double Now = GetWorld()->GetTimeSeconds();
         CloudDrift += FVector2D(High_.X-6,High_.Y+5)*100*FMath::Clamp(Now-DriftAt,0.,1.);
         DriftAt = Now;
-        State->SetScalarParameterValue(TEXT("Overcast"),Cover);
+        State->SetScalarParameterValue(TEXT("Overcast"),Closed);
         State->SetScalarParameterValue(TEXT("Aloft"),Aloft);
         State->SetVectorParameterValue(TEXT("Drift"),FLinearColor(float(CloudDrift.X),float(CloudDrift.Y),0));
         State->SetVectorParameterValue(TEXT("SunWay"),FLinearColor(Way.X,Way.Y,Way.Z));
-        State->SetVectorParameterValue(TEXT("Shadow"),FLinearColor(float(Base),(.80f*(1-Cover)*FMath::Clamp(High/12,0.f,1.f)),(1.1f+1.1f*Cover)*100000));
+        State->SetVectorParameterValue(TEXT("Shadow"),FLinearColor(float(Base),(.80f*(1-Cover)*FMath::Clamp(High/12,0.f,1.f)),(1.1f+1.1f*Closed)*100000));
         if (Clouds)
         {
             Clouds->SetLayerBottomAltitude(float(Base/100000));
-            Clouds->SetLayerHeight(1.1f+1.1f*Cover);
+            Clouds->SetLayerHeight(1.1f+1.1f*Closed);
             // Shown empty behind the loading screen, so that their shaders are ready before the first climb.
             const bool Show = Aloft>0 || Now<4;
             if (Clouds->GetVisibleFlag()!=Show) Clouds->SetVisibility(Show);
@@ -254,11 +297,11 @@ void ASimGameMode::UpdateDaylight()
         else Ambient->SetCubemapBlend(SkyLight[0],SkyLight[1],Step);
     }
     // Air: a kilometre-deep clear haze that pales the distance, thickened near the ground by rain and mist.
-    Haze->SetFogDensity(.0008f+.030f*Weather.Rain+.16f*Weather.Mist);
+    Haze->SetFogDensity(.0008f+(Weather.Frozen() ? .07f : .030f)*Weather.Rain+.16f*Weather.Mist);
     Haze->SetFogHeightFalloff(.0075f+.04f*Weather.Rain+.65f*Weather.Mist);
     // The colours of the photographed horizon.
     const FLinearColor Clear = FMath::Lerp(Look.Low*1.05f,FLinearColor(.86f,1.f,1.27f)*Level*.92f,Day);
-    Haze->SetFogInscatteringColor(FMath::Lerp(Clear,FMath::Lerp(Look.Shade/Peak(Look.Shade),FLinearColor(.88f,.94f,1.04f),Day)*(.63f*Level),Cover));
+    Haze->SetFogInscatteringColor(FMath::Lerp(Clear,FMath::Lerp(Look.Shade/Peak(Look.Shade),FLinearColor(.88f,.94f,1.04f),Grey_)*(.63f*Level),Cover));
     Haze->SetDirectionalInscatteringColor(FMath::Lerp(Look.Glow*.55f,FLinearColor(1.f,.86f,.66f)*(.55f*Level),Day)*(1-Cover));
     Haze->SetDirectionalInscatteringExponent(9);
     Haze->SetDirectionalInscatteringStartDistance(20000);
@@ -306,7 +349,7 @@ void ASimGameMode::UpdateDaylight()
         Grade->Settings.MotionBlurAmount = .7f*Blur;
     }
     // Asphalt bakes in high sun and cools within minutes under rain.
-    const float Bake = FMath::Clamp((High-22)/16,0.f,1.f)*FMath::Square(1-Cover)*(1-Weather.Wetness);
+    const float Bake = (Weather.Season==FSimWeather::Summer ? 1.f : 0.f)*FMath::Clamp((High-22)/16,0.f,1.f)*FMath::Square(1-Cover)*(1-Weather.Wetness);
     Baked = Baked<=0 && GetWorld()->GetTimeSeconds()<3 ? Bake : FMath::FInterpTo(Baked,Bake,GetWorld()->GetDeltaSeconds(),.05f);
     ShowHeat(Baked);
     if (!SkyLook) return;

@@ -192,13 +192,13 @@ void FSoundscape::Update(ASimGameMode& Game,float Dt)
     const float Height = float(FMath::Max(0.,Ear.Z)/100);
     // The ground falls silent below an aircraft.
     Sound->Gain.Store(Dt<=0 ? 0.f : 1-FMath::SmoothStep(25.f,140.f,Height));
-    Sound->Rain.Store(Sky.Rain);
+    Sound->Rain.Store(Sky.Liquid());
     Sound->Wet.Store(Sky.Wetness);
     Sound->Wind.Store(float(Sky.Wind(2).Size2D())+1.2f);
     // Birds sing by day, most in the early morning, and keep quiet in rain and fog.
     const float High = Game.Clock.Height(), Hour = Game.Clock.Hour;
     const float Dawn = Hour>3 && Hour<8 ? 1.f : .6f;
-    Sound->Birds.Store(Dawn*FMath::SmoothStep(-3.f,5.f,High)*FMath::Max(0.f,1-2*Sky.Rain)*(1-.7f*Sky.Mist));
+    Sound->Birds.Store(Dawn*FMath::SmoothStep(-3.f,5.f,High)*FMath::Max(0.f,1-2*Sky.Rain)*(1-.7f*Sky.Mist)*(Sky.Frozen() ? .12f : Sky.Season==FSimWeather::Autumn ? .4f : 1.f));
     Sound->Roof.Store(Game.Falling().Covered(Ear) ? 1.f : 0.f);
     Sound->Shut.Store(Enclosed(World) ? 1.f : 0.f);
     if (DoorLeft>0 && (DoorLeft -= Dt)<=0) Sound->Door.Store(0.f);

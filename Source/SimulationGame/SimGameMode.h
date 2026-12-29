@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
-#include "SummerWeather.h"
+#include "SimWeather.h"
 #include "SunClock.h"
 #include "Lamps.h"
 #include "Rainfall.h"
@@ -37,7 +37,10 @@ public:
     FLand Land;
     // Everyone who needs solid ground: the camera, cars, people and aircraft low down.
     void Tread(bool Force=false);
-    FSummerWeather Weather;
+    FSimWeather Weather;
+    void MapClouds();
+    double CloudsMapped = -10;
+    int32 SeasonAsked = -1;   // by the launcher or a test, instead of the setting
     FSunClock Clock;
     // 1 when street lamps and headlamps are lit.
     float LampsLit() const { return LampLevel; }
@@ -206,7 +209,7 @@ public:
 private:
     double SampleStart = 0, FPS = 0;
     int Frames = 0;
-    void DrawWeather(const FSummerWeather& Sky,bool Readout);
+    void DrawWeather(const FSimWeather& Sky,bool Readout);
     FVector2D MenuPointer = FVector2D::ZeroVector;
     int32 DrawnFrames = 0;
 };

@@ -111,7 +111,7 @@ public:
         {
         case 0:
             FSimSettings::Get().Damage = 2;
-            World->GetAuthGameMode<ASimGameMode>()->Weather.Mode = FSummerWeather::Clear;
+            World->GetAuthGameMode<ASimGameMode>()->Weather.Mode = FSimWeather::Clear;
             Car->PlaceAt(FTransform(FRotator(0,0,0),Base));
             Next = Now+2;
             Stage = 1;

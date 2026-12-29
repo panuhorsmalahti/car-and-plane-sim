@@ -228,14 +228,15 @@ void UTyreTrace::Roll(FLandingGear& Gear,const FTransform& Body,double Speed,boo
                 for (int32 S : {-1,1}) Furrow(Gear.Furrow[I]+Across*S*(I==2 ? 20 : 43),At+Across*S*(I==2 ? 20 : 43),I==2 ? 26 : 46,.85f);
                 Gear.Furrow[I] = At;
             }
-            Fling(At,Way*Speed*100,Speed*100,Game->Weather.Wetness*.4f,FMath::Max(0.f,1-2.5f*Game->Weather.Wetness),I==2 ? 1.5f : 2.4f,Gear.SprayDue[I],Dt);
+            Fling(At,Way*Speed*100,Speed*100,FMath::Max(Game->Weather.Wetness*.4f,.8f*Game->Weather.Snow),FMath::Max(0.f,1-2.5f*FMath::Max(Game->Weather.Wetness,Game->Weather.Snow)),I==2 ? 1.5f : 2.4f,Gear.SprayDue[I],Dt);
             Gear.Last[I] = At;
             Gear.Down[I] = Gear.Soft[I] = true;
             continue;
         }
         Gear.Soft[I] = false;
-        if (Game && Game->Weather.Wetness>.02f)
-            Fling(At,Way*Speed*100,Speed*100,Game->Weather.Wetness,0,I==2 ? 1.7f : 2.9f,Gear.SprayDue[I],Dt);
+        const float Loose = Game ? FMath::Max(Game->Weather.Wetness,.7f*Game->Weather.Road) : 0;
+        if (Loose>.02f)
+            Fling(At,Way*Speed*100,Speed*100,Loose,0,I==2 ? 1.7f : 2.9f,Gear.SprayDue[I],Dt);
         const double Slip = Speed-Gear.Spin[I];
         Gear.Slip[I] = float(FMath::Clamp((Slip-2)/55,0.,1.));
         if (!Gear.Down[I] && Slip>4)

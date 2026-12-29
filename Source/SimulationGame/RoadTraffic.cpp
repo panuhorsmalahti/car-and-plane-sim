@@ -223,7 +223,7 @@ void AHelsinkiTraffic::Roam(double Frame,double Wetness,const TArray<FVector>& O
         const auto& Way = Land->Ways()[Car.Way];
         const double Long = Along(Car.Way), Trim = FMath::Min(ViewCeiling,Long*.4), End = Long-Trim;
         const bool Crossing = Car.S>End;
-        const double Braking = 420-160*Wetness;
+        const double Braking = FMath::Max(290.,420-160*Wetness);
         double Target = (Crossing ? FMath::Min(Limit(Car.Way),Limit(Car.Next)) : Limit(Car.Way))*(.86+.028*(I%9))*(1-.2*Wetness);
 
         // Bends ahead, and the turn at the junction.

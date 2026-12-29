@@ -75,7 +75,7 @@ void FLawn::Follow(ASimGameMode& Game,FVector Eye)
     }
     auto* Group = Blades.Get();
     // Too small to see from the air.
-    const bool Low = Eye.Z-Game.Land.Height(FVector2D(Eye))<7000;
+    const bool Low = Eye.Z-Game.Land.Height(FVector2D(Eye))<7000 && Game.Weather.Snow<.4f;
     if (Group->GetVisibleFlag()!=Low) Group->SetVisibility(Low);
     if (!Low) return;
     const FIntPoint Middle(FMath::FloorToInt32(Eye.X/Square),FMath::FloorToInt32(Eye.Y/Square));

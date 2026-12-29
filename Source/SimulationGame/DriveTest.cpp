@@ -342,7 +342,7 @@ public:
         {
             // Use identical pavement, pose and initial velocity for both braking runs.
             auto& Sky = World->GetAuthGameMode<ASimGameMode>()->Weather;
-            Sky.Mode = Stage==27 ? FSummerWeather::Clear : FSummerWeather::Shower;
+            Sky.Mode = Stage==27 ? FSimWeather::Clear : FSimWeather::Shower;
             Sky.Mist = 0;
             Sky.Wetness = Sky.Rain = Stage==27 ? 0.f : 1.f;
             Car->SetActorLocationAndRotation(ParkedTransform.GetLocation(),ParkedTransform.Rotator(),
@@ -532,7 +532,7 @@ public:
                 Car->PanelOpen = false;
                 Car->ToggleCabinHud();
                 auto& Weather = World->GetAuthGameMode<ASimGameMode>()->Weather;
-                Weather.Mode = FSummerWeather::Clear;
+                Weather.Mode = FSimWeather::Clear;
                 NextTime=Now+4;
                 break;
             }
@@ -627,7 +627,7 @@ bool FDriveTest::RunTest(const FString& Parameters)
     Motor.Fuel = .00001f;
     Motor.Advance(.1f,1,0,21);
     TestTrue(TEXT("Empty tank stops engine"),!Motor.Running);
-    FSummerWeather Sky;
+    FSimWeather Sky;
     for (int I=0; I<2200; ++I) Sky.Advance(.1f);
     TestTrue(TEXT("Automatic front saturates pavement"),Sky.Grip()<.61f && Sky.Wind(200).Size()>Sky.Wind(0).Size());
     for (int I=0; I<1400; ++I) Sky.Advance(.1f);

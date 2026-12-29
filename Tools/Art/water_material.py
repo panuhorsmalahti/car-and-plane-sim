@@ -85,4 +85,11 @@ float Beach = lerp(.92,.30,smoothstep(-.7,-.1,W.x));
 return lerp(Beach,Lake,smoothstep(-.03,.05,W.x));
 ''', F1, Depth=depth, G=gust, W=state_),
       SPECULAR=.255)
+# Winter: ice under wind-blown snow, bare and dark in streaks.
+streak = (g.tap(patches, g.code('return float2(dot(P.xy,float2(.8,.6))/52000,dot(P.xy,float2(-.6,.8))/9000);', F2, P=spot), MASK), 'R')
+lies = g.code('return smoothstep(.15,.5,Snow)*saturate(.12+smoothstep(.30,.52,S*.65+G*.35));', F1, Snow=g.world('Snow'), S=streak, G=gust)
+frozen = g.code('return smoothstep(.15,.5,Snow);', F1, Snow=g.world('Snow'))
+g.out(BASE_COLOR=g.code('return lerp(Old,lerp(float3(.105,.135,.15)*(.7+.6*G),float3(.78,.81,.86),K),F);', F3, Old=g.outs['BASE_COLOR'], K=lies, F=frozen, G=soft),
+      NORMAL=g.code('return normalize(lerp(Old,float3(0,0,1),F*.985));', F3, Old=g.outs['NORMAL'], F=frozen),
+      ROUGHNESS=g.code('return lerp(Old,lerp(.20,.78,K),F);', F1, Old=g.outs['ROUGHNESS'], K=lies, F=frozen))
 g.save()

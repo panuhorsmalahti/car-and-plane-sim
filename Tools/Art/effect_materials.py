@@ -53,8 +53,10 @@ FSide Side;
 float Lit = .62*Side.On(Sun,A,B)+.38*Side.On(Up,A,B);
 float3 Ink = Tone<1.5 ? lerp(.86,.030,saturate(Tone)) : Tone<3 ? float3(.36,.285,.19)*(1.1-.5*frac(Tone)) : float3(.03,.028,.027);
 // Light that has gone through dark smoke loses more on the way.
-return saturate(Ink*lerp(.38,1.72,pow(saturate(Lit),lerp(.8,1.3,saturate(1-Ink.g)))));
-''', F3, A=(a, 'RGB'), B=(b, 'RGB'), Sun=sun, Up=up, Tone=tone))
+float3 Out = Ink*lerp(.38,1.72,pow(saturate(Lit),lerp(.8,1.3,saturate(1-Ink.g))));
+// Powder snow is lit from the ground as well.
+return saturate(lerp(Out,.35+Out*1.1,Tone<.2 ? Snow : 0));
+''', F3, A=(a, 'RGB'), B=(b, 'RGB'), Sun=sun, Up=up, Tone=tone, Snow=g.world('Snow')))
 heat = g.code('''
 if (Tone<3) return 0;
 float Deep = B*.75+A*.35, Left = saturate((Deep*1.15-Age*1.25-.10)*1.9);

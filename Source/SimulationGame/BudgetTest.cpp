@@ -43,7 +43,7 @@ public:
                 Walker->GetCharacterMovement()->SetMovementMode(MOVE_Flying);
                 Walker->SetActorLocation(Eye);
                 PC.SetControlRotation(Way);
-                Game.Weather.Mode = Rain>0 ? FSummerWeather::Shower : FSummerWeather::Clear;
+                Game.Weather.Mode = Rain>0 ? FSimWeather::Shower : FSimWeather::Clear;
                 Game.Weather.Rain = Game.Weather.Wetness = Rain;
                 Game.Clock.Set(Hour<0 ? FSunClock::PhotoHour : Hour);
             };

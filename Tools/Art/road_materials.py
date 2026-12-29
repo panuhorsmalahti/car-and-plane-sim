@@ -187,11 +187,22 @@ float Collar = (1-smoothstep(.52,.54,max(abs(D.x),abs(D.y))))*(1-Iron);
 return float3(Iron,max(Stud,Ring),Collar);
 ''', F3, A=a, H=h, K=k)
     pool = g.code('''
-// Low ground fills first; the stones stand out of a shallow film. Wheel paths are worn into the road and hold more.
+// Low ground fills first and dries last; the stones stand out at its edge. LowSpots.h has the same numbers, so that a tyre feels
+// the water that is seen. In winter the same places hold ice.
+float Low = 1-(S1*.30+S2*.45+S3*.25)+(.5-H)*.05+Past.z*.012-Past.w*.05;
+float Drained = K.x>1.5 && K.x<3.5 ? .07 : K.x>4.5 ? .03 : 0, Fill = max(Pools,Ice);
+float Edge = .72-.16*Fill+Drained;
+return smoothstep(Edge,Edge+.04,Low)*saturate(Fill*4)*Open;
+''', F1, S1=stain[0], S2=stain[1], S3=stain[2], H=(near[2], 'B'), Past=past, K=k, Pools=g.world('Pools'), Ice=g.world('Ice'), Open=g.open())
+    # Packed snow between the wheel tracks and a bank along the edge, whiter and wider after a snowfall.
+    snow = g.code(HASH + '''
+if (RoadSnow<.01) return 0;
 float Low = 1-(S1*.30+S2*.45+S3*.25);
-float Level = Low*1.15+(.5-H)*.16-.60+Wet*.20+Past.z*.045-Past.w*.2;
-return smoothstep(.0,.075,Level)*saturate(Wet*2);
-''', F1, S1=stain[0], S2=stain[1], S3=stain[2], H=(near[2], 'B'), Wet=wet, Past=past)
+float Drained = K.x>1.5 && K.x<3.5 ? .07 : K.x>4.5 ? .03 : 0;
+float Bank = K.x>.5 && K.x<5.5 ? 1-smoothstep(.15,K.x>1.5 && K.x<3.5 ? 3.5 : .75,Rim-(S1-.5)*.8) : 0;
+float Lie = RoadSnow*1.45+(Low-.5)*1.3-.40-Drained*2-Past.z*.42*(1.15-RoadSnow)+Bank*.8+(.5-H1)*.12;
+return smoothstep(0,.30,Lie)*Open;
+''', F1, A=a, H=h, K=k, S1=stain[0], S2=stain[1], S3=stain[2], H1=(near[2], 'B'), Past=past, RoadSnow=g.world('RoadSnow'), Open=g.open())
     color = g.code('''
 float Far = saturate((Depth-700)/6000);
 float3 T = Color*lerp(A*2,1,Far*.7)*lerp(1,B*2,.45)*(.70+.6*S2)*(.80+.4*S3)*float3(1.10,1.0,.90)*1.12;
@@ -206,24 +217,28 @@ T = lerp(T,float3(.060,.052,.046)*(.45+.9*Lid.y),Lid.x);
 T *= lerp(1,.50,saturate(Wet*1.3));
 // Small shadows of the stones, open to the sky; standing water hides them.
 T *= lerp(1,.45+.55*Relief.z,1-Pool);
-return lerp(T,T*.55,Pool);
+T = lerp(T,lerp(T*.55,T*.8+.035,saturate(Ice*2)),Pool);
+// Worn snow is grey with sand and exhaust, the last layer is white.
+float3 White = lerp(float3(.42,.43,.45)*(.75+.4*S3),float3(.74,.77,.82),saturate(smoothstep(.45,.95,RoadSnow)+(1-saturate(Past.z*1.5))*.35))*lerp(1,A*2,.10);
+return lerp(T,White,Snow*lerp(.55+.45*Snow,1,.6));
 ''', F3, A=(near[0], 'RGB'), B=(wide[0], 'RGB'), G=(gravel[0], 'RGB'), S2=stain[1], S3=stain[2], Color=g.color(.05, .055, .06), Wet=wet,
-                   Pool=pool, Depth=dist, Past=past, Lid=lid, Relief=shift)
+                   Pool=pool, Depth=dist, Past=past, Lid=lid, Relief=shift, Ice=g.world('Ice'), RoadSnow=g.world('RoadSnow'), Snow=snow)
     normal = g.code('''
 float Far = saturate((Depth-500)/5000);
 float2 S = A.xy*(1.25-.9*Far)*(1-.45*Past.z)*(1-.5*saturate(Past.y))+B.xy*.45;
 S = lerp(S,G.xy*1.6,Past.w);
 S = lerp(S,A.xy*.3+(Lid.y-.5)*.25,Lid.x);
 S *= lerp(1,.45,saturate(Wet));
-return normalize(float3(N.xy+S*(1-Pool)+R*(.11*Pool+.035*saturate(Wet)),N.z));
+S = lerp(S,S*.35+B.xy*.25,Snow);
+return normalize(float3(N.xy+S*(1-Pool*(1-Snow))+R*(.11*Pool+.035*saturate(Wet)),N.z));
 ''', F3, A=(near[1], 'RGB'), B=(wide[1], 'RGB'), G=(gravel[1], 'RGB'), Wet=wet, Pool=pool, Depth=dist, N=g.node('VertexNormalWS'), R=rings,
-                    Past=past, Lid=lid)
+                    Past=past, Lid=lid, Snow=snow)
     rough = g.code('''
 float Dry = lerp(.70,.96,M)-.12*S-.13*Past.z-.05*saturate(Past.y)+.1*Past.x;
 Dry = lerp(lerp(Dry,.97,Past.w),.42+.2*Lid.y,Lid.x);
-return lerp(lerp(Dry,.34,saturate(Wet)),.045,Pool);
-''', F1, M=(near[2], 'G'), S=stain[1], Wet=wet, Pool=pool, Past=past, Lid=lid)
-    return dict(BASE_COLOR=color, NORMAL=normal, ROUGHNESS=rough, METALLIC=(lid, ''), AMBIENT_OCCLUSION=(near[2], 'R')), near, stain, wet, pool, past, shift
+return lerp(lerp(lerp(Dry,.34,saturate(Wet)),lerp(.045,.16,saturate(Ice*2)),Pool),.80,Snow);
+''', F1, M=(near[2], 'G'), S=stain[1], Wet=wet, Pool=pool, Past=past, Lid=lid, Ice=g.world('Ice'), Snow=snow)
+    return dict(BASE_COLOR=color, NORMAL=normal, ROUGHNESS=rough, METALLIC=g.code('return L*(1-Snow);', F3, L=lid, Snow=snow), AMBIENT_OCCLUSION=(near[2], 'R')), near, stain, wet, pool, past, shift, snow
 
 
 g = Graph('M_Pavement', two_sided=True, **PLAIN)
@@ -234,15 +249,15 @@ g.save()
 
 # Road paint: the same asphalt with thermoplastic on top, gone where wheels cross it and in the hollows between the stones.
 g = Graph('M_Marking', two_sided=True, **PLAIN)
-look, near, stain, wet, pool, past, shift = tarmac(g)
+look, near, stain, wet, pool, past, shift, snow = tarmac(g)
 _, _, kind = place(g)
 marks = g.tap(wear, g.plane(610., 1.1, shift), MASK)
 left = g.code('''
-if (K.x<.5) return 1;
+if (K.x<.5) return 1-.95*Snow;
 float Old = S1*.5+S2*.35+S3*.3;
 float Keep = Old*1.25-Wear+.55-.35*(1-H)-.5*M.r-.25*Past.z-.35*saturate(Past.y);
-return smoothstep(.0,.16,Keep)*(1-.6*M.r)*.97;
-''', F1, K=kind, S1=stain[0], S2=stain[1], S3=stain[2], H=(near[2], 'B'), M=(marks, 'RGB'), Past=past, Wear=g.scalar('Wear', .66))
+return smoothstep(.0,.16,Keep)*(1-.6*M.r)*.97*(1-.95*Snow);
+''', F1, K=kind, S1=stain[0], S2=stain[1], S3=stain[2], H=(near[2], 'B'), M=(marks, 'RGB'), Past=past, Wear=g.scalar('Wear', .66), Snow=snow)
 g.out(BASE_COLOR=g.code('return lerp(Road,Paint*lerp(1,A*2,.35)*(.74+.30*S)*(1-.5*saturate(Past.y))*lerp(1,.72,saturate(Wet)),K);', F3, Road=look['BASE_COLOR'],
                         Paint=g.node('VectorParameter', parameter_name='Paint', default_value=u.LinearColor(.75, .78, .8, 1)), A=(near[0], 'RGB'), S=stain[1], Past=past, Wet=wet, K=left),
       NORMAL=g.code('return normalize(lerp(Road,Flat,K*.55));', F3, Road=look['NORMAL'], Flat=g.node('VertexNormalWS'), K=left),
@@ -288,6 +303,7 @@ return lerp(Grit,Turf,G);
 ''', F3, S=(stone[0], 'RGB'), T=(sand[0], 'RGB'), G=grown, C1=clump[0], C2=clump[1], Color=g.color(.0656, .148, .0368), **taps),
          g.code('return lerp(.80+.18*M,.93,G);', F1, M=rough, G=grown), wet, .45, .40, .25)
 g.out(NORMAL=g.code('return normalize(float3(N.xy+lerp(S.xy*1.7,L.xy*1.3,G),N.z));', F3, N=g.node('VertexNormalWS'), S=(stone[1], 'RGB'), L=(near[1], 'RGB'), G=grown))
+g.seasons('ground')
 g.save()
 
 # Fields and meadows on the same turf: crops in rows, with an unmown strip of wild edge.
@@ -307,4 +323,5 @@ return lerp(Turf,Crop,In);
                 Fill=g.node('VectorParameter', parameter_name='Fill', default_value=u.LinearColor(.034, .086, .030, 1)), **taps), .9, g.soak(), .38, .46, .22)
 g.out(NORMAL=g.code('float Far = saturate((Depth-900)/7000); return normalize(float3(N.xy+A.xy*(1.35-1.2*Far)+B.xy*.55,max(N.z,.2)));', F3,
                     A=(near[1], 'RGB'), B=(wide[1], 'RGB'), Depth=g.node('PixelDepth'), N=g.node('VertexNormalWS')))
+g.seasons('ground')
 g.save()

@@ -8,34 +8,50 @@ This local launcher opens a 1280 × 720 game window using the installed Unreal E
 
 The game mode builds the garage, handling oval and airport at runtime in the engine's Entry map. The house, garage, parked Skyline and default starting point now sit about **1 km south-west of Helsinki-Vantaa Airport (HEL / EFHK)**, joined to Hangar 01 by a short access road. Press Play in the editor to see it. See the [master plan](master-plan.md) for the visual targets and remaining map work.
 
-## Summer weather
+## Weather and seasons
 
-Press **F6** on foot, in the Skyline or in the 737 to cycle **Auto ? Shower ? Fog ? Clear ? Auto**. Start with one press to bring in rain. The top-right readout shows the selected mode, rain intensity, accumulated surface water, wind speed at the camera and surface atmospheric conditions. The weather stays with you when you change vehicles. Restarting the map resets it.
+Press **F6** on foot, in the Skyline or in the 737 to cycle **Auto → Shower → Fog → Clear → Auto**. **Options > Game > Season** changes between summer, autumn, winter and spring, and is remembered. Start with `?Winter`, `?Autumn` or `?Spring` in the map options, or the same as a launch parameter (`-Winter`), for one session. The top-right readout shows the mode, what is falling, the state of the ground, the wind at the camera and the conditions at the surface.
 
-| Auto time | Conditions |
+**By area.** In Auto, showers and the fog behind them cross the region from the south-west at 70 km/h, about 11 km apart. It can rain over the airport while the city is dry, and driving or flying there takes you into it. Every place keeps its own wet roads, puddles and snow. The clouds seen from the air follow the same map, and the weather radar of the 737 (**WXR**) shows where the showers are. Wherever you start, the first three minutes are fine:
+
+| Auto time | Conditions at the start |
 |---|---|
-| 0?3 min | Clear summer daylight |
-| 3?5 min 15 s | Shower with gusts and lower clouds |
-| 5 min 15 s?6 min 30 s | Low fog and damp pavement |
-| 6 min 30 s?9 min | Clear and drying, then the cycle repeats |
+| 0–3 min | Clear |
+| 3–5 min 15 s | Shower with gusts and lower clouds, or snowfall in winter |
+| 5 min 15 s–6 min 30 s | Fog |
+| 6 min 30 s–9 min | Clear and drying, then the cycle repeats |
 
-Manual changes blend over roughly three seconds. Auto blends over twenty seconds and follows world time even during accelerated flight. Water builds up over about 14 seconds of full rain. After the rain stops, a saturated road takes about 85 clear seconds to dry. Fog slows drying. Allow extra braking room even after visibility improves.
+The other modes are the same everywhere. They blend over roughly three seconds, Auto over twenty.
 
-- **Driving** feeds road water into the [tyre model](#tyres). Glossy patches show where water collects. The tire model uses the regional wetness value across the entire driving surface.
+**Water.** A road is wet after some 14 seconds of full rain. The low spots (`LowSpots.h`) fill more slowly, cover about a fifth of a street and stand for minutes after the road around them has dried. They are real hollows a couple of centimetres deep, seen, felt and driven through in the same places. Standing water slows the car and lifts its tyres from about 75 km/h, sooner when they are worn. The runway drains better, and the circuit a little.
+
+**Winter.** The ground, roofs and trees are under snow, lakes and the sea are frozen, the birches are bare, and the sun of mid-February stays low. Ploughed roads have patches of packed snow, banks at the edges and ice in the low spots. A snowfall covers them within two minutes, and they take several to clear. The Skyline is on studded winter tyres:
+
+| Full stop from 60 km/h on the runway | |
+|---|---|
+| Summer, dry | 16 m |
+| Summer, wet | 21 m |
+| Winter, swept | 16 m |
+| Winter, fresh snow | 44 m |
+
+Tyres leave tracks in snow and throw it up. Traffic slows down and brakes earlier, and race rivals drive to the grip they have. The tower information on 135.075 gives the state of the runway, and the 737 brakes less on it.
+
+**Autumn and spring.** Golden birches in early October, bare ones and faded grass in late April, with the light and the temperatures of the season.
+
 - **Flying** uses JSBSim wind, vertical gusts, pressure, temperature and relative humidity. Full wetness reduces available wheel braking by 35% above 5 knots. Guided circuits steer against crosswinds on takeoff and rollout.
-- **Visuals** use a volumetric cloud layer, height fog, sun and sky lighting, and rain that falls through the world: streaks and splashes lit by lamps, rings in the puddles, wet walls, roofs, bark and grass, beads on paintwork and drops that run down the glass or are blown up it. Roofs keep the rain off, from a height map traced around the camera (`Source/SimulationGame/Rainfall.cpp`). Tyres raise spray on wet roads and dust on dry grass. Trees sway with the wind.
+- **Visuals** use a volumetric cloud layer, height fog, sun and sky lighting, and rain or snow that falls through the world: streaks and splashes lit by lamps, rings in the puddles, wet walls, roofs, bark and grass, beads on paintwork and drops that run down the glass or are blown up it. Roofs keep it off, from a height map traced around the camera (`Source/SimulationGame/Rainfall.cpp`). Trees sway with the wind.
 - **Wipers:** **V** turns the Skyline's wipers through automatic, off, slow and fast. In the 737 use the WIPER L and WIPER R knobs overhead.
-- **Materials** come from `photo_materials.py`, `rain_materials.py` and `wet_vehicles.py` in `Tools/Art`.
+- **Materials** come from `photo_materials.py`, `road_materials.py`, `rain_materials.py` and `wet_vehicles.py` in `Tools/Art`. `Graph.seasons` in `material_graph.py` lays the snow and turns the leaves.
 
-This is a synthetic summer front over the whole map. Timings and grip coefficients are gameplay approximations. The simulation currently omits local storm cells, individual puddle depths, hydroplaning and winter conditions.
+Timings are shorter than real ones and grip on snow and ice is an estimate. Snow does not pile up on vehicles or drift, and it cannot be deep enough to get stuck in.
 
 ## Time of day
 
-Press **F5** to step the clock through the day. The sun follows its path over Helsinki in summer, with sunset colours, moonlight and stars. Street, airport and window lights come on at dusk. Start with `?Hour=22` in the map options for a given hour.
+Press **F5** to step the clock through the day. The sun follows its path over Helsinki in the chosen season, with sunset colours, moonlight and stars. Street, airport and window lights come on at dusk. Start with `?Hour=22` in the map options for a given hour.
 
 ### Weather checks
 
-`./Build.ps1 -TestDrive` checks the automatic cycle, F6 transitions and a pair of dry and saturated braking runs with an initial chassis speed of 60 km/h. The rendered `.\SimulationGame.exe --test-drive` also captures Shower.png and Mist.png under Saved/Screenshots/WindowsEditor. `./Build.ps1 -TestFlight` compares wet and dry landing rolls, checks headwind and density, and runs guided circuits with and without gusts. `./Build.ps1 -TestWorld` starts a shower on foot, flies from the hangar and checks the wet road on returning to the car.
+`./Build.ps1 -TestDrive` checks the automatic cycle, the seasons, stops on dry, wet and snowy ground, driving through puddles, F6 transitions and a pair of dry and saturated braking runs with an initial chassis speed of 60 km/h. The rendered `.\SimulationGame.exe --test-drive` also captures Shower.png and Mist.png under Saved/Screenshots/WindowsEditor. `./Build.ps1 -TestFlight` compares wet and dry landing rolls, checks headwind and density, and runs guided circuits with and without gusts. `./Build.ps1 -TestWorld` starts a shower on foot, flies from the hangar and checks the wet road on returning to the car.
 
 In the 737 flight deck the **scroll wheel** zooms the view up to 4x, except over a knob or lever it turns. **H** resets it.
 
@@ -222,7 +238,7 @@ The coefficients are estimates for a 245/40 R18 road-sport tyre, not measured or
 `Source/SimulationGame/BrakeModel.h` simulates each disc on its own. Pad friction varies with temperature (a little weak cold, fading above about 420 C), each disc has a fast friction surface over a slower core cooled by airflow and radiation, heat soaks into the caliper after you stop, boiling fluid gives a long soft pedal, pads wear, and a wet disc bites late until the pads wipe it. Disc heat also warms the air in the tyres. The tyre readout shows each disc temperature; the **M** panel adds fluid temperature and pad thickness. **P** with the engine off fits new pads and fluid. Coefficients are estimates for the V-spec's Brembo discs, not measured data.
 
 ### Aerodynamics
-`Source/SimulationGame/AeroModel.h` gives the Skyline drag, side force and separate front and rear downforce, all rising with the square of the speed through the air. The air moves with the [summer weather](#summer-weather): headwinds and tailwinds change drag, crosswinds push the car and turn its nose, and temperature, pressure and humidity set the air density. Downforce presses the body onto the springs, so tyre loads and grip follow from it. A lower nose adds front downforce. Close behind another car the slipstream cuts drag by up to about a third and takes some downforce with it. **Settings > Game > R34 rear wing angle** trades rear downforce for drag. The **M** panel shows airspeed, drag and front and rear downforce. The drag coefficient (0.34) is the commonly quoted figure. The downforce and side force coefficients are estimates, as no published figures were found. `./Build.ps1 -TestDrive` coasts the car from about 200 km/h and checks that it slows and loads its tyres as the model says, and that drag and power give a top speed near the roughly 250 km/h quoted for the unrestricted car (258 km/h from the model). The physics engine's default body damping and its engine braking in neutral are switched off, since both dragged like a second atmosphere. The 737's aerodynamics, including wind and ground effect, come from JSBSim.
+`Source/SimulationGame/AeroModel.h` gives the Skyline drag, side force and separate front and rear downforce, all rising with the square of the speed through the air. The air moves with the [weather](#weather-and-seasons): headwinds and tailwinds change drag, crosswinds push the car and turn its nose, and temperature, pressure and humidity set the air density. Downforce presses the body onto the springs, so tyre loads and grip follow from it. A lower nose adds front downforce. Close behind another car the slipstream cuts drag by up to about a third and takes some downforce with it. **Settings > Game > R34 rear wing angle** trades rear downforce for drag. The **M** panel shows airspeed, drag and front and rear downforce. The drag coefficient (0.34) is the commonly quoted figure. The downforce and side force coefficients are estimates, as no published figures were found. `./Build.ps1 -TestDrive` coasts the car from about 200 km/h and checks that it slows and loads its tyres as the model says, and that drag and power give a top speed near the roughly 250 km/h quoted for the unrestricted car (258 km/h from the model). The physics engine's default body damping and its engine braking in neutral are switched off, since both dragged like a second atmosphere. The 737's aerodynamics, including wind and ground effect, come from JSBSim.
 
 ### Suspension
 

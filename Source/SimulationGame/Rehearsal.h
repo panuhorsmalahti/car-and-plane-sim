@@ -1,6 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
-#include "SummerWeather.h"
+#include "SimWeather.h"
 #include "SunClock.h"
 
 class ASimGameMode;
@@ -23,7 +23,7 @@ private:
     double Began = 0, Start = 0;
     float Interval = 0;
     FVector Place = FVector::ZeroVector;
-    FSummerWeather Weather;
+    FSimWeather Weather;
     FSunClock Clock;
     TWeakObjectPtr<ACameraActor> Eye;
     TWeakObjectPtr<AActor> Seat;

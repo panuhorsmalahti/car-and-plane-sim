@@ -35,6 +35,8 @@ def custom(code, kind, y, **inputs):
     return expr
 
 
+snow = node(u.MaterialExpressionCollectionParameter, -900, 600, collection=assets.load_asset('/Game/Environment/MPC_World'), parameter_name='Snow')
+
 NOISE = '''
 struct FN {
   float Hash(float2 P) { float3 Q = frac(P.xyx*.1031); Q += dot(Q,Q.yzx+33.33); return frac((Q.x+Q.y)*Q.z); }
@@ -72,8 +74,11 @@ float3 Mud = lerp(float3(.052,.033,.018),float3(.150,.102,.060),saturate(Fine*.6
 // Darkest at the bottom of the rut, dry crumbs on its shoulders.
 Mud *= lerp(1.25,.72,saturate(Rut*2.4));
 float3 Grass = lerp(float3(.040,.075,.018),float3(.095,.120,.036),Blade)*(.75+.5*Fine);
-return lerp(Grass,Mud,smoothstep(-.05,.45,Bare+(Blade-.5)*.7))*(1-.42*Wet);
-''', F3, 250, UV=uv, World=world, Dug=dug, Wet=wet)
+float3 Soil_ = lerp(Grass,Mud,smoothstep(-.05,.45,Bare+(Blade-.5)*.7))*(1-.42*Wet);
+// In snow the wheel leaves a pressed, bluish groove with loose crumbs beside it.
+float3 White = lerp(float3(.70,.74,.80),float3(.46,.51,.59),saturate(Rut*2.2))*(.84+.26*Fine);
+return lerp(Soil_,White,smoothstep(.2,.5,Snow));
+''', F3, 250, Snow=snow, UV=uv, World=world, Dug=dug, Wet=wet)
 assert graph.connect_material_property(colour, '', P.MP_BASE_COLOR)
 
 rough = custom('return lerp(.95,.34+.3*Soil.At(World.xy*.2),Wet*Dug);', F1, 500, World=world, Dug=dug, Wet=wet)

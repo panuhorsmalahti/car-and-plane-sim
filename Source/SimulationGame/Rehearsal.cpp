@@ -90,11 +90,11 @@ void FRehearsal::Enter(ASimGameMode& Game)
         }
         break;
     case Shower:
-        Game.Weather.Mode = FSummerWeather::Shower;
+        Game.Weather.Mode = FSimWeather::Shower;
         Game.Weather.Rain = Game.Weather.Wetness = 1;
         break;
     case Night:
-        Game.Weather.Mode = FSummerWeather::Fog;
+        Game.Weather.Mode = FSimWeather::Fog;
         Game.Weather.Rain = .5f;
         Game.Weather.Mist = 1;
         Game.Clock.Set(0);

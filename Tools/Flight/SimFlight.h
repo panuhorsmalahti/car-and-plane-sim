@@ -5,6 +5,7 @@ struct FlightInput
 {
     int engineOn[2] = {1,1};
     double northWindMps = 0, eastWindMps = 0, downWindMps = 0, wetness = 0;
+    double slick = 0;     // share of the braking that snow and ice take away
     double temperatureC = 15, seaLevelHpa = 1013.25, humidityPct = 0;
     double groundM = 0;             // height of the ground below, over the field
     double payloadKg = 10000;       // passengers, bags and freight

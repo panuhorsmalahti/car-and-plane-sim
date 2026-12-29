@@ -18,7 +18,12 @@ def cover(g, where):
         tap.set_editor_property('mip_value_mode', u.TextureMipValueMode.TMVM_MIP_LEVEL)
         g.link(g.node('Constant', r=4.5), tap, 'MipLevel')  # broad heaps; the noise gives the edges
         taps.append((tap, 'R'))
-    return g.code('float C = A*.58+B*.42, T = lerp(.52,.16,O); return smoothstep(T,T+.16,C);', F1, A=taps[0], B=taps[1], O=g.world('Overcast'))
+    over = g.node('TextureSample', texture=weather, sampler_type=S.SAMPLERTYPE_LINEAR_COLOR,
+                  sampler_source=u.SamplerSourceMode.SSM_CLAMP_WORLD_GROUP_SETTINGS, mip_value_mode=u.TextureMipValueMode.TMVM_MIP_LEVEL)
+    # Side, Square, South and West in SimWeather.h.
+    g.link(g.code('return float2(P.x+1600000,P.y+2600000)/5120000;', F2, P=where), over, 'UVs')
+    g.link(g.node('Constant', r=0), over, 'MipLevel')
+    return g.code('float C = A*.58+B*.42, T = lerp(.52,.16,O); return smoothstep(T,T+.16,C);', F1, A=taps[0], B=taps[1], O=(over, 'R'))
 
 
 # Cumulus: flat below, piled up where the pattern is thickest, and eaten into at the edges.

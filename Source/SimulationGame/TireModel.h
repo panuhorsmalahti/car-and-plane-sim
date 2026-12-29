@@ -25,7 +25,20 @@ namespace Tire
         float Leak = 1;                            // fraction of the original gas left
     };
 
-    struct FEnvironment { float Air = 20, Road = 25, Water = 0, Soft = 0; };   // Soft: 1 on grass, 0 on a paved surface
+    // Winter: the car wears studded winter tyres, whose compound stays soft in the cold.
+    struct FEnvironment { float Air = 20, Road = 25, Water = 0, Soft = 0; bool Winter = false; };
+
+    // What one wheel stands on, each from 0 to 1.
+    struct FGround
+    {
+        float Water = 0, Pool = 0;     // a film, and standing water some 8 mm deep
+        float Soft = 0;                // grass
+        float Snow = 0, Ice = 0;       // share of the patch on packed snow and on ice
+        float Cold = 0;                // degrees below freezing
+        bool Winter = false;
+        // How much of it gives way before the rubber does.
+        float Loose() const { return FMath::Max(Soft,Snow); }
+    };
 
     struct FForce { float X = 0, Y = 0, Trail = 0, SlipPower = 0; };
 
@@ -37,10 +50,11 @@ namespace Tire
     inline float SurfaceTemp(const FState& S) { return (S.Tread[0]+S.Tread[1]+S.Tread[2])/3.f; }
 
     // Rubber is glassy when cold and greasy when overheated.
-    inline float ThermalGrip(float T)
+    inline float ThermalGrip(float T,bool Winter=false)
     {
-        const float Cold = FMath::Clamp((75.f-T)/60.f,0.f,1.25f);
-        const float Hot = FMath::Clamp((T-95.f)/85.f,0.f,1.f);
+        // Winter rubber works from freezing, and turns greasy sooner.
+        const float Cold = FMath::Clamp(((Winter ? 25.f : 75.f)-T)/60.f,0.f,1.25f);
+        const float Hot = FMath::Clamp((T-(Winter ? 60.f : 95.f))/85.f,0.f,1.f);
         return 1.f-.14f*FMath::Pow(Cold,1.5f)-.32f*Hot;
     }
 
@@ -51,10 +65,11 @@ namespace Tire
     }
 
     // Peak friction coefficient for the present condition of the tyre.
-    inline float Friction(const FState& S,float Load,float Speed,float Water,float Soft=0)
+    inline float Friction(const FState& S,float Load,float Speed,const FGround& G)
     {
+        const float Water = FMath::Max(G.Water,G.Pool);
         float Mu = PeakFriction*FMath::Clamp(1.f-.10f*(Load/NominalLoad-1.f),.75f,1.08f);
-        Mu *= ThermalGrip(.75f*SurfaceTemp(S)+.25f*S.Carcass);
+        Mu *= ThermalGrip(.75f*SurfaceTemp(S)+.25f*S.Carcass,G.Winter)*(G.Winter ? .86f : 1.f);     // soft, open tread blocks
         const float Pressure = PressureBar(S);
         Mu *= FMath::Clamp(1.f-.05f*FMath::Square(Pressure-HotPressure),.6f,1.f);
         Mu *= (1.f-.08f*S.Graining)*(1.f-.12f*S.Blister);
@@ -65,9 +80,19 @@ namespace Tire
         Mu *= 1.f-Water*(.27f+.15f*(1.f-Grooves));
         const float Full = AquaplaneSpeed(S);
         const float Film = FMath::SmoothStep(.75f*Full,1.25f*Full,Speed);
-        Mu *= 1.f-.75f*Water*Water*Water*Film;
+        // A film alone lifts the tyre only in part. Standing water does it fully.
+        Mu *= 1.f-.75f*FMath::Max(.4f*Water*Water*Water,G.Pool)*Film;
+        const float Blocks = .8f+.2f*FMath::Min(Tread/NewDepth,1.f);
         // Grass shears off under a road tread long before the rubber gives way, and wet grass sooner.
-        return FMath::Lerp(Mu,FMath::Min(Mu,(.47f-.19f*Water)*(.8f+.2f*FMath::Min(Tread/NewDepth,1.f))),Soft);
+        Mu = FMath::Lerp(Mu,FMath::Min(Mu,(.47f-.19f*Water)*Blocks),G.Soft);
+        // Packed snow holds a winter tread at about .35. Ice is worst just below freezing, where it melts under the tyre.
+        Mu = FMath::Lerp(Mu,FMath::Min(Mu,(G.Winter ? .36f : .22f)*Blocks),G.Snow);
+        return FMath::Lerp(Mu,FMath::Min(Mu,(G.Winter ? .15f : .07f)+.006f*FMath::Clamp(G.Cold,0.f,15.f)),G.Ice*(1-.6f*G.Snow));
+    }
+    inline float Friction(const FState& S,float Load,float Speed,float Water)
+    {
+        FGround G; G.Water = G.Pool = Water;
+        return Friction(S,Load,Speed,G);
     }
 
     // Magic Formula shape with its peak at a normalised slip of one.
@@ -94,7 +119,7 @@ namespace Tire
 
     // Force on the car in the wheel's frame. Vx and Vy are the hub's road velocity,
     // Spin the tread speed; Damping settles the patch near a standstill.
-    inline FForce Contact(FState& S,float Load,float Vx,float Vy,float Spin,float Water,float Dt,float Damping,float Soft=0)
+    inline FForce Contact(FState& S,float Load,float Vx,float Vy,float Spin,const FGround& G,float Dt,float Damping)
     {
         FForce Out;
         if (Load<1.f)
@@ -110,9 +135,9 @@ namespace Tire
         S.DeflectY = (S.DeflectY+Vy*Dt)/(1.f+Speed*Dt/LatLength);
         S.DeflectX = FMath::Clamp(S.DeflectX,-3.f*LongLength,3.f*LongLength);
         S.DeflectY = FMath::Clamp(S.DeflectY,-1.5f*LatLength,1.5f*LatLength);
-        const float Mu = Friction(S,Load,FMath::Sqrt(Vx*Vx+Vy*Vy),Water,Soft);
+        const float Mu = Friction(S,Load,FMath::Sqrt(Vx*Vx+Vy*Vy),G);
         // The ground gives as well, so the peak comes at a larger slip.
-        const float Give = 1.f/(1.f+.8f*Soft);
+        const float Give = 1.f/(1.f+.8f*G.Loose());
         SteadyForce(Mu,Load,Give*S.DeflectX/LongLength,Give*S.DeflectY/LatLength,Out.X,Out.Y);
         const float Slow = FMath::Clamp(1.f-Speed/2.f,0.f,1.f);
         Out.X += Damping*Slow*SlipX;
@@ -126,6 +151,15 @@ namespace Tire
         Out.SlipPower = FMath::Abs(Out.X*SlipX)+FMath::Abs(Out.Y*Vy);
         return Out;
     }
+
+    inline FForce Contact(FState& S,float Load,float Vx,float Vy,float Spin,float Water,float Dt,float Damping)
+    {
+        FGround G; G.Water = G.Pool = Water;
+        return Contact(S,Load,Vx,Vy,Spin,G,Dt,Damping);
+    }
+
+    // Force to push standing water aside, N.
+    inline float Ploughing(float Pool,float Speed) { return .45f*1000*.245f*.008f*Pool*Speed*Speed*FMath::Min(1.f,25/FMath::Max(1.f,Speed)); }
 
     inline float RollingResistance(const FState& S)
     {

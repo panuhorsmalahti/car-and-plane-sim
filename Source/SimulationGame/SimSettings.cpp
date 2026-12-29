@@ -45,7 +45,7 @@ template<typename VisitorType> void FSimSettings::Visit(FSimSettings& S,VisitorT
     V(TEXT("Mirrors"),S.Mirrors); V(TEXT("Gamma"),S.Gamma); V(TEXT("MotionBlur"),S.MotionBlur); V(TEXT("Light"),S.Light);
     V(TEXT("Upscaler"),S.Upscaler); V(TEXT("FrameGeneration"),S.FrameGeneration); V(TEXT("HoldRate"),S.HoldRate);
     V(TEXT("ViewSpeed"),S.ViewSpeed); V(TEXT("ViewTurn"),S.ViewTurn); V(TEXT("ViewShake"),S.ViewShake); V(TEXT("Rumble"),S.Rumble);
-    V(TEXT("RearWing"),S.RearWing); V(TEXT("TimeRate"),S.TimeRate); V(TEXT("RaceLaps"),S.RaceLaps);
+    V(TEXT("RearWing"),S.RearWing); V(TEXT("Season"),S.Season); V(TEXT("TimeRate"),S.TimeRate); V(TEXT("RaceLaps"),S.RaceLaps);
     V(TEXT("Damage"),S.Damage); V(TEXT("CarPanels"),S.CarPanels);
 }
 

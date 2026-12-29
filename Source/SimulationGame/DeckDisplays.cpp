@@ -1,5 +1,7 @@
 #include "Airliner.h"
 #include "Navaids.h"
+#include "RoadSurface.h"
+#include "SimGameMode.h"
 #include "Engine/Canvas.h"
 #include "Engine/CanvasRenderTarget2D.h"
 #include "Engine/Engine.h"
@@ -10,7 +12,7 @@ namespace
 {
     const FLinearColor InkWhite(.38f,.4f,.42f), InkGreen(.025f,.38f,.105f), InkCyan(.025f,.29f,.42f);
     const FLinearColor InkMagenta(.41f,.028f,.32f), InkAmber(.42f,.18f,.008f), InkGrey(.103f,.125f,.15f);
-    const FLinearColor InkBlack(.001f,.002f,.004f), InkTape(.006f,.009f,.013f);
+    const FLinearColor InkRed(.42f,.015f,.008f), InkBlack(.001f,.002f,.004f), InkTape(.006f,.009f,.013f);
 
     struct FDisplay
     {
@@ -227,15 +229,26 @@ void AAirliner::DrawNavigation(UCanvas* Canvas,int32 Side)
     // Radar returns only when there is rain to reflect; the field itself is flat.
     if (WeatherRadar[Side])
     {
-        D.Text(100,600,Raining ? TEXT("WXR") : TEXT("WXR  CLEAR"),26,InkCyan);
-        const FVector2D Cells[] = {{900,-350},{1700,500},{2900,-100},{4200,900}};
-        for (const auto& Cell : Cells)
-            for (int32 I=0;Raining && I<30;++I)
-            {
-                const double Spread = 45+I*7;
-                const auto P = Map(State.north+Cell.X+Spread*FMath::Cos(I*2.4),State.east+Cell.Y+Spread*FMath::Sin(I*2.4));
-                if (Visible(P)) D.Fill(P.X-7,P.Y-7,14,14,I<8 ? InkAmber : InkGreen*.6f);
-            }
+        // It looks ahead of the wings and sees water and ice in the air, heaviest in the middle of a front.
+        const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+        const FVector2D Here(GetActorLocation());
+        const double Reach = Range*1852, Cell = Reach/26, Nose = FMath::DegreesToRadians(Track);
+        int32 Echoes = 0;
+        for (int32 I=0; Game && I<=26; ++I) for (int32 J=-26; J<=26; ++J)
+        {
+            if (I*I+J*J>26*26) continue;
+            // Squares that stay with the ground, so the echoes do not swim.
+            const double N = FMath::GridSnap(State.north+Cell*(I*FMath::Cos(Nose)-J*FMath::Sin(Nose)),Cell), E = FMath::GridSnap(State.east+Cell*(I*FMath::Sin(Nose)+J*FMath::Cos(Nose)),Cell);
+            const float Rain = Game->Weather.At(Here+FVector2D(N-State.north,E-State.east)*100).Rain
+                *(.62f+.38f*RoadSurface::Noise(N/2300+7,E/2300)+.22f*RoadSurface::Noise(N/700,E/700));
+            if (Rain<.18f) continue;
+            const auto P = Map(N,E);
+            if (!Visible(P)) continue;
+            ++Echoes;
+            const double Dot = Radius/26;
+            D.Fill(P.X-Dot*.55,P.Y-Dot*.55,Dot*1.1,Dot*1.1,Rain>.80f ? InkRed*.8f : Rain>.5f ? InkAmber*.75f : InkGreen*.5f);
+        }
+        D.Text(100,600,Echoes ? TEXT("WXR") : TEXT("WXR  CLEAR"),26,InkCyan);
     }
     if (Terrain[Side])
     {

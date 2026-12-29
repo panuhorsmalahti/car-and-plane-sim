@@ -305,7 +305,17 @@ void FSettingsMenu::Build(ASimGameMode& Game)
         [Mode] { return FString(Mode.IsValid() ? Mode->Weather.Name() : TEXT("")); },
         [Mode](int32 Direction)
         {
-            if (Mode.IsValid()) Mode->Weather.Mode = FSummerWeather::EMode((Mode->Weather.Mode+Direction+4)%4);
+            if (Mode.IsValid()) Mode->Weather.Mode = FSimWeather::EMode((Mode->Weather.Mode+Direction+4)%4);
+        }});
+    Play.Items.Add({TEXT("Season"),
+        [Mode] { return FString(Mode.IsValid() ? Mode->Weather.SeasonName() : TEXT("")); },
+        [Mode](int32 Direction)
+        {
+            if (!Mode.IsValid()) return;
+            Mode->SeasonAsked = -1;
+            FSimSettings::Get().Season = float((int32(Mode->Weather.Season)+Direction+4)%4);
+            Mode->Weather.SetSeason(FSimWeather::ESeason(int32(FSimSettings::Get().Season)));
+            Keep();
         }});
     FItem Time{TEXT("Time of day (F5 steps)"),
         [Mode] { return Mode.IsValid() ? Mode->Clock.Text() : FString(); },

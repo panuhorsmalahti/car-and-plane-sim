@@ -57,7 +57,7 @@ public:
             if (Was==4) Test.TestTrue(TEXT("Rain and steps are heard on foot"),PC->GetPawn()!=Car && Level(TEXT("OutdoorSound"))>.01);
             Loud.Reset(); Taken = 0;
             Key(EKeys::W,Part==1); Key(EKeys::S,Part==2);
-            if (Part==3) Game->Weather.Mode = FSummerWeather::Shower;
+            if (Part==3) Game->Weather.Mode = FSimWeather::Shower;
             if (Part==4) Key(EKeys::Tab,true);
             if (Part>=5) { Key(EKeys::W,false); Save(); return true; }
         }

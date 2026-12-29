@@ -83,6 +83,7 @@ if ($TestMenu) { Invoke-SimulationCheck 'Simulation.Menu.NewGame' '/Engine/Maps/
 if ($TestMenu) { Invoke-SimulationCheck 'Simulation.Menu.Photo' '/Engine/Maps/Entry?Drive' 'PhotoTest' }
 if ($TestTrack) { Invoke-SimulationCheck 'Simulation.Track.Ahvenisto' '/Engine/Maps/Entry?Track' 'TrackTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.R34' '/Engine/Maps/Entry?Drive' 'DriveTest' }
+if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Weather.Seasons' '/Engine/Maps/Entry?Drive' 'WeatherTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Sound.Engine' '/Engine/Maps/Entry?Drive' 'EngineSoundTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Sound.Effects' '/Engine/Maps/Entry?Drive' 'EffectsSoundTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Sound.World' '/Engine/Maps/Entry?Drive' 'WorldSoundTest' }

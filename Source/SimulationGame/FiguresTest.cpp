@@ -26,7 +26,7 @@ public:
         auto* Move = CastChecked<UR34Movement>(Car->Drive);
         auto* Body = CastChecked<UBoxComponent>(Car->GetRootComponent());
         const double Now = World->GetTimeSeconds(), Dt = World->GetDeltaSeconds();
-        World->GetAuthGameMode<ASimGameMode>()->Weather.Mode = FSummerWeather::Clear;
+        World->GetAuthGameMode<ASimGameMode>()->Weather.Mode = FSimWeather::Clear;
         const double Speed = Body->GetPhysicsLinearVelocity().Size2D()*.01;
         const double X = Car->GetActorLocation().X*.01;
         auto Place = [&](double At,double Kmh)

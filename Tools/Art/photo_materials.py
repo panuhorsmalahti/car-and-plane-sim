@@ -147,6 +147,7 @@ return normalize(float3(N.xy+S,max(N.z,.2)));
 ''', F3, A=(near[1], 'RGB'), B=(wide[1], 'RGB'), Depth=dist, N=g.node('VertexNormalWS'))
 g.out(NORMAL=relief, AMBIENT_OCCLUSION=(near[2], 'R'))
 g.soaked(grass, g.code('return lerp(.72,.97,M);', F1, M=(near[2], 'G')), g.soak(), .38, .46, .22)
+g.seasons('ground')
 g.save()
 
 # Blades of grass around the camera, in the colours of the turf below them. They sink into it with distance.
@@ -174,6 +175,7 @@ return float3(W*Up*Up*1.6*(1-Lean.z)+Lean.xy*High*sin(Turn),(cos(Turn)-1)*High-L
 ''', F3, P=g.node('WorldPosition'), Eye=g.node('CameraPositionWS'), L=local, T=g.node('Time'), Reach=g.scalar('Reach', 3500.), Wind=g.world('Wind'), Lean=g.lean(g.node('WorldPosition'), False))
 g.soaked(blade, .62, g.world('Wetness'), .30, .30, .25)
 g.out(SUBSURFACE_COLOR=g.code('return C*float3(.9,1,.5)*.55;', F3, C=blade), WORLD_POSITION_OFFSET=sway, NORMAL=g.code('return normalize(N*float3(1,1,abs(N.z)>.01?sign(N.z):1)+float3(0,0,.6));', F3, N=g.node('VertexNormalWS')))
+g.seasons('blade')
 g.save()
 grass_look = g.mat
 path = f'{ROOT}/SM_Grass'
@@ -220,6 +222,8 @@ g.soaked(g.code('return Color*A*2*lerp(1,B*2,.6)*lerp(1,C*2,.45)*(.72+.56*S1)*(.
          g.code('return max(W,Pool*1.5);', F1, W=water, Pool=pool), .42, .07, .35)
 g.out(NORMAL=g.code('return normalize(float3(N.xy+(A.xy*.8+B.xy*.9+C.xy*.6)*(1-Pool)*(1-.4*W)+R*(.10*Pool+.03*W),N.z));', F3, A=(near[1], 'RGB'), B=(grit[1], 'RGB'), C=(sand[1], 'RGB'),
                     N=g.node('VertexNormalWS'), Pool=pool, W=water, R=rings))
+lies = g.code('return Open*smoothstep(0,.30,RoadSnow*1.45-(S1*.5+S2*.5-.5)*1.5-.5);', F1, RoadSnow=g.world('RoadSnow'), Open=g.open(), S1=stain[0], S2=stain[1])
+g.covered(lies, stain[0], g.outs['BASE_COLOR'], {k: g.outs.get(k) for k in ('ROUGHNESS', 'NORMAL', 'SUBSURFACE_COLOR')})
 g.save()
 
 # Painted and rendered surfaces: the finish of everything that has only a colour.
@@ -232,6 +236,7 @@ for name, usage in (('M_Paint', ('nanite', 'instanced_static_meshes')), ('M_Surf
     g.out(NORMAL=g.bend(near[1], 1.1))
     g.soaked(g.code('return Color*lerp(1,A*2,.28)*(.92+.18*S);', F3, Color=g.color(.3, .3, .3), A=(near[0], 'RGB'), S=stain),
              g.code('return saturate(.62+.45*(M-.5)+.15*S);', F1, M=(near[2], 'G'), S=stain), water, .34, .16, .4)
+    g.seasons('wall')
     g.save()
 
 # Brickwork.
@@ -241,6 +246,7 @@ stain = (g.tap(patches, g.box(2300.), MASK), 'R')
 g.out(NORMAL=g.bend(near[1], 1.25), AMBIENT_OCCLUSION=(near[2], 'R'))
 g.soaked(g.code('return Color*A*2.1*(.75+.5*S);', F3, Color=g.color(.37, .103, .052), A=(near[0], 'RGB'), S=stain), (near[2], 'G'),
          g.code('return W*saturate(.3+S*1.4);', F1, W=g.soak(), S=stain), .40, .30, .35)
+g.seasons('wall')
 g.save()
 
 # Trees in the wind. Each leans and swings as a whole, its boughs lag behind, and the leaves flutter. The meshes are one
@@ -322,6 +328,7 @@ return Color*lerp(float3(.80,.86,.9),float3(1.30,1.12,.85),Q)*(.72+.5*Clump);
           WORLD_POSITION_OFFSET=windy(g, BOUGH, g.node('LocalPosition')),
           # The authored crown normal on back faces too.
           NORMAL=g.code('return float3(0,0,F);', F3, F=g.node('TwoSidedSign')))
+    g.seasons('birch' if name == 'M_TreeLeaves' else 'leaf')
     g.save()
 
 # Window glass: a dark room behind a sharp reflection, no two panes hung quite alike.

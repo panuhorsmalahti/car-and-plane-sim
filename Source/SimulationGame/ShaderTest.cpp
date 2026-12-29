@@ -54,7 +54,7 @@ public:
         case 3: Label = TEXT("Fire"); for (int32 I=0; I<12; ++I) Trace->Smoke(Ahead+FMath::VRand()*60,FVector(0,0,50),200,2,.8f,3); break;
         case 4: Label = TEXT("Crash"); Car->Damage->Strike(13,2,Body.TransformPosition({224,-20,-12}),-Body.GetUnitAxis(EAxis::X),false,13); break;
         case 5: Label = TEXT("Side"); Car->Damage->Strike(14,9,Body.TransformPosition({30,-88,10}),Body.GetUnitAxis(EAxis::Y),false,14); break;
-        case 6: Label = TEXT("Rain"); Game->Weather.Mode = FSummerWeather::Shower; Next = Now+6; break;
+        case 6: Label = TEXT("Rain"); Game->Weather.Mode = FSimWeather::Shower; Next = Now+6; break;
         case 7: Label = TEXT("Night"); Game->Clock.Set(0); Next = Now+4; break;
         case 8: Label = TEXT("Cabin"); Car->NextView(); break;
         case 9: Label = TEXT("Bonnet"); Car->NextView(); break;

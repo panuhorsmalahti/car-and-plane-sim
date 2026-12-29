@@ -94,7 +94,7 @@ int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* sta
         set("atmosphere/wind-east-fps",c.eastWindMps/0.3048);
         set("atmosphere/wind-down-fps",c.downWindMps/0.3048);
         // Approximate wet braking authority, retaining full parking brakes.
-        const double brake = c.brake*(1-(get("velocities/vg-fps")>8.44 ? 0.35*c.wetness : 0));
+        const double brake = c.brake*(1-(get("velocities/vg-fps")>8.44 ? 0.35*c.wetness : 0))*(1-c.slick);
         set("fcs/left-brake-cmd-norm",brake);
         set("fcs/right-brake-cmd-norm",brake);
         if (model->groundM!=c.groundM) set("position/terrain-elevation-asl-ft",(model->groundM = c.groundM)/0.3048);

@@ -12,6 +12,13 @@ maps = {}
 SCALARS = dict(
     Wetness=0,      # water on open ground, 0 to 1
     Rain=0,         # falling now, 0 to 1
+    Pools=0,        # how far rain has filled the hollows, 0 to 1
+    Snow=0,         # cover on open ground
+    RoadSnow=0,     # cover on roads, which are ploughed
+    Ice=0,          # on the low spots of roads
+    Gold=0,         # autumn colours of the birches
+    Bare=0,         # how leafless they are
+    Faded=0,        # how much of its green the grass has lost
     Dark=0,         # 1 when lamps and windows are lit
     Lamp=1,         # what is left of the light of a lamp for an eye used to the light of the hour (FEyesight)
     Overcast=0,     # how closed the cloud layer is, 0 to 1
@@ -71,6 +78,21 @@ def roof_map():
 
 
 roofs = roof_map()
+
+
+def weather_map():
+    """How closed the clouds are over each square of the region, drawn by ASimGameMode::MapClouds."""
+    path = f'{ROOT}/T_Weather'
+    made = assets.load_asset(path) if assets.does_asset_exist(path) else tools.create_asset(
+        'T_Weather', ROOT, u.TextureRenderTarget2D, u.TextureRenderTargetFactoryNew())
+    for key, value in dict(size_x=32, size_y=32, render_target_format=u.TextureRenderTargetFormat.RTF_R32F, clear_color=u.LinearColor(0, 0, 0, 0),
+                           address_x=u.TextureAddress.TA_CLAMP, address_y=u.TextureAddress.TA_CLAMP, auto_generate_mips=False).items():
+        made.set_editor_property(key, value)
+    assert assets.save_loaded_asset(made, False)
+    return made
+
+
+weather = weather_map()
 # Water on a surface: how much there is, given which way it faces, and what that does to its colour and gloss.
 SOAK = '''
 struct FWater
@@ -107,7 +129,7 @@ class Graph:
             self.mat.set_editor_property(key, value)
         for key in usage:
             self.mat.set_editor_property('used_with_' + key, True)
-        self.count = 0
+        self.count, self.outs, self.cold = 0, {}, None
 
     def node(self, cls, **props):
         self.count += 1
@@ -268,6 +290,55 @@ return normalize(N*R.z + (U*R.x + V*R.y)*Strength);
             if isinstance(source, (int, float)):
                 source = self.node('Constant', r=source)
             assert graph.connect_material_property(source, pin, getattr(P, 'MP_' + name)), name
+            self.outs[name] = (source, pin)
+
+    def seasons(self, kind, woods=None):
+        """Winter and autumn on top of what the material looks like in summer. Call it last, before save(). woods: how much of the ground is hidden under trees.
+        'ground' fades and is covered, 'wall' holds snow where it is flat, 'leaf' and 'birch' are crowns, 'plant' is undergrowth."""
+        normal, snow = self.node('VertexNormalWS'), self.world('Snow')
+        crown = kind in ('leaf', 'birch', 'grove', 'plant')
+        drift = (self.tap(assets.load_asset(f'{ROOT}/T_Patches'), self.box(210.) if kind == 'wall' else self.plane(2600., 1.7), S.SAMPLERTYPE_MASKS), 'R')
+        old = {name: self.outs.get(name) for name in ('BASE_COLOR', 'ROUGHNESS', 'NORMAL', 'SUBSURFACE_COLOR', 'SPECULAR')}
+        base = old['BASE_COLOR']
+        if kind in ('ground', 'plant', 'blade'):
+            base = self.code('''
+float Green = saturate((Old.g-max(Old.r,Old.b))/max(Old.g,.004)*2.6);
+return lerp(Old,dot(Old,float3(.35,.55,.1))*float3(1.45,1.02,.56),Green*Faded*.85);
+''', F3, Old=base, Faded=self.world('Faded'))
+        if kind in ('birch', 'grove'):
+            base = self.code(('float Birch = 1-smoothstep(.24,.29,Old.b/max(Old.g,.002));' if kind == 'grove' else 'float Birch = 1;') + '''
+float Light = dot(Old,float3(.3,.6,.1));
+float3 C = lerp(Old,Light*float3(3.6,2.0,.22),Gold*Birch*.92);
+// Without leaves only a haze of brown twigs is left.
+return lerp(C,Light*float3(1.35,1.10,.98),Bare*Birch);
+''', F3, Old=base, Gold=self.world('Gold'), Bare=self.world('Bare'))
+            # The light through the crown takes the same colour, and there is little to shine through without leaves.
+            old['SUBSURFACE_COLOR'] = (self.code('float Turned = max(Gold,Bare)*(dot(abs(New-Old),1)>.0005 ? 1 : 0); return lerp(Under,New*(1.1-1.0*Bare),Turned);', F3, Under=old['SUBSURFACE_COLOR'],
+                                                 Old=old['BASE_COLOR'], New=base, Gold=self.world('Gold'), Bare=self.world('Bare')), '')
+        if kind == 'blade':
+            self.out(BASE_COLOR=base)
+            return
+        if crown:
+            lies = self.code('return saturate(Snow*1.1)*smoothstep(-.15,.75,N.z)*%s;' % ('.86' if kind == 'birch' else '.95' if kind == 'plant' else '.74'), F1, N=normal, Snow=snow)
+        else:
+            lies = self.code('return Open*smoothstep(%s,N.z+(S-.5)*.2)*smoothstep(.12,.42,Snow*1.25-(1-S)*.42);' % ('.72,.93' if kind == 'wall' else '.45,.80'), F1,
+                             N=normal, S=drift, Snow=snow, Open=self.open())
+        if woods:
+            lies = self.code('return K*(1-W);', F1, K=lies, W=woods)
+        self.covered(lies, drift, base, old, crown)
+
+    def covered(self, lies, drift, base, old, crown=False):
+        self.out(BASE_COLOR=self.code('return lerp(Old,float3(.80,.83,.88)*(.88+.14*S),K);', F3, Old=base, S=drift, K=lies))
+        if old['ROUGHNESS']:
+            self.out(ROUGHNESS=self.code('return lerp(Old,.78,K);', F1, Old=old['ROUGHNESS'], K=lies))
+        if old['SUBSURFACE_COLOR']:
+            self.out(SUBSURFACE_COLOR=self.code('return lerp(Old,float3(.30,.32,.36),K);', F3, Old=old['SUBSURFACE_COLOR'], K=lies))
+        if old['NORMAL'] and not crown:
+            self.out(NORMAL=self.code('''
+// Wind has smoothed it into low waves.
+float2 Dx = ddx(P.xy), Dy = ddy(P.xy); float D = Dx.x*Dy.y-Dx.y*Dy.x; float2 G = float2(ddx(S)*Dy.y-ddy(S)*Dx.y,ddy(S)*Dx.x-ddx(S)*Dy.x)/(abs(D)<1e-6 ? 1e6 : D);
+return normalize(lerp(Old,normalize(N+float3(-clamp(G*28,-.25,.25),0)),K*.9));
+''', F3, Old=old['NORMAL'], N=self.node('VertexNormalWS'), P=self.node('WorldPosition', world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE), S=drift, K=lies))
 
     def save(self):
         graph.layout_material_expressions(self.mat)

@@ -76,7 +76,7 @@ public:
         auto* Move = CastChecked<UR34Movement>(Car->Drive);
         auto* Chassis = CastChecked<UBoxComponent>(Car->GetRootComponent());
         const double Now = World->GetTimeSeconds();
-        World->GetAuthGameMode<ASimGameMode>()->Weather.Mode = FSummerWeather::Clear;
+        World->GetAuthGameMode<ASimGameMode>()->Weather.Mode = FSimWeather::Clear;
         if (Start<0) Start = Now;
         const double T = Now-Start;
         if (Step==0)

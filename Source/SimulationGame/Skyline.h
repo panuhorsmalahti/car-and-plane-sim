@@ -72,6 +72,7 @@ public:
     int32 SkidMarkCount() const;
     int32 SmokePuffs() const { return Trace ? Trace->PuffsMade() : 0; }
     int32 MudTrackCount() const;
+    float PuddleUnder(int32 Wheel) const { return Puddle[Wheel]; }
     // Share of the wheels on grass or another soft surface.
     float OnGrass() const { return (Soft[0]+Soft[1]+Soft[2]+Soft[3])/4; }
     void NextView() { View(); }
@@ -194,7 +195,7 @@ private:
     int32 SkidMarkWriteIndex = 0;
     int32 MudWriteIndex = 0;
     static constexpr int32 MaxSkidMarks = 1600, MaxMudTracks = 3000;
-    float Soft[4] = {};
+    float Soft[4] = {}, Puddle[4] = {}, Snowy[4] = {}, Icy[4] = {};
     void FeelGround();
     void BuildSkidMarks();
     static void PlaceMark(UInstancedStaticMeshComponent& Marks,const FTransform& Transform,int32 Limit,int32& Next,float Dug=-1);

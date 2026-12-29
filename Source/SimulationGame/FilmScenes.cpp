@@ -184,7 +184,7 @@ void AFilm::City()
 void AFilm::Weather()
 {
     Road = Route({{Column(0)+1500,Row(12)},{Column(4)+200,Row(12)}},175,900);
-    auto Set = [this](FSummerWeather::EMode Mode,float Rain,float Mist,float Wet)
+    auto Set = [this](FSimWeather::EMode Mode,float Rain,float Mist,float Wet)
     {
         Game->Weather.Mode = Mode; Game->Weather.Rain = Rain; Game->Weather.Mist = Mist; Game->Weather.Wetness = Wet;
     };
@@ -196,20 +196,20 @@ void AFilm::Weather()
     // One place while the weather goes round.
     auto& Turn = Add(TEXT("turning"),12,[=,this](double T)
     {
-        if (T>1 && T<4.5) Game->Weather.Mode = FSummerWeather::Shower;
-        else if (T>=4.5 && T<8) Game->Weather.Mode = FSummerWeather::Fog;
-        else if (T>=8) { Game->Weather.Mode = FSummerWeather::Clear; Game->Weather.Wetness = FMath::Max(0.,Game->Weather.Wetness-.006); }
+        if (T>1 && T<4.5) Game->Weather.Mode = FSimWeather::Shower;
+        else if (T>=4.5 && T<8) Game->Weather.Mode = FSimWeather::Fog;
+        else if (T>=8) { Game->Weather.Mode = FSimWeather::Clear; Game->Weather.Wetness = FMath::Max(0.,Game->Weather.Wetness-.006); }
         Look({33500+T*60,Row(12)+500,1250},{56000,-58400,1900},56);
     });
-    Turn.Begin = [=,this] { Set(FSummerWeather::Clear,0,0,0); Go(815,7); };
+    Turn.Begin = [=,this] { Set(FSimWeather::Clear,0,0,0); Go(815,7); };
     Add(TEXT("rain"),5,[this](double T)
     {
         Look(Side(*Car,{600-50*T,-430,45}),Side(*Car,{0,0,15}),52);
-    }).Begin = [=] { Set(FSummerWeather::Shower,1,0,1); Go(200,14); };
+    }).Begin = [=] { Set(FSimWeather::Shower,1,0,1); Go(200,14); };
     Shots.Last().Settle = 2;
     Add(TEXT("wetcabin"),5,[](double) {}).Begin = [=,this]
     {
-        Set(FSummerWeather::Shower,1,0,1);
+        Set(FSimWeather::Shower,1,0,1);
         Go(330,15);
         while (!Car->Inside()) Car->NextView();
         Cut(Car);
@@ -219,7 +219,7 @@ void AFilm::Weather()
     {
         if (T<=-1.9) Held = Side(*Car,{9200,420,0});
         Look({Held.X,Held.Y,120},Car->GetActorLocation()+FVector(0,0,20),44);
-    }).Begin = [=] { Set(FSummerWeather::Fog,0,1,.7f); Go(420,15); };
+    }).Begin = [=] { Set(FSimWeather::Fog,0,1,.7f); Go(420,15); };
     Shots.Last().Settle = 2;
 }
 
@@ -560,7 +560,15 @@ void AFilm::Inspect()
         {
             const FVector Eye = From+FVector(0,0,Game->Land.Top(FVector2D(From))+Up);
             Look(Eye,Eye+Way*5000,62);
-        }).Begin = [this] { Mine(); };
+        }).Begin = [this]
+        {
+            Mine();
+            // -FilmFront=250: fronts on their way over the region, that many seconds after a fine start.
+            float Front;
+            if (Game->Weather.Mode==FSimWeather::Auto || !FParse::Value(FCommandLine::Get(),TEXT("FilmFront="),Front)) return;
+            Game->Weather.Mode = FSimWeather::Auto;
+            for (float T=0; T<Front; T+=.1f) Game->Weather.Advance(.1f);
+        };
     }
     Add(TEXT("view_lake"),1,[](double) {}).Begin = [this]
     {
@@ -576,9 +584,9 @@ void AFilm::Inspect()
     Add(TEXT("view_wet"),1,[this](double) { Look(Side(*Car,{560,-400,60}),Side(*Car,{40,0,-8}),46); }).Begin = [=,this]
     {
         Stand({120000,Helsinki::Runway-900,62},-150);
-        Game->Weather.Mode = FSummerWeather::Shower; Game->Weather.Rain = .8; Game->Weather.Wetness = 1;
+        Game->Weather.Mode = FSimWeather::Shower; Game->Weather.Rain = .8; Game->Weather.Wetness = 1;
     };
-    Add(TEXT("dry"),1,[](double) {}).Begin = [this] { Game->Weather.Mode = FSummerWeather::Clear; Game->Weather.Rain = Game->Weather.Mist = Game->Weather.Wetness = 0; };
+    Add(TEXT("dry"),1,[](double) {}).Begin = [this] { Game->Weather.Mode = FSimWeather::Clear; Game->Weather.Rain = Game->Weather.Mist = Game->Weather.Wetness = 0; };
     // Roads close up: the edge of a highway, a street, the runway's touchdown zone, the circuit and a field.
     auto Spot = [this](const TCHAR* Name,FVector From,FVector To,double Fov) { Add(Name,.6,[=,this](double) { Look(From,To,Fov); }).Begin = [this] { Mine(); }; };
     Spot(TEXT("road_edge"),{Helsinki::HomeX+20000,Helsinki::HomeY+35250,150},{Helsinki::HomeX+20900,Helsinki::HomeY+34700,0},62);
@@ -681,7 +689,7 @@ void AFilm::Inspect()
             Car->Repair();
             Car->PlaceAt(FTransform(FRotator(Pose.Rotator().Pitch,Pose.Rotator().Yaw+(Kind==2 ? 14 : 10),0),Pose.GetLocation()));
             Car->Held = true;
-            Game->Weather.Mode = FSummerWeather::Clear; Game->Weather.Rain = Game->Weather.Wetness = Game->Weather.Mist = 0;
+            Game->Weather.Mode = FSimWeather::Clear; Game->Weather.Rain = Game->Weather.Wetness = Game->Weather.Mist = 0;
             Game->Clock.Set(Kind==2 ? 12.5f : 16.2f);
         };
         Shot.Settle = 2;
@@ -694,7 +702,7 @@ void AFilm::Inspect()
         {
             Mine();
             Game->Clock.Set(Clock);
-            Game->Weather.Mode = Rain>0 ? FSummerWeather::Shower : FSummerWeather::Clear;
+            Game->Weather.Mode = Rain>0 ? FSimWeather::Shower : FSimWeather::Clear;
             Game->Weather.Rain = Game->Weather.Wetness = Rain; Game->Weather.Mist = 0;
             for (auto& Fitting : Game->Fittings) if (Fitting.Light.IsValid()) Fitting.Light->SetVisibility(true);
         };
@@ -987,8 +995,8 @@ void AFilm::InspectWorld()
         Shot.Begin = [=,this]
         {
             Driving = false;
-            Game->Weather.Mode = Wet ? FSummerWeather::Shower : FSummerWeather::Clear;
-            Game->Weather.Rain = Game->Weather.Wetness = Wet ? 1 : 0; if (Misty) { Game->Weather.Mist = 1; Game->Weather.Mode = FSummerWeather::Fog; }
+            Game->Weather.Mode = Wet ? FSimWeather::Shower : FSimWeather::Clear;
+            Game->Weather.Soak(Wet); if (Misty) { Game->Weather.Mist = 1; Game->Weather.Mode = FSimWeather::Fog; }
             Car->PlaceAt(Spot);
             Car->Pilot = {};
             Car->Repair();
@@ -1025,8 +1033,8 @@ void AFilm::InspectWorld()
         Shot.Begin = [=,this]
         {
             Driving = false;
-            Game->Weather.Mode = Wet ? FSummerWeather::Shower : FSummerWeather::Clear;
-            Game->Weather.Rain = Game->Weather.Wetness = Wet ? 1 : 0; if (Misty) { Game->Weather.Mist = 1; Game->Weather.Mode = FSummerWeather::Fog; }
+            Game->Weather.Mode = Wet ? FSimWeather::Shower : FSimWeather::Clear;
+            Game->Weather.Soak(Wet); if (Misty) { Game->Weather.Mist = 1; Game->Weather.Mode = FSimWeather::Fog; }
             // The runway is long and straight; the grass lies beside it.
             Car->PlaceAt(FTransform(FRotator(0,0,0),FVector(20000,Helsinki::Runway+(Grass ? 6500 : 0),62)));
             Car->Repair();
@@ -1139,7 +1147,7 @@ void AFilm::People()
         Shot.Settle = 2;
         Shot.Begin = [=,this]
         {
-            Game->Weather.Mode = Rain>0 ? FSummerWeather::Shower : FSummerWeather::Clear;
+            Game->Weather.Mode = Rain>0 ? FSimWeather::Shower : FSimWeather::Clear;
             Game->Weather.Rain = Game->Weather.Wetness = Rain;
             // They only walk where the player can see them.
             Driving = false;
@@ -1191,7 +1199,7 @@ void AFilm::Portrait()
         Car->Repair();
         Car->PlaceAt(FTransform(FRotator(Pose.Rotator().Pitch,Pose.Rotator().Yaw+14,0),Pose.GetLocation()));
         Car->Held = true;
-        Game->Weather.Mode = FSummerWeather::Clear; Game->Weather.Rain = Game->Weather.Wetness = Game->Weather.Mist = 0;
+        Game->Weather.Mode = FSimWeather::Clear; Game->Weather.Rain = Game->Weather.Wetness = Game->Weather.Mist = 0;
         Game->Clock.Set(11.f);
     };
     Rest.Settle = 4;

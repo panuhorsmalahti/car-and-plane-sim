@@ -4,6 +4,7 @@
 #include "HelsinkiTraffic.h"
 #include "SynthSound.h"
 #include "SimGameMode.h"
+#include "Helsinki.h"
 #include "CanvasItem.h"
 #include "RenderUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -71,11 +72,15 @@ FString AAirliner::RadioMessage(int32 Radio) const
     if (Frequency==135075 && Game)
     {
         const FVector Wind = Game->Weather.Wind(10);
+        const auto& Sky = Game->Weather;
+        const FWeatherState Field = Sky.At(FVector2D(150000,Helsinki::Runway));
+        const TCHAR* Surface = Sky.Frozen() ? (Field.Road>.6f ? TEXT(" Runway covered with dry snow, braking action poor.") : TEXT(" Runway swept, patches of ice, braking action medium.")) :
+            Field.Pools>.35f ? TEXT(" Runway wet, water patches.") : Field.Wetness>.2f ? TEXT(" Runway wet.") : TEXT("");
         const int32 From = (FMath::RoundToInt32(FMath::RadiansToDegrees(FMath::Atan2(-Wind.Y,-Wind.X))/10)*10+360)%360;
-        return FString::Printf(TEXT("Helsinki ATIS: runway 36 in use. Wind %03d at %.0f knots. %s. Temperature %.0f. QNH %.0f."),
-            From ? From : 360,Wind.Size2D()*1.944,Game->Weather.Mist>.3 ? TEXT("Visibility 800 metres in fog") :
-            Game->Weather.Rain>.3 ? TEXT("Visibility 4000 metres in rain") : TEXT("CAVOK"),
-            Game->Weather.TemperatureC(),Game->Weather.PressureHpa());
+        return FString::Printf(TEXT("Helsinki ATIS: runway 36 in use. Wind %03d at %.0f knots. %s.%s Temperature %s%.0f. QNH %.0f."),
+            From ? From : 360,Wind.Size2D()*1.944,Field.Mist>.3 ? TEXT("Visibility 800 metres in fog") :
+            Field.Rain>.3 ? (Sky.Frozen() ? TEXT("Visibility 1500 metres in snow") : TEXT("Visibility 4000 metres in rain")) : TEXT("CAVOK"),Surface,
+            Sky.TemperatureC(Field)<-.5 ? TEXT("minus ") : TEXT(""),FMath::Abs(Sky.TemperatureC(Field)),Game->Weather.PressureHpa());
     }
     const int32 Code = (SquawkHigh/8)*1000+(SquawkHigh%8)*100+(SquawkLow/8)*10+SquawkLow%8;
     if (Frequency==118600)
@@ -272,7 +277,7 @@ void AAirliner::UpdateAvionics(float Seconds)
     DeckAudio->Power.Store(BusPowered());
     DeckAudio->Air.Store(float(FMath::Max(double(State.knots),0.)*.514444));
     const auto* World = GetWorld()->GetAuthGameMode<ASimGameMode>();
-    DeckAudio->Rain.Store(World && !World->Falling().Covered(GetActorLocation()) ? World->Weather.Rain : 0.f);
+    DeckAudio->Rain.Store(World && !World->Falling().Covered(GetActorLocation()) ? World->Weather.Liquid() : 0.f);
     float Stroke = 0;
     for (const FWiper& Blade : WiperStrokes)
         if (Blade.Into<Blade.Beat) Stroke = FMath::Max(Stroke,float(FMath::Abs(FMath::Sin(UE_DOUBLE_TWO_PI*Blade.Into/Blade.Beat))));

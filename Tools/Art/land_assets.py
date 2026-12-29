@@ -56,6 +56,9 @@ return lerp(C,Near,Close*.85);
 g.soaked(color, g.code('return lerp(.78,.97,M);', F1, M=(near[2], 'G')), g.soak(), .30, .5, .2)
 g.out(NORMAL=g.code('float Far = saturate((Depth-900)/7000); return normalize(float3(N.xy+A.xy*(1.35-1.35*Far)+B.xy*.55*(1-Far),max(N.z,.2)));', F3,
                     A=(near[1], 'RGB'), B=(wide[1], 'RGB'), Depth=dist, N=g.node('VertexNormalWS')))
+# In the picture a forest is dark. From afar it stays so in winter, with some snow showing between the trees.
+g.seasons('ground', g.code('float2 E = abs(UV-.5); float3 C = lerp(I,O,smoothstep(.492,.499,max(E.x,E.y))); return .62*(1-smoothstep(.040,.075,dot(C,float3(.3,.6,.1))))*smoothstep(60000,300000,Depth);', F1,
+                            UV=spot[0], I=(near_photo, 'RGB'), O=(far_photo, 'RGB'), Depth=dist))
 g.save()
 
 # Every other building of the region: storeys of windows worked out from its size. Custom data: finish, height of the walls in cm, chance.
@@ -119,6 +122,7 @@ float3 Tone = H.y<.62 ? float3(1,.62,.30) : H.y<.92 ? float3(1,.80,.58) : float3
 float Lit = lerp(step(H.x,.34)*(.35+.9*H.z),.27,saturate(max(W.x,W.y)*1.6-.5));
 return Tone*Pane*Lit*.5*Dark;
 ''', F3, Dark=g.world('Dark'), **inputs))
+g.seasons('wall')
 g.save()
 
 look = assets.load_asset(f'{FOLDER}/M_House')

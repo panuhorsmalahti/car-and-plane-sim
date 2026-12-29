@@ -27,6 +27,7 @@ struct FSimSettings
     float RaceLaps = 3;
     float Damage = 2;    // crashes: 0 off, 1 bodywork only, 2 full
     float TimeRate = 1;  // how fast the clock runs, 0 stopped to 120
+    float Season = 0;    // FSimWeather::ESeason
     float RearWing = 1;  // R34 wing angle step, 0 to 3
 
     static FSimSettings& Get();

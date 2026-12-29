@@ -162,7 +162,7 @@ void AHelsinkiTraffic::AdvanceCars(double FrameTime,double Wetness,const TArray<
         ++RoadUpdates;
         const double D = Car.Distance;
         const double ToTurn = FMath::Min(Wrap(Airport-D+900),Wrap(900-D));
-        const double Braking = 410-155*Wetness;
+        const double Braking = FMath::Max(290.,410-155*Wetness);
         double Target = FMath::Min(Car.Cruise*(1-.28*Wetness),
             FMath::Sqrt(220.*220+2*Braking*FMath::Max(0.,ToTurn-1200)));
         if (FMath::Abs(D-Airport)<10000) Target = FMath::Min(Target,540.);
@@ -263,11 +263,11 @@ void AHelsinkiTraffic::Tick(float Seconds)
     for (TActorIterator<AWalker> It(GetWorld()); It; ++It)
         if (!It->IsHidden()) Obstacles.Add(It->GetActorLocation());
     Fly(FMath::Min(Seconds,.1f),Game->Weather,Obstacles);
-    Walk(FMath::Min(Seconds,.1f),Game->Weather.Rain,Obstacles);
+    Walk(FMath::Min(Seconds,.1f),Game->Weather.Liquid(),Obstacles);
     Afoot = false;
     if (const auto* PC = GetWorld()->GetFirstPlayerController()) Afoot = Cast<AWalker>(PC->GetPawn())!=nullptr;
-    AdvanceCars(FMath::Min(Seconds,.1f),Game->Weather.Wetness,Obstacles);
-    if (Land) Roam(FMath::Min(Seconds,.1f),Game->Weather.Wetness,Obstacles);
+    AdvanceCars(FMath::Min(Seconds,.1f),Game->Weather.Slippery(),Obstacles);
+    if (Land) Roam(FMath::Min(Seconds,.1f),Game->Weather.Slippery(),Obstacles);
     if (FApp::CanEverRender()) LightCars(Game->LampsLit());
     HearCars(Seconds,Game->Weather.Wetness);
 }

@@ -63,14 +63,15 @@ if (Hidden) return -P;
 float Speed = length(Fall);
 float3 Along = Fall/max(Speed,1);
 float3 Side = normalize(cross(Along,Rel)+float3(1e-4,0,0));
-float Wide = max(.11,Far*Pixel*.62);
-return Rel+Along*(L.x*.01*Speed*Open)+Side*(L.y*.02*Wide)-P;
-''', F3, Rel=rel, Eye=eye, Own=own, Rain=g.world('Rain'), Top=top, G=g.world('Grid'), Fall=way(g, 'Fall', 0, 0, -850), Open=g.scalar('Open', .021),
+float Wide = max(lerp(.11,.42,Flake),Far*Pixel*.62);
+Rel += Flake*sin(T*float3(1.7,1.3,.9)*(1+Seed)+Seed.yzx*40)*float3(9,9,3);
+return Rel+Along*(L.x*.01*max(Speed*Open,Flake*Wide*2))+Side*(L.y*.02*Wide)-P;
+''', F3, Rel=rel, Eye=eye, Own=own, Rain=g.scalar('Much', 0.), Flake=g.scalar('Flake', 0.), T=g.node('Time'), Seed=seed, Top=top, G=g.world('Grid'), Fall=way(g, 'Fall', 0, 0, -850), Open=g.scalar('Open', .021),
                Pixel=g.scalar('Pixel', .0011), P=camera_space(g), L=g.node('LocalPosition'), **box)
-thin = carried(g, g.code('float Far=length(Rel); return saturate(.11/max(.11,Far*Pixel*.62)*2.2+.10)*smoothstep(45,140,Far)*(1-smoothstep(Span.x*.36,Span.x*.5,Far));', F1,
-                         Rel=rel, Span=span, Pixel=g.scalar('Pixel', .0011)))
+thin = carried(g, g.code('float Far=length(Rel); float Own=lerp(.11,.42,Flake); return saturate(Own/max(Own,Far*Pixel*.62)*2.2+.10)*smoothstep(45,140,Far)*(1-smoothstep(Span.x*.36,Span.x*.5,Far));', F1,
+                         Rel=rel, Span=span, Pixel=g.scalar('Pixel', .0011), Flake=g.scalar('Flake', 0.)))
 g.out(WORLD_POSITION_OFFSET=place, BASE_COLOR=g.node('Constant3Vector', constant=u.LinearColor(.92, .95, 1, 1)), ROUGHNESS=1., SPECULAR=0.,
-      OPACITY=g.code('float2 C=UV*2-1; return Thin*(1-C.y*C.y)*saturate((1-abs(C.x))*3)*.60;', F1, UV=g.node('TextureCoordinate'), Thin=thin))
+      OPACITY=g.code('float2 C=UV*2-1; return Thin*(1-C.y*C.y)*saturate((1-abs(C.x))*3)*lerp(.60,.95,Flake);', F1, Flake=g.scalar('Flake', 0.), UV=g.node('TextureCoordinate'), Thin=thin))
 g.save()
 
 # Splashes: a crown of droplets thrown up where a drop has just landed, in a new place each time.

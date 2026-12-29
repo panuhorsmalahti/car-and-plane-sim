@@ -23,6 +23,7 @@ return lerp(V.rgb*lerp(1,A*2,.16)*(.9+.2*S),float3(.20,.18,.15),Dust);
 ''', F3, V=(g.node('VertexColor'), ''), A=(near[0], 'RGB'), S=stain, N=g.node('VertexNormalWS'))
 g.out(NORMAL=g.bend(near[1], .35))
 g.soaked(paint, g.code('return saturate(.46+.35*(M-.5)+.25*S);', F1, M=(near[2], 'G'), S=stain), g.soak(), .22, .10, .45)
+g.seasons('wall')
 g.save()
 
 # Zinc, steel and painted sheet metal.

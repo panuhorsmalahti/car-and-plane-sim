@@ -228,9 +228,33 @@ void ASkyline::FeelGround()
     const FVector Here = GetActorLocation();
     const float Paved = FMath::Abs(Here.Y-Helsinki::Runway)<3000 && Here.X>-20000 && Here.X<320000 ? RoadSurface::Runway :
         Game->Track.Contains(Here) ? RoadSurface::Circuit : Game->Land.Own(FVector2D(Here)) ? RoadSurface::Street : RoadSurface::Lane;
+    const FSimWeather& Sky = Game->Weather;
+    const bool Roofed = Game->Falling().Covered(Here);
+    const float Drained = Paved==RoadSurface::Runway ? LowSpots::Runway : Paved==RoadSurface::Circuit ? LowSpots::Circuit : 0.f;
     float Rough[4];
-    for (int32 I=0; I<4; ++I) Rough[I] = Soft[I]>.5f ? RoadSurface::Turf : Paved;
-    CastChecked<UR34Movement>(Drive)->SetGround(Soft,Rough);
+    Tire::FGround Ground[4];
+    for (int32 I=0; I<4; ++I)
+    {
+        const bool Turf = Soft[I]>.5f;
+        Rough[I] = Turf ? RoadSurface::Turf : Paved;
+        auto& G = Ground[I];
+        G.Soft = Soft[I];
+        G.Winter = Sky.Frozen();
+        G.Cold = FMath::Max(0.f,-Sky.TemperatureC());
+        if (!Roofed)
+        {
+            const FVector P = Drive->GetWheelState(I).ContactPoint;
+            const float Low = Turf ? 0.f : LowSpots::Low(P.X,P.Y);
+            G.Water = Sky.Wetness;
+            G.Pool = LowSpots::Water(Low,Sky.Pools,Drained);
+            G.Snow = Turf ? Sky.Snow : LowSpots::Snow(Low,Sky.Road,Drained);
+            G.Ice = Turf ? 0.f : LowSpots::Water(Low,Sky.Ice,Drained);
+        }
+        Puddle[I] = G.Pool;
+        Snowy[I] = G.Snow;
+        Icy[I] = G.Ice;
+    }
+    CastChecked<UR34Movement>(Drive)->SetGround(Ground,Rough);
 }
 
 int32 ASkyline::SkidMarkCount() const
@@ -272,9 +296,10 @@ void ASkyline::UpdateSkidMarks()
     {
         FSkidTrail& Trail = SkidTrails[I];
         const FWheelStatus& Wheel = Drive->GetWheelState(I);
-        const bool Muddy = Soft[I]>.5f;
+        // Fresh snow on the road takes a track too.
+        const bool Muddy = Soft[I]>.5f || Snowy[I]>.8f;
         const float Slip = FMath::Sqrt(FMath::Square(Wheel.SlipMagnitude)+FMath::Square(Wheel.SkidMagnitude))+BrakeAssist;
-        if (!Wheel.bInContact || Wheel.ContactPoint.IsNearlyZero() || (!Muddy && Slip<95.f))
+        if (!Wheel.bInContact || Wheel.ContactPoint.IsNearlyZero() || (!Muddy && (Slip<95.f || Snowy[I]+Icy[I]>.4f)))
         {
             Trail.bActive = false;
             continue;
@@ -731,14 +756,16 @@ void ASkyline::Tick(float DeltaSeconds)
         const FVector Wind = Game->Weather.Wind(2);
         const bool Dry = Game->Falling().Covered(GetActorLocation());
         Wipers.Update(WiperLever,Systems.Running,float(FVector::DotProduct(GetVelocity()/100-Wind,GetActorForwardVector())),
-            Dry ? 0.f : Game->Weather.Rain,Dry ? 0.f : Game->Weather.Wetness,DeltaSeconds);
+            Dry ? 0.f : Game->Weather.Rain,Dry ? 0.f : FMath::Max(Game->Weather.Wetness,.6f*Game->Weather.Snowing()),DeltaSeconds);
         for (int32 I=0; I<4 && I<Drive->GetNumWheels(); ++I)
         {
             const FWheelStatus& Wheel = Drive->GetWheelState(I);
             if (!Wheel.bInContact || Wheel.ContactPoint.IsNearlyZero()) continue;
             // Spinning wheels throw as much as rolling ones. Wet ground holds its dust.
             const float Spin = FMath::Max(0.f,Wheel.SlipMagnitude)*.6f, Wet = Dry ? 0.f : Game->Weather.Wetness;
-            Trace->Fling(Wheel.ContactPoint,GetVelocity(),GetVelocity().Size()+Spin,Wet*(1-.6f*Soft[I]),Soft[I]*FMath::Max(0.f,1-2.5f*Wet),
+            // Loose snow flies up as white as spray. A puddle is thrown aside in a sheet.
+            const float Flies = FMath::Max3(Wet*(1-.6f*Soft[I]),Dry ? 0.f : .8f*Snowy[I],FMath::Min(1.f,1.5f*Puddle[I]));
+            Trace->Fling(Wheel.ContactPoint,GetVelocity(),GetVelocity().Size()+Spin,Flies,Soft[I]*FMath::Max(0.f,1-2.5f*FMath::Max(Wet,Snowy[I])),
                 I<2 ? .75f : 1.f,SprayDue[I],DeltaSeconds);
         }
     }
@@ -763,7 +790,7 @@ void ASkyline::UpdateGrime(float Dt)
     if (!Game) return;
     const float Speed = float(GetVelocity().Size()/100), Km = Speed*Dt/1000, Grass = OnGrass();
     const bool Dry = Game->Falling().Covered(GetActorLocation());
-    const float Wet = Dry ? 0.f : Game->Weather.Wetness, Rain = Dry ? 0.f : Game->Weather.Rain;
+    const float Wet = Dry ? 0.f : Game->Weather.Wetness, Rain = Dry ? 0.f : Game->Weather.Liquid();
     auto Grow = [](float& Value,float By) { Value += By*(1-Value); };
     // A clean car is plainly dusty after some fifty kilometres of road, or after one through a field.
     Grow(Grime[0],Km*(.02f+.9f*Grass)*(1+.6f*Wet));
@@ -848,8 +875,8 @@ void ASkyline::UpdateRide(float Dt)
     Ride.Gain.Store(Dt<=0 ? 0.f : Belted ? 1.f : FMath::Min(1.f,7/FMath::Max(Metres,1.f))*FMath::Clamp((220-Metres)/80,0.f,1.f));
     Ride.Speed.Store(float(GetVelocity().Size()/100));
     Ride.Air.Store(float((GetVelocity()/100-Game->Weather.Wind(2)).Size()));
-    Ride.Wet.Store(Dry ? 0.f : Game->Weather.Wetness);
-    Ride.Rain.Store(Dry ? 0.f : Game->Weather.Rain);
+    Ride.Wet.Store(Dry ? 0.f : FMath::Max(Game->Weather.Wetness,(Puddle[0]+Puddle[1]+Puddle[2]+Puddle[3])/4));
+    Ride.Rain.Store(Dry ? 0.f : Game->Weather.Liquid());
     Ride.Grass.Store(OnGrass());
     const auto* Movement = CastChecked<UR34Movement>(Drive);
     float Down = 0, Jolt = 0;
@@ -893,7 +920,7 @@ void ASkyline::UpdateScreech(float DeltaSeconds)
         // One is the edge of the grip, along and across the wheel together.
         const float Slide = Wheel.bInContact ? FMath::Sqrt(FMath::Square(Tire.SlipRatio/Tire::PeakSlipRatio)
             +FMath::Square(FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(Tire.SlipAngle,-80.f,80.f)))/FMath::Tan(Tire::PeakSlipAngle(Tire.Load)))) : 0.f;
-        const float Hard = Slide*(1-Soft[I]);
+        const float Hard = Slide*(1-FMath::Min(1.f,Soft[I]+Snowy[I]+Icy[I]));
         // A wheel spinning on the spot squeals too.
         const float Moving = FMath::Max(Speed,FMath::Abs(Wheel.SlipMagnitude)/100);
         Burn = FMath::Max(Burn,Moving);
@@ -1087,7 +1114,8 @@ void ASkyline::ApplySystems(float Dt,float Throttle)
     Tire::FEnvironment Env;
     Env.Air = Weather.TemperatureC();
     Env.Water = Weather.Wetness;
-    Env.Road = Env.Air+15.f*(1.f-FMath::Max3(Weather.Rain,Weather.Mist,Weather.Wetness))-2.f*Weather.Wetness;
+    Env.Winter = Weather.Frozen();
+    Env.Road = Env.Air+(Weather.Season==FSimWeather::Summer ? 15.f : Weather.Frozen() ? 1.f : 6.f)*(1.f-FMath::Max3(Weather.Rain,Weather.Mist,Weather.Wetness))-2.f*Weather.Wetness;
     RoadTemperature = Env.Road;
     // A puncture loses gas; the tyre model turns that into less pressure and grip.
     CastChecked<UR34Movement>(Drive)->SetTireEnvironment(Env,

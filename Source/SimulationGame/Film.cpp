@@ -76,7 +76,7 @@ void AFilm::BeginPlay()
     if (Scene.FindChar(TEXT('?'),End)) Scene.LeftInline(End);
     Folder = FPaths::ProjectSavedDir()/TEXT("Film")/Scene;
     Stills = FParse::Param(FCommandLine::Get(),TEXT("FilmStills"));
-    Game->Weather.Mode = FSummerWeather::Clear;
+    Game->Weather.Mode = FSimWeather::Clear;
     if (Scene==TEXT("studio")) Studio();
     else if (Scene==TEXT("city")) City();
     else if (Scene==TEXT("weather")) Weather();
