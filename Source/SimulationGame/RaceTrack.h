@@ -17,6 +17,12 @@ struct FRaceTrack
     TArray<FVector> Path;    // roughly one metre apart; the last point joins the first
     TArray<double> Half;
     int32 Bridge = 0, Underpass = 0;
+    // The middle of the pit lane every metre, from the lap and back to it (Tools/Track/ahvenisto.py).
+    TArray<FVector> Pit;
+    struct FLane { double Along = 0, Lateral = 0, Away = 1e9; };
+    FLane InPit(FVector Position) const;
+    // A place in the pit lane, Lateral in cm to the right.
+    FTransform PitPose(double Along,double Lateral,double Height) const;
 
     bool Load();
     bool Ready() const { return Path.Num()>0; }
@@ -37,7 +43,15 @@ struct FRaceTrack
     double Last = 0, Best = 0, Current = 0;
     bool LastClean = false, HasDelta = false;
     double Delta = 0;
-    void Time(FVector Position,double Now);
+    // Note goes with the lap into the list of the quickest.
+    void Time(FVector Position,double Now,const FQuat& Facing=FQuat::Identity,const FString& Note=FString());
+    // The car every tenth of a second of the quickest lap, and of the one under way.
+    struct FSample { FVector3f At; FQuat4f Facing; };
+    TArray<FSample> Tape, BestTape;
+    double TapeTime = 0, LapStart = 0;
+    FTransform GhostPose(double Seconds) const;
+    struct FLap { double Seconds = 0; FString Note, Day; };
+    TArray<FLap> Quickest;       // best first, ten at most
     void DrawLaps(class AHUD& Hud,FVector Car) const;
     // North-up outline of the lap with a coloured dot for every car.
     void DrawMap(class AHUD& Hud,float X,float Y,float Wide,float Tall,const TArray<TPair<FVector,FLinearColor>>& Cars) const;
@@ -47,6 +61,8 @@ struct FRaceTrack
     double PitSide() const { return Locate(PitAt()).Lateral>0 ? 1 : -1; }
 
 private:
+    void LoadLaps();
+    void SaveLaps() const;
     struct FSurface { int32 Paint = 0; bool Solid = false; TArray<FVector> Points, Normals; TArray<int32> Indices; };
     struct FBox { int32 Kind = 0; FTransform Where; };
     struct FTree { int32 Kind = 0; FTransform Where; };
@@ -59,5 +75,5 @@ private:
     FBox2D Bounds = FBox2D(ForceInit);
     TArray<float> Trace, BestTrace;
     int32 Checkpoint = 0, Traced = 0;
-    double LapStart = 0, LastS = -1, LastTime = 0;
+    double LastS = -1, LastTime = 0;
 };

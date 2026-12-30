@@ -53,6 +53,17 @@ struct FR34Damage
     float Drag = 1, Front = 1, Rear = 1; // aerodynamic shares
 };
 
+// What the workshop can change. Shares of the standard part, or as noted.
+struct FR34Setup
+{
+    static constexpr float StandardBalance = 2100.f/3300.f;
+    int32 Compound = Tire::Street;       // goes on with the next set of tyres
+    float Pressure[2] = {Tire::ColdPressure,Tire::ColdPressure};   // bar cold, front and rear
+    float Spring[2] = {1,1}, Damper[2] = {1,1}, Bar[2] = {1,1};
+    float BrakeFront = StandardBalance;  // share of the braking done by the front wheels
+    bool operator==(const FR34Setup&) const = default;
+};
+
 struct FR34Telemetry
 {
     FCriticalSection Lock;
@@ -68,6 +79,7 @@ struct FR34Telemetry
     float Shock[4] = {};   // N s spent above the overload of a corner, until read
     FR34Air Air;
     Aero::FForces Aero;
+    FR34Setup Setup;
     bool ResetTires = true;
 };
 
@@ -82,7 +94,7 @@ namespace R34Suspension
     float SpringRate(bool Front);
     float DamperForce(bool Front, float Velocity, float SprungMass);
     // Spring, packer and top-out force pushing the wheel away from the body.
-    float ElasticForce(bool Front, float TravelMetres, float StaticForce);
+    float ElasticForce(bool Front, float TravelMetres, float StaticForce, float Stiffer=1);
     float Camber(bool Front, float Travel);
     float Toe(bool Front, float Travel);
     // Rubber bushes in the arms, with the tyre's forces in N at the hub. Under side force the front wheels
@@ -108,6 +120,7 @@ public:
     // Impulse beyond what a corner carries without harm since the last call, N s.
     float TakeShock(int32 Wheel);
     Aero::FForces AeroState() const;
+    void SetSetup(const FR34Setup& Setup);
     // New tyres, pads and fluid at ambient temperature.
     void FitNewTires();
 

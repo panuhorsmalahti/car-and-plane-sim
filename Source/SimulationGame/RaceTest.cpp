@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Race.h"
 #include "SimGameMode.h"
+#include "SimSettings.h"
 #include "R34Suspension.h"
 #include "Skyline.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
@@ -234,6 +235,153 @@ private:
 bool FRaceTest::RunTest(const FString& Parameters)
 {
     ADD_LATENT_AUTOMATION_COMMAND(FRaceSequence(*this));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWeekendTest,"Simulation.Race.Weekend",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+// Qualifying, then a race on soft tyres with a stop, all driven by the computer, and a stop worked with the keys.
+class FWeekendSequence final : public IAutomationLatentCommand
+{
+public:
+    explicit FWeekendSequence(FAutomationTestBase& InTest) : Test(InTest) {}
+    virtual bool Update() override
+    {
+        auto* World = GEngine->GetCurrentPlayWorld();
+        auto* PC = World ? World->GetFirstPlayerController() : nullptr;
+        auto* Game = World ? World->GetAuthGameMode<ASimGameMode>() : nullptr;
+        if (!Test.TestTrue(TEXT("Start with --race"),PC && Game && Game->Race)) return true;
+        ARace& Race = *Game->Race;
+        const double Now = World->GetTimeSeconds();
+        if (Now<Next) return false;
+        auto Tap = [PC](FKey Key)
+        {
+            for (EInputEvent Event : {IE_Pressed,IE_Released})
+                PC->InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),Key,Event,
+                    Event==IE_Pressed ? 1.f : 0.f,false,FPlatformTime::Cycles64()));
+        };
+        switch (Stage)
+        {
+        case 0:
+        {
+            auto& S = FSimSettings::Get();
+            Kept = S;
+            S.RaceLaps = 3; S.Qualifying = 1; S.PitStop = true; S.RaceUse = 3; S.Rivals = 3; S.Tyres = Tire::Soft;
+            Game->Weather.Mode = FSimWeather::Clear;
+            Tap(EKeys::F9);
+            Next = Now+1;
+            Stage = 1;
+            return false;
+        }
+        case 1:
+            Test.TestTrue(TEXT("It begins with qualifying"),Race.Phase==ARace::EPhase::Qualifying && Race.Entrants.Num()==5);
+            for (const auto& Me : Race.Entrants) Test.TestEqual(TEXT("Everybody is on soft tyres"),Me.Car->Setup.Compound,int32(Tire::Soft));
+            Race.Demonstration = true;
+            World->GetWorldSettings()->SetTimeDilation(FApp::CanEverRender() ? 1.f : 4.f);
+            Started = Now;
+            Stage = 2;
+            return false;
+        case 2:
+            if (Race.Phase==ARace::EPhase::Qualifying)
+            {
+                if (Now-Started<400) return false;
+                Test.AddError(TEXT("Qualifying did not end"));
+                return Finish(*World);
+            }
+        {
+            double Last = 0;
+            for (int32 I : Race.Order)
+            {
+                const auto& Me = Race.Entrants[I];
+                Test.AddInfo(FString::Printf(TEXT("Qualifying %s %s"),*Me.Name,*FRaceTrack::Clock(Me.Quick)));
+                Test.TestTrue(TEXT("The grid follows the times"),Me.Quick>=Last && Me.Quick>75);
+                Last = Me.Quick;
+            }
+            Started = Now;
+            Stage = 3;
+            return false;
+        }
+        case 3:
+        {
+            bool Done = true;
+            for (int32 I=0; I<5; ++I)
+            {
+                const auto& Me = Race.Entrants[I];
+                Done &= Me.Finish>0;
+                if (Me.InLane && Game->Track.InPit(Me.Car->GetActorLocation()).Along>26) Lane[I] = FMath::Max(Lane[I],Me.Car->GetVelocity().Size()*.01);
+            }
+            if (!Done && Now-Started<700) return false;
+            Test.TestTrue(TEXT("The race ended"),Done);
+            for (int32 I : Race.Order)
+            {
+                const auto& Me = Race.Entrants[I];
+                FString Laps;
+                for (double Lap : Me.Laps) Laps += TEXT(" ")+FRaceTrack::Clock(Lap);
+                float Tread = 8;
+                for (int32 W=0; W<4; ++W) Tread = FMath::Min(Tread,Tire::Depth(CastChecked<UR34Movement>(ToRawPtr(Me.Car->Drive))->TireState(W).State));
+                Test.AddInfo(FString::Printf(TEXT("Race %s %s, laps%s, %d stops, %.0f s penalty, %d rescues, %.0f km/h in the lane, tread %.1f mm, %.0f L"),
+                    *Me.Name,*FRaceTrack::Clock(Me.Finish),*Laps,Me.Stops,Me.Penalty,Me.Rescues,Lane[I]*3.6,Tread,Me.Car->Systems.Fuel));
+                Test.TestTrue(TEXT("One stop each, within the limit"),Me.Stops==1 && Me.Penalty==0 && Lane[I]<18.5);
+                Test.TestTrue(TEXT("Kept to the road almost without help"),Me.Rescues<=1);
+            }
+            // The player's own stop in a new race, with the keys.
+            World->GetWorldSettings()->SetTimeDilation(1.f);
+            FSimSettings::Get().Qualifying = 0;
+            Tap(EKeys::F9);
+            Stage = 4;
+            Next = Now+1;
+            return false;
+        }
+        case 4:
+            if (Race.Phase==ARace::EPhase::Lights) return false;
+            Race.Entrants[0].Car->Systems.Fuel = 20;
+            Race.Entrants[0].Car->PlaceAt(Game->Track.PitPose(Race.Box(0),0,62));
+            Stage = 5;
+            Next = Now+1.5;
+            return false;
+        case 5:
+            Test.TestTrue(TEXT("Standing in the pits brings up the choices"),Race.Entrants[0].InLane && Race.Entrants[0].Pitting && Race.AskTyres==Tire::Soft);
+            Tap(EKeys::Right);
+            Stage = 6; Next = Now+.2;
+            return false;
+        case 6: Tap(EKeys::Down); Stage = 7; Next = Now+.2; return false;
+        case 7: Tap(EKeys::Right); Stage = 8; Next = Now+.2; return false;
+        case 8:
+            Test.TestTrue(TEXT("The arrows change them"),Race.AskTyres==Tire::Medium && Race.AskFuel==5);
+            Tap(EKeys::Enter);
+            Stage = 9; Next = Now+3;
+            return false;
+        case 9:
+            Test.TestTrue(TEXT("The car is held while they work"),Race.Entrants[0].Car->Held && Race.Entrants[0].Service>0);
+            Stage = 10; Next = Now+8.5;
+            return false;
+        default:
+        {
+            const auto& Me = Race.Entrants[0];
+            const auto T = CastChecked<UR34Movement>(ToRawPtr(Me.Car->Drive))->TireState(0).State;
+            Test.TestTrue(TEXT("Off again on new medium tyres with more fuel"),!Me.Car->Held && Me.Stops==1 && T.Compound==Tire::Medium &&
+                Tire::Depth(T)>7.9f && FMath::Abs(Me.Car->Systems.Fuel-25)<.5f);
+            return Finish(*World);
+        }
+        }
+    }
+private:
+    bool Finish(UWorld& World)
+    {
+        World.GetWorldSettings()->SetTimeDilation(1.f);
+        FSimSettings::Get() = Kept;
+        return true;
+    }
+    FAutomationTestBase& Test;
+    FSimSettings Kept;
+    int32 Stage = 0;
+    double Next = 0, Started = 0, Lane[5] = {};
+};
+
+bool FWeekendTest::RunTest(const FString& Parameters)
+{
+    ADD_LATENT_AUTOMATION_COMMAND(FWeekendSequence(*this));
     return true;
 }
 #endif

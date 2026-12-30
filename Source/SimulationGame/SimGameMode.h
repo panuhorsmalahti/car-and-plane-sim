@@ -55,6 +55,8 @@ public:
     bool Depart = false;
     UPROPERTY()
     TObjectPtr<class AHelsinkiTraffic> Traffic;
+    UPROPERTY()
+    TObjectPtr<class AGhostCar> Ghost;
     virtual void Tick(float Seconds) override;
     virtual void BeginPlay() override;
     UPROPERTY()
@@ -76,7 +78,7 @@ public:
     TObjectPtr<class ARace> Race;
     // Esc opens the main menu, which pauses the game and frees the mouse. Inside, it steps back.
     void ToggleMenu();
-    void OpenOptions();
+    void OpenOptions(const TCHAR* Title=nullptr);
     // Shows the loading screen, then builds a fresh world with these start options.
     void StartGame(const FString& Options);
     // N opens the map over the running game and frees the mouse for it.

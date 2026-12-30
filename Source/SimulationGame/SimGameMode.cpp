@@ -1,4 +1,5 @@
 #include "SimGameMode.h"
+#include "GhostCar.h"
 #include "PhotoMode.h"
 #include "CarDamage.h"
 #include "Race.h"
@@ -239,6 +240,7 @@ void ASimGameMode::BeginPlay()
         InputComponent->BindKey(EKeys::F8,IE_Pressed,this,&ASimGameMode::TeleportToAircraft);
         InputComponent->BindKey(EKeys::F9,IE_Pressed,this,&ASimGameMode::TeleportToTrack);
         BindMenuKeys();
+        Ghost = GetWorld()->SpawnActor<AGhostCar>();
         if (auto* Car = Cast<ASkyline>(PC->GetPawn()); Car && Track.Contains(Car->GetActorLocation()))
         {
             if (RaceStart) StartRace(*Car);
@@ -373,17 +375,19 @@ void ASimGameMode::ToggleMenu()
     UGameplayStatics::SetGamePaused(this,Open);
 }
 
-void ASimGameMode::OpenOptions()
+void ASimGameMode::OpenOptions(const TCHAR* Title)
 {
     Front.Show(*this,FMainMenu::EScreen::Options);
     Menu.Build(*this);
-    Menu.Page = Menu.Row = 0;
+    Menu.Page = FMath::Max(0,Menu.Pages.IndexOfByPredicate([Title](const FSettingsMenu::FPage& P) { return Title && P.Title==Title; }));
+    Menu.Row = 0;
     Menu.Open = true;
 }
 
 void ASimGameMode::StartGame(const FString& Options)
 {
     if (Front.Screen==FMainMenu::EScreen::Loading) return;
+    Menu.Open = false;
     Front.Show(*this,FMainMenu::EScreen::Loading);
     // The viewport outlives this world, so hand the mouse back to the game now.
     SetMouseFree(false);
@@ -476,6 +480,7 @@ void ASimGameMode::StartRace(ASkyline& Car)
 void ASimGameMode::HideResults()
 {
     if (Photo) return;
+    if (Race) Race->SkipQualifying();
     if (Race && Race->Phase==ARace::EPhase::Over) Race->ShowResults = !Race->ShowResults;
 }
 
@@ -664,7 +669,7 @@ void ASimHUD::DrawHUD()
         const FString Label = Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
         if (Preferences.ControlHints)
         {
-            DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,960,40);
+            DrawRect(FLinearColor(0,0.01f,0.03f,0.85f),20,20,1110,40);
             DrawText(FString(TEXT("W/S Drive  A/D Steer  Q/E Shift  Shift Clutch  Space Brake  Mouse Look  L Lights  K Main beam  Z/X Signal  V Wipers  C View  R Reset  F8 737  F9 Track  F10 Photo  N Map  Esc Menu  ")) + Car->ExitPrompt(), FLinearColor::White,30,32);
         }
         const FVector P = Car->GetActorLocation();

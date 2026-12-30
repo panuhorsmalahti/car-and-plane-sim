@@ -76,8 +76,27 @@ public:
             Game->Front.Row = 0;
             Tap(EKeys::Enter);
             break;
-        case 11: Game->Front.Row = 0; Old = World; Tap(EKeys::Enter); Deadline = Now+90; break;
+        case 11: Game->Front.Row = 0; Tap(EKeys::Enter); break;
         case 12:
+        {
+            const auto& Page = Game->Menu.Pages[Game->Menu.Page];
+            Test.TestTrue(TEXT("Race opens its page, with the start on top"),Game->Menu.Open && Page.Title==TEXT("Race") && Page.Items[0].Label==TEXT("Start the race"));
+            Picture(TEXT("Menu_RacePage.png"));
+            break;
+        }
+        case 13:
+            ++Game->Menu.Page;
+            Test.TestTrue(TEXT("The car setup is beside it"),Game->Menu.Pages[Game->Menu.Page].Title==TEXT("Car setup"));
+            Picture(TEXT("Menu_SetupPage.png"));
+            break;
+        case 14:
+            --Game->Menu.Page;
+            Game->Menu.Row = 0;
+            Old = World;
+            Tap(EKeys::Enter);
+            Deadline = Now+90;
+            break;
+        case 15:
         {
             if (Pending(World,Car!=nullptr,Now)) return false;
             if (!Test.TestNotNull(TEXT("Race puts the player in the car"),Car)) return true;
@@ -90,31 +109,36 @@ public:
             Hold(EKeys::W,true);
             break;
         }
-        case 13:
+        case 16:
             // Throttle down all through the countdown.
             if (Game->Race && Game->Race->Phase==ARace::EPhase::Lights && Now<Deadline) { --Stage; Next = Now; return false; }
-            Next = Now+3;
+            Next = Now+1.3;
             break;
-        case 14:
-            Test.TestTrue(TEXT("The car drives off when the lights go out"),Car && Car->GetVelocity().Size()>900);
+        case 17:
+            // Before it reaches the car in front.
+            Test.AddInfo(FString::Printf(TEXT("Turned %.1f degrees off the grid"),Car ? FRotator::NormalizeAxis(Car->GetActorRotation().Yaw-Heading) : 0.));
             Test.TestTrue(TEXT("Full throttle from the first moment goes straight"),
                 Car && FMath::Abs(FRotator::NormalizeAxis(Car->GetActorRotation().Yaw-Heading))<8);
+            Next = Now+1.7;
+            break;
+        case 18:
+            Test.TestTrue(TEXT("The car drives off when the lights go out"),Car && Car->GetVelocity().Size()>900);
             Picture(TEXT("Menu_Race.png"));
             break;
-        case 15: Hold(EKeys::W,false); Tap(EKeys::Escape); break;
-        case 16: Tap(EKeys::Enter); break;
-        case 17:
+        case 19: Hold(EKeys::W,false); Tap(EKeys::Escape); break;
+        case 20: Tap(EKeys::Enter); break;
+        case 21:
             Old = World;
             Deadline = Now+90;
             if (FApp::CanEverRender()) Click(*Game,1);
             else { Tap(EKeys::Right); Tap(EKeys::Enter); }
             break;
-        case 18:
+        case 22:
             if (Pending(World,Jet!=nullptr,Now)) return false;
             if (!Test.TestNotNull(TEXT("Fly puts the player in the 737"),Jet)) return true;
             Next = Now+8;
             break;
-        case 19:
+        case 23:
         {
             const auto& S = Jet->Readings();
             Test.TestTrue(TEXT("Seated in the flight deck"),Jet->Inside());
@@ -125,7 +149,7 @@ public:
             Picture(TEXT("Menu_Fly.png"));
             break;
         }
-        case 20: Hold(EKeys::W,true); Next = Now+3; Deadline = Now+90; break;
+        case 24: Hold(EKeys::W,true); Next = Now+3; Deadline = Now+90; break;
         default:
         {
             // Nothing but throttle and rotation should be needed.

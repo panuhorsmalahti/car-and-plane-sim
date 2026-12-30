@@ -327,6 +327,41 @@ void AFilm::Race()
     });
     Flag.Begin = [this] { Mine(); };
     Flag.Ready = [=,this] { return Own()>Game->Track.Path.Num()-110; };
+    // Two cars being worked on in the pits.
+    auto& Pits = Add(TEXT("pits"),2,[=,this](double)
+    {
+        const double Side = Game->Track.PitSide();
+        Look(Game->Track.PitPose(74,-Side*330,330).GetLocation(),Game->Track.PitPose(100,Side*120,40).GetLocation(),55);
+    });
+    Pits.Begin = [=,this]
+    {
+        Start();
+        for (int32 I : {1,2}) Game->Race->Entrants[I].Car->PlaceAt(Game->Track.PitPose(Game->Race->Box(I),Game->Track.PitSide()*160,62));
+        Car->PlaceAt(Game->Track.PitPose(Game->Race->Box(0),Game->Track.PitSide()*160,62));
+    };
+    Pits.Ready = [] { return true; };
+    Pits.Settle = 2;
+    // The ghost of the best lap just ahead.
+    auto& Spirit = Add(TEXT("ghost"),2,[](double) {});
+    Spirit.Begin = [=,this]
+    {
+        while (Car->Inside()) Car->NextView();
+        if (Game->Race) Game->Race->End();
+        auto& Lap = Game->Track;
+        Lap.BestTape.Reset();
+        for (int32 I=0; I<400; ++I)
+        {
+            const FTransform P = Lap.Pose(18+I*.15,-170,62);
+            Lap.BestTape.Add({FVector3f(P.GetLocation()),FQuat4f(P.GetRotation())});
+        }
+        Lap.TapeTime = 40;
+        Car->PlaceAt(Lap.Pose(2,170,62));
+        Car->Held = true;
+        Cut(Car);
+    };
+    Spirit.Frame = [this](double) { Game->Track.Running = true; Game->Track.LapStart = GetWorld()->GetTimeSeconds()-2; };
+    Spirit.Ready = [] { return true; };
+    Spirit.Hud = true;
 }
 
 void AFilm::Crash()

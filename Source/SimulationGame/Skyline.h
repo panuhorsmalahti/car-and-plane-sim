@@ -4,6 +4,7 @@
 #include "ChaosVehicleWheel.h"
 #include "GameFramework/Pawn.h"
 #include "RoadSystems.h"
+#include "R34Suspension.h"
 #include "R34SuspensionRig.h"
 #include "TyreTrace.h"
 #include "CameraFeel.h"
@@ -90,6 +91,12 @@ public:
     // A computer driver's inputs, used instead of the keys while On.
     struct FPilot { bool On = false; float Throttle = 0, Brake = 0, Steer = 0; };
     FPilot Pilot;
+    // What is fitted now, and how much faster than in life the tyres and the fuel go.
+    FR34Setup Setup;
+    float Use = 1;
+    void Fit(const FR34Setup& New);
+    // The one in the player's settings.
+    static FR34Setup Chosen();
     // Waiting for the start: brakes on, throttle ignored.
     bool Held = false;
     // Opponents use a lighter model without working mirrors, and nobody can get in. Set before BeginPlay.

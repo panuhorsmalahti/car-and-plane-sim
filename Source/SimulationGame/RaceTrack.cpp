@@ -12,11 +12,14 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/MemoryReader.h"
+#include "Serialization/MemoryWriter.h"
 
 namespace
 {
     const TCHAR* RecordSection = TEXT("RaceTrack");
     const TCHAR* RecordKey = TEXT("AhvenistoBest");
+    const TCHAR* LapsFile = TEXT("Laps/Ahvenisto.csv");
+    const TCHAR* GhostFile = TEXT("Laps/Ahvenisto.ghost");
     // Automated laps must not become the player's record.
     // Half a car and a little, to stay within the road.
     constexpr double KeepClear = 135;
@@ -98,10 +101,19 @@ bool FRaceTrack::Load()
     In << Bridge << Underpass;
     if (In.IsError() || !In.AtEnd() || NewPath.Num()<100) return false;
     Surfaces = MoveTemp(NewSurfaces);
+    TArray<FString> Rows;
+    FFileHelper::LoadFileToStringArray(Rows,*(FPaths::ProjectContentDir()/TEXT("Tracks/AhvenistoPit.csv")));
+    Pit.Reset();
+    for (const FString& Row : Rows)
+    {
+        TArray<FString> Cells;
+        if (Row.ParseIntoArray(Cells,TEXT(","))==3) Pit.Emplace(FCString::Atod(*Cells[0]),FCString::Atod(*Cells[1]),FCString::Atod(*Cells[2]));
+    }
     Path = MoveTemp(NewPath);
     for (const FVector& P : Path) Bounds += FVector2D(P);
     Trace.SetNumZeroed(Path.Num());
     if (!Automated()) GConfig->GetDouble(RecordSection,RecordKey,Best,GGameUserSettingsIni);
+    if (!Automated()) LoadLaps();
     return true;
 }
 
@@ -293,6 +305,30 @@ FVector FRaceTrack::PitAt() const
     return Path[0];
 }
 
+FRaceTrack::FLane FRaceTrack::InPit(FVector Position) const
+{
+    FLane Out;
+    for (int32 I=0; I+1<Pit.Num(); ++I)
+    {
+        const FVector2D A(Pit[I]), Step = FVector2D(Pit[I+1])-A, To = FVector2D(Position)-A;
+        const double T = FMath::Clamp((To|Step)/Step.SizeSquared(),0.,1.), Off = (To-Step*T).Size();
+        if (Off>=Out.Away) continue;
+        Out.Away = Off;
+        Out.Along = I+T;
+        Out.Lateral = (Step.X*To.Y-Step.Y*To.X)/Step.Size();
+    }
+    return Out;
+}
+
+FTransform FRaceTrack::PitPose(double Along,double Lateral,double Height) const
+{
+    Along = FMath::Clamp(Along,0.,Pit.Num()-2.);
+    const int32 I = FMath::FloorToInt(Along);
+    const FVector Step = (Pit[FMath::Min(I+3,Pit.Num()-1)]-Pit[FMath::Max(0,I-2)]).GetSafeNormal();
+    const FVector Right = FVector(-Step.Y,Step.X,0).GetSafeNormal();
+    return FTransform(Step.Rotation(),FMath::Lerp(Pit[I],Pit[I+1],Along-I)+Right*Lateral+FVector(0,0,Height));
+}
+
 FTransform FRaceTrack::Pose(double S,double Lateral,double Height) const
 {
     const int32 N = Path.Num();
@@ -315,7 +351,58 @@ bool FRaceTrack::Occupies(FVector P) const
         (P.X>-34000 && P.X<20000 && FMath::Abs(P.Y-598500)<1300));
 }
 
-void FRaceTrack::Time(FVector Position,double Now)
+FTransform FRaceTrack::GhostPose(double Seconds) const
+{
+    if (BestTape.Num()<2) return FTransform::Identity;
+    const double At = FMath::Clamp(Seconds*10,0.,BestTape.Num()-1.001);
+    const FSample& A = BestTape[FMath::FloorToInt(At)];
+    const FSample& B = BestTape[FMath::FloorToInt(At)+1];
+    const float T = float(FMath::Frac(At));
+    return FTransform(FQuat(FQuat4f::Slerp(A.Facing,B.Facing,T)),FVector(FMath::Lerp(A.At,B.At,T)));
+}
+
+void FRaceTrack::LoadLaps()
+{
+    TArray<FString> Rows;
+    FFileHelper::LoadFileToStringArray(Rows,*(FPaths::ProjectSavedDir()/LapsFile));
+    for (const FString& Row : Rows)
+    {
+        TArray<FString> Cells;
+        if (Row.ParseIntoArray(Cells,TEXT(";"),false)==3 && FCString::Atod(*Cells[0])>0) Quickest.Add({FCString::Atod(*Cells[0]),Cells[1],Cells[2]});
+    }
+    TArray<uint8> Bytes;
+    if (!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectSavedDir()/GhostFile),FILEREAD_Silent)) return;
+    FMemoryReader In(Bytes);
+    int32 Version = 0, Samples = 0, Metres = 0;
+    double Seconds = 0;
+    In << Version << Seconds << Samples << Metres;
+    if (Version!=1 || Seconds<=0 || Metres!=Path.Num() || Samples<2 || Samples>20000 ||
+        In.TotalSize()-In.Tell()!=Samples*int64(sizeof(FSample))+Metres*4LL) return;
+    BestTape.SetNumUninitialized(Samples);
+    In.Serialize(BestTape.GetData(),Samples*sizeof(FSample));
+    BestTrace.SetNumUninitialized(Metres);
+    In.Serialize(BestTrace.GetData(),Metres*4);
+    TapeTime = Seconds;
+}
+
+void FRaceTrack::SaveLaps() const
+{
+    if (Automated()) return;
+    FString Rows;
+    for (const FLap& Lap : Quickest) Rows += FString::Printf(TEXT("%.3f;%s;%s\n"),Lap.Seconds,*Lap.Note,*Lap.Day);
+    FFileHelper::SaveStringToFile(Rows,*(FPaths::ProjectSavedDir()/LapsFile));
+    if (BestTape.Num()<2 || BestTrace.Num()!=Path.Num()) return;
+    TArray<uint8> Bytes;
+    FMemoryWriter Out(Bytes);
+    int32 Version = 1, Samples = BestTape.Num(), Metres = BestTrace.Num();
+    double Seconds = TapeTime;
+    Out << Version << Seconds << Samples << Metres;
+    Out.Serialize(const_cast<FSample*>(BestTape.GetData()),Samples*sizeof(FSample));
+    Out.Serialize(const_cast<float*>(BestTrace.GetData()),Metres*4);
+    FFileHelper::SaveArrayToFile(Bytes,*(FPaths::ProjectSavedDir()/GhostFile));
+}
+
+void FRaceTrack::Time(FVector Position,double Now,const FQuat& Facing,const FString& Note)
 {
     if (!Ready()) return;
     const int32 N = Path.Num();
@@ -352,6 +439,15 @@ void FRaceTrack::Time(FVector Position,double Now)
                 for (; Traced<N; ++Traced) Trace[Traced] = Last;
                 BestTrace = Trace;
                 BestTrace.Last() = Last;
+                BestTape = Tape;
+                TapeTime = Last;
+            }
+            if (Clean)
+            {
+                Quickest.Add({Last,Note,FDateTime::Now().ToString(TEXT("%Y-%m-%d"))});
+                Quickest.StableSort([](const FLap& A,const FLap& B) { return A.Seconds<B.Seconds; });
+                if (Quickest.Num()>10) Quickest.SetNum(10);
+                SaveLaps();
             }
             if (Clean && (Best<=0 || Last<Best))
             {
@@ -366,9 +462,11 @@ void FRaceTrack::Time(FVector Position,double Now)
         Running = Clean = true;
         Checkpoint = Traced = 0;
         LapStart = At;
+        Tape.Reset();
     }
     if (!Running) return;
     Current = Now-LapStart;
+    while (Tape.Num()<=Current*10 && Tape.Num()<6000) Tape.Add({FVector3f(Position),FQuat4f(Facing)});
     for (; Traced<=FMath::FloorToInt(Place.S) && Traced<N; ++Traced) Trace[Traced] = Current;
     HasDelta = !BestTrace.IsEmpty();
     if (HasDelta) Delta = Current-BestTrace[FMath::Clamp(FMath::FloorToInt(Place.S),0,N-1)];

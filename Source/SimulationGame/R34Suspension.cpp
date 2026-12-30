@@ -21,9 +21,9 @@ namespace R34Suspension
         return Velocity>0 ? Force : -Force;
     }
 
-    float ElasticForce(bool Front, float X, float StaticForce)
+    float ElasticForce(bool Front, float X, float StaticForce, float Stiffer)
     {
-        float Force = StaticForce+SpringRate(Front)*X;
+        float Force = StaticForce+SpringRate(Front)*Stiffer*X;
         // Progressive polyurethane bump stop over the last 35 mm of jounce.
         const float Packer = X-(Jounce*.01f-.035f);
         if (Packer>0) Force += 40000.f*Packer+4.5e7f*Packer*Packer;
@@ -158,9 +158,11 @@ public:
             Env = Telemetry->Environment;
             Leak = Telemetry->FrontRightLeak;
             for (int32 I=0; I<4; ++I) Ground[I] = Telemetry->Ground[I];
+            Setup = Telemetry->Setup;
+            for (int32 I=0; I<4; ++I) Tires[I].Fill = (Setup.Pressure[I/2]+1.013f)/(Tire::ColdPressure+1.013f);
             if (Telemetry->ResetTires)
             {
-                for (auto& T : Tires) Tire::Reset(T,Env.Air);
+                for (auto& T : Tires) { T.Compound = Setup.Compound; Tire::Reset(T,Env.Air); }
                 for (auto& B : Discs) Brake::Reset(B,Env.Air);
                 Telemetry->ResetTires = false;
             }
@@ -188,8 +190,8 @@ public:
             // only the first two pass through the discs.
             const float Total = FMath::Abs(Wheel.GetBrakeTorque())/10000.f;
             const bool Held = HandbrakeAmount>0 && I>1;
-            Pedal[I] = Held ? Wheel.HandbrakeTorque*HandbrakeAmount : Wheel.MaxBrakeTorque*PedalAmount;
-            Engine[I] = Held ? 0.f : FMath::Max(0.f,Total-Pedal[I]);
+            Pedal[I] = Held ? Wheel.HandbrakeTorque*HandbrakeAmount : Wheel.MaxBrakeTorque*PedalAmount*(I<2 ? Setup.BrakeFront/FR34Setup::StandardBalance : (1-Setup.BrakeFront)/(1-FR34Setup::StandardBalance));
+            Engine[I] = Held ? 0.f : FMath::Max(0.f,Total-Wheel.MaxBrakeTorque*PedalAmount);
         }
 
         // Engine inertia is felt at the driven wheels through the square of the gearing.
@@ -395,9 +397,9 @@ public:
                 const float Limp = 1.f-.8f*Hurt.Weak[I];
                 const float Sprung = (Static[I]+HubMass*9.81f)/9.81f;
                 // Anti-roll bar couples the two ends of an axle.
-                const float Bar = (Front ? 27000.f : 17000.f)*(Hub[I]-Hub[I^1]);
+                const float Bar = (Front ? 27000.f : 17000.f)*Setup.Bar[I/2]*(Hub[I]-Hub[I^1]);
                 // A bent strut sags on its spring and hardly damps.
-                Force[I] = ElasticForce(Front,Hub[I],Static[I]*(1.f-.22f*Hurt.Weak[I]))+DamperForce(Front,Speed[I],Sprung)*Limp+Bar*Limp;
+                Force[I] = ElasticForce(Front,Hub[I],Static[I]*(1.f-.22f*Hurt.Weak[I]),Setup.Spring[I/2])+DamperForce(Front,Speed[I],Sprung)*Setup.Damper[I/2]*Limp+Bar*Limp;
             }
             for (int32 I=0; I<4; ++I)
             {
@@ -486,6 +488,7 @@ private:
     FR34Corner State[4];
     Tire::FState Tires[4];
     FR34Damage Hurt;
+    FR34Setup Setup;
     float AbsPressure[4] = {1,1,1,1}, SlipRatios[4]{}, SlipAngles[4]{}, DriveFront = 0;
     Brake::FState Discs[4];
     float ThrottleAmount = 0, Boost = 0;
@@ -537,6 +540,12 @@ void UR34Movement::SetTireEnvironment(const Tire::FEnvironment& Environment,floa
     FScopeLock Lock(&Telemetry->Lock);
     Telemetry->Environment = Environment;
     Telemetry->FrontRightLeak = FrontRightLeak;
+}
+
+void UR34Movement::SetSetup(const FR34Setup& Setup)
+{
+    FScopeLock Lock(&Telemetry->Lock);
+    Telemetry->Setup = Setup;
 }
 
 void UR34Movement::FitNewTires()

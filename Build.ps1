@@ -71,7 +71,7 @@ function Invoke-SimulationCheck($TestName, $Map, $LogName, $Device = @('-nullrhi
 }
 if ($Test) { Invoke-SimulationCheck 'Simulation.Garage.WalkAndUse' '/Engine/Maps/Entry' 'GarageTest' }
 if ($TestLake) { Invoke-SimulationCheck 'Simulation.Helsinki.Lake' '/Engine/Maps/Entry?Lake' 'LakeTest' }
-if ($TestRace) { Invoke-SimulationCheck 'Simulation.Race.Ahvenisto' '/Engine/Maps/Entry?Track?Race' 'RaceTest' }
+if ($TestRace) { Invoke-SimulationCheck 'Simulation.Race.Ahvenisto' '/Engine/Maps/Entry?Track?Race' 'RaceTest'; Invoke-SimulationCheck 'Simulation.Race.Weekend' '/Engine/Maps/Entry?Track?Race' 'WeekendTest' }
 if ($TestMap) { Invoke-SimulationCheck 'Simulation.Map.World' '/Engine/Maps/Entry?Track' 'MapTest' }
 if ($TestDamage) { Invoke-SimulationCheck 'Simulation.Damage.Crush' '/Engine/Maps/Entry?Drive' 'CrushTest' }
 if ($TestDamage) { Invoke-SimulationCheck 'Simulation.Damage.Crash' '/Engine/Maps/Entry?Drive' 'CrashTest' }

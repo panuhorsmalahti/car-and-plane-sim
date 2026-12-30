@@ -474,6 +474,8 @@ with io.BytesIO() as f:
     for t_ in TEXT: f.write(struct.pack('<5f32s',*cm(t_[:3]),t_[3],t_[4]*100,t_[5].encode()))
     f.write(struct.pack('<2i',upper,lower))
     raw=f.getvalue();open(out,'wb').write(struct.pack('<i',len(raw))+zlib.compress(raw,9))
+# The pit lane from the lap and back to it, for pit stops: x, y, z in centimetres every metre.
+np.savetxt(out.replace('Ahvenisto.track','AhvenistoPit.csv'),cm(np.c_[pit.P,pit.z]),'%.1f',',')
 print('%d triangles, %d boxes, %d trees, %d brake zones, %.1f MB'%(total,len(BOX),len(TREE),len(slow),os.path.getsize(out)/1e6))
 if os.environ.get('PREVIEW'):
     k=1.6;gy,gx=np.gradient(H,CELL);sh=np.clip(.55+(gx-gy)*.7,.1,1)

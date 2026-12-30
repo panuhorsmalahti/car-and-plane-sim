@@ -46,6 +46,9 @@ template<typename VisitorType> void FSimSettings::Visit(FSimSettings& S,VisitorT
     V(TEXT("Upscaler"),S.Upscaler); V(TEXT("FrameGeneration"),S.FrameGeneration); V(TEXT("HoldRate"),S.HoldRate);
     V(TEXT("ViewSpeed"),S.ViewSpeed); V(TEXT("ViewTurn"),S.ViewTurn); V(TEXT("ViewShake"),S.ViewShake); V(TEXT("Rumble"),S.Rumble);
     V(TEXT("RearWing"),S.RearWing); V(TEXT("Season"),S.Season); V(TEXT("TimeRate"),S.TimeRate); V(TEXT("RaceLaps"),S.RaceLaps);
+    V(TEXT("Qualifying"),S.Qualifying); V(TEXT("Rivals"),S.Rivals); V(TEXT("PitStop"),S.PitStop); V(TEXT("RaceUse"),S.RaceUse); V(TEXT("Ghost"),S.Ghost);
+    V(TEXT("Tyres"),S.Tyres); V(TEXT("PressureF"),S.PressureF); V(TEXT("PressureR"),S.PressureR); V(TEXT("SpringF"),S.SpringF); V(TEXT("SpringR"),S.SpringR);
+    V(TEXT("DamperF"),S.DamperF); V(TEXT("DamperR"),S.DamperR); V(TEXT("BarF"),S.BarF); V(TEXT("BarR"),S.BarR); V(TEXT("BrakeF"),S.BrakeF);
     V(TEXT("Damage"),S.Damage); V(TEXT("CarPanels"),S.CarPanels);
 }
 
@@ -57,6 +60,14 @@ void FSimSettings::Load()
         void operator()(const TCHAR* Key,bool& Value) const { GConfig->GetBool(SettingsSection,Key,Value,GGameUserSettingsIni); }
     } Read;
     Visit(*this,Read);
+}
+
+void FSimSettings::ResetCar()
+{
+    const FSimSettings New;
+    for (float FSimSettings::* Member : {&FSimSettings::Tyres,&FSimSettings::PressureF,&FSimSettings::PressureR,&FSimSettings::SpringF,&FSimSettings::SpringR,
+        &FSimSettings::DamperF,&FSimSettings::DamperR,&FSimSettings::BarF,&FSimSettings::BarR,&FSimSettings::BrakeF,&FSimSettings::RearWing})
+        this->*Member = New.*Member;
 }
 
 void FSimSettings::Save() const

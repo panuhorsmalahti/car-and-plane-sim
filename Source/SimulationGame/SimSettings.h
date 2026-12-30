@@ -25,6 +25,14 @@ struct FSimSettings
     static bool GeneratesFrames();          // and the game was started for it
     float MotionBlur = .5f;  // outside the cabins, 0 off to 1
     float RaceLaps = 3;
+    float Qualifying = 0;    // laps to qualify for the grid, 0 starts at the back
+    float Rivals = 1;        // how good they are: 0 relaxed, 1 normal, 2 quick, 3 expert
+    bool PitStop = false;    // everyone has to stop once
+    float RaceUse = 1;       // tyre wear and fuel use in races, times the real rate
+    bool Ghost = true;       // the best lap drives along on the circuit
+    // The player's car: Tire::ECompound, bar, shares of the standard parts and of the braking at the front.
+    float Tyres = 0, PressureF = 2.3f, PressureR = 2.3f, SpringF = 1, SpringR = 1, DamperF = 1, DamperR = 1, BarF = 1, BarR = 1, BrakeF = .636f;
+    void ResetCar();
     float Damage = 2;    // crashes: 0 off, 1 bodywork only, 2 full
     float TimeRate = 1;  // how fast the clock runs, 0 stopped to 120
     float Season = 0;    // FSimWeather::ESeason

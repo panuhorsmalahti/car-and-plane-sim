@@ -1,4 +1,6 @@
 #include "SettingsMenu.h"
+#include "RaceTrack.h"
+#include "TireModel.h"
 #include "SimGameMode.h"
 #include "SimSettings.h"
 #include "CanvasItem.h"
@@ -288,12 +290,8 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     Controls.Items.Add(Volume(TEXT("Controller vibration"),&FSimSettings::Rumble));
 
     FPage& Play = Pages.Add_GetRef({TEXT("Game")});
-    Play.Items.Add(Slider(TEXT("Race length (next race)"),&FSimSettings::RaceLaps,1,10,1,
-        [](float V) { return V==1 ? FString(TEXT("1 lap")) : FString::Printf(TEXT("%.0f laps"),V); }));
     Play.Items.Add(Slider(TEXT("Crash damage"),&FSimSettings::Damage,0,2,1,
         [](float V) { return FString(V<.5f ? TEXT("Off") : V<1.5f ? TEXT("Bodywork only") : TEXT("Full")); }));
-    Play.Items.Add(Slider(TEXT("R34 rear wing angle"),&FSimSettings::RearWing,0,3,1,
-        [](float V) { return FString::Printf(TEXT("%.0f of 3"),V); }));
     Play.Items.Add(Toggle(TEXT("On-screen HUD"),&FSimSettings::Hud));
     Play.Items.Add(Toggle(TEXT("Tyre and damage panels"),&FSimSettings::CarPanels));
     Play.Items.Add(Toggle(TEXT("Radar"),&FSimSettings::Radar));
@@ -338,6 +336,53 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     Play.Items.Add(Switch(TEXT("Frame rate display (F7)"),
         [Mode] { return Mode.IsValid() && Mode->ShowStats; },
         [Mode] { if (Mode.IsValid()) Mode->ShowStats = !Mode->ShowStats; }));
+
+    FPage& Racing = Pages.Add_GetRef({TEXT("Race")});
+    Racing.Items.Add({TEXT("Start the race"),nullptr,nullptr,[Mode] { if (Mode.IsValid()) Mode->StartGame(TEXT("Track?Race")); }});
+    Racing.Items.Add({TEXT("Start a time trial"),nullptr,nullptr,[Mode] { if (Mode.IsValid()) Mode->StartGame(TEXT("Track")); }});
+    Racing.Items.Add(Slider(TEXT("Race length"),&FSimSettings::RaceLaps,1,30,1,
+        [](float V) { return V==1 ? FString(TEXT("1 lap")) : FString::Printf(TEXT("%.0f laps"),V); }));
+    Racing.Items.Add(Slider(TEXT("Qualifying"),&FSimSettings::Qualifying,0,3,1,
+        [](float V) { return V<.5f ? FString(TEXT("Off")) : V==1 ? FString(TEXT("1 lap")) : FString::Printf(TEXT("%.0f laps"),V); }));
+    Racing.Items.Add(Slider(TEXT("Rivals"),&FSimSettings::Rivals,0,3,1,
+        [](float V) { return FString(V<.5f ? TEXT("Relaxed") : V<1.5f ? TEXT("Normal") : V<2.5f ? TEXT("Quick") : TEXT("Expert")); }));
+    Racing.Items.Add(Toggle(TEXT("One pit stop required"),&FSimSettings::PitStop));
+    Racing.Items.Add(Slider(TEXT("Tyre wear and fuel use"),&FSimSettings::RaceUse,1,10,1,
+        [](float V) { return FString::Printf(TEXT("%.0f x"),V); }));
+    Racing.Items.Add(Toggle(TEXT("Ghost of the quickest lap in time trials"),&FSimSettings::Ghost));
+
+    FPage& Garage = Pages.Add_GetRef({TEXT("Car setup")});
+    auto Share = [](float V) { return FString::Printf(TEXT("%.0f %%"),V*100); };
+    auto Bar = [](float V) { return FString::Printf(TEXT("%.1f bar"),V); };
+    Garage.Items.Add({TEXT("Tyres"),
+        [] { return FString(Tire::Kind(FMath::RoundToInt32(FSimSettings::Get().Tyres)).Name); },
+        [](int32 Direction)
+        {
+            auto& S = FSimSettings::Get();
+            S.Tyres = float((FMath::RoundToInt32(S.Tyres)+Direction+Tire::Compounds)%Tire::Compounds);
+            Keep();
+        }});
+    Garage.Items.Add(Slider(TEXT("Tyre pressure, front (cold)"),&FSimSettings::PressureF,1.6f,3.f,.1f,Bar));
+    Garage.Items.Add(Slider(TEXT("Tyre pressure, rear (cold)"),&FSimSettings::PressureR,1.6f,3.f,.1f,Bar));
+    Garage.Items.Add(Slider(TEXT("Springs, front"),&FSimSettings::SpringF,.8f,2.5f,.1f,Share));
+    Garage.Items.Add(Slider(TEXT("Springs, rear"),&FSimSettings::SpringR,.8f,2.5f,.1f,Share));
+    Garage.Items.Add(Slider(TEXT("Dampers, front"),&FSimSettings::DamperF,.6f,2.f,.1f,Share));
+    Garage.Items.Add(Slider(TEXT("Dampers, rear"),&FSimSettings::DamperR,.6f,2.f,.1f,Share));
+    Garage.Items.Add(Slider(TEXT("Anti-roll bar, front"),&FSimSettings::BarF,0,2.5f,.1f,Share));
+    Garage.Items.Add(Slider(TEXT("Anti-roll bar, rear"),&FSimSettings::BarR,0,2.5f,.1f,Share));
+    Garage.Items.Add(Slider(TEXT("Braking at the front"),&FSimSettings::BrakeF,.5f,.8f,.01f,Share));
+    Garage.Items.Add(Slider(TEXT("Rear wing angle"),&FSimSettings::RearWing,0,3,1,
+        [](float V) { return FString::Printf(TEXT("%.0f of 3"),V); }));
+    Garage.Items.Add({TEXT("Back to the standard car"),nullptr,nullptr,[] { FSimSettings::Get().ResetCar(); Keep(); }});
+
+    FPage& Times = Pages.Add_GetRef({TEXT("Lap times")});
+    for (int32 I=0; Mode.IsValid() && I<Mode->Track.Quickest.Num(); ++I)
+    {
+        const auto& Lap = Mode->Track.Quickest[I];
+        const FString Line = FString::Printf(TEXT("%s    %s"),*Lap.Note,*Lap.Day);
+        Times.Items.Add({FString::Printf(TEXT("%d.   %s"),I+1,*FRaceTrack::Clock(Lap.Seconds)),[Line] { return Line; }});
+    }
+    if (Times.Items.IsEmpty()) Times.Items.Add(Info(TEXT("No laps yet"),TEXT("Drive a clean lap of Ahvenisto")));
 
     FPage& Keys = Pages.Add_GetRef({TEXT("Keys")});
     Keys.Items.Add(Info(TEXT("Car: drive and steer"),TEXT("W / S,  A / D,  Space handbrake")));
@@ -485,7 +530,7 @@ void FSettingsMenu::Draw(AHUD& Hud,UCanvas& Canvas,float Width,float Height)
     }
 
     const float Column = 1120*U, Left = Centre-Column/2;
-    Text(Pages[Page].Title.ToUpper()+TEXT(" SETTINGS"),Left,142*U,14,Accent,true);
+    Text(Pages[Page].Title.ToUpper()+(Pages[Page].Title.Len()>8 || Pages[Page].Title==TEXT("Race") ? TEXT("") : TEXT(" SETTINGS")),Left,142*U,14,Accent,true);
     Rect(Left,166*U,Column,FMath::Max(1.f,U),Well);
 
     const auto& Items = Pages[Page].Items;

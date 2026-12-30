@@ -15,8 +15,24 @@ namespace Tire
     constexpr float PeakFriction = 1.20f;
     constexpr float PeakSlipRatio = .11f;
 
+    // What the tyre is made of. Grip is against the road tyre; it works between Warm and Hot, in C at the tread.
+    struct FCompound { const TCHAR* Name; float Grip, Warm, Hot, Wear, Water; };
+    enum ECompound { Street, Soft, Medium, Hard, Wet, Compounds };
+    inline const FCompound& Kind(int32 Compound)
+    {
+        static const FCompound All[] = {
+            {TEXT("Road"),1.f,75,95,1.f,1.f},
+            {TEXT("Soft"),1.10f,80,112,3.2f,1.30f},
+            {TEXT("Medium"),1.07f,84,118,2.f,1.25f},
+            {TEXT("Hard"),1.04f,88,126,1.2f,1.20f},
+            {TEXT("Wet"),1.f,45,72,1.7f,.45f}};
+        return All[FMath::Clamp(Compound,0,int32(Compounds)-1)];
+    }
+
     struct FState
     {
+        int32 Compound = Street;
+        float Fill = 1;                            // gas put in, against the standard cold pressure
         float Tread[3] = {20,20,20};               // inner, middle, outer surface, C
         float Carcass = 20, Gas = 20;
         float Depth[3] = {NewDepth,NewDepth,NewDepth};
@@ -26,7 +42,7 @@ namespace Tire
     };
 
     // Winter: the car wears studded winter tyres, whose compound stays soft in the cold.
-    struct FEnvironment { float Air = 20, Road = 25, Water = 0, Soft = 0; bool Winter = false; };
+    struct FEnvironment { float Air = 20, Road = 25, Water = 0, Soft = 0; bool Winter = false; float Use = 1; };     // Use multiplies the wear
 
     // What one wheel stands on, each from 0 to 1.
     struct FGround
@@ -44,17 +60,17 @@ namespace Tire
 
     inline float PressureBar(const FState& S)
     {
-        return FMath::Max(0.f,(ColdPressure+1.013f)*S.Leak*(S.Gas+273.15f)/293.15f-1.013f);
+        return FMath::Max(0.f,(ColdPressure+1.013f)*S.Leak*S.Fill*(S.Gas+273.15f)/293.15f-1.013f);
     }
     inline float Depth(const FState& S) { return (S.Depth[0]+S.Depth[1]+S.Depth[2])/3.f; }
     inline float SurfaceTemp(const FState& S) { return (S.Tread[0]+S.Tread[1]+S.Tread[2])/3.f; }
 
     // Rubber is glassy when cold and greasy when overheated.
-    inline float ThermalGrip(float T,bool Winter=false)
+    inline float ThermalGrip(float T,bool Winter=false,float Warm=75,float TooHot=95)
     {
         // Winter rubber works from freezing, and turns greasy sooner.
-        const float Cold = FMath::Clamp(((Winter ? 25.f : 75.f)-T)/60.f,0.f,1.25f);
-        const float Hot = FMath::Clamp((T-(Winter ? 60.f : 95.f))/85.f,0.f,1.f);
+        const float Cold = FMath::Clamp(((Winter ? 25.f : Warm)-T)/60.f,0.f,1.25f);
+        const float Hot = FMath::Clamp((T-(Winter ? 60.f : TooHot))/85.f,0.f,1.f);
         return 1.f-.14f*FMath::Pow(Cold,1.5f)-.32f*Hot;
     }
 
@@ -68,8 +84,10 @@ namespace Tire
     inline float Friction(const FState& S,float Load,float Speed,const FGround& G)
     {
         const float Water = FMath::Max(G.Water,G.Pool);
-        float Mu = PeakFriction*FMath::Clamp(1.f-.10f*(Load/NominalLoad-1.f),.75f,1.08f);
-        Mu *= ThermalGrip(.75f*SurfaceTemp(S)+.25f*S.Carcass,G.Winter)*(G.Winter ? .86f : 1.f);     // soft, open tread blocks
+        // In winter everyone is on studded tyres.
+        const FCompound& Rubber = Kind(G.Winter ? int32(Street) : S.Compound);
+        float Mu = PeakFriction*Rubber.Grip*FMath::Clamp(1.f-.10f*(Load/NominalLoad-1.f),.75f,1.08f);
+        Mu *= ThermalGrip(.75f*SurfaceTemp(S)+.25f*S.Carcass,G.Winter,Rubber.Warm,Rubber.Hot)*(G.Winter ? .86f : 1.f);     // soft, open tread blocks
         const float Pressure = PressureBar(S);
         Mu *= FMath::Clamp(1.f-.05f*FMath::Square(Pressure-HotPressure),.6f,1.f);
         Mu *= (1.f-.08f*S.Graining)*(1.f-.12f*S.Blister);
@@ -77,11 +95,11 @@ namespace Tire
         const float Tread = Depth(S);
         if (Tread<1.f) Mu *= FMath::Lerp(.72f,1.f,FMath::Max(0.f,Tread));
         const float Grooves = FMath::Clamp((Tread-1.6f)/(NewDepth-1.6f),0.f,1.f);
-        Mu *= 1.f-Water*(.27f+.15f*(1.f-Grooves));
+        Mu *= 1.f-FMath::Min(.8f,Water*Rubber.Water*(.27f+.15f*(1.f-Grooves)));
         const float Full = AquaplaneSpeed(S);
         const float Film = FMath::SmoothStep(.75f*Full,1.25f*Full,Speed);
         // A film alone lifts the tyre only in part. Standing water does it fully.
-        Mu *= 1.f-.75f*FMath::Max(.4f*Water*Water*Water,G.Pool)*Film;
+        Mu *= 1.f-.75f*FMath::Min(1.f,Rubber.Water*FMath::Max(.4f*Water*Water*Water,G.Pool))*Film;
         const float Blocks = .8f+.2f*FMath::Min(Tread/NewDepth,1.f);
         // Grass shears off under a road tread long before the rubber gives way, and wet grass sooner.
         Mu = FMath::Lerp(Mu,FMath::Min(Mu,(.47f-.19f*Water)*Blocks),G.Soft);
@@ -205,10 +223,10 @@ namespace Tire
         // Tread wear follows sliding energy and climbs steeply when overheated.
         for (int32 I=0; I<3; ++I)
         {
-            const float Hot = 1.f+FMath::Max(0.f,S.Tread[I]-100.f)/35.f;
+            const float Hot = 1.f+FMath::Max(0.f,S.Tread[I]-Kind(S.Compound).Hot-5.f)/35.f;
             const float Work = SlipPower*Share[I]*3.f*Dt;
             const float Rolling = Down ? 2.2e-7f*Speed*Dt*Share[I]*3.f : 0.f;
-            S.Depth[I] = FMath::Max(0.f,S.Depth[I]-Work*(6.4f/1.5e8f)*Hot*(1.f+S.Graining+2.f*S.Blister)-Rolling);
+            S.Depth[I] = FMath::Max(0.f,S.Depth[I]-Work*(6.4f/1.5e8f)*Hot*(Env.Winter ? 1.f : Kind(S.Compound).Wear)*Env.Use*(1.f+S.Graining+2.f*S.Blister)-Rolling);
         }
         const float Surface = SurfaceTemp(S);
         // Sliding a cold tyre tears the surface into grains; warm rolling cleans it up.
@@ -228,7 +246,11 @@ namespace Tire
 
     inline void Reset(FState& S,float Air)
     {
+        const int32 Compound = S.Compound;
+        const float Fill = S.Fill;
         S = FState();
+        S.Compound = Compound;
+        S.Fill = Fill;
         for (float& T : S.Tread) T = Air;
         S.Carcass = S.Gas = Air;
     }

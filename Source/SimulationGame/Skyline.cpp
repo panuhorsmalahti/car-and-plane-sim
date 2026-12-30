@@ -741,7 +741,8 @@ void ASkyline::Tick(float DeltaSeconds)
     UpdateScreech(DeltaSeconds);
     UpdateRide(DeltaSeconds);
     UpdateSkidMarks();
-    if (GetController()) GetWorld()->GetAuthGameMode<ASimGameMode>()->Track.Time(GetActorLocation(),GetWorld()->GetTimeSeconds());
+    if (GetController()) GetWorld()->GetAuthGameMode<ASimGameMode>()->Track.Time(GetActorLocation(),GetWorld()->GetTimeSeconds(),GetActorQuat(),
+        FString::Printf(TEXT("%s tyres, %s"),Tire::Kind(Setup.Compound).Name,GetWorld()->GetAuthGameMode<ASimGameMode>()->Weather.Frozen() ? TEXT("winter") : GetWorld()->GetAuthGameMode<ASimGameMode>()->Weather.Wetness>.3f ? TEXT("wet") : TEXT("dry")));
     DistanceKm += FMath::Abs(Drive->GetForwardSpeed())*DeltaSeconds/100000.f;
     UpdateInstruments();
     UpdateLamps(DeltaSeconds);
@@ -973,6 +974,28 @@ void ASkyline::Service()
     Systems.Coolant = Systems.Oil = 21;
 }
 
+FR34Setup ASkyline::Chosen()
+{
+    const auto& S = FSimSettings::Get();
+    FR34Setup Out;
+    Out.Compound = FMath::RoundToInt32(S.Tyres);
+    Out.Pressure[0] = S.PressureF; Out.Pressure[1] = S.PressureR;
+    Out.Spring[0] = S.SpringF; Out.Spring[1] = S.SpringR;
+    Out.Damper[0] = S.DamperF; Out.Damper[1] = S.DamperR;
+    Out.Bar[0] = S.BarF; Out.Bar[1] = S.BarR;
+    Out.BrakeFront = S.BrakeF;
+    return Out;
+}
+
+void ASkyline::Fit(const FR34Setup& New)
+{
+    auto* Movement = CastChecked<UR34Movement>(Drive);
+    const bool Tyres = New.Compound!=Setup.Compound;
+    Setup = New;
+    Movement->SetSetup(New);
+    if (Tyres) Movement->FitNewTires();
+}
+
 void ASkyline::Repair()
 {
     Damage->Repair();
@@ -1104,8 +1127,13 @@ void ASkyline::ApplySystems(float Dt,float Throttle)
     ApplyDamage(Dt);
     WorkClutch(Dt,Throttle);
     const auto& Weather = GetWorld()->GetAuthGameMode<ASimGameMode>()->Weather;
+    const float Before = Systems.Fuel;
     Systems.Advance(Dt,Throttle,FMath::Abs(Drive->GetForwardSpeed())*.01f,Weather.TemperatureC(),
         Drive->GetEngineRotationSpeed());
+    Systems.Fuel = FMath::Max(0.f,Systems.Fuel-(Before-Systems.Fuel)*(Use-1));
+    // The workshop is open except while racing.
+    if (const auto* Race = GetWorld()->GetAuthGameMode<ASimGameMode>()->Race.Get(); !Rival && (!Race || Race->Phase==ARace::EPhase::Lights))
+        if (const FR34Setup Wanted = Chosen(); !(Wanted==Setup)) Fit(Wanted);
     const float Power = Systems.Power()*Systems.ClutchGrip();
     if (Power!=LastPower)
     {
@@ -1117,6 +1145,7 @@ void ASkyline::ApplySystems(float Dt,float Throttle)
     Env.Air = Weather.TemperatureC();
     Env.Water = Weather.Wetness;
     Env.Winter = Weather.Frozen();
+    Env.Use = Use;
     Env.Road = Env.Air+(Weather.Season==FSimWeather::Summer ? 15.f : Weather.Frozen() ? 1.f : 6.f)*(1.f-FMath::Max3(Weather.Rain,Weather.Mist,Weather.Wetness))-2.f*Weather.Wetness;
     RoadTemperature = Env.Road;
     // A puncture loses gas; the tyre model turns that into less pressure and grip.

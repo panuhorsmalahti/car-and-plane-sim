@@ -60,7 +60,7 @@ In the 737 flight deck the **scroll wheel** zooms the view up to 4x, except over
 Press **Esc** to pause and open the main menu. Use the arrows or WASD and **Enter**, or the mouse. **Esc** steps back and finally resumes the game.
 
 - **New game** offers two fresh starts. Both rebuild the world, so the current session is left behind.
-  - **Race:** three laps of Ahvenisto in the Skyline [against four rivals](#race), starting from the back of the grid.
+  - **Race:** Ahvenisto in the Skyline, [against four rivals](#race) or alone against the clock.
   - **Fly:** in the captain's seat of the 737 on runway 36, engines running, take-off flaps and overhead switches set. Hold **W** for thrust and **Down** to rotate at about 145 knots.
 - **Options** opens the settings below.
 - **Quit** closes the game.
@@ -161,6 +161,7 @@ Open it with **Options** in the main menu. Use the arrows or WASD to select and 
 - **Audio:** master, car engine, tyre, road and rain, surroundings, and jet volume.
 - **Controls:** mouse sensitivity, inverted Y and field of view for each camera.
 - **Game:** HUD, control hints, speed units, weather and frame rate display.
+- **Race**, **Car setup** and **Lap times:** see [Race](#race).
 - **Keys** lists the bindings. **System** restores defaults or returns to the main menu.
 
 Settings are saved between sessions. Automated test runs never save them.
@@ -240,6 +241,7 @@ For reverse, stop, tap **Q** from first to neutral, then tap **Q** again for R. 
 - **Temperature and pressure:** three tread zones, carcass and inflation gas, heated by sliding, flexing and the brakes, cooled by air, road and water. Grip is best with the tread around 75 to 95 C and about 2.5 bar hot. Tyres start at air temperature at 2.3 bar.
 - **Wear and damage:** tread wears with sliding energy, faster when overheated; sliding cold tyres grain, very hot ones blister, and a locked wheel leaves a flat spot that thumps. **P** with the engine off fits new tyres.
 - **Wet:** grip falls with road water, more on worn tread, and standing water lifts the tyre at speed.
+- **Choice:** road tyres, or soft, medium and hard racing tyres and wets. Racing tyres have 4 to 10% more grip, want to be hotter, wear 1.2 to 3.2 times as fast and are worse in the wet. In winter every car is on studs.
 
 The coefficients are estimates for a 245/40 R18 road-sport tyre, not measured or manufacturer data. There is no separate grass or gravel surface, no rubbered racing line and no force feedback.
 
@@ -443,6 +445,7 @@ A full-size copy of Finland's Ahvenisto circuit lies just south of the airport a
 - **Height:** the National Land Survey's 2 m elevation model, unscaled. The lap spans 32.0 m, the same as the published figure, with gradients up to 14%. The survey shows bare ground, so the bridge where the lap crosses itself is interpolated from the road on both sides.
 - **Estimated:** track width where no edge is mapped (10 m, 13 m by the pits), camber, kerbs, barriers, brake markers, the paddock buildings' height and the exact start line, which is placed beside the mapped pit shelter.
 - **Timing:** the clock starts when you cross the line. The panel shows the current, last and best lap, the gap to your best lap in this session and a map. Leaving the road with the whole car marks the lap TRACK LIMITS and it cannot become the best. The best lap is saved with the settings.
+- **Ghost:** a see-through car drives your quickest lap beside you when there is no race on. The ten quickest laps are listed under **Lap times**, with tyres, weather and date, and kept in `Saved/Laps`.
 - **R** puts the car back on the nearest piece of road instead of reloading the world.
 
 | Command | Purpose |
@@ -457,19 +460,24 @@ Layout data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyri
 
 ## Race
 
-**New game > Race** lines you up behind four computer drivers in red, yellow, white and green Skylines. Hold the throttle whenever you like: the cars are released when the five red lights go out.
+**New game > Race** opens the race page. **Start the race** lines you up behind four computer drivers in red, yellow, white and green Skylines; **Start a time trial** gives you the circuit to yourself. Hold the throttle whenever you like: the cars are released when the five red lights go out.
 
-- **Rivals** drive the same simulated car as you, through the same throttle, brake, steering and gears. Each plans its own pace round a computed racing line, follows, overtakes and leaves room alongside, and slows for rain or worn brakes by the grip it feels. Skill differs between them. In the dry they lap in about 1:50 to 2:00. Marshals put a stranded car back on the road after four seconds.
+- **Rivals** drive the same simulated car as you, through the same throttle, brake, steering and gears. Each plans its own pace round a computed racing line, follows, overtakes and leaves room alongside, and slows for rain or worn brakes by the grip it feels. Skill differs between them, and they make mistakes now and then. **Rivals** sets how good they are, from relaxed to expert. In the dry they lap in about 1:35 to 2:00. Marshals put a stranded car back on the road after four seconds.
 - **Collisions** are physical between all cars. Slipstreaming works too.
 - **Display:** position, lap, current, last and best lap, the running order with gaps, and a map with every car. Cutting across the infield does not count.
 - **Finish:** the winner, everyone's race time, gap and best lap, and your own laps. **Enter** hides the result, **F9** races again (it also restarts a race in progress).
 - **Leaving:** drive out on the access road, get out of the car or jump to the 737, and the rivals, times and positions disappear.
-- **Length:** three laps; change it under **Options > Game > Race length** for the next race.
+- **Length:** 1 to 30 laps, three to begin with.
+- **Qualifying** (0 to 3 laps): everybody drives alone, and the quickest clean lap starts first. **Enter** skips it. Without it you start last.
+- **Pit lane:** on the inside before the start line, with a 60 km/h limit; speeding costs 5 seconds. Stop between the boards to choose tyres, fuel and repairs with the arrows, and press **Enter**. The work takes as long as it needs. Rivals come in for worn tyres, damage, fuel, or when the weather no longer suits their tyres.
+- **One pit stop required:** missing it costs 30 seconds.
+- **Tyre wear and fuel use** can run up to ten times faster, to make a short race need a plan.
+- **Car setup:** tyres, pressures, springs, dampers, anti-roll bars, brake balance and rear wing. Changes work at once, except in a race, where they are made at a pit stop.
 
 | Command | Purpose |
 |---|---|
 | `.\SimulationGame.exe --race` | Go straight to the grid. |
-| `./Build.ps1 -TestRace` | Drive a full three-lap race with the computer in every car at four times speed, then check timing, results, a collision and leaving. |
+| `./Build.ps1 -TestRace` | Drive a full three-lap race with the computer in every car at four times speed, then check timing, results, a collision and leaving. Then a race weekend with qualifying and pit stops. |
 | `.\SimulationGame.exe --test-race` | One rendered lap at normal speed; saves Race*.png in `Saved/Screenshots/WindowsEditor`. |
 
 The rivals use `SkylineRival.vmesh`, a copy of the car at a tenth of its triangles. Rebuild it with `Tools/Art/skyline_rival.py` in Blender after changing the Skyline.

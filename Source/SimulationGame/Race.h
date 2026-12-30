@@ -14,7 +14,7 @@ class ARace : public AActor
 {
     GENERATED_BODY()
 public:
-    enum class EPhase { Lights, Racing, Over };
+    enum class EPhase { Qualifying, Lights, Racing, Over };
     struct FEntrant
     {
         TWeakObjectPtr<ASkyline> Car;
@@ -28,6 +28,17 @@ public:
         TArray<float> Marks;            // when each 25 m was reached, for the gaps
         // Computer driver.
         double Skill = 1;
+        double Error = 0;               // chance of a mistake in a lap
+        double Rash = 0;                // seconds left of braking too late
+        // Qualifying.
+        bool Timed = false, Dirty = false, Done = false;
+        double Quick = 0;               // best clean lap
+        // Pit stops.
+        int32 Stops = 0, StopLap = 0;
+        bool Pitting = false;           // on the way in, or in the lane
+        bool InLane = false;
+        bool Speeding = false;
+        double Service = 0, Penalty = 0;
         double Shift = 0;               // cm away from the racing line
         double Idle = 0;
         TArray<float> Pace;             // m/s the bends allow on fresh tyres
@@ -43,7 +54,18 @@ public:
     void End();
 
     EPhase Phase = EPhase::Lights;
-    int32 LapCount = 3;
+    int32 LapCount = 3, QualifyingLaps = 0, Level = 1;
+    bool MustStop = false;
+    float Use = 1;
+    static constexpr double PitLimit = 60/3.6, SpeedingCost = 5, MissedCost = 30;     // m/s and seconds
+    // What the player asks for at the next stop: Tire::ECompound, or -1 to keep the tyres.
+    int32 AskTyres = 0;
+    float AskFuel = 0;
+    bool AskRepair = true;
+    // How long a stop takes.
+    double ServiceTime(const FEntrant& Entrant,bool Tyres,float Fuel,bool Mend) const;
+    void SkipQualifying();
+    double Box(int32 Entrant) const;    // metres along the pit lane
     TArray<FEntrant> Entrants;          // the player is first
     TArray<int32> Order;                // indices into Entrants, leader first
     int32 Position(int32 Entrant) const { return Order.IndexOfByKey(Entrant)+1; }
@@ -63,6 +85,16 @@ public:
 private:
     const struct FRaceTrack& Track() const;
     void PlanPace(FEntrant& Driver) const;
+    void FormGrid();
+    void Qualify();
+    void MarkBoxes();
+    void PlayerPit(double Seconds);
+    void SteerPit(int32 Index,double Seconds);
+    bool WantsStop(const FEntrant& Me) const;
+    int32 RivalTyres() const;
+    void Work(int32 Index);             // the job done when the time is up
+    void DrawPit(class AHUD& Hud,class UCanvas& Canvas) const;
+    int32 AskRow = 0;
     void Follow(FEntrant& Entrant,double Now);
     void Steer(int32 Index,double Seconds);
     void Rank();
