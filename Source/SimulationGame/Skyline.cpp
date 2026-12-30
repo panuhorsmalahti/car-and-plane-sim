@@ -297,7 +297,8 @@ void ASkyline::UpdateSkidMarks()
         FSkidTrail& Trail = SkidTrails[I];
         const FWheelStatus& Wheel = Drive->GetWheelState(I);
         // Fresh snow on the road takes a track too.
-        const bool Muddy = Soft[I]>.5f || Snowy[I]>.8f;
+        const int32 Into = Soft[I]>.5f ? (Snowy[I]>.4f ? UTyreTrace::FieldSnow : UTyreTrace::Earth) : UTyreTrace::RoadSnow;
+        const bool Muddy = Soft[I]>.5f || (Snowy[I]>.8f && Ground.Weather.Road>.7f);
         const float Slip = FMath::Sqrt(FMath::Square(Wheel.SlipMagnitude)+FMath::Square(Wheel.SkidMagnitude))+BrakeAssist;
         if (!Wheel.bInContact || Wheel.ContactPoint.IsNearlyZero() || (!Muddy && (Slip<95.f || Snowy[I]+Icy[I]>.4f)))
         {
@@ -305,11 +306,12 @@ void ASkyline::UpdateSkidMarks()
             continue;
         }
         const FVector Point = Wheel.ContactPoint;
-        if (!Trail.bActive || Trail.Muddy!=Muddy)
+        if (!Trail.bActive || Trail.Muddy!=Muddy || Trail.Into!=Into)
         {
             Trail.LastPoint = Point;
             Trail.bActive = true;
             Trail.Muddy = Muddy;
+            Trail.Into = Into;
             continue;
         }
         const FVector Delta = Point-Trail.LastPoint;
@@ -328,7 +330,7 @@ void ASkyline::UpdateSkidMarks()
             // A wheel going sideways ploughs a wider strip.
             const float Across = FMath::Abs(FMath::Sin(FMath::DegreesToRadians(Along.Yaw-GetActorRotation().Yaw)));
             Ground.Trod.Track(FVector2D(Trail.LastPoint),FVector2D(Point),26+20*Across,1,.55f+.4f*Dug);
-            PlaceMark(*MudTracks,FTransform(Along,Centre,FVector((Distance+3)/100,(44+30*Across)/100,1)),MaxMudTracks,MudWriteIndex,Dug);
+            PlaceMark(*MudTracks,FTransform(Along,Centre,FVector((Distance+3)/100,(44+30*Across)/100,1)),MaxMudTracks,MudWriteIndex,Into+FMath::Min(Dug,.99f));
         }
         else PlaceMark(*SkidMarks,FTransform(Along,Centre,FVector((Distance+2)/100,.23,.0018)),MaxSkidMarks,SkidMarkWriteIndex);
         Trail.LastPoint = Point;

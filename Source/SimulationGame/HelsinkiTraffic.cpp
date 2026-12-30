@@ -238,6 +238,19 @@ void AHelsinkiTraffic::AdvanceCars(double FrameTime,double Wetness,const TArray<
             for (int32 W=0; W<2; ++W)
                 if (const USceneComponent* Hub = Car.Wheels[2+W])
                     Trace->Fling(Hub->GetComponentLocation()-FVector(0,0,30),Car.Body->GetForwardVector()*Car.Speed,float(Car.Speed),Wetness,0,.95f,Car.Spray[W],float(Dt));
+        // Tracks in a street the plough has not reached.
+        if (const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>(); Trace && Game && Game->Weather.Road>.7f && !Distant && FVector::DistSquared(Viewer,CarPosition(I))<FMath::Square(12000.))
+        {
+            for (int32 W=0; W<2; ++W)
+                if (const USceneComponent* Hub = Car.Wheels[2+W])
+                {
+                    const FVector At = Hub->GetComponentLocation()-FVector(0,0,29.6);
+                    const double Gone = FVector::Dist2D(Car.Rut[W],At);
+                    if (Gone<240) continue;
+                    if (Gone<700) Trace->Furrow(Car.Rut[W],At,22,.45f,UTyreTrace::RoadSnow);
+                    Car.Rut[W] = At;
+                }
+        }
         if (!Distant)
         {
             Car.Turn = FMath::Fmod(Car.Turn+FMath::RadiansToDegrees(Travel/31.6),360.);

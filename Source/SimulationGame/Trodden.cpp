@@ -1,5 +1,6 @@
 #include "Trodden.h"
 #include "SimGameMode.h"
+#include "HelsinkiTraffic.h"
 #include "Walker.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -172,6 +173,15 @@ void FTrodden::Follow(ASimGameMode& Game,const FVector& Eye,float Dt)
             const FVector2D Ahead = FVector2D(Here-StepAt).GetSafeNormal(), Aside(-Ahead.Y,Ahead.X);
             const FVector2D Foot = FVector2D(Here)+Aside*(++Feet%2 ? 10 : -10);
             if (Went<400) Press(Foot-Ahead*9,Foot+Ahead*9,12,.85f,0);
+            // A footprint in snow, unless there is a roof.
+            const FHitResult& Floor = Person->GetCharacterMovement()->CurrentFloor.HitResult;
+            const bool Firm = Game.Map.Firm(Foot);
+            if (Went<400 && Game.Traffic && Game.Traffic->Tracks() && (Firm ? Game.Weather.Road>.7f : Game.Weather.Snow>.4f) &&
+                !Game.GetWorld()->LineTraceTestByChannel(Here,Here+FVector(0,0,900),ECC_Visibility,FCollisionQueryParams(SCENE_QUERY_STAT(Step),false,Person)))
+            {
+                const FVector Print(Foot,Floor.ImpactPoint.Z+1.7), Along(Ahead*15,0);
+                Game.Traffic->Tracks()->Furrow(Print-Along,Print+Along,8,Feet%2 ? .3f : .7f,UTyreTrace::Foot);
+            }
             StepAt = Here;
         }
         Brush(FVector2D(Here),FVector2D(Here)+FVector2D(Person->GetVelocity())*.05,42);

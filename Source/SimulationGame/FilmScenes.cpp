@@ -1045,6 +1045,30 @@ void AFilm::InspectWorld()
     const FTransform Runway(FRotator(0,0,0),FVector(-15500,Helsinki::Runway,62));
     const double Y = 200000;
     const FTransform Motorway(FRotator(0,(FVector(Helsinki::RoadX(Y+100),Y+100,0)-FVector(Helsinki::RoadX(Y-100),Y-100,0)).Rotation().Yaw,0),FVector(Helsinki::RoadX(Y)-265,Y,62));
+    // Tracks behind the car on a snowed-over street and in a field.
+    for (const bool Field : {false,true})
+    {
+        const FTransform Start = Field ? FTransform(FRotator::ZeroRotator,FVector(250000,Helsinki::Runway+8000,62)) : Street;
+        auto& Shot = Add(Field ? TEXT("snowfield") : TEXT("snowstreet"),4,[this](double T)
+        {
+            Car->Pilot.On = true; Car->Pilot.Throttle = T<2.2 ? .2f : 0; Car->Pilot.Brake = T<2.2 ? 0 : .7f; Car->Pilot.Steer = T>.5 && T<1.3 ? .45f : T<2 ? -.35f : 0;
+            Look(Side(*Car,{-1500,-190,190}),Side(*Car,{-650,-20,-60}),62);
+        });
+        Shot.Begin = [=,this]
+        {
+            Driving = false;
+            Game->SeasonAsked = FSimWeather::Winter;
+            Game->Weather.SetSeason(FSimWeather::Winter);
+            Game->Weather.Mode = FSimWeather::Clear;
+            Game->Weather.Snow = Game->Weather.Road = 1;
+            Car->PlaceAt(Start);
+            Car->Held = false;
+            CastChecked<UBoxComponent>(Car->GetRootComponent())->SetPhysicsLinearVelocity(Start.GetUnitAxis(EAxis::X)*800);
+            Car->Drive->SetTargetGear(2,true);
+            while (Car->Inside()) Car->NextView();
+            Mine();
+        };
+    }
     Place(TEXT("street"),Street,{-900,-260,150},{700,-60,60},60);
     Place(TEXT("streetfront"),Street,{620,-250,40},{0,0,20},46);
     Place(TEXT("apron"),Apron,{-1100,-500,260},{500,0,120},62);

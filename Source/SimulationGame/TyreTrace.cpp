@@ -119,15 +119,15 @@ void UTyreTrace::Rubber(FVector From,FVector To,float Width)
     }
 }
 
-void UTyreTrace::Furrow(FVector From,FVector To,float Width,float Dug)
+void UTyreTrace::Furrow(FVector From,FVector To,float Width,float Dug,EGround Into)
 {
     ++Furrows;
-    if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>()) Game->Trod.Track(FVector2D(From),FVector2D(To),Width,1,.6f+.4f*Dug);
+    if (auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>(); Game && Into!=RoadSnow && Into!=Foot) Game->Trod.Track(FVector2D(From),FVector2D(To),Width,1,.6f+.4f*Dug);
     Prepare();
     if (!Soil) return;
     const FVector Way = To-From;
-    const FTransform Place(FRotator(0,Way.Rotation().Yaw,0),(From+To)/2,FVector((Way.Size2D()+6)/100,Width*1.7/100,1));
-    constexpr int32 Limit = 1500;
+    const FTransform Place(FRotator(0,Way.Rotation().Yaw,0),(From+To)/2,FVector((Way.Size2D()+(Into==Foot ? 0 : 6))/100,Width*1.7/100,1));
+    constexpr int32 Limit = 4000;
     int32 Index = NextFurrow;
     if (Soil->GetInstanceCount()<Limit) Index = Soil->AddInstance(Place,true);
     else
@@ -135,7 +135,7 @@ void UTyreTrace::Furrow(FVector From,FVector To,float Width,float Dug)
         Soil->UpdateInstanceTransform(Index,Place,true,true,true);
         NextFurrow = (NextFurrow+1)%Limit;
     }
-    Soil->SetCustomDataValue(Index,0,Dug,true);
+    Soil->SetCustomDataValue(Index,0,Into+FMath::Clamp(Dug,0.f,.99f),true);
 }
 
 namespace
@@ -225,13 +225,24 @@ void UTyreTrace::Roll(FLandingGear& Gear,const FTransform& Body,double Speed,boo
             if (Gone>4000) Gear.Furrow[I] = At;
             else if (Gone>70)
             {
-                for (int32 S : {-1,1}) Furrow(Gear.Furrow[I]+Across*S*(I==2 ? 20 : 43),At+Across*S*(I==2 ? 20 : 43),I==2 ? 26 : 46,.85f);
+                for (int32 S : {-1,1}) Furrow(Gear.Furrow[I]+Across*S*(I==2 ? 20 : 43),At+Across*S*(I==2 ? 20 : 43),I==2 ? 26 : 46,.85f,Game->Weather.Snow>.4f ? FieldSnow : Earth);
                 Gear.Furrow[I] = At;
             }
             Fling(At,Way*Speed*100,Speed*100,FMath::Max(Game->Weather.Wetness*.4f,.8f*Game->Weather.Snow),FMath::Max(0.f,1-2.5f*FMath::Max(Game->Weather.Wetness,Game->Weather.Snow)),I==2 ? 1.5f : 2.4f,Gear.SprayDue[I],Dt);
             Gear.Last[I] = At;
             Gear.Down[I] = Gear.Soft[I] = true;
             continue;
+        }
+        // A snowed-over runway keeps the tracks of the wheels.
+        if (Game && Game->Weather.Road>.7f)
+        {
+            const double Gone = FVector::Dist2D(Gear.Furrow[I],At);
+            if (!Gear.Down[I] || Gear.Soft[I] || Gone>4000) Gear.Furrow[I] = At;
+            else if (Gone>250)
+            {
+                for (int32 S : {-1,1}) Furrow(Gear.Furrow[I]+Across*S*(I==2 ? 20 : 43),At+Across*S*(I==2 ? 20 : 43),I==2 ? 20 : 40,.6f,RoadSnow);
+                Gear.Furrow[I] = At;
+            }
         }
         Gear.Soft[I] = false;
         const float Loose = Game ? FMath::Max(Game->Weather.Wetness,.7f*Game->Weather.Road) : 0;

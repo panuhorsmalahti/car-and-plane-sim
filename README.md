@@ -34,7 +34,7 @@ The other modes are the same everywhere. They blend over roughly three seconds, 
 | Winter, swept | 16 m |
 | Winter, fresh snow | 44 m |
 
-Tyres leave tracks in snow and throw it up. Traffic slows down and brakes earlier, and race rivals drive to the grip they have. The tower information on 135.075 gives the state of the runway, and the 737 brakes less on it.
+Tyres throw snow up and press grooves with a ridge on each side, darker on a road where the asphalt shows through. Traffic, aircraft and your own feet leave tracks too. Those on roads go when the plough has been. Traffic slows down and brakes earlier, and race rivals drive to the grip they have. The tower information on 135.075 gives the state of the runway, and the 737 brakes less on it.
 
 **Autumn and spring.** Golden birches in early October, bare ones and faded grass in late April, with the light and the temperatures of the season.
 

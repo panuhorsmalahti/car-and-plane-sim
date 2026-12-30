@@ -23,8 +23,10 @@ public:
     // Burning fuel: tongues of flame and the soot they leave. Scale 1 is a fire a metre wide.
     void Burn(FVector At,FVector Going,float Scale,float Fierce,float& Due,float Dt);
     void Rubber(FVector From,FVector To,float Width);
-    // A furrow in grass or soil.
-    void Furrow(FVector From,FVector To,float Width,float Dug);
+    // What a wheel or a foot goes into. M_Mud reads it off the same number as the depth.
+    enum EGround { Earth = 0, RoadSnow = 2, FieldSnow = 4, Foot = 6 };
+    // A furrow in grass, soil or snow.
+    void Furrow(FVector From,FVector To,float Width,float Dug,EGround Into=Earth);
 
     // Nose and main bogies of a 737: how fast each turns, in m/s at the tread.
     struct FLandingGear

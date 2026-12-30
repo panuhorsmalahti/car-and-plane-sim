@@ -185,7 +185,7 @@ private:
     TObjectPtr<UInstancedStaticMeshComponent> MudTracks;
     UPROPERTY()
     TObjectPtr<class UMaterialInstanceDynamic> Mud;
-    struct FSkidTrail { FVector LastPoint = FVector::ZeroVector; bool bActive = false, Muddy = false; };
+    struct FSkidTrail { FVector LastPoint = FVector::ZeroVector; bool bActive = false, Muddy = false; int32 Into = 0; };
     FSkidTrail SkidTrails[4];
     // Smoke once a tread has been dragged long enough to get hot.
     UPROPERTY()

@@ -19,6 +19,8 @@ public:
     void Configure(const TArray<FVector>& Road, UMaterialInterface* Surface,const struct FLand* Land=nullptr);
     virtual void Tick(float Seconds) override;
     FString ArrivalStatus() const;
+    // Holds the marks of everybody but the player's own vehicles.
+    UTyreTrace* Tracks() const { return Trace; }
     uint64 UpdateCount() const { return RoadUpdates; }
     int32 CarCount() const { return Cars.Num(); }
     FVector CarPosition(int32 Index) const;
@@ -96,6 +98,7 @@ private:
         USceneComponent* Wheels[4] = {};
         double Distance = 0, Speed = 0, Cruise = 0, Accumulated = 0, Turn = 0;
         float Spray[2] = {};
+        FVector Rut[2] = {FVector::ZeroVector,FVector::ZeroVector};     // where each side last marked the snow
         double Side = 0, Aim = 0;       // to the left of its own lane, and where it is going
         double Turned = 0;              // its nose from its course, degrees
         double Itch = 0;                // seconds behind somebody slower; below 0 right after passing
