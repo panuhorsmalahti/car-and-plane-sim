@@ -128,17 +128,28 @@ public:
         case 19: Hold(EKeys::W,false); Tap(EKeys::Escape); break;
         case 20: Tap(EKeys::Enter); break;
         case 21:
-            Old = World;
-            Deadline = Now+90;
             if (FApp::CanEverRender()) Click(*Game,1);
             else { Tap(EKeys::Right); Tap(EKeys::Enter); }
             break;
         case 22:
+        {
+            const auto& Page = Game->Menu.Pages[Game->Menu.Page];
+            Test.TestTrue(TEXT("Fly opens its page, with the start on top"),Game->Menu.Open && Page.Title==TEXT("Flight") && Page.Items[0].Label==TEXT("Start the flight"));
+            Picture(TEXT("Menu_FlightPage.png"));
+            break;
+        }
+        case 23:
+            Game->Menu.Row = 0;
+            Old = World;
+            Deadline = Now+90;
+            Tap(EKeys::Enter);
+            break;
+        case 24:
             if (Pending(World,Jet!=nullptr,Now)) return false;
             if (!Test.TestNotNull(TEXT("Fly puts the player in the 737"),Jet)) return true;
             Next = Now+8;
             break;
-        case 23:
+        case 25:
         {
             const auto& S = Jet->Readings();
             Test.TestTrue(TEXT("Seated in the flight deck"),Jet->Inside());
@@ -149,7 +160,7 @@ public:
             Picture(TEXT("Menu_Fly.png"));
             break;
         }
-        case 24: Hold(EKeys::W,true); Next = Now+3; Deadline = Now+90; break;
+        case 26: Hold(EKeys::W,true); Next = Now+3; Deadline = Now+90; break;
         default:
         {
             // Nothing but throttle and rotation should be needed.

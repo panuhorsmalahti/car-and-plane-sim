@@ -70,19 +70,24 @@ void AAirliner::RestartJet()
     FlightStop(Model);
     const FString Root = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()/TEXT("Binaries/Win64/FlightData"));
     const bool Cold = GetWorld()->GetAuthGameMode<ASimGameMode>()->ColdStart;
-    Model = FlightStart(TCHAR_TO_UTF8(*Root),Cold);
+    // Two hundred metres into the runway.
+    const FRunwayEnd& Line = Base();
+    const FVector2D Spot = FVector2D(Line.North,Line.East)+Line.Way()*200;
+    const double Ground = Line.Beam && &Line==&RunwayEnds[0] ? 0 : GetWorld()->GetAuthGameMode<ASimGameMode>()->GroundTop({Spot.X*100,Start.Y+Spot.Y*100})/100;
+    Model = FlightStart(TCHAR_TO_UTF8(*Root),Cold,Spot.X,Spot.Y,Line.Track,Ground);
     PanelOpen = Cold;
     PanelLights = true;
     SpoilerLatched = false;
     Battery = Requested[0] = Requested[1] = !Cold;
     Fault[0] = Fault[1] = false;
     ResetOverhead();
-    Guided = Accelerated = false;
+    Guided = Accelerated = Crewed = CrewAloft = false;
     Guide = {};
     EastOffset = 0;
     Controls = {};
     Controls.engineOn[0] = Controls.engineOn[1] = !Cold;
     State = {};
+    Controls.groundM = Ground;
     Failed = !FlightStep(Model,&Controls,&State);
     // Now that the engines are known to turn.
     ResetPower();
@@ -99,7 +104,7 @@ void AAirliner::RestartJet()
         Airports[I] = Waypoints[I] = true;
         MapData[I] = FlightPath[I] = Meters[I] = Centered[I] = false;
     }
-    SetActorLocationAndRotation(Start,FRotator::ZeroRotator);
+    SetActorLocationAndRotation({Spot.X*100,Start.Y+Spot.Y*100,Start.Z+Ground*100},FRotator(0,Line.Track,0));
     Bogies = {};
     Rig.Pose(1);
     Surfaces.Pose({State.flaps},0);
@@ -116,6 +121,7 @@ void AAirliner::RestartJet()
             SetSetting(Switch,1);
         SetSetting(TEXT("AUTOBRAKE"),0);
     }
+    Brief();
     View = Depart ? 0 : 2;
     ChangeView();
 }
@@ -192,6 +198,14 @@ void AAirliner::SetupPlayerInputComponent(UInputComponent* Input)
 
 void AAirliner::ToggleCircuit()
 {
+    if (Crewed || (!Guided && Computer.Active.Legs.IsValidIndex(Computer.Leg) && Ready() && !Failed))
+    {
+        // Taking over leaves the autopilot as it is.
+        Crewed = !Crewed;
+        CrewAloft = !State.onGround;
+        Accelerated = false;
+        return;
+    }
     if (Guided)
     {
         Guided = Accelerated = false;
@@ -207,7 +221,54 @@ void AAirliner::ToggleCircuit()
     Parked = false;
 }
 
-void AAirliner::ToggleSpeed() { if (Guided) Accelerated = !Accelerated; }
+const FRunwayEnd& AAirliner::Base() const
+{
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    return Game && Game->Origin ? *Game->Origin : RunwayEnds[0];
+}
+
+void AAirliner::Brief()
+{
+    const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    const FRunwayEnd& Here = Base();
+    const FRunwayEnd& Goal = Game && Game->Goal ? *Game->Goal : Here;
+    Guidance.Heading = FMath::RoundToInt32(Here.Track)%360;
+    Guidance.Altitude = 3000;
+    Guidance.Course[0] = Guidance.Course[1] = FMath::RoundToInt32(Goal.Track)%360;
+    for (int32 I=0; I<2; ++I)
+    {
+        Frequencies[I*2] = Here.Tower;
+        Frequencies[I*2+1] = Here.Taxi;
+        Frequencies[4+I*2] = Goal.Beam;
+        Frequencies[5+I*2] = &Goal==&RunwayEnds[0] ? 114200 : 116200;
+    }
+    if (&Goal==&Here) return;
+    Computer.Plan(&Goal==&RunwayEnds[1] ? FDeckComputer::ToTampere : FDeckComputer::ToHelsinki,14000,290);
+    // The pressure controller is told the same cruise and where it ends.
+    FlightAltitude = 14000;
+    LandAltitude = FMath::RoundToDouble((Goal.Ground+38)/.3048/50)*50;
+    Guidance.Altitude = 14000;
+    Guidance.Speed = 250;
+    MapRange[0] = MapRange[1] = 40;
+}
+
+void AAirliner::Route(TArray<FVector2D>& Way) const
+{
+    if (!Computer.Active.Legs.IsValidIndex(Computer.Leg)) return;
+    Way.Add(FVector2D(GetActorLocation()));
+    for (int32 I=Computer.Leg; I<Computer.Active.Legs.Num(); ++I)
+    {
+        const auto& Fix = FDeckComputer::Fixes[Computer.Active.Legs[I]];
+        Way.Add({Fix.North*100,Start.Y+Fix.East*100});
+    }
+}
+
+bool AAirliner::Hurries() const
+{
+    return Guidance.Engaged() && !Guidance.Cws && Guidance.Lateral!=FDeckGuidance::ELateral::Roll && State.aboveGround>450 && State.load>.5;
+}
+
+void AAirliner::ToggleSpeed() { if (Guided || Accelerated || Hurries()) Accelerated = !Accelerated; }
 
 void AAirliner::CycleFlaps()
 {
@@ -335,6 +396,8 @@ void AAirliner::Tick(float Seconds)
     // An unconscious pilot does nothing.
     auto Down = [this,PC](FKey Key) { return Hypoxia<1 && PC->IsInputKeyDown(Key); };
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
+    if (Accelerated && !Guided && !Hurries()) Accelerated = false;
+    Guidance.Beam = Beam(Guidance.Channel==2 ? 1 : 0);
     Pending += FMath::Min(Seconds,0.25f)*(Accelerated ? 8 : 1);
     while (Pending>=FlightDelta)
     {
@@ -360,7 +423,9 @@ void AAirliner::Tick(float Seconds)
             if (Controls.reverse) Controls.throttle = 0;
             Parked = State.onGround && State.groundKnots<0.5 && Controls.throttle==0;
             Controls.brake = Parked || Down(EKeys::SpaceBar);
-            Controls.spoilers = (SpoilerLatched || Down(EKeys::B)) &&
+            // Armed together with the autobrake, they rise when the wheels touch.
+            const bool Settled = State.onGround && Setting(TEXT("AUTOBRAKE"))>1 && State.groundKnots>50 && Controls.throttle<.02;
+            Controls.spoilers = (SpoilerLatched || Settled || Down(EKeys::B)) &&
                 (SwitchOn(TEXT("SPOILER A")) || SwitchOn(TEXT("SPOILER B")));
             Controls.yaw = Down(EKeys::E)-Down(EKeys::Q);
             // Keyboard attitude demand, with JSBSim still integrating all forces and moments.
@@ -374,7 +439,9 @@ void AAirliner::Tick(float Seconds)
                 Guidance.TargetPitch = PitchTarget;
                 Guidance.TargetBank = BankTarget;
             }
+            if (Crewed) FlyRoute();
             Guidance.Update(State,Computer,Controls);
+            if (Guidance.Rolling && Controls.yaw==0) Controls.yaw = Guidance.Steer;
             if (Guidance.Engaged())
             {
                 PitchTarget = Guidance.TargetPitch;
@@ -386,7 +453,7 @@ void AAirliner::Tick(float Seconds)
         if (Game)
         {
             const FVector Wind = Game->Weather.Wind(State.aboveGround);
-            Controls.groundM = Game->Land.Top({State.north*100,Start.Y+State.east*100})/100;
+            Controls.groundM = Game->GroundTop({State.north*100,Start.Y+State.east*100})/100;
             Controls.northWindMps = Wind.X;
             Controls.eastWindMps = Wind.Y;
             Controls.downWindMps = -Wind.Z;
@@ -524,9 +591,16 @@ void AAirliner::Instruments(AHUD& Hud,float ScreenHeight) const
         FLinearColor::White,32,38);
     Hud.DrawText(TEXT("RMB Cursor    H Center    J HUD    R Reset    M Systems    Y Radio"),
         FLinearColor::White,32,56);
+    const FRunwayEnd& Near = EndAt(State.north,State.east);
     FString Tip = Failed ? TEXT("Flight stopped   /   R to restart") :
-        Parked ? TEXT("EFHK    /    Hold W for full power. At 140 kt hold Down until pitch target reaches +12.") :
+        Parked ? *FString::Printf(TEXT("%s    /    Hold W for full power. At 140 kt hold Down until pitch target reaches +12."),Near.Field) :
         State.onGround ? TEXT("RUNWAY    /    Q and E to steer") : TEXT("AIRBORNE    /    Release keys to hold pitch and bank targets");
+    if (!Failed && !Guided && Computer.Active.Legs.IsValidIndex(Computer.Leg) && !State.onGround)
+    {
+        const double Down = Computer.ToDescent(State);
+        Tip = FString::Printf(TEXT("%s   %.0f NM     %s%s     T  %s"),FDeckComputer::Fixes[Computer.Active.Legs[Computer.Leg]].Name,Computer.Remaining(State),
+            Down>.5 ? *FString::Printf(TEXT("descent in %.0f NM     "),Down) : TEXT(""),Hurries() ? *FString::Printf(TEXT("%dx     X  Change speed"),Accelerated ? 8 : 1) : TEXT(""),Crewed ? TEXT("Take control") : TEXT("Let the crew fly"));
+    }
     if (!Failed && Guided)
     {
         const TCHAR* Legs[] = {TEXT("Taxi out"),TEXT("Takeoff"),TEXT("Departure"),TEXT("Crosswind"),
@@ -536,7 +610,8 @@ void AAirliner::Instruments(AHUD& Hud,float ScreenHeight) const
     else if (!Failed && Parked)
     {
         Tip = Guide.leg==Circuit::Complete ? TEXT("Circuit complete    /    Tab  Exit     R  Reset on runway") :
-            FMath::Abs(State.north)<6 ? TEXT("EFHK   /   T  Guided circuit     W  Manual power     R  Start on runway") :
+            &Base()==&RunwayEnds[0] && !Computer.Active.Legs.Num() && FMath::Abs(State.north)<6 ? TEXT("EFHK   /   T  Guided circuit     W  Manual power     R  Start on runway") :
+            Computer.Active.Legs.Num() && Computer.Leg==0 ? TEXT("Route loaded   /   W  Take off, then LNAV, VNAV, A/T and CMD     T  Let the crew fly it") :
             TEXT("Parked    /    Tab  Exit     R  Start on runway");
     }
     if (!Failed && !Ready()) Tip = TEXT("M   Systems     I   Battery     1 / 2   Engine switches     Manual control");

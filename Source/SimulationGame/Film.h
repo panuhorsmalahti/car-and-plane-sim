@@ -90,6 +90,7 @@ private:
     void Inspect();
     void InspectJet();
     void InspectWorld();
+    void Pirkkala();                               // the airport at Tampere
     void InspectCar();                             // stills for checking models and effects, not in the film
     void People();                                 // those on foot, close up
     void Portrait();                               // the car in parts, for Tools/Film/portrait.py to join

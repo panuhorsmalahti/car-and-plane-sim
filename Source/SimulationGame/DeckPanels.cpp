@@ -234,7 +234,7 @@ void AAirliner::ApplyPanelControls(FlightInput& Sent) const
     const int32 Selected = Setting(TEXT("AUTOBRAKE"));
     if (State.onGround && Sent.throttle<.02 && Fed(TEXT("AUTOBRAKE")))
     {
-        const double Braking[] = {1,0,.25,.4,.6,1};
+        const double Braking[] = {1,0,.35,.5,.75,1};
         // Rejected take-off brakes only above 80 knots; landing settings from 30.
         if (State.groundKnots>(Selected==0 ? 80 : 30))
             Sent.brake = FMath::Max(Sent.brake,Braking[FMath::Clamp(Selected,0,5)]);

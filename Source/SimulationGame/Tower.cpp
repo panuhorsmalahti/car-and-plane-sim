@@ -1,4 +1,5 @@
 #include "Tower.h"
+#include "Airfields.h"
 #include "Airliner.h"
 #include "Helsinki.h"
 #include "HelsinkiTraffic.h"
@@ -168,45 +169,48 @@ FString FTower::Heard(int32 Frequency) const
 void FTower::Request(const AAirliner& Jet,AHelsinkiTraffic& Traffic)
 {
     const FlightState& S = Jet.Readings();
-    const FVector P = Jet.GetActorLocation();
-    const double X = P.X/100, Y = (P.Y-Helsinki::Runway)/100;
+    const FRunwayEnd& Field = EndAt(S.north,S.east);
+    const bool Home = &Field==&RunwayEnds[0];
+    const int32 Tower_ = Field.Tower, Ground_ = Field.Taxi;
+    // Along the runway as the aircraft's own frame counts it, and to its right.
+    const double X = Field.Along(S.north,S.east)-200, Y = Field.Across(S.north,S.east);
     const TCHAR* Me = TEXT("United 204");
     const UWorld* World = Jet.GetWorld();
     if (Clock<Free) return;             // the frequency is in use
     if (!S.onGround)
     {
-        if (Stage==EStage::Landing) { Say(Tower,FString::Printf(TEXT("%s, going around"),Me),7); Say(Tower,FString::Printf(TEXT("%s, roger, climb straight ahead 2000 feet"),Me),0); Stage = EStage::Flying; return; }
-        const int32 Ahead = Traffic.Arrivals(Jet.GetActorLocation());
-        Say(Tower,FString::Printf(TEXT("Helsinki Tower, %s, %.0f feet, request landing"),Me,FMath::RoundToDouble((S.height-3.3)/.3048/100)*100),7);
-        Say(Tower,Ahead ? FString::Printf(TEXT("%s, number %d, traffic ahead is a Boeing 737, continue approach runway 36"),Me,Ahead+1) :
-            FString::Printf(TEXT("%s, continue approach runway 36, number 1"),Me),0);
+        if (Stage==EStage::Landing) { Say(Tower_,FString::Printf(TEXT("%s, going around"),Me),7); Say(Tower_,FString::Printf(TEXT("%s, roger, climb straight ahead 2000 feet"),Me),0); Stage = EStage::Flying; return; }
+        const int32 Ahead = Home ? Traffic.Arrivals(Jet.GetActorLocation()) : 0;
+        Say(Tower_,FString::Printf(TEXT("%s Tower, %s, %.0f feet, request landing"),Field.Town,Me,FMath::RoundToDouble((S.height-3.3)/.3048/100)*100),7);
+        Say(Tower_,Ahead ? FString::Printf(TEXT("%s, number %d, traffic ahead is a Boeing 737, continue approach %s"),Me,Ahead+1,Field.Spoken) :
+            FString::Printf(TEXT("%s, continue approach %s, number 1"),Me,Field.Spoken),0);
         Stage = EStage::Inbound;
         return;
     }
-    const bool OnRunway = FMath::Abs(Y)<33 && X>-250 && X<3250;
+    const bool OnRunway = FMath::Abs(Y)<33 && X>-250 && X<Field.Long-150;
     if (Stage==EStage::Vacate || Stage==EStage::Landing)
     {
-        Say(Ground,FString::Printf(TEXT("Helsinki Ground, %s, runway vacated"),Me),7);
-        Say(Ground,FString::Printf(TEXT("%s, taxi to Hangar 1"),Me),1);
+        Say(Ground_,FString::Printf(TEXT("%s Ground, %s, runway vacated"),Field.Town,Me),7);
+        Say(Ground_,FString::Printf(TEXT("%s, taxi to %s"),Me,Home ? TEXT("Hangar 1") : TEXT("stand Bravo 1")),1);
         Stage = EStage::Silent;
         return;
     }
-    if (!OnRunway && Y<-75 && Stage!=EStage::Taxi)
+    if (!OnRunway && FMath::Abs(Y)>75 && Stage!=EStage::Taxi)
     {
-        Say(Ground,FString::Printf(TEXT("Helsinki Ground, %s, request taxi"),Me),7);
-        Say(Ground,FString::Printf(TEXT("%s, taxi to holding point runway 36"),Me),1);
+        Say(Ground_,FString::Printf(TEXT("%s Ground, %s, request taxi"),Field.Town,Me),7);
+        Say(Ground_,FString::Printf(TEXT("%s, taxi to holding point %s"),Me,Field.Spoken),1);
         Stage = EStage::Taxi;
         return;
     }
-    Say(Tower,FString::Printf(TEXT("Helsinki Tower, %s, ready for departure"),Me),7);
-    if (Traffic.Free(&Jet,5200))
+    Say(Tower_,FString::Printf(TEXT("%s Tower, %s, ready for departure"),Field.Town,Me),7);
+    if (!Home || Traffic.Free(&Jet,5200))
     {
-        Say(Tower,FString::Printf(TEXT("%s, %s, runway 36, cleared for take-off"),Me,*Winds(World)),0);
+        Say(Tower_,FString::Printf(TEXT("%s, %s, %s, cleared for take-off"),Me,*Winds(World),Field.Spoken),0);
         Stage = EStage::TakeOff;
     }
     else
     {
-        Say(Tower,OnRunway ? FString::Printf(TEXT("%s, hold position, traffic"),Me) : FString::Printf(TEXT("%s, hold short of runway 36, traffic on final"),Me),0);
+        Say(Tower_,OnRunway ? FString::Printf(TEXT("%s, hold position, traffic"),Me) : FString::Printf(TEXT("%s, hold short of %s, traffic on final"),Me,Field.Spoken),0);
         Stage = EStage::Wait;
     }
 }
@@ -220,58 +224,62 @@ void FTower::Update(AHelsinkiTraffic& Traffic,double Dt)
     if (Jet)
     {
         const FlightState& S = Jet->Readings();
-        const FVector P = Jet->GetActorLocation();
-        const double X = P.X/100, Y = (P.Y-Helsinki::Runway)/100;
-        const bool OnRunway = S.onGround && FMath::Abs(Y)<33 && X>-250 && X<3250;
+        const FRunwayEnd& Field = EndAt(S.north,S.east);
+        const bool Home = &Field==&RunwayEnds[0];
+        const int32 Tower_ = Field.Tower;
+        const double X = Field.Along(S.north,S.east)-200, Y = Field.Across(S.north,S.east);
+        const double Facing = FMath::Cos(FMath::DegreesToRadians(S.heading-Field.Track));
+        const auto Clear = [&](double Ahead,double Behind=0) { return !Home || (Behind ? Traffic.Free(Jet,Ahead,Behind) : Traffic.Free(Jet,Ahead)); };
+        const bool OnRunway = S.onGround && FMath::Abs(Y)<33 && X>-250 && X<Field.Long-150;
         const FString Me = TEXT("United 204");
         // The demonstration flight makes its own calls.
         const int32 Leg = Jet->GuidedLeg();
         if (Leg>=0 && Leg<=Circuit::Roll && Stage!=EStage::TakeOff)
         {
-            Say(Tower,FString::Printf(TEXT("%s, %s, runway 36, cleared for take-off"),*Me,*Winds(World)),0);
+            Say(Tower_,FString::Printf(TEXT("%s, %s, %s, cleared for take-off"),*Me,*Winds(World),Field.Spoken),0);
             Stage = EStage::TakeOff;
         }
         if (Leg==Circuit::Downwind && Stage==EStage::Flying) Request(*Jet,Traffic);
         if (Leg==Circuit::TaxiHome && Stage==EStage::Vacate) Request(*Jet,Traffic);
         // Whoever comes in without a word is given a clearance all the same.
         if (!S.onGround && S.aboveGround>60 && (Stage==EStage::Silent || Stage==EStage::Flying) && X<-1500 && X>-9500 && FMath::Abs(Y)<450 && S.climbFpm<0 &&
-            FMath::Cos(FMath::DegreesToRadians(S.heading))>.8) Stage = EStage::Inbound;
+            Facing>.8) Stage = EStage::Inbound;
         // A clearance nobody uses is taken back.
         Idle = Stage==EStage::TakeOff && S.onGround && S.groundKnots<3 ? Idle+Dt : 0;
         if (Idle>100)
         {
             Idle = 0;
             Stage = EStage::Silent;
-            Say(Tower,Me+TEXT(", cancel take-off clearance, call when ready"),0);
+            Say(Tower_,Me+TEXT(", cancel take-off clearance, call when ready"),0);
         }
-        if (Stage==EStage::Wait && Traffic.Free(Jet,5200))
+        if (Stage==EStage::Wait && Clear(5200))
         {
-            Say(Tower,FString::Printf(TEXT("%s, %s, runway 36, cleared for take-off"),*Me,*Winds(World)),0);
+            Say(Tower_,FString::Printf(TEXT("%s, %s, %s, cleared for take-off"),*Me,*Winds(World),Field.Spoken),0);
             Stage = EStage::TakeOff;
         }
-        if (Stage==EStage::TakeOff && !S.onGround && S.aboveGround>150) { Stage = EStage::Flying; Say(Tower,Me+TEXT(", airborne, right turn not below 2000 feet, report final"),0); }
+        if (Stage==EStage::TakeOff && !S.onGround && S.aboveGround>150) { Stage = EStage::Flying; Say(Tower_,Me+(Jet->Routed() ? TEXT(", airborne, climb on course, good flight") : TEXT(", airborne, right turn not below 2000 feet, report final")),0); }
         // Cleared once the runway is theirs; sent round if it is not by the last kilometre and a half.
-        const bool Final = !S.onGround && FMath::Abs(Y)<450 && X<250 && X>-9500 && FMath::Cos(FMath::DegreesToRadians(S.heading))>.8;
+        const bool Final = !S.onGround && FMath::Abs(Y)<450 && X<250 && X>-9500 && Facing>.8;
         if (Stage==EStage::Inbound && Final)
         {
-            if (Traffic.Free(Jet,0,-X)) { Stage = EStage::Landing; Say(Tower,FString::Printf(TEXT("%s, %s, runway 36, cleared to land"),*Me,*Winds(World)),0); }
-            else if (X>-1500 && Clock-Warned>30) { Warned = Clock; Stage = EStage::Flying; Say(Tower,Me+TEXT(", go around, runway occupied, climb straight ahead 2000 feet"),0); }
+            if (Clear(0,-X)) { Stage = EStage::Landing; Say(Tower_,FString::Printf(TEXT("%s, %s, %s, cleared to land"),*Me,*Winds(World),Field.Spoken),0); }
+            else if (X>-1500 && Clock-Warned>30) { Warned = Clock; Stage = EStage::Flying; Say(Tower_,Me+TEXT(", go around, runway occupied, climb straight ahead 2000 feet"),0); }
         }
         if (Stage==EStage::Landing && S.onGround && !OnRunway) Stage = EStage::Vacate;
         // On the runway without leave while somebody else is about to use it.
-        const bool Uninvited = OnRunway && !Promised() && Stage!=EStage::Vacate && !Traffic.Free(Jet,4000);
+        const bool Uninvited = OnRunway && !Promised() && Stage!=EStage::Vacate && !Clear(4000);
         if (Uninvited && !Trespass && Clock-Warned>25)
         {
             Warned = Clock;
             ++Incursions;
-            Say(Tower,Me+TEXT(", you are on runway 36 without clearance, vacate immediately, traffic on final"),0);
+            Say(Tower_,Me+TEXT(", you are on runway 36 without clearance, vacate immediately, traffic on final"),0);
         }
         Trespass = Uninvited;
         FString Traffic_;
         if (!S.onGround && S.aboveGround>120 && Clock-Alerted>70 && Traffic.Conflict(*Jet,Traffic_))
         {
             Alerted = Clock;
-            Say(Tower,Me+TEXT(", ")+Traffic_,0);
+            Say(Tower_,Me+TEXT(", ")+Traffic_,0);
         }
     }
     else if (Stage!=EStage::Silent) Stage = EStage::Silent;

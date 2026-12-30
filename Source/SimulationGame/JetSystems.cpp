@@ -210,6 +210,7 @@ void AAirliner::UpdatePower()
     if (ApuCooling>0 && (ApuCooling -= FlightDelta)<=0) ApuStarted = false;
     ApuSpool = FMath::Clamp(ApuSpool+FlightDelta*(ApuStarted ? .03 : -.06),0.,1.);
     Restowing = Controls.reverse>0 ? 10 : FMath::Max(0.,Restowing-FlightDelta);
+    HighestAltitude = State.onGround ? 0 : FMath::Max(HighestAltitude,State.height/.3048);
     if ((CabinAltitude>14000 || Setting(TEXT("PASS OXY"))) && Power.Live[FJetElectrics::BatteryBus]) PassOxygen = true;
     // Exhaust peaks while the APU accelerates, then settles.
     const double Exhaust = ApuStarted && ApuSpool<.95 ? 680 : ApuStarted ? 390 : State.totalAirC;

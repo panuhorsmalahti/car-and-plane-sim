@@ -33,6 +33,7 @@ public:
     void AddBuilding(FVector2D Centre,FVector2D Size);
     void AddForest(FVector2D Centre,FVector2D Radius);
     void AddRoad(const TArray<FVector>& Path,double Width,bool Loop=false);
+    void AddPiece(ELayer Layer,FVector2D A,FVector2D B,FVector2D C) { Add(Layer,A,B,C); }
     void AddPaving(FVector2D Centre,FVector2D Size);
     int32 Count(ELayer Layer) const { return Shapes[Layer].Num()/3; }
     bool Covers(ELayer Layer,FVector2D Ground) const;
@@ -58,6 +59,7 @@ public:
 private:
     struct FRoad { TArray<FVector2D> Points; double Width; };
     void Add(ELayer Layer,FVector2D A,FVector2D B,FVector2D C);
+    bool Drawn(ELayer Layer,FVector2D Ground) const;
     // The ground is drawn once, north up, over a wider area than the view needs. Views then show
     // a turned piece of that image until they come near its edge or zoom well away from it.
     struct FCache

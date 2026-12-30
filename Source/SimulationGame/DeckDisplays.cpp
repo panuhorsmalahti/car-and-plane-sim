@@ -99,6 +99,8 @@ void AAirliner::DrawFlightScales(UCanvas* Canvas,int32 Side)
         Guidance.VerticalLabel() : TEXT(""),28,InkWhite);
     D.Text(653,39,Guidance.Engaged() ? (Guidance.Cws ? TEXT("CWS") : TEXT("CMD")) :
         Guidance.Director[Side] ? TEXT("FD") : State.onGround ? TEXT("GROUND") : TEXT("AIR"),26,InkCyan);
+    if (Guidance.ArmedLateral) D.Text(284,62,TEXT("LOC"),18,InkWhite);
+    if (Guidance.ArmedVertical) D.Text(466,62,TEXT("G/S"),18,InkWhite);
     for (int X : {190,376,558}) D.Line({double(X),6},{double(X),74},InkGrey);
     const double Speed = FMath::Max(0.,State.knots);
     const double Alt = (State.height-3.3)/.3048+(Barometer[Side]-Controls.seaLevelHpa)*27.;
@@ -270,7 +272,7 @@ void AAirliner::DrawNavigation(UCanvas* Canvas,int32 Side)
     }
     for (const auto& Station : Navaids)
     {
-        const auto P = Map(Station.North,Station.East+EastOffset);
+        const auto P = Map(Station.North,Station.East);
         if (ShowStations[Side] && Visible(P))
         {
             D.Arc(P,9,0,360,InkCyan,3);
@@ -279,12 +281,21 @@ void AAirliner::DrawNavigation(UCanvas* Canvas,int32 Side)
         if (ShowPosition[Side]) D.Line(Center,P,InkGreen*.5f,2);
     }
     if (ShowPosition[Side])
-        D.Text(100,570,FString::Printf(TEXT("GPS N%.4f E%.4f"),60.3172+State.north/111320,
-            24.9633+(State.east-EastOffset)/55100),22,InkWhite);
-    // Runway endpoints use the same local datum as the modeled airfield.
-    const auto Near = Map(-200,0), Far = Map(3200,0);
-    if (Airports[Side] && Visible(Near) && Visible(Far)) D.Line(Near,Far,InkCyan,6);
-    if (Airports[Side] && Visible(Far)) D.Text(Far.X+36,Far.Y,TEXT("EFHK"),23,InkCyan);
+        D.Text(100,570,FString::Printf(TEXT("GPS N%.4f E%.4f"),60.3172+State.north/111430+State.east*2.794e-7,
+            24.9633+State.east/55100-State.north*3.36e-7),22,InkWhite);
+    for (int32 I=0; I<2 && Airports[Side]; ++I)
+    {
+        const auto& End = RunwayEnds[I];
+        const auto Near = Map(End.North,End.East), Far = Map(End.North+End.Way().X*End.Long,End.East+End.Way().Y*End.Long);
+        if (Visible(Near) && Visible(Far)) D.Line(Near,Far,InkCyan,6);
+        if (Visible(Far)) D.Text(Far.X+36,Far.Y,End.Field,23,InkCyan);
+        // The centreline of the approach, ten miles of it.
+        for (int32 K=0; K<20 && Visible(Near); K+=2)
+        {
+            const auto A = Map(End.North-End.Way().X*K*926,End.East-End.Way().Y*K*926), B = Map(End.North-End.Way().X*(K+1)*926,End.East-End.Way().Y*(K+1)*926);
+            if (Visible(A) && Visible(B)) D.Line(A,B,InkGrey,2);
+        }
+    }
     const auto Stand = Map(0,-160);
     if (Airports[Side] && Visible(Stand)) D.Box(Stand.X-4,Stand.Y-4,8,8,InkCyan);
     const auto Ahead = Center+D.Polar(0,Radius);

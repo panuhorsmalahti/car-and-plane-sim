@@ -1,4 +1,5 @@
 #include "WorldMap.h"
+#include "Airfields.h"
 #include "Airliner.h"
 #include "Helsinki.h"
 #include "Land.h"
@@ -210,8 +211,10 @@ void FWorldMap::AddRoad(const TArray<FVector>& Path,double Width,bool Loop)
 
 bool FWorldMap::Covers(ELayer Layer,FVector2D P) const
 {
-    if (Land && Land->Beyond(P))
-        switch (Land->Floor(P))
+    if (!Land || !Land->Beyond(P)) return Drawn(Layer,P);
+    // Out there only another airfield has surfaces of its own.
+    if (Land->North && Land->North->Beyond(P) && Layer!=Forest && Layer!=Water && Drawn(Layer,P)) return true;
+    switch (Land->Floor(P))
         {
         case FLand::Wood: return Layer==Forest;
         case FLand::Lake: return Layer==Water;
@@ -220,6 +223,10 @@ bool FWorldMap::Covers(ELayer Layer,FVector2D P) const
         case FLand::Verge: return Layer==Soil;
         default: return false;
         }
+}
+
+bool FWorldMap::Drawn(ELayer Layer,FVector2D P) const
+{
     constexpr double Tile = 1000;
     static_assert(int64(CellSize)%int64(Tile)==0);
     const FIntPoint Key(FMath::FloorToInt32(P.X/Tile),FMath::FloorToInt32(P.Y/Tile));
@@ -247,7 +254,7 @@ bool FWorldMap::Covers(ELayer Layer,FVector2D P) const
 
 void FWorldMap::Zoom(double Steps,FVector2D At)
 {
-    const double Whole = 5400*720/FMath::Max(200.,Big.Screen.GetSize().Y);
+    const double Whole = 26000*720/FMath::Max(200.,Big.Screen.GetSize().Y);
     const FVector2D Before = Big.Ground(At);
     Big.Scale = FMath::Clamp(Big.Scale*FMath::Pow(1.25,-Steps),12.,Whole);
     // Following keeps the player in the middle instead.
@@ -258,8 +265,9 @@ void FWorldMap::Pan(FVector2D Pixels)
 {
     Follow = false;
     Big.Centre = Big.Ground(Big.Screen.GetCenter()-Pixels);
-    Big.Centre.X = FMath::Clamp(Big.Centre.X,-Limit,Limit*.55);
-    Big.Centre.Y = FMath::Clamp(Big.Centre.Y,-Limit*.55,Limit);
+    const bool Far = Land && Land->North;
+    Big.Centre.X = FMath::Clamp(Big.Centre.X,-Limit,Far ? 13800000. : Limit*.55);
+    Big.Centre.Y = FMath::Clamp(Big.Centre.Y,Far ? -9500000. : -Limit*.55,Limit);
 }
 
 void FWorldMap::Show(UWorld& World,UCanvas& Canvas,FCache& Cache,const FView& View)
@@ -327,7 +335,7 @@ void FWorldMap::Render(UWorld& World,FCache& Cache)
     {
         // The satellite's picture, dimmed, with the game's own ground cut out of it.
         struct FSheet_ { const TCHAR* Name; FVector2D From; double Side; };
-        for (const FSheet_& Sheet : {FSheet_{TEXT("/Game/Land/T_LandWide.T_LandWide"),{-4648000,-3448000},8192000},FSheet_{TEXT("/Game/Land/T_LandPhoto.T_LandPhoto"),{-2600000,-1400000},4096000}})
+        for (const FSheet_& Sheet : {FSheet_{TEXT("/Game/Land/T_LandFar.T_LandFar"),{0,-12000000},16384000},FSheet_{TEXT("/Game/Land/T_LandPirkkala.T_LandPirkkala"),{11424000,-7636000},2048000},FSheet_{TEXT("/Game/Land/T_LandWide.T_LandWide"),{-4648000,-3448000},8192000},FSheet_{TEXT("/Game/Land/T_LandPhoto.T_LandPhoto"),{-2600000,-1400000},4096000}})
             if (auto* Picture = LoadObject<UTexture2D>(nullptr,Sheet.Name); Picture && Picture->GetResource())
             {
                 const FVector2D UV[] = {{0,0},{1,0},{1,1},{0,1}};
@@ -350,10 +358,11 @@ void FWorldMap::Render(UWorld& World,FCache& Cache)
         // Roads down to those that would be a blur at this scale.
         const int32 Least = View.Scale>4500 ? FLand::Trunk : View.Scale>2200 ? FLand::Primary : View.Scale>1100 ? FLand::Secondary : View.Scale>520 ? FLand::Tertiary : FLand::Residential;
         const FBox2D Whole(View.Centre-View.Scale*Pixels.Size()/2,View.Centre+View.Scale*Pixels.Size()/2);
-        for (int32 Grade=Least; Grade>=0; --Grade)
+        for (const FLand* Part : {Land,static_cast<const FLand*>(Land->North.Get())})
+        for (int32 Grade=Least; Part && Grade>=0; --Grade)
         {
             const FLinearColor Ink = Grade<=FLand::Trunk ? Tone(176,160,118) : Grade<=FLand::Secondary ? Tone(134,142,152) : Tone(98,106,114);
-            for (const FLand::FWay& Way : Land->Ways())
+            for (const FLand::FWay& Way : Part->Ways())
             {
                 if (Way.Grade!=Grade || !Way.Bounds.Intersect(Whole)) continue;
                 const double Half = FMath::Max(Way.Width/View.Scale,Grade<=FLand::Trunk ? 2.4 : Grade<=FLand::Secondary ? 1.8 : 1.3)/2;
@@ -471,9 +480,20 @@ void FWorldMap::DrawMarkers(AHUD& Hud,UCanvas& Canvas,const ASimGameMode& Game,c
             Name(TEXT("AHVENISTO"),View.Project(Lap.GetCenter()),17,White,true);
         }
         if (Land)
-            for (const FLand::FTown& Town : Land->Towns())
+            for (const FLand* Part : {Land,static_cast<const FLand*>(Land->North.Get())})
+            if (Part) for (const FLand::FTown& Town : Part->Towns())
                 if (View.Scale*U<(Town.Rank==0 ? 1e9 : Town.Rank==1 ? 6000 : Town.Rank==2 ? 1500 : 450))
                     Name(Town.Rank<2 ? Town.Name.ToUpper() : Town.Name,View.Project(Town.At),Town.Rank==0 ? 18 : Town.Rank==1 ? 15 : 12,Town.Rank<2 ? White : Tone(196,204,212),Town.Rank<2);
+        if (Land && Land->North)
+        {
+            const FVector2D Field(12480000,-6613000);
+            if (View.Scale*U<9000) Name(TEXT("TAMPERE-PIRKKALA AIRPORT"),View.Project(Field),17,White,true);
+            else
+            {
+                Name(TEXT("TAMPERE"),View.Project({13250000,-5930000}),17,White,true);
+                Name(TEXT("HELSINKI"),View.Project({-1500000,300000}),17,White,true);
+            }
+        }
         for (const FPlace& Place : Places)
         {
             const FVector2D At = View.Project(Place.At);
@@ -507,6 +527,30 @@ void FWorldMap::DrawMarkers(AHUD& Hud,UCanvas& Canvas,const ASimGameMode& Game,c
         Fill(Canvas,Triangles,SE_BLEND_Translucent);
     };
     const APawn* Player = Hud.GetOwningPawn();
+    // The way the flight computer has been given.
+    if (const auto* Jet = Cast<AAirliner>(Player))
+    {
+        TArray<FVector2D> Way;
+        Jet->Route(Way);
+        for (int32 I=1; I<Way.Num(); ++I)
+        {
+            FVector2D A = View.Project(Way[I-1]), B = View.Project(Way[I]);
+            // Only the part on the sheet.
+            double From = 0, Until = 1;
+            const FVector2D D = B-A;
+            for (int32 K=0; K<2; ++K)
+            {
+                const double Step = D[K], Low = View.Screen.Min[K]-A[K], High = View.Screen.Max[K]-A[K];
+                if (FMath::Abs(Step)<1e-6) { if (Low>0 || High<0) Until = -1; continue; }
+                From = FMath::Max(From,FMath::Min(Low/Step,High/Step));
+                Until = FMath::Min(Until,FMath::Max(Low/Step,High/Step));
+            }
+            if (From>=Until) continue;
+            B = A+D*Until;
+            A += D*From;
+            Hud.DrawLine(A.X,A.Y,B.X,B.Y,Tone(214,96,196),2*U);
+        }
+    }
     if (Game.Traffic)
     {
         if (View.Scale<350) for (int32 I=0; I<Game.Traffic->CarCount(); ++I) Spot(Game.Traffic->CarPosition(I),Tone(170,178,188),2.6f);

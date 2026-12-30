@@ -1,4 +1,5 @@
 #include "SimGameMode.h"
+#include "Airfields.h"
 #include "GhostCar.h"
 #include "PhotoMode.h"
 #include "CarDamage.h"
@@ -54,6 +55,8 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     ColdStart = UGameplayStatics::HasOption(Options,TEXT("Cold"));
     RaceStart = UGameplayStatics::HasOption(Options,TEXT("Race"));
     Depart = UGameplayStatics::HasOption(Options,TEXT("Depart"));
+    Origin = EndOf(UGameplayStatics::ParseOption(Options,TEXT("From")));
+    Goal = EndOf(UGameplayStatics::ParseOption(Options,TEXT("To")));
     // A season asked for on the way in holds until the menu changes it.
     static const TCHAR* Seasons[] = {TEXT("Summer"),TEXT("Autumn"),TEXT("Winter"),TEXT("Spring")};
     for (int32 I=0; I<4; ++I) if (UGameplayStatics::HasOption(Options,Seasons[I]) || FParse::Param(FCommandLine::Get(),Seasons[I])) SeasonAsked = I;
@@ -169,11 +172,17 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     }
     for (double Sign : {-1.,1.}) HB({Sign*21000,32000,45},{38000,60,90},Trim);
     // Giant scaled cube LODs can cover paint. Keep collision separate from the tiled visual ground.
-    if (!Land.Load()) UE_LOG(LogTemp,Error,TEXT("Content/Land/Helsinki.land is missing: the world ends at the airport"));
+    if (!Land.Load()) { UE_LOG(LogTemp,Error,TEXT("Content/Land/Helsinki.land is missing: the world ends at the airport")); }
+    else
+    {
+        Land.North = MakeShared<FLand>();
+        if (!Land.North->Load(TEXT("Tampere"))) Land.North.Reset();
+    }
     Map.Land = &Land;
     for (const FBox2D& Part : Land.OwnGround())
         Box(FVector(Part.GetCenter(),-60),FVector(Part.GetSize(),120),{0.095f,0.205f,0.055f})->SetActorHiddenInGame(true);
     BuildHelsinki();
+    BuildPirkkala();
     if (Pavement)
     {
         // These are boxes without the measures that roads carry.

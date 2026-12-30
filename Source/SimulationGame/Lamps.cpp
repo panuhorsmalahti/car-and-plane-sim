@@ -88,10 +88,10 @@ void FLamplight::Add(const FPost& Post,float Pool,float Size)
     if (!Glow) return;
     Glow->Put(Post.At+Post.Way*8,Post.Colour*3.2f,Size,Post.Way,0);
     if (Pool<=0 || Post.Way.Z>-.1) return;
-    const FVector Foot = Post.At-Post.Way*(Post.At.Z/Post.Way.Z);
+    const FVector Foot = Post.At-Post.Way*((Post.At.Z-Post.Floor)/Post.Way.Z);
     const double D2 = FMath::Square((Foot-Post.At).Size()/100);
     // Asphalt sends back about a twentieth of what falls on it.
-    Patch(FVector(Foot.X,Foot.Y,5),Pool,Post.Colour*(Post.Candela/D2*.05f/UE_PI),false);
+    Patch(FVector(Foot.X,Foot.Y,Post.Floor+5),Pool,Post.Colour*(Post.Candela/D2*.05f/UE_PI),false);
 }
 
 void FLamplight::Finish()

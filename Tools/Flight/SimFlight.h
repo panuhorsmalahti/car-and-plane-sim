@@ -35,7 +35,7 @@ struct FlightModel;
 #else
 #define SIM_API extern "C" __declspec(dllimport)
 #endif
-SIM_API FlightModel* FlightStart(const char* root, int cold = 0);
+SIM_API FlightModel* FlightStart(const char* root, int cold = 0, double north = 0, double east = 0, double heading = 0, double groundM = 0);
 SIM_API int FlightStep(FlightModel* model, const FlightInput* controls, FlightState* state);
 SIM_API void FlightStop(FlightModel* model);
 inline constexpr double FlightDelta = 1.0/120.0;

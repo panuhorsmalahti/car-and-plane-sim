@@ -14,10 +14,99 @@ double FDeckComputer::Bearing(const FlightState& State,int32 Index) const
     return Angle<0 ? Angle+360 : Angle;
 }
 
+TArray<int32> FDeckComputer::Ways(int32 Kind)
+{
+    switch (Kind)
+    {
+    case ToTampere: return {2,11,12,13};
+    case ToHelsinki: return {14,15,16,17,18,19};
+    case Arrive24: return {11,12,13};
+    case Arrive36: return {17,18,19};
+    case Circuits: return {1,2,3,4,5,6,0};
+    default: return {6,0};
+    }
+}
+
+void FDeckComputer::Plan(int32 Kind,int32 Feet,int32 Knots)
+{
+    Active.Legs = Ways(Kind);
+    Active.CruiseFeet = Feet;
+    Active.CruiseKnots = Knots;
+    Editing = Tracking = false;
+    Leg = 0;
+}
+
+double FDeckComputer::Remaining(const FlightState& State,int32 Until) const
+{
+    if (!Active.Legs.IsValidIndex(Leg)) return 0;
+    if (Until==INDEX_NONE) Until = Active.Legs.Num()-1;
+    double Sum = Distance(State,Active.Legs[Leg]);
+    for (int32 I=Leg+1; I<=Until; ++I)
+    {
+        const auto& A = Fixes[Active.Legs[I-1]];
+        const auto& B = Fixes[Active.Legs[I]];
+        Sum += FVector2D(B.North-A.North,B.East-A.East).Size()/1852;
+    }
+    return Sum;
+}
+
+double FDeckComputer::Course(const FlightState& State) const
+{
+    const auto& To = Fixes[Active.Legs[Leg]];
+    const FVector2D Way = FVector2D(To.North,To.East)-From;
+    if (!Tracking || Way.Size()<500) return Bearing(State,Active.Legs[Leg]);
+    const FVector2D U = Way.GetSafeNormal();
+    const double Off = FVector2D::CrossProduct(U,FVector2D(State.north,State.east)-From);
+    const double Back = FMath::RadiansToDegrees(FMath::Atan2(Off,FMath::Max(900.,State.groundKnots*.5144*12)));
+    return FMath::RadiansToDegrees(FMath::Atan2(U.Y,U.X))-FMath::Clamp(Back,-45.,45.);
+}
+
+double FDeckComputer::PathFeet(const FlightState& State) const
+{
+    double Feet = Active.CruiseFeet;
+    for (int32 I=Leg; I<Active.Legs.Num(); ++I)
+        if (const auto& Fix = Fixes[Active.Legs[I]]; Fix.Feet) Feet = FMath::Min(Feet,Fix.Feet+Remaining(State,I)*318.4);
+    return Feet;
+}
+
+double FDeckComputer::ToDescent(const FlightState& State) const
+{
+    double Soonest = 1e9;
+    for (int32 I=Leg; I<Active.Legs.Num(); ++I)
+        if (const auto& Fix = Fixes[Active.Legs[I]]; Fix.Feet) Soonest = FMath::Min(Soonest,Remaining(State,I)-(Active.CruiseFeet-Fix.Feet)/318.4);
+    return Soonest<1e8 ? Soonest : 0;
+}
+
+double FDeckComputer::PathKnots(const FlightState& State) const
+{
+    double Knots = Active.CruiseKnots;
+    // 250 knots below ten thousand feet, slowing down in good time.
+    const double Feet = (State.height-3.3)/.3048;
+    if (Feet<10000 || PathFeet(State)<Active.CruiseFeet-50) Knots = FMath::Min(Knots,250+FMath::Max(0.,Feet-10300)/70);
+    for (int32 I=Leg; I<Active.Legs.Num(); ++I)
+        if (const auto& Fix = Fixes[Active.Legs[I]]; Fix.Knots) Knots = FMath::Min(Knots,Fix.Knots+FMath::Max(0.,Remaining(State,I)-1)*9);
+    return FMath::Max(Knots,FMath::Min(double(Active.CruiseKnots),Handling::Manoeuvre(State.flaps,State.massKg)));
+}
+
 void FDeckComputer::Update(const FlightState& State)
 {
-    if (!State.onGround && Active.Legs.IsValidIndex(Leg) && Distance(State,Active.Legs[Leg])<.35)
+    if (State.onGround || !Active.Legs.IsValidIndex(Leg)) { Tracking = false; return; }
+    if (!Tracking) { From = {State.north,State.east}; Tracking = true; }
+    const auto& To = Fixes[Active.Legs[Leg]];
+    // Turns begin before the fix, so that they end on the next leg.
+    double Lead = 0;
+    if (Active.Legs.IsValidIndex(Leg+1))
+    {
+        const auto& Next = Fixes[Active.Legs[Leg+1]];
+        const double Turn = FMath::Abs(FRotator::NormalizeAxis(FMath::RadiansToDegrees(FMath::Atan2(Next.East-To.East,Next.North-To.North))-State.track));
+        const double Speed = State.groundKnots*.5144;
+        Lead = FMath::Min(4.,(Speed*Speed/(9.81*FMath::Tan(FMath::DegreesToRadians(22.)))*FMath::Tan(FMath::DegreesToRadians(FMath::Min(Turn,140.)/2))+Speed*3)/1852);
+    }
+    if (Distance(State,Active.Legs[Leg])<FMath::Max(.35,Lead))
+    {
+        From = {To.North,To.East};
         ++Leg;
+    }
 }
 
 void FDeckComputer::Press(int32 Side,const FString& Key)
@@ -56,6 +145,7 @@ void FDeckComputer::Press(int32 Side,const FString& Key)
             return;
         }
         Active = Modified;
+        Tracking = false;
         Leg = 0;
         Editing = false;
         return;
@@ -106,10 +196,11 @@ void FDeckComputer::Press(int32 Side,const FString& Key)
     }
     if (Unit.Page==TEXT("DEP ARR"))
     {
-        if (Row==0)
+        if (Row<3)
         {
             Modified = Route;
-            Modified.Legs = Left ? TArray<int32>{1,2,3,4,5,6,0} : TArray<int32>{6,0};
+            static const int32 Offered[3][2] = {{Circuits,Straight},{ToTampere,ToHelsinki},{Arrive24,Arrive36}};
+            Modified.Legs = Ways(Offered[Row][Left ? 0 : 1]);
             Editing = true;
             Unit.Page = TEXT("LEGS");
             Unit.Offset = 0;
@@ -205,16 +296,18 @@ void FDeckComputer::Page(int32 Side,const FlightState& State,TArray<FString>& Ro
     else if (Unit.Page==TEXT("DEP ARR"))
     {
         Rows[1]=TEXT("<CIRCUIT   FINAL>");
-        Rows[2]=TEXT("EFHK  LOCAL FIELD");
-        Rows[3]=TEXT("RWY 000 TRUE");
-        Rows[4]=TEXT("3400 M");
+        Rows[2]=TEXT("<TO EFTP  TO EFHK>");
+        Rows[3]=TEXT("<EFTP 24  EFHK 36>");
+        Rows[4]=TEXT("ILS 110.10  110.30");
     }
     else if (Unit.Page==TEXT("PROG"))
     {
         Rows[1] = Active.Legs.IsValidIndex(Leg) ?
             FString::Printf(TEXT("%s  %.1f NM"),Fixes[Active.Legs[Leg]].Name,Distance(State,Active.Legs[Leg])) :
             TEXT("NO ACTIVE LEG");
-        Rows[2] = FString::Printf(TEXT("GS %.0f   TAS %.0f"),State.groundKnots,State.trueKnots);
+        const double Down = ToDescent(State);
+        Rows[2] = !Active.Legs.IsValidIndex(Leg) ? FString::Printf(TEXT("GS %.0f   TAS %.0f"),State.groundKnots,State.trueKnots) :
+            FString::Printf(TEXT("DEST %.0f  %s"),Remaining(State),Down>.5 ? *FString::Printf(TEXT("T/D %.0fNM"),Down) : TEXT("DESCEND"));
         Rows[3] = FString::Printf(TEXT("FUEL %.0f KG"),State.fuelKg);
         Rows[4] = FString::Printf(TEXT("FLOW %.0f KG/H"),State.flowKgHour[0]+State.flowKgHour[1]);
         Rows[5] = FString::Printf(TEXT("ALT %.0f FT"),(State.height-3.3)/.3048);

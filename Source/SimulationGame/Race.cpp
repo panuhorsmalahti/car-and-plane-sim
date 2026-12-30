@@ -32,7 +32,7 @@ namespace
     constexpr double FreshGrip = 1.05;  // friction coefficient the pace is planned for
     // Relaxed, normal, quick, expert.
     constexpr double LevelSkill[] = {-.09,0,.03,.055}, LevelError[] = {1.,.5,.25,.1};
-    constexpr double Entry = 139;       // metres before the line where the pit lane begins
+    constexpr double PitEntry = 139;       // metres before the line where the pit lane begins
     constexpr double GreenAt = FirstLight+5*LightEvery+.4;
 }
 
@@ -403,7 +403,7 @@ void ARace::Steer(int32 Index,double Seconds)
         Pace = FMath::Min(Pace,FMath::Sqrt(FMath::Max(9.,FMath::Square(Me.Pace[K])*Me.Grip+2*Slowing*D+2*9.81*Climb)));
     }
     // Into the pit lane: hug its side of the road and brake for the limit.
-    const double ToEntry = Around(N-Entry-Place.S);
+    const double ToEntry = Around(N-PitEntry-Place.S);
     if (Phase==EPhase::Racing && !Me.Pitting && !Me.Finish && ToEntry>100 && ToEntry<220 && WantsStop(Me)) Me.Pitting = true;
     if (Me.Pitting)
     {

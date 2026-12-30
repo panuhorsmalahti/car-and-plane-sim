@@ -35,6 +35,8 @@ public:
     FRaceTrack Track;
     FWoods Woods;
     FLand Land;
+    // What an aircraft would come down on, pavement included, in cm.
+    double GroundTop(FVector2D P) const;
     // Everyone who needs solid ground: the camera, cars, people and aircraft low down.
     void Tread(bool Force=false);
     FSimWeather Weather;
@@ -53,6 +55,9 @@ public:
     bool ColdStart = false;
     // Start the 737 set up for departure, seen from the captain's seat.
     bool Depart = false;
+    // Where the 737 starts and where its flight computer is told to go; the same place for circuits.
+    const struct FRunwayEnd* Origin = nullptr;
+    const FRunwayEnd* Goal = nullptr;
     UPROPERTY()
     TObjectPtr<class AHelsinkiTraffic> Traffic;
     UPROPERTY()
@@ -168,6 +173,8 @@ private:
     friend class AFilm;
     friend class APhotoMode;
     void UpdateDaylight();
+    TWeakObjectPtr<class USkyAtmosphereComponent> Planet;
+    TWeakObjectPtr<USceneComponent> Dome;
     UPROPERTY()
     TObjectPtr<class UMaterialInstanceDynamic> Pavement;
     void ToggleStats() { ShowStats = !ShowStats; }
@@ -193,6 +200,8 @@ private:
     TObjectPtr<UStaticMesh> TreeShape;
     void MarkCourse();
     void BuildHelsinki();
+    void BuildPirkkala();
+    FBox2D FarField = FBox2D(ForceInit);        // of Tampere-Pirkkala
     void DressTerrain(class UProceduralMeshComponent* Terrain);
     void RunwayDetail(AActor* Region,USceneComponent* Root,VehicleMesh::FPanelMesh& Ground);
     UPROPERTY()

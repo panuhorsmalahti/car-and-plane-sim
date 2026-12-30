@@ -15,18 +15,18 @@
 
 namespace
 {
-    constexpr double CellOwn = 4000, SquareSide = 4096000;
+    constexpr double CellOwn = 4000;
     FIntPoint BlockOf(FVector2D P) { return {FMath::FloorToInt32(P.X/FLand::Block),FMath::FloorToInt32(P.Y/FLand::Block)}; }
     FBox2D BoxOf(FIntPoint Key) { return FBox2D(FVector2D(Key)*FLand::Block,(FVector2D(Key)+1)*FLand::Block); }
     // How far roads are drawn and things can be touched, and when they go again.
     constexpr double Draw = 450000, Undraw = 520000, Touch = 45000, Untouch = 75000, TouchTile = 60000, UntouchTile = 160000;
 }
 
-bool FLand::Load()
+bool FLand::Load(const TCHAR* File)
 {
     TArray<uint8> Bytes, Payload;
     int32 Size = 0;
-    if (!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Land/Helsinki.land"))) || Bytes.Num()<8) return false;
+    if (!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Land")/(FString(File)+TEXT(".land")))) || Bytes.Num()<8) return false;
     FMemory::Memcpy(&Size,Bytes.GetData(),4);
     if (Size<16 || Size>256*1024*1024) return false;
     Payload.SetNumUninitialized(Size);
@@ -34,7 +34,8 @@ bool FLand::Load()
     FMemoryReader In(Payload);
     ANSICHAR Magic[4];
     In.Serialize(Magic,4);
-    if (FMemory::Memcmp(Magic,"LND1",4)!=0) return false;
+    const bool Placed = FMemory::Memcmp(Magic,"LND2",4)==0;
+    if (!Placed && FMemory::Memcmp(Magic,"LND1",4)!=0) return false;
     auto Count = [&](int64 Stride)
     {
         int32 N = 0;
@@ -51,6 +52,11 @@ bool FLand::Load()
     float High = 0;
     In << High;
     Datum = High*100;
+    float Sizes[2] = {40960,5120};
+    if (Placed) In.Serialize(Sizes,8);
+    Span = Sizes[0]*100;
+    Coarse = Sizes[1]*100;
+    if (Span<256000 || Span>1e8 || Coarse<1) return false;
     for (int32 I=Count(16); I>0; --I)
     {
         float V[4];
@@ -62,6 +68,7 @@ bool FLand::Load()
     In << Inner;
     for (FTile& T : Read)
     {
+        T.Wide = &T-Read.GetData()<Inner ? 256000 : Coarse;
         float Cell = 0, X = 0, Y = 0;
         int32 Points = 0, Faces = 0, Pools = 0, PoolFaces = 0;
         In << Cell << X << Y << Points << Faces << Pools << PoolFaces;
@@ -125,15 +132,16 @@ bool FLand::Load()
         Text.Add(0);
         Names.Add({FString(UTF8_TO_TCHAR(reinterpret_cast<const char*>(Text.GetData()))),FVector2D(X,Y)*100,Rank});
     }
-    if (In.IsError() || !In.AtEnd()) { UE_LOG(LogTemp,Error,TEXT("Helsinki.land is damaged")); return false; }
+    if (In.IsError() || !In.AtEnd()) { UE_LOG(LogTemp,Error,TEXT("%s.land is damaged"),File); return false; }
     Tiles = MoveTemp(Read);
-    Square = FBox2D(Tiles[0].Corner,Tiles[0].Corner+FVector2D(SquareSide));
+    Square = FBox2D(Tiles[0].Corner,Tiles[0].Corner+FVector2D(Span));
+    for (int32 I=Inner; I<Tiles.Num(); ++I) Outer.Add({FMath::FloorToInt32(Tiles[I].Corner.X/Coarse),FMath::FloorToInt32(Tiles[I].Corner.Y/Coarse)},I);
 
-    const int32 Side = FMath::RoundToInt32(SquareSide/CellOwn);
-    Taken.SetNumZeroed(Side*Side);
+    const int32 Row = FMath::RoundToInt32(Span/CellOwn);
+    Taken.SetNumZeroed(Row*Row);
     for (const FBox2D& Box : Ours)
         for (int32 X=FMath::RoundToInt32((Box.Min.X-Square.Min.X)/CellOwn); X<FMath::RoundToInt32((Box.Max.X-Square.Min.X)/CellOwn); ++X)
-            for (int32 Y=FMath::RoundToInt32((Box.Min.Y-Square.Min.Y)/CellOwn); Y<FMath::RoundToInt32((Box.Max.Y-Square.Min.Y)/CellOwn); ++Y) Taken[X*Side+Y] = 1;
+            for (int32 Y=FMath::RoundToInt32((Box.Min.Y-Square.Min.Y)/CellOwn); Y<FMath::RoundToInt32((Box.Max.Y-Square.Min.Y)/CellOwn); ++Y) Taken[X*Row+Y] = 1;
     // What lies wholly below the game's own ground is neither seen nor touched.
     for (int32 I=0; I<Inner; ++I)
     {
@@ -172,31 +180,41 @@ bool FLand::Load()
     return true;
 }
 
+const FLand& FLand::Of(FVector2D P) const
+{
+    if (!North || Square.IsInside(P)) return *this;
+    return North->Square.IsInside(P) || !TileAt(P) ? *North : *this;
+}
+
 bool FLand::Own(FVector2D P,double Margin) const
 {
     if (Taken.IsEmpty()) return true;
-    const int32 Side = FMath::RoundToInt32(SquareSide/CellOwn);
+    const int32 Row = FMath::RoundToInt32(Span/CellOwn);
     const FVector2D Q = P-Square.Min;
     for (int32 X=FMath::FloorToInt32((Q.X-Margin)/CellOwn); X<=FMath::FloorToInt32((Q.X+Margin)/CellOwn); ++X)
         for (int32 Y=FMath::FloorToInt32((Q.Y-Margin)/CellOwn); Y<=FMath::FloorToInt32((Q.Y+Margin)/CellOwn); ++Y)
-            if (X>=0 && Y>=0 && X<Side && Y<Side && Taken[X*Side+Y]) return true;
+            if (X>=0 && Y>=0 && X<Row && Y<Row && Taken[X*Row+Y]) return true;
     return false;
 }
 
 const FLand::FTile* FLand::TileAt(FVector2D P) const
 {
-    if (!Square.IsInside(P)) return nullptr;
-    const int32 N = 16, X = FMath::Min(N-1,FMath::FloorToInt32((P.X-Square.Min.X)/256000)), Y = FMath::Min(N-1,FMath::FloorToInt32((P.Y-Square.Min.Y)/256000));
+    if (!Square.IsInside(P))
+    {
+        const int32* I = Coarse>0 ? Outer.Find({FMath::FloorToInt32(P.X/Coarse),FMath::FloorToInt32(P.Y/Coarse)}) : nullptr;
+        return I ? &Tiles[*I] : nullptr;
+    }
+    const int32 N = FMath::RoundToInt32(Span/256000), X = FMath::Min(N-1,FMath::FloorToInt32((P.X-Square.Min.X)/256000)), Y = FMath::Min(N-1,FMath::FloorToInt32((P.Y-Square.Min.Y)/256000));
     return Tiles.IsValidIndex(X*N+Y) ? &Tiles[X*N+Y] : nullptr;
 }
 
 int32 FLand::FaceAt(const FTile& T,FVector2D P) const
 {
-    constexpr int32 Side = 32;
-    const double Wide = 256/Side;
+    constexpr int32 Row = 32;
+    const double Wide = 256/Row;
     if (T.Buckets.IsEmpty())
     {
-        T.Buckets.SetNum(Side*Side);
+        T.Buckets.SetNum(Row*Row);
         for (int32 F=0; F<T.Faces.Num()/3; ++F)
         {
             int32 Low[2] = {256,256}, High[2] = {0,0};
@@ -205,12 +223,12 @@ int32 FLand::FaceAt(const FTile& T,FVector2D P) const
                 const int32 V = T.Faces[F*3+K], At[2] = {T.X[V],T.Y[V]};
                 for (int32 A=0; A<2; ++A) { Low[A] = FMath::Min(Low[A],At[A]); High[A] = FMath::Max(High[A],At[A]); }
             }
-            for (int32 X=Low[0]/int32(Wide); X<=FMath::Min(Side-1,(High[0]-1)/int32(Wide)); ++X)
-                for (int32 Y=Low[1]/int32(Wide); Y<=FMath::Min(Side-1,(High[1]-1)/int32(Wide)); ++Y) T.Buckets[X*Side+Y].Add(uint16(F));
+            for (int32 X=Low[0]/int32(Wide); X<=FMath::Min(Row-1,(High[0]-1)/int32(Wide)); ++X)
+                for (int32 Y=Low[1]/int32(Wide); Y<=FMath::Min(Row-1,(High[1]-1)/int32(Wide)); ++Y) T.Buckets[X*Row+Y].Add(uint16(F));
         }
     }
     const FVector2D Q = (P-T.Corner)/T.Cell;
-    const int32 B = FMath::Clamp(FMath::FloorToInt32(Q.X/Wide),0,Side-1)*Side+FMath::Clamp(FMath::FloorToInt32(Q.Y/Wide),0,Side-1);
+    const int32 B = FMath::Clamp(FMath::FloorToInt32(Q.X/Wide),0,Row-1)*Row+FMath::Clamp(FMath::FloorToInt32(Q.Y/Wide),0,Row-1);
     for (const uint16 F : T.Buckets[B])
     {
         const uint16* V = &T.Faces[F*3];
@@ -223,6 +241,7 @@ int32 FLand::FaceAt(const FTile& T,FVector2D P) const
 
 double FLand::Height(FVector2D P) const
 {
+    if (const FLand& There = Of(P); &There!=this) return There.Height(P);
     if (!Ready() || Own(P)) return 0;
     const FTile* T = TileAt(P);
     const int32 F = T ? FaceAt(*T,P) : INDEX_NONE;
@@ -233,6 +252,7 @@ double FLand::Height(FVector2D P) const
 
 double FLand::Top(FVector2D P) const
 {
+    if (const FLand& There = Of(P); &There!=this) return There.Top(P);
     const double Bed = Height(P);
     if (Floor(P)!=Lake) return Bed;
     const FTile* T = TileAt(P);
@@ -347,7 +367,21 @@ const TArray<uint8>& FLand::Plan(FIntPoint Key) const
 
 FLand::EFloor FLand::Floor(FVector2D P) const
 {
-    if (!Square.IsInside(P)) return Lake;
+    if (const FLand& There = Of(P); &There!=this) return There.Floor(P);
+    if (!Square.IsInside(P))
+    {
+        // The wide land knows only its water.
+        const FTile* T = TileAt(P);
+        if (!T) return Lake;
+        const FVector2D Q = (P-T->Corner)/T->Cell;
+        double Best = 9, Level = -1e9;
+        for (int32 I=0; I<T->WaterOf.Num(); ++I)
+        {
+            const double Away = FVector2D::DistSquared(Q,FVector2D(T->X[T->WaterOf[I]],T->Y[T->WaterOf[I]]));
+            if (Away<Best) { Best = Away; Level = T->Level[I]; }
+        }
+        return Level>Height(P) ? Lake : Open;
+    }
     const FIntPoint Key = BlockOf(P);
     const FVector2D Q = (P-FVector2D(Key)*Block)/100;
     return EFloor(Plan(Key)[FMath::Clamp(FMath::FloorToInt32(Q.X),0,639)*640+FMath::Clamp(FMath::FloorToInt32(Q.Y),0,639)]);
@@ -430,7 +464,7 @@ void FLand::Build(AActor* InOwner,FWoods& Woods,double Density)
     Owner = InOwner;
     const double From = FPlatformTime::Seconds();
     auto Bring = [&](const TCHAR* Path) { auto* Look = LoadObject<UMaterialInterface>(nullptr,Path); return Look; };
-    auto* Soil = Bring(TEXT("/Game/Land/M_Land.M_Land"));
+    auto* Soil = Bring(Ours.IsEmpty() ? TEXT("/Game/Land/M_LandNorth.M_LandNorth") : TEXT("/Game/Land/M_Land.M_Land"));
     auto* Ripples = UMaterialInstanceDynamic::Create(Bring(TEXT("/Game/Environment/M_Water.M_Water")),InOwner);
     Ripples->SetVectorParameterValue(TEXT("Color"),Palette[Water]);
     if (FApp::CanEverRender())
@@ -472,6 +506,8 @@ void FLand::Build(AActor* InOwner,FWoods& Woods,double Density)
             Piece->RegisterComponent();
         }
         // Open sea out to the horizon.
+        if (!Ours.IsEmpty())
+        {
         FSheet Sea_;
         for (double X : {-3e7,3e7}) for (double Y : {-3e7,3e7})
         {
@@ -483,6 +519,7 @@ void FLand::Build(AActor* InOwner,FWoods& Woods,double Density)
         }
         Sea_.Sections.Emplace(Ripples,TArray<uint32>({0,1,2,1,3,2}));
         Show(Sea_)->RegisterComponent();
+        }
         // Buildings, a batch for each shape in every tile of four by four blocks.
         TMap<FIntVector,TArray<int32>> Sets;
         for (int32 I=0; I<Houses.Num(); ++I)
@@ -525,6 +562,7 @@ void FLand::Build(AActor* InOwner,FWoods& Woods,double Density)
             Woods.Plant(FVector(P,Height(P)),Turn,.72f+.075f*(Kind>>4),(Kind&15)-(Sparse ? 6 : 1),Dice.RandRange(0,GroveVariants-1),Sparse,Slope(P));
         }
     UE_LOG(LogTemp,Display,TEXT("Land: %d tiles, %d roads, %d buildings, %d groves, %.2f s"),Tiles.Num(),Roads.Num(),Houses.Num(),Woods.Groves(),FPlatformTime::Seconds()-From);
+    if (North) North->Build(InOwner,Woods,Density);
 }
 
 void FLand::Lay(FBlock& B)
@@ -721,13 +759,13 @@ void FLand::HardenTile(FTile& T,bool Now)
 void FLand::Stream(FVector Eye,TConstArrayView<FVector> Solid)
 {
     if (!Ready() || !Owner.IsValid()) return;
+    if (North) North->Stream(Eye,Solid);
     const bool Jumped = FVector::Dist2D(Eye,LastEye)>30000;
     LastEye = Eye;
     // Solid ground first: whoever outruns it falls.
-    for (int32 I=0; I<Inner; ++I)
+    for (FTile& T : Tiles)
     {
-        FTile& T = Tiles[I];
-        const FBox2D Box(T.Corner,T.Corner+FVector2D(256*T.Cell));
+        const FBox2D Box(T.Corner,T.Corner+FVector2D(T.Wide));
         double Away = 1e30;
         for (const FVector& P : Solid) Away = FMath::Min(Away,Box.ComputeSquaredDistanceToPoint(FVector2D(P)));
         if (!T.Solid.IsValid() && Away<FMath::Square(TouchTile)) HardenTile(T,Away<FMath::Square(3000.));

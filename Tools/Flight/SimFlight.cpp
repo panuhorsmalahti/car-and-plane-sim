@@ -12,7 +12,7 @@ struct FlightModel
     double temperatureC = 15, seaLevelHpa = 1013.25, groundM = 0;
 };
 
-FlightModel* FlightStart(const char* root, int cold)
+FlightModel* FlightStart(const char* root, int cold, double north, double east, double heading, double groundM)
 {
     try
     {
@@ -27,13 +27,18 @@ FlightModel* FlightStart(const char* root, int cold)
         if (!sim.LoadModel("B738")) return nullptr;
         sim.SetPropertyValue("ic/lat-geod-deg",60.32);
         sim.SetPropertyValue("ic/long-gc-deg",24.96);
-        sim.SetPropertyValue("ic/psi-true-deg",0);
+        sim.SetPropertyValue("ic/psi-true-deg",heading);
+        sim.SetPropertyValue("ic/terrain-elevation-ft",groundM/0.3048);
+        model->groundM = groundM;
+        model->north = north;
+        model->east = east;
         sim.SetPropertyValue("ic/h-agl-ft",11);
         sim.SetPropertyValue("ic/u-fps",0);
         sim.SetPropertyValue("gear/gear-cmd-norm",1);
         sim.SetPropertyValue("gear/gear-pos-norm",1);
         if (!sim.RunIC()) return nullptr;
         FlightInput idle;
+        idle.groundM = groundM;
         if (cold) idle.engineOn[0] = idle.engineOn[1] = 0;
         else sim.SetPropertyValue("propulsion/set-running",-1);
         FlightState state;

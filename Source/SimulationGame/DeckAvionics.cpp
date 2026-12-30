@@ -16,8 +16,6 @@
 
 namespace
 {
-    constexpr double GlidePathNorth = 150, GlideSlope = 3;
-
     const FNavaid* Tuned(int32 Frequency)
     {
         for (const auto& Station : Navaids)
@@ -39,6 +37,12 @@ namespace
         }
         return Code;
     }
+}
+
+const FRunwayEnd* AAirliner::Beam(int32 Side) const
+{
+    const auto* Station = BusPowered() && Fed(Side ? TEXT("NAV2") : TEXT("NAV1")) ? Tuned(Frequencies[4+Side*2]) : nullptr;
+    return Station && Station->Beam && Station->Beam->Covers(State.north,State.east) ? Station->Beam : nullptr;
 }
 
 bool AAirliner::Listening(const TCHAR* Source) const
@@ -69,32 +73,34 @@ FString AAirliner::RadioMessage(int32 Radio) const
     if (!Fed(Radio ? TEXT("COM2") : TEXT("COM1"))) return FString();
     const int32 Frequency = Frequencies[Radio*2];
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
-    if (Frequency==135075 && Game)
+    const FRunwayEnd& Field_ = EndAt(State.north,State.east);
+    if (Frequency==Field_.Atis && Game)
     {
         const FVector Wind = Game->Weather.Wind(10);
         const auto& Sky = Game->Weather;
-        const FWeatherState Field = Sky.At(FVector2D(150000,Helsinki::Runway));
+        const FWeatherState Field = Sky.At(FVector2D(Field_.North*100,Helsinki::Runway+Field_.East*100));
         const TCHAR* Surface = Sky.Frozen() ? (Field.Road>.6f ? TEXT(" Runway covered with dry snow, braking action poor.") : TEXT(" Runway swept, patches of ice, braking action medium.")) :
             Field.Pools>.35f ? TEXT(" Runway wet, water patches.") : Field.Wetness>.2f ? TEXT(" Runway wet.") : TEXT("");
         const int32 From = (FMath::RoundToInt32(FMath::RadiansToDegrees(FMath::Atan2(-Wind.Y,-Wind.X))/10)*10+360)%360;
-        return FString::Printf(TEXT("Helsinki ATIS: runway 36 in use. Wind %03d at %.0f knots. %s.%s Temperature %s%.0f. QNH %.0f."),
-            From ? From : 360,Wind.Size2D()*1.944,Field.Mist>.3 ? TEXT("Visibility 800 metres in fog") :
+        return FString::Printf(TEXT("%s ATIS: %s in use. Wind %03d at %.0f knots. %s.%s Temperature %s%.0f. QNH %.0f."),
+            Field_.Town,Field_.Spoken,From ? From : 360,Wind.Size2D()*1.944,Field.Mist>.3 ? TEXT("Visibility 800 metres in fog") :
             Field.Rain>.3 ? (Sky.Frozen() ? TEXT("Visibility 1500 metres in snow") : TEXT("Visibility 4000 metres in rain")) : TEXT("CAVOK"),Surface,
             Sky.TemperatureC(Field)<-.5 ? TEXT("minus ") : TEXT(""),FMath::Abs(Sky.TemperatureC(Field)),Game->Weather.PressureHpa());
     }
     const int32 Code = (SquawkHigh/8)*1000+(SquawkHigh%8)*100+(SquawkLow/8)*10+SquawkLow%8;
-    if (Frequency==118600)
+    const auto Says = [&Field_](const TCHAR* Words) { return FString(Field_.Town)+TEXT(" ")+Words; };
+    if (Frequency==Field_.Tower)
     {
-        if (Setting(TEXT("XPDR MODE"))==0 || !Fed(TEXT("XPDR"))) return TEXT("Helsinki Tower: we have no transponder, squawk mode charlie.");
-        if (Code==7700) return TEXT("Helsinki Tower: roger your mayday, runway 36 is yours.");
-        if (Code==7600) return TEXT("Helsinki Tower: radio failure observed, watch for light signals.");
-        if (Code==7500) return TEXT("Helsinki Tower: squawk 7500 received.");
+        if (Setting(TEXT("XPDR MODE"))==0 || !Fed(TEXT("XPDR"))) return Says(TEXT("Tower: we have no transponder, squawk mode charlie."));
+        if (Code==7700) return Says(*FString::Printf(TEXT("Tower: roger your mayday, %s is yours."),Field_.Spoken));
+        if (Code==7600) return Says(TEXT("Tower: radio failure observed, watch for light signals."));
+        if (Code==7500) return Says(TEXT("Tower: squawk 7500 received."));
         const FString Ident = FlightSeconds<IdentUntil ? TEXT(" Ident observed.") : TEXT("");
-        return FString::Printf(TEXT("Helsinki Tower: squawk %04d observed, %s.%s"),Code,
+        return FString::Printf(TEXT("%s Tower: squawk %04d observed, %s.%s"),Field_.Town,Code,
             State.onGround ? TEXT("call ready for departure") : TEXT("radar contact"),*Ident);
     }
-    if (Frequency==121700) return State.onGround ? TEXT("Helsinki Ground: taxi to holding point runway 36.") :
-        TEXT("Helsinki Ground: you are airborne, contact tower on 118.6.");
+    if (Frequency==Field_.Taxi) return Says(*(State.onGround ? FString::Printf(TEXT("Ground: taxi to holding point %s."),Field_.Spoken) :
+        FString::Printf(TEXT("Ground: you are airborne, contact tower on %.3f."),Field_.Tower/1000.)));
     return FString();
 }
 
@@ -122,7 +128,7 @@ FString AAirliner::Interphone() const
     if (Listening(TEXT("PA")))
         return State.onGround ? TEXT("PA: welcome aboard, please fasten your seat belts.") :
             State.climbFpm<-500 ? TEXT("PA: we are descending, cabin crew prepare for landing.") :
-            TEXT("PA: this is your captain, we are airborne out of Helsinki.");
+            TEXT("PA: this is your captain, we are airborne.");
     if (Listening(TEXT("SVC")))
         return !Parked ? TEXT("Ground crew: no answer, you are moving.") : SwitchOn(TEXT("PARK BRAKE")) ?
             TEXT("Ground crew: brakes set, ground power and air available.") :
@@ -172,7 +178,7 @@ void AAirliner::Call()
     const int32 Tuned_ = Radio==INDEX_NONE ? 0 : Frequencies[Radio*2];
     const bool Emergency = SquawkHigh/8==7 && SquawkLow==0 && SquawkHigh%8>=5;
     // The tower and ground answer what is asked; the rest have one thing to say.
-    if (BusPowered() && Game && Game->Traffic && (Tuned_==FTower::Tower || Tuned_==FTower::Ground) && !Emergency && Setting(TEXT("XPDR MODE")))
+    if (BusPowered() && Game && Game->Traffic && (Tuned_==EndAt(State.north,State.east).Tower || Tuned_==EndAt(State.north,State.east).Taxi) && !Emergency && Setting(TEXT("XPDR MODE")))
     {
         Game->Traffic->Tower.Request(*this,*Game->Traffic);
         SquelchUntil = FlightSeconds+1;
@@ -404,7 +410,7 @@ void AAirliner::DrawRadioAids(UCanvas* Canvas,int32 Side,bool Primary)
     };
     const FLinearColor White(.38f,.4f,.42f), Amber(.42f,.18f,.008f), Green(.025f,.38f,.105f);
     const auto* Station = BusPowered() && Fed(Side ? TEXT("NAV2") : TEXT("NAV1")) ? Tuned(Frequencies[4+Side*2]) : nullptr;
-    const double North = State.north, East = State.east-EastOffset;
+    const double North = State.north, East = State.east;
     const double Distance = Station ? FVector2D(Station->North-North,Station->East-East).Size()/1852. : 0;
     if (Primary)
     {
@@ -433,23 +439,17 @@ void AAirliner::DrawRadioAids(UCanvas* Canvas,int32 Side,bool Primary)
             Canvas->K2_DrawLine(C+FVector2D(13,0),C+FVector2D(34,0),4,White);
             Canvas->K2_DrawLine(C+FVector2D(0,-13),C+FVector2D(0,-26),4,White);
         }
-        if (!Station || !Station->Ils) return;
-        Text(268,116,FString::Printf(TEXT("%s/360   DME %.1f"),Station->Ident,Distance),24,White);
-        // Positive deviation: the beam lies to the right of the aircraft.
-        const double Ahead = Station->North-North;
-        const double Across = FMath::RadiansToDegrees(FMath::Atan2(-East,FMath::Max(1.,Ahead)));
+        if (!Station || !Station->Beam) return;
+        const FRunwayEnd& End = *Station->Beam;
+        const bool Heard = End.Covers(North,East);
+        Text(268,116,FString::Printf(TEXT("%s/%03.0f   DME %.1f"),Station->Ident,End.Track<.5 ? 360. : End.Track,Distance),24,White);
         for (int32 Dot=-2;Dot<=2;++Dot)
         {
             Text(384+Dot*62,570,Dot ? TEXT("o") : TEXT("|"),24,White);
             Text(566,338+Dot*62,Dot ? TEXT("o") : TEXT("-"),24,White);
         }
-        if (Ahead>0) Diamond(384+FMath::Clamp(Across/1.25,-2.,2.)*62,570);
-        const double Range = GlidePathNorth-North;
-        if (Range>10)
-        {
-            const double Angle = FMath::RadiansToDegrees(FMath::Atan2(FMath::Max(0.,State.height-3.3),Range));
-            Diamond(566,338+FMath::Clamp((Angle-GlideSlope)/.35,-2.,2.)*62);
-        }
+        if (Heard) Diamond(384+FMath::Clamp(End.Localizer(North,East)/1.25,-2.,2.)*62,570);
+        if (Heard && End.Along(North,East)<End.Touch-10) Diamond(566,338+FMath::Clamp(End.Glide(North,East,State.height)/.35,-2.,2.)*62);
         return;
     }
     if (!NavigationValid(Side))

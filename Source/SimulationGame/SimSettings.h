@@ -33,6 +33,8 @@ struct FSimSettings
     // The player's car: Tire::ECompound, bar, shares of the standard parts and of the braking at the front.
     float Tyres = 0, PressureF = 2.3f, PressureR = 2.3f, SpringF = 1, SpringR = 1, DamperF = 1, DamperR = 1, BarF = 1, BarR = 1, BrakeF = .636f;
     void ResetCar();
+    float FlyFrom = 0, FlyTo = 0;    // RunwayEnds: 0 Helsinki, 1 Tampere
+    bool FlyCold = false;            // everything off instead of ready for departure
     float Damage = 2;    // crashes: 0 off, 1 bodywork only, 2 full
     float TimeRate = 1;  // how fast the clock runs, 0 stopped to 120
     float Season = 0;    // FSimWeather::ESeason

@@ -34,7 +34,7 @@ void FMainMenu::Show(ASimGameMode& Game,EScreen Next)
     else if (Next==EScreen::NewGame)
     {
         Add(TEXT("Race"),TEXT("Skyline R34 at Ahvenisto: a race or a time trial"),[](ASimGameMode& G) { G.OpenOptions(TEXT("Race")); });
-        Add(TEXT("Fly"),TEXT("Boeing 737-800 lined up, engines running"),[](ASimGameMode& G) { G.StartGame(TEXT("Fly?Depart")); });
+        Add(TEXT("Fly"),TEXT("Boeing 737-800: circuits, or Helsinki to Tampere"),[](ASimGameMode& G) { G.OpenOptions(TEXT("Flight")); });
     }
 }
 

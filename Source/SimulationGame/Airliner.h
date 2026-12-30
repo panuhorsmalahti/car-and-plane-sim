@@ -21,6 +21,9 @@ class AAirliner : public APawn
 public:
     AAirliner();
     static const FVector Start;
+    // Of the runway the aircraft starts on.
+    const FRunwayEnd& Base() const;
+    const FRunwayEnd* Beam(int32 Side) const;
     bool Inside() const { return View==1; }
     void NextView() { ChangeView(); }
     bool ShowsSystems() const { return PanelOpen; }
@@ -52,6 +55,9 @@ public:
     // Speaks to whoever is on the selected radio.
     void Call();
     // The leg of the guided circuit, or -1 when the player flies.
+    // Whether the flight computer takes it somewhere else.
+    void Route(TArray<FVector2D>& Way) const;       // on the map, from here on
+    bool Routed() const { return Computer.Active.Legs.Num()>1 && !Guided; }
     int32 GuidedLeg() const { return Guided ? int32(Guide.leg) : -1; }
     // Whether that frequency is on the headset.
     bool Hears(int32 Frequency) const;
@@ -133,6 +139,7 @@ private:
     void DrawTraffic(class UCanvas* Canvas,int32 Side,const FVector2D& Centre,double Radius) const;
     bool Ready() const;
     friend class FB738Sequence;
+    friend class FRouteSequence;
     friend class FJetStartSequence;
     friend class AFilm;
     enum class EDeckControl { None, Battery, Lights, LeftEngine, RightEngine, Gear, Flaps,
@@ -218,6 +225,7 @@ private:
     void BuildOverhead(const class FVehicleArt& Art);
     double ApuSpool = 0, CabinAltitude = 0, CabinTemperature = 21;
     double ApuExhaust = 0, FuelTemperature = 12, OutflowValve = 1;
+    double HighestAltitude = 0;     // of this flight, ft
     double FlightAltitude = 35000, LandAltitude = 200;
     bool ApuStarted = false;
     UPROPERTY()
@@ -320,6 +328,13 @@ private:
     void UpdatePower();
 
     void ToggleCircuit();
+    // Loads the flight chosen in the menu into the computer, the autopilot panel and the radios.
+    void Brief();
+    // The crew flies the route from here to the far runway.
+    void FlyRoute();
+    bool Crewed = false, CrewAloft = false;
+    int32 CrewPresses = 0;
+    bool Hurries() const;       // the autopilot has it high enough to let time run faster
     void ToggleSpeed();
     UPROPERTY()
     TObjectPtr<class UMeshComponent> BodyMesh;

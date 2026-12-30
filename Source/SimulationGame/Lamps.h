@@ -32,6 +32,7 @@ struct FLamplight
         FLinearColor Colour;
         float Candela, Radius, Cone;
         float Weight = 1;       // counts as this much nearer
+        double Floor = 0;       // height of the ground it lights
     };
     void Build(USceneComponent* Root);
     // Pool is the radius of the patch it lights on the ground, seen from afar. Zero for none.

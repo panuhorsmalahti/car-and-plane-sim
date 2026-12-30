@@ -132,6 +132,107 @@ def boxes(job):
         m=q[:4].mean(0);parts.append((m[0],m[1],np.degrees(np.arctan2(u[1],u[0]))%180,L*s,W*s)+info)
     return parts
 
+def waters(h,kind,cell):
+    sea=(h<.3)&((kind==49)|(kind>=44)&(kind<=48));lab,n=nd.label(sea|(kind==49)&(h<1));size=nd.sum_labels(np.ones_like(h),lab,np.arange(n+1))
+    sea=(size>3e5/cell**2*10)[lab]&(lab>0);lake=(kind==48)&~nd.binary_dilation(sea,iterations=2)&(h>=.3)
+    level=np.full(h.shape,np.nan,np.float32);level[sea]=0.
+    lab,n=nd.label(lake)
+    if n:
+        ids=np.arange(1,n+1);z=nd.median(h,lab,ids);big=nd.sum_labels(np.ones_like(h),lab,ids)*cell*cell>9000
+        for k,(z_,s) in enumerate(zip(z,nd.find_objects(lab)),1):
+            if not big[k-1]: continue
+            # The lake is as level as the survey found it: what lies within a hand of the middle of the class.
+            grow=tuple(slice(max(0,a.start-6),a.stop+6) for a in s);body=lab[grow]==k
+            near=nd.binary_dilation(body,iterations=5)&(np.abs(h[grow]-z_)<.12)
+            bits,_=nd.label(near|body&(h[grow]<z_+.3));keep=np.unique(bits[body&(bits>0)])
+            if len(keep): level[grow][np.isin(bits,keep)&np.isnan(level[grow])]=z_
+    return level
+def bed(h,level,cell):
+    wet=~np.isnan(level);d=nd.distance_transform_edt(wet)*cell
+    near=nd.distance_transform_edt(~wet,return_indices=True);z=level[tuple(near[1])]
+    dry=near[0]*cell
+    h=np.where(wet,z-np.minimum(7,.25+.06*d),np.maximum(h,z+np.minimum(.35,.12+.012*dry)*(dry<60)-1e3*(dry>=60)))
+    return h.astype(np.float32),d.astype(np.float32),dry.astype(np.float32)
+def normals(h,cell):
+    gx_,gy_=np.gradient(nd.gaussian_filter(h,1.),cell);l=np.sqrt(1+gx_**2+gy_**2);return -gx_/l,-gy_/l
+def cut(tiles,T,h,level,reach,cell,x0,y0,tile):
+    nx,ny=normals(h,cell);key=(T[:,0::2].min(1)//tile)*1000+T[:,1::2].min(1)//tile;order=np.argsort(key,kind='stable');T=T[order];key=key[order]
+    for k,s,e in zip(*np.unique(key,return_index=True),np.r_[np.unique(key,return_index=True)[1][1:],len(key)]):
+        t=T[s:e];i0,j0=k//1000*tile,k%1000*tile;v=t.reshape(-1,3,2).reshape(-1,2);ids,back=np.unique(v[:,0]*10000+v[:,1],return_inverse=True)
+        i,j=ids//10000,ids%10000;f=back.reshape(-1,3);assert len(ids)<65536
+        # Wound so that they face up in Unreal's left-handed axes.
+        a,b,c=[np.c_[i[f[:,q]],j[f[:,q]]] for q in range(3)];turn=(b-a)[:,0]*(c-a)[:,1]-(b-a)[:,1]*(c-a)[:,0]
+        f=np.where((turn>0)[:,None],f[:,[0,2,1]],f)
+        z=h[i,j]
+        # Water lies over every triangle that dips below it.
+        L=np.full(len(f),np.nan,np.float32);wetv=level[i,j]
+        for q in range(3): L=np.fmax(L,wetv[f[:,q]])
+        pool=np.flatnonzero(~np.isnan(L)&(z[f].min(1)<L));wf=f[pool];wl=L[pool]
+        pairs=wf.reshape(-1).astype(np.int64)*4000003+np.round(np.repeat(wl,3)*100).astype(np.int64)+2000000
+        wid,first,wback=np.unique(pairs,return_index=True,return_inverse=True)
+        tiles.append((cell,x0+i0*cell,y0+j0*cell,i-i0,j-j0,z,nx[i,j],ny[i,j],f,wf.reshape(-1)[first],np.repeat(wl,3)[first],reach[i,j][wf.reshape(-1)[first]],wback.reshape(-1)))
+def write_tiles(P,A,tiles,inner):
+    P('i',len(tiles));P('i',inner);total=0
+    for cell_,x,y,i,j,z,nx,ny,f,wv,wl,wr,wi in tiles:
+        P('fffiiii',cell_,x,y,len(i),f.size,len(wv),wi.size);total+=len(i)
+        A(i.astype('<u2'));A(j.astype('<u2'));A(np.round(z*100).astype('<i2'));A(np.round(nx*127).astype('i1'));A(np.round(ny*127).astype('i1'));A(f.astype('<u2'))
+        A(wv.astype('<u2'));A(np.round(wl*100).astype('<i2'));A(np.clip(wr,0,255).astype('u1'));A(wi.astype('<u2'))
+    print(len(tiles),'tiles',total,'corners')
+def pave(P,A,ways,lift):
+    P('i',len(ways));laid=[];knots={}
+    for k,wide_,one,bridge,q,z in ways:
+        # A road runs on a low bank, clear of the coarser triangles beside it.
+        if not bridge:
+            d=np.gradient(q,axis=0);d=np.c_[-d[:,1],d[:,0]]/np.maximum(np.hypot(*d.T),1e-6)[:,None]*wide_/2
+            ground=np.maximum(np.maximum(lift(q-d),lift(q+d)),lift(q));z=np.maximum(z,ground)
+            if len(q)>4: z=np.maximum(nd.gaussian_filter1d(z,1.5,mode='nearest'),ground)
+            # Creases of the ground between the points must not come through.
+            T4=np.arange((len(q)-1)*4+1)/4;I4=np.arange(len(q));q4=np.c_[np.interp(T4,I4,q[:,0]),np.interp(T4,I4,q[:,1])];d4=np.c_[np.interp(T4,I4,d[:,0]),np.interp(T4,I4,d[:,1])]
+            over=np.maximum(np.maximum(lift(q4-d4*1.05),lift(q4+d4*1.05)),lift(q4))-np.interp(T4,I4,z);piece=np.zeros(len(q)-1)
+            for n in range(4): piece=np.maximum(piece,over[n:-1:4][:len(piece)])
+            piece=np.maximum(piece,np.maximum(over[1::4][:len(piece)],over[4::4][:len(piece)]));piece=np.maximum(piece,0)
+            z=z+np.maximum(np.r_[piece,0],np.r_[0,piece])+.08
+        laid.append((k,wide_,one,bridge,q,z))
+        for e in (0,-1): c=tuple(np.round(q[e]).astype(int));knots[c]=max(knots.get(c,-1e9),z[e])
+    for k,wide_,one,bridge,q,z in laid:
+        # Roads that meet do so at one height.
+        run=np.r_[0,np.cumsum(np.hypot(*np.diff(q,axis=0).T))]
+        for e,s in ((0,run),(-1,run[-1]-run)): z=z+(knots[tuple(np.round(q[e]).astype(int))]-z[e])*np.clip(1-s/min(25,max(run[-1],1)),0,1)
+        # Straight pieces need few points.
+        keep=[0];
+        for n in range(1,len(q)-1):
+            a=keep[-1];d=q[n+1]-q[a];L=np.hypot(*d);r=np.arange(a+1,n+1);t=((q[r]-q[a])@d)/max(L*L,1e-6)
+            off=np.abs(d[0]*(q[r]-q[a])[:,1]-d[1]*(q[r]-q[a])[:,0])/max(L,1e-6);dz=np.abs(z[r]-(z[a]+(z[n+1]-z[a])*t))
+            if off.max()>.12 or dz.max()>.05 or L>(48 if k<5 else 90): keep.append(n)
+        keep.append(len(q)-1);q,z=q[keep],z[keep]
+        P('BBBBi',k,int(one),int(bridge),int(round(wide_*10)),len(q));A(np.round(q*20).astype('<i4'));A(np.round(z*100).astype('<i2'))
+    print('roads %.0f km'%sum(np.hypot(*np.diff(w[4],axis=0).T).sum()/1e3 for w in ways))
+def sample(q,step=8.):
+    s=np.r_[0,np.cumsum(np.hypot(*np.diff(q,axis=0).T))];n=max(1,int(np.ceil(s[-1]/step)));t=np.linspace(0,s[-1],n+1)
+    return np.c_[np.interp(t,s,q[:,0]),np.interp(t,s,q[:,1])]
+def raise_houses(P,A,keep,lift):
+    with ProcessPoolExecutor(6) as pool: parts=[p for r in pool.map(boxes,keep,chunksize=400) for p in r]
+    B=np.array(parts,float);print(len(keep),'kept,',len(B),'boxes')
+    x,y,yaw,L,W,use,floors,face,year=B.T;area=L*W;dice=np.random.default_rng(7).random(len(B))
+    # What the register leaves out: small houses have one or two storeys, sheds one, halls are tall for their one.
+    small=(area<230)&np.isin(use,(101,102,0,107,999999999))|(area<160)
+    floors=np.where(floors>0,floors,np.where(small,1+(area>70)*(dice<.62),np.where(area>1500,2,np.where(area>500,2+(dice<.4),2))))
+    shed=(area<45)&(use!=103)
+    high=np.where(shed,2.6,np.where((use==106)|(area>2500)&(floors<3),np.clip(5+area**.5*.05,6,14),floors*3.05+.6))
+    gable=(floors<=3)&(W<16)&(area<700)&~((use==104)&(dice<.6)|(use==106))&~((year>1958)&(year<1978)&(dice<.55)|(year<1958)&(floors>3))
+    skin=np.where(use==106,5,np.where(small|shed,(dice*997%1*3).astype(int),np.where(face==3,4,3+(dice*311%1<.33))))      # 0-2 timber, 3 plaster, 4 brick, 5 sheet
+    # Stand on the lowest corner.
+    c,s=np.cos(np.radians(yaw)),np.sin(np.radians(yaw));z=np.full(len(B),1e9);top=np.full(len(B),-1e9)
+    for a in (-.5,0,.5):
+        for b in (-.5,0,.5):
+            q=lift(np.c_[x+c*L*a-s*W*b,y+s*L*a+c*W*b]);z=np.minimum(z,q);top=np.maximum(top,q)
+    high=high+np.clip(top-z,0,5)*.8
+    rec=np.zeros(len(B),np.dtype([('x','<i4'),('y','<i4'),('z','<i2'),('yaw','<u2'),('l','<u2'),('w','<u2'),('h','<u2'),('kind','u1'),('skin','u1')]))
+    rec['x'],rec['y'],rec['z']=np.round(x*20),np.round(y*20),np.round(z*100);rec['yaw']=np.round(yaw/180*65535);rec['l'],rec['w'],rec['h']=np.round(L*20),np.round(W*20),np.round(high*50)
+    rec['kind'],rec['skin']=gable,skin;rec=rec[np.lexsort((rec['y']//51200,rec['x']//51200))]
+    P('i',len(rec));A(rec)
+CLASS={'motorway':(0,10.5),'trunk':(1,9.5),'primary':(2,8.5),'secondary':(3,8),'tertiary':(4,7),'unclassified':(5,6),'residential':(6,5.5)}
+
 def main():
     out=[];P=lambda f,*a:out.append(struct.pack('<'+f,*a));A=lambda a:out.append(a.tobytes())
     gx=X0+CELL*np.arange(SIDE+1);gy=Y0+CELL*np.arange(SIDE+1);G=np.meshgrid(gx,gy,indexing='ij')
@@ -146,35 +247,13 @@ def main():
     away=nd.distance_transform_edt(~c10)*CELL
     ring=(away>200)&(away<450);print('land round the core %.1f m above the sea, 5-95%%: %s'%(np.median(h[ring]),np.percentile(h[ring],[5,95])))
     # --- water
-    def waters(h,kind,cell):
-        sea=(h<.3)&((kind==49)|(kind>=44)&(kind<=48));lab,n=nd.label(sea|(kind==49)&(h<1));size=nd.sum_labels(np.ones_like(h),lab,np.arange(n+1))
-        sea=(size>3e5/cell**2*10)[lab]&(lab>0);lake=(kind==48)&~nd.binary_dilation(sea,iterations=2)&(h>=.3)
-        level=np.full(h.shape,np.nan,np.float32);level[sea]=0.
-        lab,n=nd.label(lake)
-        if n:
-            ids=np.arange(1,n+1);z=nd.median(h,lab,ids);big=nd.sum_labels(np.ones_like(h),lab,ids)*cell*cell>9000
-            for k,(z_,s) in enumerate(zip(z,nd.find_objects(lab)),1):
-                if not big[k-1]: continue
-                # The lake is as level as the survey found it: what lies within a hand of the middle of the class.
-                grow=tuple(slice(max(0,a.start-6),a.stop+6) for a in s);body=lab[grow]==k
-                near=nd.binary_dilation(body,iterations=5)&(np.abs(h[grow]-z_)<.12)
-                bits,_=nd.label(near|body&(h[grow]<z_+.3));keep=np.unique(bits[body&(bits>0)])
-                if len(keep): level[grow][np.isin(bits,keep)&np.isnan(level[grow])]=z_
-        return level
     level=waters(h,kind,CELL);LEVEL=waters(H,K,OCELL)
     level[away<470]=np.nan
-    def bed(h,level,cell):
-        wet=~np.isnan(level);d=nd.distance_transform_edt(wet)*cell
-        near=nd.distance_transform_edt(~wet,return_indices=True);z=level[tuple(near[1])]
-        dry=near[0]*cell
-        h=np.where(wet,z-np.minimum(7,.25+.06*d),np.maximum(h,z+np.minimum(.35,.12+.012*dry)*(dry<60)-1e3*(dry>=60)))
-        return h.astype(np.float32),d.astype(np.float32),dry.astype(np.float32)
     h,reach,dry=bed(h,level,CELL);H,REACH,DRY=bed(H,LEVEL,OCELL)
     print('water %.0f km2, lakes %d'%((~np.isnan(level)).mean()*(SIDE*CELL/1e3)**2,nd.label(level>0)[1]))
     h-=DATUM;H-=DATUM;level-=DATUM;LEVEL-=DATUM
     w=smooth(away/460);h=h*w-.03*(1-w)
     # --- roads
-    CLASS={'motorway':(0,10.5),'trunk':(1,9.5),'primary':(2,8.5),'secondary':(3,8),'tertiary':(4,7),'unclassified':(5,6),'residential':(6,5.5)}
     places=json.load(open(os.path.join(ROOT,'places.json'),encoding='utf-8'))['elements']
     lonlat=lambda e:np.array(to_game(*geographic(np.array([p['lat'] for p in e['geometry']]),np.array([p['lon'] for p in e['geometry']])))).T
     airport=max((lonlat(e) for e in places if e['tags'].get('aeroway')=='aerodrome' and 'geometry' in e),key=lambda p:Polygon(p).area)
@@ -185,9 +264,6 @@ def main():
     cell=lambda x,y:(np.clip(((np.asarray(x)-X0)/CELL+.5).astype(int),0,SIDE),np.clip(((np.asarray(y)-Y0)/CELL+.5).astype(int),0,SIDE))
     inside=lambda x,y,m=0:(x>X0+m)&(x<X0+SIDE*CELL-m)&(y>Y0+m)&(y<Y0+SIDE*CELL-m)
     ways=[];seen=set()
-    def sample(q,step=8.):
-        s=np.r_[0,np.cumsum(np.hypot(*np.diff(q,axis=0).T))];n=max(1,int(np.ceil(s[-1]/step)));t=np.linspace(0,s[-1],n+1)
-        return np.c_[np.interp(t,s,q[:,0]),np.interp(t,s,q[:,1])]
     lift=lambda q:nd.map_coordinates(h,[(q[:,0]-X0)/CELL,(q[:,1]-Y0)/CELL],order=1,mode='nearest')
     closed=away<25
     for f in sorted(glob.glob(os.path.join(ROOT,'roads_*.json'))):
@@ -237,63 +313,13 @@ def main():
     U,H=rtin(H,SC,6.,128)
     mid=(U[:,0::2].mean(1),U[:,1::2].mean(1));a=int((X0-OX)/OCELL);b=int((Y0-OY)/OCELL);n=int(SIDE*CELL/OCELL)
     U=U[~((mid[0]>a)&(mid[0]<a+n)&(mid[1]>b)&(mid[1]<b+n))];print('outer triangles',len(U))
-    def normals(h,cell):
-        gx_,gy_=np.gradient(nd.gaussian_filter(h,1.),cell);l=np.sqrt(1+gx_**2+gy_**2);return -gx_/l,-gy_/l
     P('4s',b'LND1');P('f',DATUM)
     R=rectangles(core);P('i',len(R));A(np.array(R,np.float32));print('own ground: %d rectangles, %.1f km2'%(len(R),core.sum()*.0016))
     tiles=[]
-    def cut(T,h,level,reach,cell,x0,y0,tile):
-        nx,ny=normals(h,cell);key=(T[:,0::2].min(1)//tile)*1000+T[:,1::2].min(1)//tile;order=np.argsort(key,kind='stable');T=T[order];key=key[order]
-        for k,s,e in zip(*np.unique(key,return_index=True),np.r_[np.unique(key,return_index=True)[1][1:],len(key)]):
-            t=T[s:e];i0,j0=k//1000*tile,k%1000*tile;v=t.reshape(-1,3,2).reshape(-1,2);ids,back=np.unique(v[:,0]*10000+v[:,1],return_inverse=True)
-            i,j=ids//10000,ids%10000;f=back.reshape(-1,3);assert len(ids)<65536
-            # Wound so that they face up in Unreal's left-handed axes.
-            a,b,c=[np.c_[i[f[:,q]],j[f[:,q]]] for q in range(3)];turn=(b-a)[:,0]*(c-a)[:,1]-(b-a)[:,1]*(c-a)[:,0]
-            f=np.where((turn>0)[:,None],f[:,[0,2,1]],f)
-            z=h[i,j]
-            # Water lies over every triangle that dips below it.
-            L=np.full(len(f),np.nan,np.float32);wetv=level[i,j]
-            for q in range(3): L=np.fmax(L,wetv[f[:,q]])
-            pool=np.flatnonzero(~np.isnan(L)&(z[f].min(1)<L));wf=f[pool];wl=L[pool]
-            pairs=wf.reshape(-1).astype(np.int64)*4000003+np.round(np.repeat(wl,3)*100).astype(np.int64)+2000000
-            wid,first,wback=np.unique(pairs,return_index=True,return_inverse=True)
-            tiles.append((cell,x0+i0*cell,y0+j0*cell,i-i0,j-j0,z,nx[i,j],ny[i,j],f,wf.reshape(-1)[first],np.repeat(wl,3)[first],reach[i,j][wf.reshape(-1)[first]],wback.reshape(-1)))
-    cut(T,h,level,reach,CELL,X0,Y0,TILE);inner=len(tiles);cut(U,H,LEVEL,REACH,OCELL,OX,OY,128)
-    P('i',len(tiles));P('i',inner);total=0
-    for cell_,x,y,i,j,z,nx,ny,f,wv,wl,wr,wi in tiles:
-        P('fffiiii',cell_,x,y,len(i),f.size,len(wv),wi.size);total+=len(i)
-        A(i.astype('<u2'));A(j.astype('<u2'));A(np.round(z*100).astype('<i2'));A(np.round(nx*127).astype('i1'));A(np.round(ny*127).astype('i1'));A(f.astype('<u2'))
-        A(wv.astype('<u2'));A(np.round(wl*100).astype('<i2'));A(np.clip(wr,0,255).astype('u1'));A(wi.astype('<u2'))
-    print(len(tiles),'tiles',total,'corners')
+    cut(tiles,T,h,level,reach,CELL,X0,Y0,TILE);inner=len(tiles);cut(tiles,U,H,LEVEL,REACH,OCELL,OX,OY,128)
+    write_tiles(P,A,tiles,inner)
     # --- roads, lying on the triangles
-    P('i',len(ways));laid=[];knots={}
-    for k,wide_,one,bridge,q,z in ways:
-        # A road runs on a low bank, clear of the coarser triangles beside it.
-        if not bridge:
-            d=np.gradient(q,axis=0);d=np.c_[-d[:,1],d[:,0]]/np.maximum(np.hypot(*d.T),1e-6)[:,None]*wide_/2
-            ground=np.maximum(np.maximum(lift(q-d),lift(q+d)),lift(q));z=np.maximum(z,ground)
-            if len(q)>4: z=np.maximum(nd.gaussian_filter1d(z,1.5,mode='nearest'),ground)
-            # Creases of the ground between the points must not come through.
-            T4=np.arange((len(q)-1)*4+1)/4;I4=np.arange(len(q));q4=np.c_[np.interp(T4,I4,q[:,0]),np.interp(T4,I4,q[:,1])];d4=np.c_[np.interp(T4,I4,d[:,0]),np.interp(T4,I4,d[:,1])]
-            over=np.maximum(np.maximum(lift(q4-d4*1.05),lift(q4+d4*1.05)),lift(q4))-np.interp(T4,I4,z);piece=np.zeros(len(q)-1)
-            for n in range(4): piece=np.maximum(piece,over[n:-1:4][:len(piece)])
-            piece=np.maximum(piece,np.maximum(over[1::4][:len(piece)],over[4::4][:len(piece)]));piece=np.maximum(piece,0)
-            z=z+np.maximum(np.r_[piece,0],np.r_[0,piece])+.08
-        laid.append((k,wide_,one,bridge,q,z))
-        for e in (0,-1): c=tuple(np.round(q[e]).astype(int));knots[c]=max(knots.get(c,-1e9),z[e])
-    for k,wide_,one,bridge,q,z in laid:
-        # Roads that meet do so at one height.
-        run=np.r_[0,np.cumsum(np.hypot(*np.diff(q,axis=0).T))]
-        for e,s in ((0,run),(-1,run[-1]-run)): z=z+(knots[tuple(np.round(q[e]).astype(int))]-z[e])*np.clip(1-s/min(25,max(run[-1],1)),0,1)
-        # Straight pieces need few points.
-        keep=[0];
-        for n in range(1,len(q)-1):
-            a=keep[-1];d=q[n+1]-q[a];L=np.hypot(*d);r=np.arange(a+1,n+1);t=((q[r]-q[a])@d)/max(L*L,1e-6)
-            off=np.abs(d[0]*(q[r]-q[a])[:,1]-d[1]*(q[r]-q[a])[:,0])/max(L,1e-6);dz=np.abs(z[r]-(z[a]+(z[n+1]-z[a])*t))
-            if off.max()>.12 or dz.max()>.05 or L>(48 if k<5 else 90): keep.append(n)
-        keep.append(len(q)-1);q,z=q[keep],z[keep]
-        P('BBBBi',k,int(one),int(bridge),int(round(wide_*10)),len(q));A(np.round(q*20).astype('<i4'));A(np.round(z*100).astype('<i2'))
-    print('roads %.0f km'%sum(np.hypot(*np.diff(w[4],axis=0).T).sum()/1e3 for w in ways))
+    pave(P,A,ways,lift)
     # --- buildings
     jobs=[];mark=Image.new('1',(SIDE+1,SIDE+1));pen=ImageDraw.Draw(mark)
     for f in sorted(glob.glob(os.path.join(ROOT,'hsy_*.json'))):
@@ -322,26 +348,7 @@ def main():
         if inside(m[0],m[1],60):
             c=tuple(int(v) for v in cell(*m))
             if away[c]>45 and not field[c] and np.isnan(level[c]): keep.append((q,info))
-    with ProcessPoolExecutor(6) as pool: parts=[p for r in pool.map(boxes,keep,chunksize=400) for p in r]
-    B=np.array(parts,float);print(len(keep),'kept,',len(B),'boxes')
-    x,y,yaw,L,W,use,floors,face,year=B.T;area=L*W;dice=np.random.default_rng(7).random(len(B))
-    # What the register leaves out: small houses have one or two storeys, sheds one, halls are tall for their one.
-    small=(area<230)&np.isin(use,(101,102,0,107,999999999))|(area<160)
-    floors=np.where(floors>0,floors,np.where(small,1+(area>70)*(dice<.62),np.where(area>1500,2,np.where(area>500,2+(dice<.4),2))))
-    shed=(area<45)&(use!=103)
-    high=np.where(shed,2.6,np.where((use==106)|(area>2500)&(floors<3),np.clip(5+area**.5*.05,6,14),floors*3.05+.6))
-    gable=(floors<=3)&(W<16)&(area<700)&~((use==104)&(dice<.6)|(use==106))&~((year>1958)&(year<1978)&(dice<.55)|(year<1958)&(floors>3))
-    skin=np.where(use==106,5,np.where(small|shed,(dice*997%1*3).astype(int),np.where(face==3,4,3+(dice*311%1<.33))))      # 0-2 timber, 3 plaster, 4 brick, 5 sheet
-    # Stand on the lowest corner.
-    c,s=np.cos(np.radians(yaw)),np.sin(np.radians(yaw));z=np.full(len(B),1e9);top=np.full(len(B),-1e9)
-    for a in (-.5,0,.5):
-        for b in (-.5,0,.5):
-            q=lift(np.c_[x+c*L*a-s*W*b,y+s*L*a+c*W*b]);z=np.minimum(z,q);top=np.maximum(top,q)
-    high=high+np.clip(top-z,0,5)*.8
-    rec=np.zeros(len(B),np.dtype([('x','<i4'),('y','<i4'),('z','<i2'),('yaw','<u2'),('l','<u2'),('w','<u2'),('h','<u2'),('kind','u1'),('skin','u1')]))
-    rec['x'],rec['y'],rec['z']=np.round(x*20),np.round(y*20),np.round(z*100);rec['yaw']=np.round(yaw/180*65535);rec['l'],rec['w'],rec['h']=np.round(L*20),np.round(W*20),np.round(high*50)
-    rec['kind'],rec['skin']=gable,skin;rec=rec[np.lexsort((rec['y']//51200,rec['x']//51200))]
-    P('i',len(rec));A(rec)
+    raise_houses(P,A,keep,lift)
     # --- trees
     built=Image.new('1',(SIDE+1,SIDE+1));pen=ImageDraw.Draw(built)
     for k,wide_,one,bridge,q,z_ in ways: pen.line([((b-Y0)/CELL,(a-X0)/CELL) for a,b in q],1,3 if k<3 else 2)

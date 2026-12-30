@@ -59,7 +59,13 @@ void ASimGameMode::BuildDaylight()
     Moonlight->ContactShadowLength = .045f;
     Moonlight->SetVisibility(false);
     auto* Atmosphere = NewObject<USkyAtmosphereComponent>(Sun);
+    // The world is level, so the planet goes along with whoever travels far.
+    Atmosphere->TransformMode = ESkyAtmosphereTransformMode::PlanetTopAtComponentTransform;
+    Atmosphere->SetMobility(EComponentMobility::Movable);
+    Atmosphere->SetUsingAbsoluteLocation(true);
+    Atmosphere->SetWorldLocation(FVector::ZeroVector);
     Atmosphere->RegisterComponent();
+    Planet = Atmosphere;
 
     WorldState = LoadObject<UMaterialParameterCollection>(nullptr,TEXT("/Game/Environment/MPC_World.MPC_World"));
     SkyLight[0] = LoadObject<UTextureCube>(nullptr,TEXT("/Game/Environment/Photo/T_LightClear.T_LightClear"));
@@ -137,7 +143,9 @@ void ASimGameMode::BuildDaylight()
         Backdrop->bAffectDistanceFieldLighting = false;
         Backdrop->bAffectDynamicIndirectLighting = false;
         Backdrop->SetUsingAbsoluteLocation(true);
+        Backdrop->SetUsingAbsoluteLocation(true);
         Backdrop->SetUsingAbsoluteRotation(true);
+        Dome = Backdrop;
         Backdrop->SetUsingAbsoluteScale(true);
         Backdrop->SetWorldScale3D(FVector(160000));
         Backdrop->RegisterComponent();
@@ -220,6 +228,15 @@ void ASimGameMode::UpdateDaylight()
     // Closed is the sky over the ground here. Above the tops of the clouds the sun shines whatever falls below them.
     const float Closed = FMath::Min(1.f,Weather.Rain+.7f*Weather.Mist);
     const auto* Viewer = GetWorld()->GetFirstPlayerController();
+    if (Planet.IsValid() && Viewer && Viewer->PlayerCameraManager)
+    {
+        const FVector Eye = Viewer->PlayerCameraManager->GetCameraLocation(), At = Planet->GetComponentLocation();
+        if (FVector::Dist2D(Eye,At)>1500000) 
+        {
+            Planet->SetWorldLocation({Eye.X,Eye.Y,0});
+            if (Dome.IsValid()) Dome->SetWorldLocation({Eye.X,Eye.Y,0});
+        }
+    }
     const double Height_ = Viewer && Viewer->PlayerCameraManager ? Viewer->PlayerCameraManager->GetCameraLocation().Z : 0;
     const double Base = FMath::Lerp(155000.,90000.,double(Closed)), Top = Base+(1.1+1.1*Closed)*100000;
     const float Cover = Closed*(1-FMath::SmoothStep(float(Top-60000),float(Top+20000),float(Height_)));

@@ -1,4 +1,4 @@
-"""Pictures, materials and meshes of the land around the airport. Run Tools/Land/helsinki.py and Tools/Land/houses.py first, then this in the editor commandlet."""
+"""Pictures, materials and meshes of the land around the airport. Run Tools/Land/helsinki.py, Tools/Land/tampere.py and Tools/Land/houses.py first, then this in the editor commandlet."""
 from pathlib import Path
 import sys
 import unreal as u
@@ -20,7 +20,8 @@ def bring(file, name, options=None):
     return assets.load_asset(f'{FOLDER}/{name}')
 
 
-for name in ('T_LandPhoto', 'T_LandWide'):
+PICTURES = ('T_LandPhoto', 'T_LandWide', 'T_LandPirkkala', 'T_LandFar')
+for name in PICTURES:
     if (HOME / 'Intermediate' / 'Land' / f'{name}.jpg').exists():
         picture = bring(HOME / 'Intermediate' / 'Land' / f'{name}.jpg', name)
         picture.set_editor_property('srgb', True)
@@ -28,19 +29,20 @@ for name in ('T_LandPhoto', 'T_LandWide'):
         for side in 'xy':
             picture.set_editor_property('address_' + side, u.TextureAddress.TA_CLAMP)
         assert assets.save_loaded_asset(picture, False)
-photo, wide_photo = (assets.load_asset(f'{FOLDER}/{name}') for name in ('T_LandPhoto', 'T_LandWide'))
 
 # The land: a satellite picture from afar, and close by the turf of M_Ground (photo_materials.py) in the picture's colours.
-g = Graph('M_Land', FOLDER, tangent_space_normal=False)
-world = g.node('WorldPosition')
-spot = [g.code('return (P.xy-float2(%f,%f))/%f;' % at, F2, P=world) for at in ((-2600000, -1400000, 4096000), (-4648000, -3448000, 8192000))]
-near_photo, far_photo = (g.tap(p, uv, S.SAMPLERTYPE_COLOR) for p, uv in zip((photo, wide_photo), spot))
-for tap in (near_photo, far_photo):
-    tap.set_editor_property('sampler_source', u.SamplerSourceMode.SSM_CLAMP_WORLD_GROUP_SETTINGS)
-near, wide = g.photo('Lawn', g.plane(210.)), g.photo('Lawn', g.plane(1370., .6))
-field = [(g.tap(patches, g.plane(size, turn), S.SAMPLERTYPE_MASKS), 'R') for size, turn in ((3900., .4), (17300., 1.1))]
-dist = g.node('PixelDepth')
-color = g.code('''
+def country(name, pictures, places):
+    pictures = [assets.load_asset(f'{FOLDER}/{picture}') for picture in pictures]
+    g = Graph(name, FOLDER, tangent_space_normal=False)
+    world = g.node('WorldPosition')
+    spot = [g.code('return (P.xy-float2(%f,%f))/%f;' % at, F2, P=world) for at in places]
+    near_photo, far_photo = (g.tap(p, uv, S.SAMPLERTYPE_COLOR) for p, uv in zip(pictures, spot))
+    for tap in (near_photo, far_photo):
+        tap.set_editor_property('sampler_source', u.SamplerSourceMode.SSM_CLAMP_WORLD_GROUP_SETTINGS)
+    near, wide = g.photo('Lawn', g.plane(210.)), g.photo('Lawn', g.plane(1370., .6))
+    field = [(g.tap(patches, g.plane(size, turn), S.SAMPLERTYPE_MASKS), 'R') for size, turn in ((3900., .4), (17300., 1.1))]
+    dist = g.node('PixelDepth')
+    color = g.code('''
 float2 E = abs(UV-.5);
 float3 C = lerp(I,O,smoothstep(.492,.499,max(E.x,E.y)));
 float Close = 1-smoothstep(4000,60000,Depth), Far = saturate((Depth-900)/5200);
@@ -53,13 +55,17 @@ float3 Near = lerp(Soil,Grass,saturate(Green*1.4+.35))*lerp(1,lerp(A*2,1,Far*.85
 C *= lerp(1,(.80+.40*Q1)*(.84+.32*Q2)*lerp(1,B*2,.5),.9*(1-smoothstep(120000,420000,Depth)));
 return lerp(C,Near,Close*.85);
 ''', F3, UV=spot[0], I=(near_photo, 'RGB'), O=(far_photo, 'RGB'), A=(near[0], 'RGB'), B=(wide[0], 'RGB'), Q1=field[0], Q2=field[1], Depth=dist)
-g.soaked(color, g.code('return lerp(.78,.97,M);', F1, M=(near[2], 'G')), g.soak(), .30, .5, .2)
-g.out(NORMAL=g.code('float Far = saturate((Depth-900)/7000); return normalize(float3(N.xy+A.xy*(1.35-1.35*Far)+B.xy*.55*(1-Far),max(N.z,.2)));', F3,
-                    A=(near[1], 'RGB'), B=(wide[1], 'RGB'), Depth=dist, N=g.node('VertexNormalWS')))
-# In the picture a forest is dark. From afar it stays so in winter, with some snow showing between the trees.
-g.seasons('ground', g.code('float2 E = abs(UV-.5); float3 C = lerp(I,O,smoothstep(.492,.499,max(E.x,E.y))); return .62*(1-smoothstep(.040,.075,dot(C,float3(.3,.6,.1))))*smoothstep(60000,300000,Depth);', F1,
-                            UV=spot[0], I=(near_photo, 'RGB'), O=(far_photo, 'RGB'), Depth=dist))
-g.save()
+    g.soaked(color, g.code('return lerp(.78,.97,M);', F1, M=(near[2], 'G')), g.soak(), .30, .5, .2)
+    g.out(NORMAL=g.code('float Far = saturate((Depth-900)/7000); return normalize(float3(N.xy+A.xy*(1.35-1.35*Far)+B.xy*.55*(1-Far),max(N.z,.2)));', F3,
+                        A=(near[1], 'RGB'), B=(wide[1], 'RGB'), Depth=dist, N=g.node('VertexNormalWS')))
+    # In the picture a forest is dark. From afar it stays so in winter, with some snow showing between the trees.
+    g.seasons('ground', g.code('float2 E = abs(UV-.5); float3 C = lerp(I,O,smoothstep(.492,.499,max(E.x,E.y))); return .62*(1-smoothstep(.040,.075,dot(C,float3(.3,.6,.1))))*smoothstep(60000,300000,Depth);', F1,
+                                UV=spot[0], I=(near_photo, 'RGB'), O=(far_photo, 'RGB'), Depth=dist))
+    g.save()
+
+
+country('M_Land', PICTURES[:2], ((-2600000, -1400000, 4096000), (-4648000, -3448000, 8192000)))
+country('M_LandNorth', PICTURES[2:], ((11424000, -7636000, 2048000), (0, -12000000, 16384000)))
 
 # Every other building of the region: storeys of windows worked out from its size. Custom data: finish, height of the walls in cm, chance.
 g = Graph('M_House', FOLDER, usage=('nanite', 'instanced_static_meshes'), tangent_space_normal=False)

@@ -61,7 +61,7 @@ Press **Esc** to pause and open the main menu. Use the arrows or WASD and **Ente
 
 - **New game** offers two fresh starts. Both rebuild the world, so the current session is left behind.
   - **Race:** Ahvenisto in the Skyline, [against four rivals](#race) or alone against the clock.
-  - **Fly:** in the captain's seat of the 737 on runway 36, engines running, take-off flaps and overhead switches set. Hold **W** for thrust and **Down** to rotate at about 145 knots.
+  - **Fly:** opens the **Flight** page: choose the airports to fly from and to, and whether the aircraft is cold and dark. You start in the captain's seat of the 737 on the runway, engines running, take-off flaps and overhead switches set. Hold **W** for thrust and **Down** to rotate at about 145 knots.
 - **Options** opens the settings below.
 - **Quit** closes the game.
 
@@ -312,6 +312,12 @@ Sources, all open data:
 
 To rebuild it, run `Tools/Land/download.py` and `Tools/Land/helsinki.py` (Python with numpy, scipy, pillow, tifffile, imagecodecs, shapely and mapbox-earcut), `Tools/Land/houses.py` in Blender, then `Tools/Art/land_assets.py` in the editor. The automation test `Simulation.World.Land` checks heights, water, the edge of the level ground, solid roads and streaming cost.
 
+## Tampere-Pirkkala
+
+The second airport stands where it really is, 142 km north-north-west of the first, with its 2,700 m runway 06/24, taxiways, aprons, terminal, control tower and lights. Around it lies 41 × 41 km of the real country: measured heights, lakes, 1,216 km of roads, 40,000 building parts and forests, with a satellite picture of the land between the two airports. The city of Tampere is not modelled beyond these. The aircraft can reach it; there is no road from Helsinki.
+
+The sources are the same open data as for Helsinki, except that all buildings come from OpenStreetMap. The runway and its lighting follow the published aerodrome chart. The road, building and airfield data in `Content/Land/Tampere.land` and `Content/Land/Pirkkala.field` stays under the ODbL. `Tools/Land/tampere.py` builds both.
+
 ## Graphics
 
 The game renders with DirectX 12 Shader Model 6, virtual shadow maps and Nanite trees and grass.
@@ -519,6 +525,18 @@ For a first flight in this game, hold **W** for full power. At 140 kt hold **Dow
 | J | Toggle the cockpit HUD |
 | R | Reset the aircraft on the runway |
 
+### From Helsinki to Tampere
+
+**New game > Fly** goes between Helsinki runway 36 and Tampere-Pirkkala runway 24 or 06, 77 nautical miles and about 25 minutes. The route is in the flight computer when you sit down, with its cruise altitude, descent and landing.
+
+- **Fly it yourself:** take off, then press LNAV, VNAV, A/T and CMD A on the autopilot panel. VNAV climbs, holds the cruise and follows the path down. Within about 14 miles press APP and then CMD B: both autopilots together land, keep to the centreline and brake if AUTO BRAKE is set. One autopilot alone lets go at 100 ft.
+- **Let the crew fly it:** **T** hands over the whole flight, and takes it back at any moment.
+- **X** runs time at 8× while the autopilot holds the route.
+- Both runways have an instrument landing system. Helsinki 36 is on 110.30, Tampere 24 on 110.10, with the VOR beacon PIR on 116.20. The flight display shows the diamonds and the approach's name, and the map the route and centrelines.
+- Set the landing altitude and the runway course on the panels for the airport ahead, or leave them as the crew set them. Tampere's tower, ground and weather information have their own frequencies on the radio panel.
+
+`Simulation.Flight.Route` flies the whole way and checks the climb, both beams, the touchdown and the stop.
+
 For a return in the prototype, line up with the long white markings, extend the gear and use power and pitch to manage descent. Ease the nose up before touchdown. Lower the nose, reduce power to idle and hold **Space** to stop. The parking brake engages automatically. Use **R** to recover from a failed flight.
 
 ### Flight model and checks
@@ -623,13 +641,13 @@ The exterior follows the photographs of N35204: the step of the nose at the wind
 
 **Flight computers.** In captain view, look down toward the centre pedestal, right-click, then click either CDU screen to zoom in. Click its raised keys. Right-click returns to free look. The two units share the active route and performance settings, with separate pages and scratchpads.
 
-- Press **DEP ARR**, then the first left line-select key for the local circuit or the first right key for final approach. Press **EXEC** to commit. The navigation displays plot the active fixes. **PROG** shows distance, groundspeed, fuel and flow.
+- Press **DEP ARR** for the routes between the two airports and their landings, or the first left line-select key for the local circuit or the first right key for final approach. Press **EXEC** to commit. The navigation displays plot the active fixes. **PROG** shows distance, groundspeed, fuel and flow.
 - For a custom route, use **FIX** to find local fix names, then **LEGS** to insert a name with a left line-select key or replace it with a right key. **DEL** followed by a line-select key removes a leg. **CLR** clears a message or the last character. **EXEC** confirms edits and the bottom-left **ERASE** line cancels them.
 - Use **INIT REF** to enter cruise altitude in feet on the left and speed in knots on the right. The local FMC uses a small simulator database. It does not import real flight plans or provide real-world navigation. The guided circuit remains a separate mode.
 
 **Mode panel.** In cursor mode, use the mouse wheel over a rotary control to adjust its setting. The two EFIS panels independently adjust map range, centred display, airport and waypoint overlays, data labels, minimums, barometric setting, metric altitude and flight path symbols. Click BARO to set 1013 hPa.
 
-Select HDG SEL for heading or LNAV for the next executed fix. ALT HLD captures the current altitude. V/S uses the selected rate and altitude, LVL CHG uses the selected altitude, and VNAV uses the CDU cruise profile. Arm A/T before selecting SPEED or N1. Use FD for steering cues and CMD A or B in flight to couple the selected modes to the controls. Click the active CMD button again or press Home to disconnect. The in-game VOR LOC and APP modes use the local runway centreline and approach slope. These are simplified guidance modes for this field.
+Select HDG SEL for heading or LNAV for the next executed fix. ALT HLD captures the current altitude. V/S uses the selected rate and altitude, LVL CHG uses the selected altitude, and VNAV uses the CDU cruise profile. Arm A/T before selecting SPEED or N1. Use FD for steering cues and CMD A or B in flight to couple the selected modes to the controls. Click the active CMD button again or press Home to disconnect. VOR LOC and APP arm the localiser and glide slope of the tuned runway and capture them when the aircraft gets there.
 
 The flight deck is still an approximation rather than a photorealistic, certification-accurate replica. The navigation display uses true headings. Altitude is relative to the field. Exterior livery, reflections and lighting still need further passes. Cabin geometry, lighting, texture depth and trim still need further refinement for photorealism.
 

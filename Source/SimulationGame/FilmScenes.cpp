@@ -1,4 +1,5 @@
 #include "Film.h"
+#include "Airfields.h"
 #include "PersonRig.h"
 #include "Components/RectLightComponent.h"
 #include "Airliner.h"
@@ -1045,6 +1046,50 @@ void AFilm::InspectCar()
     }
     View(TEXT("cab_feet"),{0,34,40},{70,34,0},70,100,true);
     for (auto& Shot : Shots) Shot.Settle = .5;
+}
+
+// Start with ?Fly?Depart?From=EFTP, or with ?From=EFHK?To=EFTP for the ones in the air.
+void AFilm::Pirkkala()
+{
+    const FRunwayEnd& West = RunwayEnds[2];
+    const FTransform Strip(FRotator(0,West.Track,0),FVector(West.North*100,Helsinki::Runway+West.East*100,West.Ground*100));
+    auto Still = [=,this](const TCHAR* Name,FVector From,FVector To,double Fov)
+    {
+        auto& Shot = Add(Name,.1,[=,this](double) { Look(Strip.TransformPosition(From),Strip.TransformPosition(To),Fov); });
+        Shot.Begin = [this] { if (Jet->Inside()) for (int32 I=0; I<2; ++I) Key(EKeys::C); Mine(); };
+        Shot.Settle = 2.5;
+    };
+    Still(TEXT("threshold"),{276500,-5200,500},{267000,0,-500},62);
+    Still(TEXT("final"),{390000,0,5600},{240000,0,-900},40);
+    Still(TEXT("field"),{190000,60000,22000},{190000,-20000,0},70);
+    Still(TEXT("terminal"),{215000,-28500,900},{210000,-38000,200},75);
+    Still(TEXT("apron"),{233000,-30000,180},{212000,-37000,900},60);
+    Still(TEXT("taxiway"),{152500,-17800,180},{152000,0,-300},75);
+    Still(TEXT("ground"),{120000,-3600,120},{118000,-1200,-60},70);
+    Still(TEXT("wide"),{-60000,300000,160000},{160000,-20000,0},70);
+    // In the air: the crew flies until the moment wanted.
+    auto Air = [=,this](const TCHAR* Name,double ToGo,bool Within,FVector From,FVector To,double Fov)
+    {
+        auto& Shot = Add(Name,.1,[=,this](double)
+        {
+            if (Within) { const FTransform& Body = Jet->GetActorTransform(); Look(Body.TransformPosition(From),Body.TransformPosition(To),Fov); }
+            else Look(Side(*Jet,From),Side(*Jet,To),Fov);
+        });
+        Shot.Begin = [=,this]
+        {
+            if (!Jet->Crewed) Jet->ToggleCircuit();
+            for (int32 I=0; I<40000 && (Jet->State.onGround || Jet->Computer.Remaining(Jet->State)>ToGo); ++I) { Jet->Accelerated = Jet->Hurries(); Jet->Tick(.25f); }
+            Jet->Accelerated = false;
+            for (int32 I=0; I<4 && Jet->Inside()!=Within; ++I) Jet->NextView();
+            Mine();
+        };
+        Shot.Settle = 4;
+    };
+    Air(TEXT("cruise"),50,false,{-3800,-2600,900},{600,300,0},55);
+    Air(TEXT("descent"),12,true,{1330,0,158},{1490,0,118},78);
+    Air(TEXT("approach"),4,true,{1390,-49,162},{1490,-47,147},66);
+    Air(TEXT("short"),1.1,false,{-5200,-700,1100},{3000,0,-300},50);
+    Air(TEXT("flare"),.35,true,{1390,-49,162},{1490,-47,149},66);
 }
 
 void AFilm::InspectWorld()

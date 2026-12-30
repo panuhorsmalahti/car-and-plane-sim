@@ -204,7 +204,7 @@ bool AAirliner::LampOn(FName Key) const
     if (Is(TEXT("CABIN ALTITUDE"))) return CabinAltitude>10000;
     if (Is(TEXT("AUTO FAIL"))) return Setting(TEXT("PRESS MODE"))!=2 && ((!TransferBus(0) && !TransferBus(1)) || !Fed(TEXT("PRESS AUTO")));
     if (Is(TEXT("OFF SCHED"))) return !State.onGround && State.climbFpm<-500 &&
-        (State.height-3.3)/.3048<FlightAltitude*.5 && FlightAltitude>10000 && LandAltitude<1000;
+        HighestAltitude<FlightAltitude-1000 && State.height/.3048<HighestAltitude-300 && (State.height-3.3)/.3048<FlightAltitude*.5 && FlightAltitude>10000 && LandAltitude<1000;
     if (Is(TEXT("ALTN"))) return Setting(TEXT("PRESS MODE"))==1;
     if (Is(TEXT("MANUAL"))) return Setting(TEXT("PRESS MODE"))==2;
     if (Is(TEXT("START VALVE 1"))) return Cranking[0];

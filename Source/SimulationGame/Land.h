@@ -8,7 +8,7 @@ class UPrimitiveComponent;
 class UStaticMeshComponent;
 struct FWoods;
 
-// Greater Helsinki as surveyed: heights, coast, lakes, roads, buildings and woods, from Content/Land/Helsinki.land (Tools/Land/helsinki.py).
+// A piece of the country as surveyed. The main one is greater Helsinki: heights, coast, lakes, roads, buildings and woods, from Content/Land/Helsinki.land (Tools/Land/helsinki.py).
 // The game's own ground, level at height 0, lies in the middle of it. Unreal centimetres, x north and y east.
 struct FLand
 {
@@ -25,13 +25,15 @@ struct FLand
     };
     struct FTown { FString Name; FVector2D At; int32 Rank = 0; };
 
-    bool Load();
+    bool Load(const TCHAR* File=TEXT("Helsinki"));
+    // The land around Tampere-Pirkkala and all the way there (Tools/Land/tampere.py). Questions about it can be asked here too.
+    TSharedPtr<FLand> North;
     bool Ready() const { return Tiles.Num()>0; }
     // Whether this place is on the game's own ground, or closer to it than the margin.
     bool Own(FVector2D P,double Margin=0) const;
     const TArray<FBox2D>& OwnGround() const { return Ours; }
     // Outside the game's own ground but on the detailed land.
-    bool Beyond(FVector2D P) const { return Ready() && Square.IsInside(P) && !Own(P); }
+    bool Beyond(FVector2D P) const { return Ready() && ((Square.IsInside(P) && !Own(P)) || (North && North->Square.IsInside(P))); }
     // The height of the ground, the sea bed where there is water. 0 on the game's own ground.
     double Height(FVector2D P) const;
     // The same, or the water where that is higher.
@@ -49,14 +51,14 @@ struct FLand
     void Near(FVector2D P,double Reach,TArray<int32>& Found) const;
     int32 Buildings() const { return Houses.Num(); }
     int32 RoadBlocks() const { return Laid; }
-    int32 SolidTiles() const { return Hard; }
+    int32 SolidTiles() const { return Hard+(North ? North->Hard : 0); }
     static constexpr double Block = 64000;
 
 private:
     struct FTile
     {
         FVector2D Corner = FVector2D::ZeroVector;
-        double Cell = 0;
+        double Cell = 0, Wide = 0;                  // cm
         TArray<uint16> X, Y;
         TArray<int16> Z;
         TArray<int8> NX, NY;
@@ -86,7 +88,9 @@ private:
     TArray<FTown> Names;
     TMap<FIntPoint,FBlock> Blocks;
     int32 Inner = 0, GroveSide = 0, Laid = 0, Hard = 0;
-    double Datum = 0;
+    double Datum = 0, Span = 4096000, Coarse = 0;
+    TMap<FIntPoint,int32> Outer;                // the coarser tiles by their place
+    const FLand& Of(FVector2D P) const;
     FBox2D Square = FBox2D(ForceInit);
     TWeakObjectPtr<AActor> Owner;
     FVector LastEye = FVector(1e12);

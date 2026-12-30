@@ -49,6 +49,7 @@ template<typename VisitorType> void FSimSettings::Visit(FSimSettings& S,VisitorT
     V(TEXT("Qualifying"),S.Qualifying); V(TEXT("Rivals"),S.Rivals); V(TEXT("PitStop"),S.PitStop); V(TEXT("RaceUse"),S.RaceUse); V(TEXT("Ghost"),S.Ghost);
     V(TEXT("Tyres"),S.Tyres); V(TEXT("PressureF"),S.PressureF); V(TEXT("PressureR"),S.PressureR); V(TEXT("SpringF"),S.SpringF); V(TEXT("SpringR"),S.SpringR);
     V(TEXT("DamperF"),S.DamperF); V(TEXT("DamperR"),S.DamperR); V(TEXT("BarF"),S.BarF); V(TEXT("BarR"),S.BarR); V(TEXT("BrakeF"),S.BrakeF);
+    V(TEXT("FlyFrom"),S.FlyFrom); V(TEXT("FlyTo"),S.FlyTo); V(TEXT("FlyCold"),S.FlyCold);
     V(TEXT("Damage"),S.Damage); V(TEXT("CarPanels"),S.CarPanels);
 }
 

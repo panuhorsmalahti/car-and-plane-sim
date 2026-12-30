@@ -87,6 +87,7 @@ void AFilm::BeginPlay()
     else if (Scene==TEXT("jet")) InspectJet();
     else if (Scene==TEXT("car")) InspectCar();
     else if (Scene==TEXT("world")) InspectWorld();
+    else if (Scene==TEXT("pirkkala")) Pirkkala();
     else if (Scene==TEXT("portrait")) Portrait();
     else if (Scene==TEXT("people")) People();
     FString Only;
@@ -99,7 +100,7 @@ void AFilm::BeginPlay()
     // The best the engine has, for this run only: the player's levels go back before the engine saves them.
     Levels = Scalability::GetQualityLevels();
     // Except for the inspections, which show what the player gets.
-    const bool Checking = Scene==TEXT("inspect") || Scene==TEXT("jet") || Scene==TEXT("car") || Scene==TEXT("world") || Scene==TEXT("people");
+    const bool Checking = Scene==TEXT("inspect") || Scene==TEXT("jet") || Scene==TEXT("car") || Scene==TEXT("world") || Scene==TEXT("pirkkala") || Scene==TEXT("people");
     if (!Checking || FParse::Param(FCommandLine::Get(),TEXT("FilmBest")))
     {
         Scalability::FQualityLevels Best;

@@ -1,4 +1,5 @@
 #include "SettingsMenu.h"
+#include "Airfields.h"
 #include "RaceTrack.h"
 #include "TireModel.h"
 #include "SimGameMode.h"
@@ -384,6 +385,25 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     }
     if (Times.Items.IsEmpty()) Times.Items.Add(Info(TEXT("No laps yet"),TEXT("Drive a clean lap of Ahvenisto")));
 
+    FPage& Flight = Pages.Add_GetRef({TEXT("Flight")});
+    Flight.Items.Add({TEXT("Start the flight"),nullptr,nullptr,[Mode]
+    {
+        const auto& S = FSimSettings::Get();
+        const auto& A = RunwayEnds[FMath::Clamp(FMath::RoundToInt32(S.FlyFrom),0,1)];
+        const auto& B = RunwayEnds[FMath::Clamp(FMath::RoundToInt32(S.FlyTo),0,1)];
+        if (Mode.IsValid()) Mode->StartGame(FString::Printf(TEXT("Fly?%s?From=%s?To=%s"),S.FlyCold ? TEXT("Cold") : TEXT("Depart"),A.Field,B.Field));
+    }});
+    auto Town = [](const TCHAR* Label,float FSimSettings::* Member)
+    {
+        return FItem{Label,[Member] { const auto& E = RunwayEnds[FMath::Clamp(FMath::RoundToInt32(FSimSettings::Get().*Member),0,1)]; return FString::Printf(TEXT("%s, %s"),E.Town,E.Spoken); },
+            [Member](int32) { auto& V = FSimSettings::Get().*Member; V = V<.5f ? 1 : 0; Keep(); }};
+    };
+    Flight.Items.Add(Town(TEXT("From"),&FSimSettings::FlyFrom));
+    Flight.Items.Add(Town(TEXT("To"),&FSimSettings::FlyTo));
+    Flight.Items.Add(Toggle(TEXT("Cold and dark"),&FSimSettings::FlyCold));
+    Flight.Items.Add(Info(TEXT("Between the two"),TEXT("77 NM, about 25 minutes")));
+    Flight.Items.Add(Info(TEXT("To the same place"),TEXT("Circuits and approaches")));
+
     FPage& Keys = Pages.Add_GetRef({TEXT("Keys")});
     Keys.Items.Add(Info(TEXT("Car: drive and steer"),TEXT("W / S,  A / D,  Space handbrake")));
     Keys.Items.Add(Info(TEXT("Car: gears"),TEXT("Q / E,  Shift clutch")));
@@ -530,7 +550,7 @@ void FSettingsMenu::Draw(AHUD& Hud,UCanvas& Canvas,float Width,float Height)
     }
 
     const float Column = 1120*U, Left = Centre-Column/2;
-    Text(Pages[Page].Title.ToUpper()+(Pages[Page].Title.Len()>8 || Pages[Page].Title==TEXT("Race") ? TEXT("") : TEXT(" SETTINGS")),Left,142*U,14,Accent,true);
+    Text(Pages[Page].Title.ToUpper()+(Pages[Page].Title.Len()>8 || Pages[Page].Title==TEXT("Race") || Pages[Page].Title==TEXT("Flight") ? TEXT("") : TEXT(" SETTINGS")),Left,142*U,14,Accent,true);
     Rect(Left,166*U,Column,FMath::Max(1.f,U),Well);
 
     const auto& Items = Pages[Page].Items;
