@@ -263,7 +263,7 @@ void AAirliner::UpdatePanels()
     {
         const FName Key = I ? TEXT("MAP LT R") : TEXT("MAP LT L");
         MapLights[I]->SetIntensity(Setting(Key)*.42f*Real);
-        MapLights[I]->SetVisibility(Inside() && SwitchOn(Key));
+        MapLights[I]->SetVisibility(Inside() && SwitchOn(Key) && Shows(*MapLights[I]));
     }
     // What stops at once when its breaker is pulled.
     if (!Whole(TEXT("APU START"))) ApuStarted = false;
@@ -273,7 +273,7 @@ void AAirliner::UpdatePanels()
     if (PedestalLight)
     {
         PedestalLight->SetIntensity(Setting(TEXT("FLOOD"))*.45f*Real);
-        PedestalLight->SetVisibility(Inside() && SwitchOn(TEXT("FLOOD")));
+        PedestalLight->SetVisibility(Inside() && SwitchOn(TEXT("FLOOD")) && Shows(*PedestalLight));
     }
     for (const auto& Pair : DeckMaterials)
     {

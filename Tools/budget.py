@@ -65,7 +65,7 @@ def load(name):
     return out
 
 
-def record(name, levels, scenes, console=''):
+def record(name, levels, scenes, console='', tries=''):
     tasks = subprocess.run(['tasklist'], capture_output=True, text=True, errors='replace').stdout
     if 'UnrealEditor' in tasks: sys.exit('Close the game and the editor first.')
     engine = Path((ROOT/'Binaries'/'EngineRoot.txt').read_text().strip())
@@ -73,12 +73,12 @@ def record(name, levels, scenes, console=''):
         folder = STORE/name/level
         folder.mkdir(parents=True, exist_ok=True)
         for old in folder.glob('*.csv'):
-            if not scenes or old.stem in scenes: old.unlink()
+            if not scenes or old.stem.split('-')[0] in scenes: old.unlink()
         log = ROOT/'Saved'/'Logs'/f'Budget-{level}.log'
         subprocess.run([engine/'Engine/Binaries/Win64/UnrealEditor-Cmd.exe', ROOT/'SimulationGame.uproject', '/Engine/Maps/Entry?Airport', '-game', '-RenderOffscreen',
             '-windowed', '-ForceRes', '-ResX=1920', '-ResY=1080', '-unattended', '-nosound', '-nosplash', '-nopause', '-NoP4', '-csvGpuStats', f'-Into={folder.as_posix()}',
             f'-Level={LEVELS[level]}', '-abslog='+str(log), '-ExecCmds=r.VSync 0,t.MaxFPS 0,'+(console+',' if console else '')+'Automation RunTests Simulation.Performance.Budget',
-            '-TestExit=Automation Test Queue Empty']+(['-Scenes='+','.join(scenes)] if scenes else []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            '-TestExit=Automation Test Queue Empty']+(['-Scenes='+','.join(scenes)] if scenes else [])+(['-Tries='+Path(tries).resolve().as_posix()] if tries else []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if not any(folder.glob('*.csv')): sys.exit(f'Nothing was recorded. See {log}')
 
 
@@ -128,11 +128,12 @@ if __name__ == '__main__':
     ask.add_argument('--levels', default='Default')
     ask.add_argument('--scenes', default='')
     ask.add_argument('--console', default='', help='console commands to try, such as "ShowFlag.RectLights 0"')
+    ask.add_argument('--tries', default='', help='a file: each line a name and console commands, split by semicolons, recorded after one another')
     got = ask.parse_args()
     if got.what == 'record':
         levels = got.levels.split(',')
         if set(levels)-set(LEVELS): sys.exit('Levels: '+', '.join(LEVELS))
-        record(got.names[0], levels, [s for s in got.scenes.split(',') if s], got.console)
+        record(got.names[0], levels, [s for s in got.scenes.split(',') if s], got.console, got.tries)
     if got.what == 'compare':
         if len(got.names) != 2: sys.exit('Name two recordings.')
         sys.exit(1 if compare(*got.names) else 0)

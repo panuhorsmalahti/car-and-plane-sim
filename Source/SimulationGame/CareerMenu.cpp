@@ -234,8 +234,8 @@ void FMainMenu::DrawCareer(AHUD& Hud,UCanvas& Canvas,float Width,float Height)
         Fact(TEXT("Thinnest tread"),FString::Printf(TEXT("%.1f mm"),C.Tread()));
         Fact(TEXT("Thinnest brake pad"),FString::Printf(TEXT("%.1f mm"),C.Pads()));
         Fact(TEXT("Fuel"),FString::Printf(TEXT("%.0f L"),C.Fuel));
-        const FString Bad = C.Unfit(), Grounded = Career.Jet.Unfit();
-        Text(Bad.IsEmpty() ? TEXT("Fit for the road") : *Bad,X,Y,14,Bad.IsEmpty() ? Green : Colour(224,96,80)); Y += 60*U;
+        const FString Fault = C.Unfit(), Grounded = Career.Jet.Unfit();
+        Text(Fault.IsEmpty() ? TEXT("Fit for the road") : *Fault,X,Y,14,Fault.IsEmpty() ? Green : Colour(224,96,80)); Y += 60*U;
         Text(TEXT("Boeing 737-800, on lease"),X,Y,16,White,true); Y += 36*U;
         Fact(TEXT("Flown"),FString::Printf(TEXT("%s h"),*FText::AsNumber(FMath::FloorToInt32(Career.Jet.Hours)).ToString()));
         Fact(TEXT("Landings"),FText::AsNumber(Career.Jet.Landings).ToString());

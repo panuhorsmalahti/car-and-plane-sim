@@ -136,32 +136,11 @@ FString AAirliner::Interphone() const
     return FString();
 }
 
-void AAirliner::DrawWindowFog(AHUD& Hud,UCanvas& Canvas) const
+void AAirliner::DrawFaint(AHUD& Hud,UCanvas& Canvas) const
 {
-    auto* PC = Cast<APlayerController>(GetController());
-    if (!PC || !Inside()) return;
     // Without oxygen the sight goes grey and narrow, then dark.
-    if (Hypoxia>.35)
+    if (Inside() && Hypoxia>.35)
         Hud.DrawRect(FLinearColor(0,0,0,float(FMath::Square(FMath::Min(1.,(Hypoxia-.35)/.6))*.985)),0,0,Canvas.SizeX,Canvas.SizeY);
-    for (int32 Side=0;Side<2;++Side)
-    {
-        if (WindowFog[Side]<.02) continue;
-        const double S = Side ? 1 : -1;
-        const FVector Corners[] = {{1539,S*3,144},{1539,S*68,144},{1501,S*64,180},{1507,S*3,182}};
-        FVector2D P[4];
-        bool Visible = true;
-        for (int32 I=0;I<4;++I)
-            Visible &= PC->ProjectWorldLocationToScreen(GetActorTransform().TransformPosition(Corners[I]),P[I],true);
-        if (!Visible) continue;
-        const FLinearColor Mist(.72f,.76f,.8f,float(WindowFog[Side]*.7));
-        for (int32 Half=0;Half<2;++Half)
-        {
-            FCanvasTriangleItem Item(P[0],P[Half+1],P[Half+2],GWhiteTexture);
-            Item.SetColor(Mist);
-            Item.BlendMode = SE_BLEND_Translucent;
-            Canvas.DrawItem(Item);
-        }
-    }
 }
 
 bool AAirliner::Hears(int32 Frequency) const

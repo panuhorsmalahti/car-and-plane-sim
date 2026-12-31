@@ -250,7 +250,7 @@ def build_glareshield():
     # Separate the hood, eyebrow and lower bumper to leave a recessed control strip.
     wbox('trim:glareshield', (1519, 0, 133), (65, 179, 15), 3)
     wbox('trim:glareshield', (1513, 0, 141.7), (68, 178, 3.6), 1.65)
-    wbox('trim:rubber', (1488, 0, 142.3), (24, 126, 2.4), 1.1)
+    wbox('trim:rubber', (1488, 0, 142.65), (24, 126, 2.4), 1.1)
     wbox('ck_black', (1489, 0, 122.6), (8, 175, 1.6), .6)
     # The hollow under the hood is closed at the back.
     wbox('trim:glareshield', (1511, 0, 125), (24, 178, 9), .5)

@@ -69,7 +69,7 @@ Candidates from the technology checklist, checked against the code on 28 Decembe
 - [x] **Flying somewhere:** Tampere-Pirkkala as a second real airport (without the city of Tampere), a route in the flight computer, and instrument approaches.
 - [x] **Wheel, pedals and yoke:** controller setup in the settings, with force feedback from the tyre model.
 - [x] **Career and saving:** saved progress, wear and repairs that carry over, and licences and missions for car and plane.
-- [ ] **Cockpit performance:** bring the flight deck within its frame budget without a visible loss.
+- [x] **Cockpit performance:** bring the flight deck within its frame budget without a visible loss.
 
 ## Audio
 

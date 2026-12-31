@@ -13,6 +13,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBudgetTest,"Simulation.Performance.Budget",
@@ -61,19 +62,43 @@ public:
         // Behind the car on the grid with four others ahead, then from the driver's seat.
         auto Car = [](int32 View)
         {
-            return [View](ASimGameMode&,APlayerController& PC)
+            return [View](ASimGameMode& Game,APlayerController& PC)
             {
+                Game.Weather.Mode = FSimWeather::Clear;
                 auto* Skyline = Cast<ASkyline>(PC.GetPawn());
                 for (int32 I=0; Skyline && I<View; ++I) Skyline->NextView();
             };
         };
         Add(TEXT("Grid"),TEXT("?Track?Race"),Car(0));
         Add(TEXT("Cabin"),TEXT("?Track?Race?Again"),Car(2));
-        Add(TEXT("Cockpit"),TEXT("?Fly"),[](ASimGameMode&,APlayerController& PC)
+        Add(TEXT("Cockpit"),TEXT("?Fly"),[](ASimGameMode& Game,APlayerController& PC)
         {
+            Game.Weather.Mode = FSimWeather::Clear;
             auto* Jet = Cast<AAirliner>(PC.GetPawn());
             for (int32 I=0; Jet && I<3 && !Jet->Inside(); ++I) Jet->NextView();
         });
+        // Every scene once more after each line of console commands in a file. A line starts with its name.
+        FString Tries;
+        TArray<FString> Lines;
+        if (!FParse::Value(FCommandLine::Get(),TEXT("Tries="),Tries) || !FFileHelper::LoadFileToStringArray(Lines,*Tries)) return;
+        const auto Plain = MoveTemp(Scenes);
+        Scenes.Reset();
+        for (const FScene& Scene : Plain)
+        {
+            Scenes.Add(Scene);
+            for (const FString& Line : Lines)
+            {
+                TArray<FString> Commands;
+                Line.ParseIntoArray(Commands,TEXT(";"));
+                if (Commands.Num()<1) continue;
+                const FString Name = Commands[0].TrimStartAndEnd();
+                Commands.RemoveAt(0);
+                Scenes.Add({Scene.Name+TEXT("-")+Name,Scene.Map,[Commands](ASimGameMode&,APlayerController& PC)
+                {
+                    for (const FString& Command : Commands) PC.ConsoleCommand(Command.TrimStartAndEnd());
+                }});
+            }
+        }
     }
     virtual bool Update() override
     {

@@ -15,7 +15,7 @@ from material_graph import *
 class Old(Graph):
     """Adds to a material that is already there."""
     def __init__(self, path):
-        self.mat, self.count = assets.load_asset(path), 200
+        self.mat, self.count, self.outs, self.cold = assets.load_asset(path), 200, {}, None
 
     def had(self, prop):
         node = graph.get_material_property_input_node(self.mat, getattr(P, 'MP_' + prop))
@@ -394,16 +394,24 @@ if (Dust+Mud<.002 || Out<.5) return 0;
 float2 D = Wear.Car(P,N,Dust,Mud*.6);
 return saturate(D.x*.34+Dust*.05+D.y*.6)*(UV.z>.5 ? (Ago<90 ? .08 : .35) : 1);
 ''', F1, P=local, N=normal, Dust=amount(g, 'Dust', 0), Mud=amount(g, 'Mud', 1), Out=g.scalar('Outside', 0.), UV=uv, Ago=wiped)
+# Breath and damp on the inside of an unheated windscreen, left and right half: thickest along the edges and in blotches.
+fog = g.code('''
+float F = UV.z>.5 ? lerp(Fog.x,Fog.y,smoothstep(-2,2,UV.x)) : 0;
+if (F<.005) return 0;
+float2 Q = UV.xy*.09; float Blot = .5+.25*sin(Q.x*2.1+sin(Q.y*3.7)*1.3)+.25*sin(Q.y*2.9+sin(Q.x*1.7+2)*1.6);
+float Low = saturate(1-UV.y/26);
+return saturate(F*1.5-(.5-.5*max(Blot,Low)))*F*.82;
+''', F1, UV=uv, Fog=(way('Fog', 0, 0, 0, 0), 'RGBA'))
 g.out(NORMAL=g.code(TILT.replace('ddx(UV)', 'ddx(UV.xy)').replace('ddy(UV)', 'ddy(UV.xy)') + 'return normalize(N+(U*S.x+V*S.y)*1.1);', F3, UV=uv, W=world, S=drops, N=normal),
       REFRACTION=g.code('return lerp(1,1.33,saturate(S.z*1.3));', F1, S=drops),
-      ROUGHNESS=g.code('return lerp(lerp(Old,.55,Film),.03,S.z);', F1, Old=had['ROUGHNESS'], S=drops, Film=film),
-      BASE_COLOR=g.code('return lerp(Old,float3(.30,.26,.20),saturate(Film*2.5));', F3, Old=had['BASE_COLOR'], Film=film),
+      ROUGHNESS=g.code('return lerp(lerp(lerp(Old,.55,Film),.03,S.z),.95,saturate(Fog*2));', F1, Old=had['ROUGHNESS'], S=drops, Film=film, Fog=fog),
+      BASE_COLOR=g.code('return lerp(lerp(Old,float3(.30,.26,.20),saturate(Film*2.5)),float3(.62,.66,.70),saturate(Fog*3));', F3, Old=had['BASE_COLOR'], Film=film, Fog=fog),
       SPECULAR=g.code('return .5*lerp(Clear,1,S.z);', F1, Clear=clear, S=drops),
       # A drop is clear, a little darker at its rim. A thin film of the finest drops fogs what is not wiped.
       OPACITY=g.code('''
 float Rim = saturate(length(S.xy)); float Film = Wet*Rain*saturate(Ago*.8)*.02;
-return saturate(Old*Clear+S.z*(.05+.22*Rim*Rim*Rim)+Film+Dirt);
-''', F1, Dirt=film, Old=had['OPACITY'], Clear=clear, S=drops, Wet=water, Rain=g.world('Rain'), Ago=wiped),
+return max(saturate(Old*Clear+S.z*(.05+.22*Rim*Rim*Rim)+Film+Dirt),Fog);
+''', F1, Fog=fog, Dirt=film, Old=had['OPACITY'], Clear=clear, S=drops, Wet=water, Rain=g.world('Rain'), Ago=wiped),
       )
 assert assets.save_loaded_asset(g.mat, False)
 # The skin of the 737's wings and all that is fixed to them: coachwork that bends as FWingFlex tells it, in numbers of its own for each part.

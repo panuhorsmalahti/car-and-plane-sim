@@ -249,12 +249,18 @@ void ASimGameMode::UpdateDaylight()
     const float Share = Peak(Look.Shade)/ClearSky;                      // light from the sky, against a clear afternoon
     const float Level = FMath::Lerp(ClearSky,CloudySky,Cover)*Share;
     const float SunPeak = Peak(Look.Sun);
-    Sunlight->SetWorldRotation((-Way).Rotation());
+    // In steps far smaller than the sun is wide: any move at all has every shadow in view drawn afresh.
+    auto Turn = [](UDirectionalLightComponent& Light,const FVector& From)
+    {
+        static const double Least = FMath::Cos(FMath::DegreesToRadians(.02));
+        if ((Light.GetForwardVector()|-From)<Least) Light.SetWorldRotation((-From).Rotation());
+    };
+    Turn(*Sunlight,Way);
     Sunlight->SetVisibility(High>-.5f);
     Sunlight->SetIntensity(SunPeak*(1-.95f*Cover)*FMath::Clamp((High+.5f)/2,0.f,1.f));
     if (SunPeak>0) Sunlight->SetLightColor(Look.Sun/SunPeak);
     const float Moonshine = FMath::Clamp((-1.5f-High)/6,0.f,1.f)*FMath::Clamp(float(Moon.Z)*5,0.f,1.f);
-    Moonlight->SetWorldRotation((-Moon).Rotation());
+    Turn(*Moonlight,Moon);
     Moonlight->SetVisibility(High<=-1.5f && Cover<.98f);
     Moonlight->SetIntensity(.34f*Moonshine*(1-.96f*Cover));
     Ambient->SetIntensity(Level);

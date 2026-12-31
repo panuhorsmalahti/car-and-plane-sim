@@ -423,24 +423,26 @@ python Tools/budget.py record after
 python Tools/budget.py compare before after
 ```
 
-`--levels Low,Epic` and `--scenes Cabin,Rain` narrow it down. Milliseconds on a GTX 1060 3GB at 1920 x 1080 and 100% render scale, 29 December 2026:
+`--levels Low,Epic` and `--scenes Cabin,Rain` narrow it down. Milliseconds on a GTX 1060 3GB at 1920 x 1080 and 100% render scale, in clear weather except where named, 31 December 2026:
 
 | Scene | Low | Medium | High | Default | Epic |
 |---|---:|---:|---:|---:|---:|
 | **Budget** | **16.7** | **22.2** | **28.6** | **33.3** | **40.0** |
-| Home | 10.3 | 20.4 | 28.1 | 31.0 | 53.5 |
-| Crossing | 12.0 | 26.0 | 33.9 | 37.3 | 67.0 |
-| Approach | 10.9 | 19.5 | 30.8 | 37.7 | 55.7 |
-| Lake | 12.1 | 21.9 | 31.1 | 33.4 | 56.7 |
-| Town | 10.6 | 18.1 | 24.4 | 25.8 | 36.8 |
-| Rain | 12.9 | 32.3 | 44.2 | 48.8 | 117.5 |
-| Night | 12.9 | 34.4 | 42.3 | 48.6 | 71.8 |
-| Hangar | 15.6 | 39.7 | 56.4 | 59.8 | 89.9 |
-| Grid | 13.3 | 27.0 | 38.9 | 40.3 | 72.6 |
-| Cabin | 16.6 | 30.4 | 38.8 | 43.4 | 66.7 |
-| Cockpit | 16.2 | 27.4 | 34.3 | 38.8 | 56.8 |
+| Home | 10.6 | 19.2 | 27.1 | 31.2 | 48.4 |
+| Crossing | 12.3 | 24.2 | 32.7 | 36.3 | 58.0 |
+| Approach | 13.5 | 22.5 | 27.8 | 29.9 | 49.1 |
+| Lake | 13.0 | 22.1 | 27.6 | 31.9 | 53.3 |
+| Town | 10.6 | 17.3 | 19.7 | 21.4 | 36.4 |
+| Rain | 13.2 | 28.9 | 41.4 | 40.0 | 66.9 |
+| Night | 13.1 | 29.2 | 39.1 | 38.0 | 66.0 |
+| Hangar | 16.0 | 36.2 | 49.3 | 51.8 | 79.3 |
+| Grid | 14.1 | 28.4 | 38.3 | 37.4 | 67.8 |
+| Cabin | 17.4 | 30.5 | 38.0 | 37.8 | 66.8 |
+| Cockpit | 15.8 | 25.9 | 29.0 | 31.5 | 54.9 |
 
-Low fits, apart from the cabin at its limit. The higher levels are over in most scenes, mainly through shadows, and the hangar and rain are the furthest off.
+Low fits, apart from the cabin. At the default settings home, the approach, the lake, the town and the 737's flight deck fit too. The hangar with its many lights is the furthest off. One start can differ from the next by a tenth or more when the card runs out of memory, so repeat a recording that surprises.
+
+`--tries file.txt` records every scene once more after each line of a file, such as `nofog; ShowFlag.Fog 0`: a name, then console commands. It shows what a feature costs within one run.
 
 ## Lake road and performance
 

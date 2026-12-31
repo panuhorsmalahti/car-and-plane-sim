@@ -626,6 +626,7 @@ void AAirliner::UpdateOverhead()
     for (int32 I=0;I<OverheadText.Num();++I)
         OverheadText[I]->SetText(FText::FromString(WindowText(OverheadWindows[I].Name)));
     const float WiperDt = GetWorld()->GetDeltaSeconds();
+    DeckGlass.SetFog(float(WindowFog[0]),float(WindowFog[1]));
     if (const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>())
         DeckGlass.Update(WiperStrokes,float(FMath::Max(double(State.knots),0.)*.514444),Game->Falling().Covered(GetActorLocation()) ? 0.f : Game->Weather.Rain,WiperDt);
     for (int32 Side=0;Side<2;++Side)

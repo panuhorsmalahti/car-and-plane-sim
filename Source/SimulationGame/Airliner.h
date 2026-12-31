@@ -30,8 +30,8 @@ public:
     bool CleanCockpit() const { return Inside() && !CockpitHud && !PanelOpen; }
     bool UsingCursor() const { return Inside() && CursorMode; }
     void DrawCursor(class AHUD& Hud, float Width, float Height) const;
-    // Fog on unheated windscreens, then words heard on the selected radio.
-    void DrawWindowFog(class AHUD& Hud,class UCanvas& Canvas) const;
+    // The sight goes without oxygen. Then words heard on the selected radio.
+    void DrawFaint(class AHUD& Hud,class UCanvas& Canvas) const;
     void DrawRadio(class AHUD& Hud, float Width) const;
     // Mouse delta in PlayerInput units; also used by automated camera checks.
     void ApplyLookInput(float DeltaX, float DeltaY);
@@ -277,6 +277,7 @@ private:
     TArray<TObjectPtr<class UMaterialInstanceDynamic>> LampMaterials;
     UPROPERTY()
     TObjectPtr<class UPointLightComponent> PedestalLight;
+    bool Shows(const class UPointLightComponent& Lamp) const;
     // Printed panels and screens whose brightness the knobs adjust.
     TArray<TPair<FName,class UMaterialInstanceDynamic*>> DeckMaterials;
     // Active and standby pairs for COM 1, COM 2, NAV 1 and NAV 2.

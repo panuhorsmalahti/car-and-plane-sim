@@ -71,6 +71,8 @@ namespace
         return true;
     }
 
+    constexpr float FillLight = 2.9f;   // cd, by day
+
     void FillPolygon(UCanvas* Canvas,UTexture2D* White,const TArray<FVector2D>& Poly,const FLinearColor& Color)
     {
         if (!Canvas || !White || Poly.Num()<3) return;
@@ -151,7 +153,7 @@ void AAirliner::BuildJet()
             Fill->SetRelativeLocation({1370,Y,146});
             Fill->SetMobility(EComponentMobility::Movable);
             Fill->SetIntensityUnits(ELightUnits::Candelas);
-            Fill->SetIntensity(2.9f);
+            Fill->SetIntensity(FillLight);
             Fill->SetLightColor(FLinearColor(.86f,.91f,1.f));
             Fill->SetAttenuationRadius(230.f);
             Fill->SetSourceRadius(30.f);
@@ -226,17 +228,23 @@ void AAirliner::BuildJet()
         if (!(Part->GetAttachParent() && Part->GetAttachParent()->IsA<UCameraComponent>()) && (Part->IsA<UMeshComponent>() || Part->IsA<UTextRenderComponent>()) && !Outside.Contains(Part)) DeckParts.Add(Part);
 }
 
+bool AAirliner::Shows(const UPointLightComponent& Lamp) const
+{
+    // Every lamp is paid for in each pixel it reaches. By day a panel lamp drowns: under half a percent of what comes in.
+    return Lamp.Intensity>.012f*(DaylightFill.Num() ? DaylightFill[0]->Intensity/FillLight : 0.f);
+}
+
 void AAirliner::UpdateDeck(double Seconds)
 {
     if (Fans.Num()!=2) return;
     const bool Powered = BusPowered();
-    for (auto& Lamp : DeckLights) Lamp->SetVisibility(Powered && PanelLights && Fed(TEXT("PANEL LT")) && Inside() && IsPlayerControlled());
+    for (auto& Lamp : DeckLights) Lamp->SetVisibility(Shows(*Lamp) && Powered && PanelLights && Fed(TEXT("PANEL LT")) && Inside() && IsPlayerControlled());
     const auto* World_ = GetWorld()->GetAuthGameMode<ASimGameMode>();
     const float Daylight = World_ ? FMath::Min(1.f,World_->Clock.Look().Shade.GetMax()/.47f) : 1.f;
     for (auto& Fill : DaylightFill)
     {
         Fill->SetVisibility(Inside() && IsPlayerControlled());
-        Fill->SetIntensity(2.9f*Daylight);
+        Fill->SetIntensity(FillLight*Daylight);
     }
     UpdateAvionics(Seconds);
     UpdateOverhead();

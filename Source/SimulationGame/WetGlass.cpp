@@ -38,6 +38,11 @@ void FWetGlass::SetWipers(const FVector4f (&Reach)[2],const float (&Lie)[2],floa
         }
 }
 
+void FWetGlass::SetFog(float Left,float Right)
+{
+    for (const auto& Look : Looks) if (Look.IsValid()) Look->SetVectorParameterValue(TEXT("Fog"),FLinearColor(Left,Right,0,0));
+}
+
 void FWetGlass::Update(const FWiper (&Wipers)[2],float Air,float Rain,float Dt)
 {
     // Drops creep down a parked car. From some 50 km/h the wind drives them up the screen, and back along the sides.

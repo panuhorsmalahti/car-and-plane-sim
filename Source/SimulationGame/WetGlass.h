@@ -23,6 +23,8 @@ public:
     void Fit(const TArray<TPair<FName,UMaterialInstanceDynamic*>>& Finishes,const TArray<FName>& Panes,FVector2D Foot,FVector2D Up,float From);
     // Pivot, inner and outer reach of each blade, which way it lies when parked (1 towards +Y), the angle it lies at and its sweep.
     void SetWipers(const FVector4f (&Reach)[2],const float (&Lie)[2],float Rest,float Sweep);
+    // Damp on the inside of the left and right half of the windscreen, 0 to 1.
+    void SetFog(float Left,float Right);
     // Speed of the air past the glass in m/s.
     void Update(const FWiper (&Wipers)[2],float Air,float Rain,float Dt);
 private:

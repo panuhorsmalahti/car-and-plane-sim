@@ -16,7 +16,7 @@
 namespace
 {
     constexpr double Feet = .3048, Arrived = 1800;
-    const FLinearColor Pale(.85f,.87f,.9f), Dull(.27f,.3f,.35f), Amber(.8f,.37f,.045f), Shade(.004f,.006f,.01f,.88f), Good(.02f,.6f,.12f), Bad(.75f,.03f,.02f);
+    const FLinearColor InkPale(.85f,.87f,.9f), InkDull(.27f,.3f,.35f), InkAmber(.8f,.37f,.045f), InkShade(.004f,.006f,.01f,.88f), InkGood(.02f,.6f,.12f), InkBad(.75f,.03f,.02f);
 
     const FRunwayEnd* Under(const FlightState& S)
     {
@@ -351,10 +351,10 @@ void ACareerJob::DrawPanel(AHUD& Hud,UCanvas& Canvas) const
     const float W = Canvas.SizeX, U = FMath::Min(W/1280.f,Canvas.SizeY/720.f);
     const FWriter Text{Canvas,U};
     const float Half = FMath::Max(150*U,(Say.Len()*4.1f+22)*U), Top = 84*U;
-    Hud.DrawRect(Shade,W/2-Half,Top,2*Half,46*U);
-    Hud.DrawRect(Amber,W/2-Half,Top,2*Half,2*U);
-    Text(FString(Job->Title).ToUpper(),W/2,Top+14*U,9,Amber,true,true);
-    Text(Say,W/2,Top+31*U,12,Pale,true,true);
+    Hud.DrawRect(InkShade,W/2-Half,Top,2*Half,46*U);
+    Hud.DrawRect(InkAmber,W/2-Half,Top,2*Half,2*U);
+    Text(FString(Job->Title).ToUpper(),W/2,Top+14*U,9,InkAmber,true,true);
+    Text(Say,W/2,Top+31*U,12,InkPale,true,true);
 
     // The way there: over the place itself when it is in view, otherwise at the edge it lies beyond.
     const TOptional<FVector> To = Target();
@@ -371,14 +371,14 @@ void ACareerJob::DrawPanel(AHUD& Hud,UCanvas& Canvas) const
     auto Corner = [&](FVector2D A,FVector2D B,FVector2D C)
     {
         FCanvasTriangleItem Item(A,B,C,GWhiteTexture);
-        Item.SetColor(Amber);
+        Item.SetColor(InkAmber);
         Canvas.DrawItem(Item);
     };
     const FVector2D P(X,Y);
     const double R = 9*U;
     if (Seen) Corner(P,P+FVector2D(-R*.8,-R*1.3),P+FVector2D(R*.8,-R*1.3));
     else { const double S = X<W/2 ? -1 : 1; Corner(P+FVector2D(S*R*1.3,-R),P+FVector2D(0,-R*1.8),P+FVector2D(0,-R*.2)); }
-    Text(Away<950 ? FString::Printf(TEXT("%.0f m"),FMath::RoundToDouble(Away/10)*10) : FString::Printf(TEXT("%.1f km"),Away/1000),X,Y-24*U,11,Pale,true,true);
+    Text(Away<950 ? FString::Printf(TEXT("%.0f m"),FMath::RoundToDouble(Away/10)*10) : FString::Printf(TEXT("%.1f km"),Away/1000),X,Y-24*U,11,InkPale,true,true);
 }
 
 void ACareerJob::DrawResult(AHUD& Hud,UCanvas& Canvas) const
@@ -391,15 +391,15 @@ void ACareerJob::DrawResult(AHUD& Hud,UCanvas& Canvas) const
     const bool Won = Phase==EPhase::Done;
     // Below the table of a race.
     const float Wide = 620*U, Tall = 118*U, X = W/2-Wide/2, Y = Race ? 566*U : 200*U;
-    Hud.DrawRect(Shade,X,Y,Wide,Tall);
-    Hud.DrawRect(Won ? Good : Bad,X,Y,5*U,Tall);
-    Text(FString(Job->Title).ToUpper(),X+26*U,Y+20*U,10,Amber,true);
-    Text(Won ? (Job->Grants ? TEXT("PASSED") : TEXT("DONE")) : TEXT("FAILED"),X+26*U,Y+44*U,20,Pale,true);
-    Text(Result,X+26*U,Y+70*U,12,Pale);
+    Hud.DrawRect(InkShade,X,Y,Wide,Tall);
+    Hud.DrawRect(Won ? InkGood : InkBad,X,Y,5*U,Tall);
+    Text(FString(Job->Title).ToUpper(),X+26*U,Y+20*U,10,InkAmber,true);
+    Text(Won ? (Job->Grants ? TEXT("PASSED") : TEXT("DONE")) : TEXT("FAILED"),X+26*U,Y+44*U,20,InkPale,true);
+    Text(Result,X+26*U,Y+70*U,12,InkPale);
     FString Sum;
     if (Pay) Sum += FString::Printf(TEXT("Pay  \u20AC%s      "),*FText::AsNumber(Pay).ToString());
     if (Fees) Sum += FString::Printf(TEXT("Bills  \u20AC%s      "),*FText::AsNumber(Fees).ToString());
     Sum += FString::Printf(TEXT("Balance  \u20AC%s"),*FText::AsNumber(FCareer::Get().Money).ToString());
-    Text(Sum,X+26*U,Y+96*U,12,Dull);
-    Text(TEXT("ENTER   Career"),X+Wide-140*U,Y+96*U,12,Amber,true);
+    Text(Sum,X+26*U,Y+96*U,12,InkDull);
+    Text(TEXT("ENTER   Career"),X+Wide-140*U,Y+96*U,12,InkAmber,true);
 }
