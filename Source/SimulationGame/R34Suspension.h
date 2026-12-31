@@ -64,6 +64,25 @@ struct FR34Setup
     bool operator==(const FR34Setup&) const = default;
 };
 
+// What use has done to the tyres and brake pads, without their heat.
+struct FR34Wear
+{
+    float Depth[4][3], Graining[4] = {}, Blister[4] = {}, FlatSpot[4] = {}, Pads[4];
+    FR34Wear()
+    {
+        for (int32 I=0; I<4; ++I) { for (float& D : Depth[I]) D = Tire::NewDepth; Pads[I] = Brake::NewPad; }
+    }
+    friend FArchive& operator<<(FArchive& Ar,FR34Wear& W)
+    {
+        for (int32 I=0; I<4; ++I)
+        {
+            for (float& D : W.Depth[I]) Ar << D;
+            Ar << W.Graining[I] << W.Blister[I] << W.FlatSpot[I] << W.Pads[I];
+        }
+        return Ar;
+    }
+};
+
 struct FR34Telemetry
 {
     FCriticalSection Lock;
@@ -81,6 +100,7 @@ struct FR34Telemetry
     Aero::FForces Aero;
     FR34Setup Setup;
     bool ResetTires = true;
+    TOptional<FR34Wear> Worn;   // goes on with the next reset, instead of new parts
     // From a steering wheel on the desk: the angle of the road wheels, degrees, used instead of the steering input.
     bool Column = false;
     float ColumnAngle = 0;
@@ -127,6 +147,8 @@ public:
     void SetSetup(const FR34Setup& Setup);
     // New tyres, pads and fluid at ambient temperature.
     void FitNewTires();
+    void FitWorn(const FR34Wear& Wear);
+    FR34Wear Wear() const;
     // The road wheels follow a real steering wheel at once; the pedals too.
     void SetColumn(TOptional<float> Angle);
     float RackTorque() const;

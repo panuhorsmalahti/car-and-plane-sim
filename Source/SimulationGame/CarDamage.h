@@ -33,6 +33,10 @@ struct FCrush
     // Crush depth in cm from the speed lost at the contact, for the share of the face that was hit.
     static double DepthFor(double Speed,double Overlap,const FVector& Push);
     static double Limit(const FVector& Push);
+    friend FArchive& operator<<(FArchive& Ar,FCrush& C)
+    {
+        return Ar << C.Push << C.Across << C.Up << C.Face << C.Depth << C.Scuff << C.Columns << C.Rows << C.Left << C.Bottom << C.Dent << C.Touch;
+    }
 };
 
 // The body tub with the roof and pillars on top as a second shape of the same rigid body. The roof
@@ -63,10 +67,48 @@ public:
         float Leak = 0;                // bar per second
         float Gas = 1;                 // share of the tyre's gas still there
         bool Broken = false;           // the wheel hangs on by its links; no drive
+        friend FArchive& operator<<(FArchive& Ar,FCorner& C)
+        {
+            return Ar << C.Toe << C.Camber << C.Back << C.In << C.Weak << C.Rub << C.Leak << C.Gas << C.Broken;
+        }
         bool Hurt() const { return FMath::Abs(Toe)>.15f || FMath::Abs(Camber)>.3f || Weak>.05f || Rub>20 || Leak>0 || Gas<.95f || Broken; }
     };
     enum EZone { FrontLeft, Front, FrontRight, SideLeftFront, SideLeftRear, SideRightFront, SideRightRear, RearLeft, Rear, RearRight, Roof, ZoneCount };
     enum ELoose { MirrorLeft, MirrorRight, Wing, GlassLeft, GlassRight, GlassRear, LooseCount };
+
+    // One dent as it was made, so that the same car can be shown again after loading.
+    struct FHit
+    {
+        FCrush Crush;
+        double Speed = 0;
+        FVector At = FVector::ZeroVector;
+        bool Dents = false;
+        friend FArchive& operator<<(FArchive& Ar,FHit& H) { return Ar << H.Crush << H.Speed << H.At << H.Dents; }
+    };
+    // The whole of it, to be saved.
+    struct FRecord
+    {
+        TArray<FHit> Hits;
+        FCorner Corners[4];
+        float Zones[11] = {};
+        float Radiator = 0, Intercooler = 0, Engine = 0, DragShare = 0, FrontAero = 0, RearAero = 0, Windscreen = 0, Worst = 0;
+        bool Lamps[4] = {}, Lost[6] = {};
+        int32 Blows = 0;
+        friend FArchive& operator<<(FArchive& Ar,FRecord& R)
+        {
+            Ar << R.Hits;
+            for (FCorner& C : R.Corners) Ar << C;
+            for (float& Z : R.Zones) Ar << Z;
+            Ar << R.Radiator << R.Intercooler << R.Engine << R.DragShare << R.FrontAero << R.RearAero << R.Windscreen << R.Worst;
+            for (bool& L : R.Lamps) Ar << L;
+            for (bool& L : R.Lost) Ar << L;
+            return Ar << R.Blows;
+        }
+    };
+    FRecord Record() const;
+    void Restore(const FRecord& From);
+    // The bodywork is there: put the dents in that were asked for before.
+    void Settle() { if (Waiting) { const FRecord From = *Waiting; Waiting.Reset(); Restore(From); } }
 
     FCorner Corners[4];
     float Zones[ZoneCount] = {};       // cm crushed
@@ -77,6 +119,7 @@ public:
     bool Lost[LooseCount] = {};
     float Worst = 0;                   // m/s, the hardest blow so far
     int32 Blows = 0;
+    float Latest = 0;                  // m/s, the hardest blow since somebody set this back to zero
 
     bool Any() const { return Blows>0; }
     // Something that changes the drive, not just the looks.
@@ -124,6 +167,9 @@ private:
     TMap<TWeakObjectPtr<UProceduralMeshComponent>,TArray<TWeakObjectPtr<UMeshComponent>>> Covers;
     void Bare(UProceduralMeshComponent* Skin,bool Dented);
     FVector Offset = FVector::ZeroVector;
+    TArray<FHit> Hits;
+    TOptional<FRecord> Waiting;        // for the bodywork to be built
+    bool Quiet = false;                // no noise or scrap while old dents are put back
 
 
     bool Imprint(FCrush& Crush,const FVector& Point,bool Ground,double Speed,double& Overlap) const;

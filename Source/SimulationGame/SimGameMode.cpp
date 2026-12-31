@@ -5,6 +5,8 @@
 #include "PhotoMode.h"
 #include "CarDamage.h"
 #include "Race.h"
+#include "Career.h"
+#include "CareerJob.h"
 #include "Film.h"
 #include "Misc/ScopeExit.h"
 #include "Misc/CommandLine.h"
@@ -62,6 +64,14 @@ void ASimGameMode::InitGame(const FString& MapName, const FString& Options, FStr
     static const TCHAR* Seasons[] = {TEXT("Summer"),TEXT("Autumn"),TEXT("Winter"),TEXT("Spring")};
     for (int32 I=0; I<4; ++I) if (UGameplayStatics::HasOption(Options,Seasons[I]) || FParse::Param(FCommandLine::Get(),Seasons[I])) SeasonAsked = I;
     if (const FString Hour = UGameplayStatics::ParseOption(Options,TEXT("Hour")); !Hour.IsEmpty()) Clock.Set(FCString::Atof(*Hour));
+    // A sky asked for holds too, and is there from the start.
+    if (const FString Sky = UGameplayStatics::ParseOption(Options,TEXT("Sky")); !Sky.IsEmpty())
+    {
+        Weather.Mode = Sky==TEXT("Fog") ? FSimWeather::Fog : Sky==TEXT("Shower") ? FSimWeather::Shower : FSimWeather::Clear;
+        Weather.Mist = Weather.Mode==FSimWeather::Fog;
+        Weather.Rain = Weather.Mode==FSimWeather::Shower;
+        if (SeasonAsked!=FSimWeather::Winter) Weather.Wetness = Weather.Rain;
+    }
     Surface = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Environment/M_Surface.M_Surface"));
     UWorld* World = GetWorld();
     if (!MapName.EndsWith(TEXT("Entry"))) return;
@@ -251,6 +261,11 @@ void ASimGameMode::BeginPlay()
         InputComponent->BindKey(EKeys::F9,IE_Pressed,this,&ASimGameMode::TeleportToTrack);
         BindMenuKeys();
         Ghost = GetWorld()->SpawnActor<AGhostCar>();
+        if (const FJob* What = FCareer::Find(UGameplayStatics::ParseOption(OptionsString,TEXT("Job"))))
+        {
+            Job = GetWorld()->SpawnActor<ACareerJob>();
+            if (Job && !Job->Begin(*What)) { Job->Destroy(); Job = nullptr; }
+        }
         if (auto* Car = Cast<ASkyline>(PC->GetPawn()); Car && Track.Contains(Car->GetActorLocation()))
         {
             if (RaceStart) StartRace(*Car);
@@ -375,7 +390,7 @@ void ASimGameMode::ToggleMenu()
     if (Photo) { Photo->End(); return; }
     if (Map.Open) { ToggleMap(); return; }
     if (Front.Screen==EScreen::Loading || Rehearsal.Busy()) return;
-    if (Front.Screen==EScreen::NewGame || Front.Screen==EScreen::Options)
+    if (Front.Screen==EScreen::NewGame || Front.Screen==EScreen::Options || Front.Screen==EScreen::Career)
     {
         Menu.Open = false;
         Front.Show(*this,EScreen::Main);
@@ -396,6 +411,12 @@ void ASimGameMode::OpenOptions(const TCHAR* Title)
     Menu.Page = FMath::Max(0,Menu.Pages.IndexOfByPredicate([Title](const FSettingsMenu::FPage& P) { return Title && P.Title==Title; }));
     Menu.Row = 0;
     Menu.Open = true;
+}
+
+void ASimGameMode::OpenCareer()
+{
+    if (!Front.Open()) ToggleMenu();
+    if (Front.Open()) Front.Show(*this,FMainMenu::EScreen::Career);
 }
 
 void ASimGameMode::StartGame(const FString& Options)
@@ -488,18 +509,21 @@ void ASimGameMode::StartRace(ASkyline& Car)
 {
     if (Race) Race->End();
     Race = GetWorld()->SpawnActor<ARace>();
-    if (Race && !Race->Begin(Car)) Race->End();
+    if (Race && !Race->Begin(Car,Job && Car.Owned ? Job->Job->Rules : ARace::Chosen())) Race->End();
 }
 
 void ASimGameMode::HideResults()
 {
     if (Photo) return;
+    if (Job && Job->Over()) { OpenCareer(); return; }
     if (Race) Race->SkipQualifying();
     if (Race && Race->Phase==ARace::EPhase::Over) Race->ShowResults = !Race->ShowResults;
 }
 
 void ASimGameMode::TeleportToTrack()
 {
+    // A job starts over from the career menu, not here.
+    if (Job) return;
     // During a race this starts it over.
     if (Race)
     {
@@ -621,6 +645,11 @@ void ASimHUD::DrawHUD()
     {
         if (Preferences.Hud) Racing->DrawPanel(*this);
         Racing->DrawBanners(*this,*Canvas);
+    }
+    if (Mode && Mode->Job)
+    {
+        if (Preferences.Hud) Mode->Job->DrawPanel(*this,*Canvas);
+        Mode->Job->DrawResult(*this,*Canvas);
     }
     if (const auto* Car = Cast<ASkyline>(PlayerOwner->GetPawn()); Car && Car->CleanCabin()) return;
     if (const auto* Aircraft = Cast<AAirliner>(PlayerOwner->GetPawn()))

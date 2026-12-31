@@ -81,9 +81,13 @@ public:
     void StartRace(class ASkyline& Car);
     UPROPERTY()
     TObjectPtr<class ARace> Race;
+    // The career's work in hand, if any.
+    UPROPERTY()
+    TObjectPtr<class ACareerJob> Job;
     // Esc opens the main menu, which pauses the game and frees the mouse. Inside, it steps back.
     void ToggleMenu();
     void OpenOptions(const TCHAR* Title=nullptr);
+    void OpenCareer();
     // Shows the loading screen, then builds a fresh world with these start options.
     void StartGame(const FString& Options);
     // N opens the map over the running game and frees the mouse for it.
@@ -183,10 +187,10 @@ private:
     void MenuUp() { if (Front.Active()) Front.Move(-1); else if (Menu.Open) Menu.MoveRow(-1); }
     void MenuDown() { if (Front.Active()) Front.Move(1); else if (Menu.Open) Menu.MoveRow(1); }
     // The two starts stand side by side; the main items do not.
-    void MenuLeft() { if (Front.Screen==FMainMenu::EScreen::NewGame) Front.Move(-1); else if (Menu.Open) Menu.Adjust(-1); }
-    void MenuRight() { if (Front.Screen==FMainMenu::EScreen::NewGame) Front.Move(1); else if (Menu.Open) Menu.Adjust(1); }
-    void MenuPrevious() { if (Menu.Open) Menu.MovePage(-1); }
-    void MenuNext() { if (Menu.Open) Menu.MovePage(1); }
+    void MenuLeft() { if (Front.Screen==FMainMenu::EScreen::Career) Front.Turn(*this,-1); else if (Front.Screen==FMainMenu::EScreen::NewGame) Front.Move(-1); else if (Menu.Open) Menu.Adjust(-1); }
+    void MenuRight() { if (Front.Screen==FMainMenu::EScreen::Career) Front.Turn(*this,1); else if (Front.Screen==FMainMenu::EScreen::NewGame) Front.Move(1); else if (Menu.Open) Menu.Adjust(1); }
+    void MenuPrevious() { if (Front.Screen==FMainMenu::EScreen::Career) Front.Turn(*this,-1); else if (Menu.Open) Menu.MovePage(-1); }
+    void MenuNext() { if (Front.Screen==FMainMenu::EScreen::Career) Front.Turn(*this,1); else if (Menu.Open) Menu.MovePage(1); }
     void MenuActivate() { if (Front.Active()) Front.Activate(); else if (Menu.Open) Menu.Activate(); else HideResults(); }
     void HideResults();
     bool RaceStart = false;

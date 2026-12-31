@@ -6,6 +6,7 @@ param(
     [switch]$TestLake,
     [switch]$TestTrack,
     [switch]$TestMenu,
+    [switch]$TestCareer,
     [switch]$TestRace,
     [switch]$TestMap,
     [switch]$TestDamage,
@@ -81,6 +82,9 @@ if ($TestSound) { Invoke-SimulationCheck 'Simulation.Sound.Stage' '/Engine/Maps/
 if ($TestSound) { Invoke-SimulationCheck 'Simulation.Sound.Rooms' '/Engine/Maps/Entry?Airport' 'RoomsTest' @('-RenderOffscreen','-ResX=1600','-ResY=900') }
 if ($TestMenu) { Invoke-SimulationCheck 'Simulation.Menu.NewGame' '/Engine/Maps/Entry' 'MenuTest' }
 if ($TestMenu) { Invoke-SimulationCheck 'Simulation.Menu.Photo' '/Engine/Maps/Entry?Drive' 'PhotoTest' }
+if ($TestCareer) { Invoke-SimulationCheck 'Simulation.Career.Wear' '/Engine/Maps/Entry?Drive' 'CareerWearTest' }
+if ($TestCareer) { Invoke-SimulationCheck 'Simulation.Career.Drives' '/Engine/Maps/Entry?Drive' 'CareerDrivesTest' }
+if ($TestCareer) { Invoke-SimulationCheck 'Simulation.Career.Flights' '/Engine/Maps/Entry?Fly?Depart' 'CareerFlightsTest' }
 if ($TestTrack) { Invoke-SimulationCheck 'Simulation.Track.Ahvenisto' '/Engine/Maps/Entry?Track' 'TrackTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Drive.R34' '/Engine/Maps/Entry?Drive' 'DriveTest' }
 if ($TestDrive) { Invoke-SimulationCheck 'Simulation.Controls.Devices' '/Engine/Maps/Entry?Drive' 'DevicesTest' }

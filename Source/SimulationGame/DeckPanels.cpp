@@ -239,6 +239,7 @@ void AAirliner::ApplyPanelControls(FlightInput& Sent) const
         if (State.groundKnots>(Selected==0 ? 80 : 30))
             Sent.brake = FMath::Max(Sent.brake,Braking[FMath::Clamp(Selected,0,5)]);
     }
+    if (State.groundKnots>1) Sent.brake *= BrakeShare;
 }
 
 void AAirliner::UpdatePanels()

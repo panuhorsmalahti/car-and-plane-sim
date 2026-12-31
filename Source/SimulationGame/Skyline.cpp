@@ -1,5 +1,7 @@
 #include "Skyline.h"
 #include "Controllers.h"
+#include "Career.h"
+#include "CareerJob.h"
 #include "CarDamage.h"
 #include "Lamps.h"
 #include "Race.h"
@@ -149,6 +151,7 @@ void ASkyline::BeginPlay()
     Shell->RestitutionCombineMode = EFrictionCombineMode::Min;
     CastChecked<UBoxComponent>(GetRootComponent())->SetPhysMaterialOverride(Shell);
     BuildBody();
+    Damage->Settle();
     OnActorHit.AddDynamic(this,&ASkyline::Struck);
     if (GetWorld()->GetAuthGameMode<ASimGameMode>()->ColdStart)
     {
@@ -711,9 +714,11 @@ void ASkyline::ResetCar()
     {
         if (Held) return;
         // Marshals get it running again, but the bodywork stays as it is.
+        if (Owned && Game->Job) Game->Job->Charge(Damage->Mechanical() ? 500 : 0);
         PlaceAt(Game->Race->Rejoin(this));
         PatchUp();
     }
+    else if (Game->Job) Game->Job->Tow();
     else if (Track.Contains(GetActorLocation()))
     {
         PlaceAt(Track.Pose(Track.Locate(GetActorLocation()).S,0,62));
@@ -1034,7 +1039,7 @@ void ASkyline::UpdateSmoke(int32 I,float Slide,float Load,float Wet,float Dt)
 
 void ASkyline::Service()
 {
-    if (!PanelOpen || !Stopped() || Systems.Running || Systems.Starter>0) return;
+    if (Owned || !PanelOpen || !Stopped() || Systems.Running || Systems.Starter>0) return;
     Systems = {};
     CastChecked<UR34Movement>(Drive)->FitNewTires();
     Damage->Repair();
@@ -1064,6 +1069,36 @@ void ASkyline::Fit(const FR34Setup& New)
     if (Tyres) Movement->FitNewTires();
 }
 
+FR34Setup ASkyline::Wanted() const
+{
+    FR34Setup Out = Chosen();
+    if (Compound) Out.Compound = *Compound;
+    return Out;
+}
+
+void ASkyline::Load(const FCarWear& Wear)
+{
+    Owned = true;
+    Compound = Wear.Compound;
+    Fit(Wanted());
+    CastChecked<UR34Movement>(Drive)->FitWorn(Wear.Parts);
+    Damage->Restore(Wear.Body);
+    Systems = {};
+    Systems.Fuel = Wear.Fuel;
+    Systems.Burnt = Wear.Clutch;
+    for (int32 I=0; I<4; ++I) Grime[I] = Wear.Grime[I];
+}
+
+void ASkyline::Store(FCarWear& Wear) const
+{
+    Wear.Compound = Setup.Compound;
+    Wear.Parts = CastChecked<UR34Movement>(Drive)->Wear();
+    Wear.Body = Damage->Record();
+    Wear.Fuel = Systems.Fuel;
+    Wear.Clutch = Systems.Burnt;
+    for (int32 I=0; I<4; ++I) Wear.Grime[I] = Grime[I];
+}
+
 void ASkyline::Repair()
 {
     Damage->Repair();
@@ -1083,7 +1118,8 @@ void ASkyline::PatchUp()
     Systems.Pressure = 2.3f;
     Systems.Coolant = FMath::Min(Systems.Coolant,88.f);
     Systems.Clutch = 90;
-    Systems.Burnt = 0;
+    if (!Owned) Systems.Burnt = 0;
+    if (Owned && Systems.Fuel<3) Systems.Fuel = 3;
     Systems.Running = Systems.Fuel>0;
 }
 
@@ -1201,7 +1237,7 @@ void ASkyline::ApplySystems(float Dt,float Throttle)
     Systems.Fuel = FMath::Max(0.f,Systems.Fuel-(Before-Systems.Fuel)*(Use-1));
     // The workshop is open except while racing.
     if (const auto* Race = GetWorld()->GetAuthGameMode<ASimGameMode>()->Race.Get(); !Rival && (!Race || Race->Phase==ARace::EPhase::Lights))
-        if (const FR34Setup Wanted = Chosen(); !(Wanted==Setup)) Fit(Wanted);
+        if (const FR34Setup Want = Wanted(); !(Want==Setup)) Fit(Want);
     const float Power = Systems.Power()*Systems.ClutchGrip()*Bite;
     if (Power!=LastPower)
     {

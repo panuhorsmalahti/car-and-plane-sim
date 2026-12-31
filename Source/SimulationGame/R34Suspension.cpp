@@ -164,6 +164,15 @@ public:
             {
                 for (auto& T : Tires) { T.Compound = Setup.Compound; Tire::Reset(T,Env.Air); }
                 for (auto& B : Discs) Brake::Reset(B,Env.Air);
+                if (Telemetry->Worn)
+                    for (int32 I=0; I<4; ++I)
+                    {
+                        const FR34Wear& W = *Telemetry->Worn;
+                        for (int32 K=0; K<3; ++K) Tires[I].Depth[K] = W.Depth[I][K];
+                        Tires[I].Graining = W.Graining[I]; Tires[I].Blister = W.Blister[I]; Tires[I].FlatSpot = W.FlatSpot[I];
+                        Discs[I].Pad = W.Pads[I];
+                    }
+                Telemetry->Worn.Reset();
                 Telemetry->ResetTires = false;
             }
         }
@@ -572,6 +581,30 @@ void UR34Movement::FitNewTires()
 {
     FScopeLock Lock(&Telemetry->Lock);
     Telemetry->ResetTires = true;
+    Telemetry->Worn.Reset();
+}
+
+void UR34Movement::FitWorn(const FR34Wear& Wear)
+{
+    FScopeLock Lock(&Telemetry->Lock);
+    Telemetry->ResetTires = true;
+    Telemetry->Worn = Wear;
+}
+
+FR34Wear UR34Movement::Wear() const
+{
+    FScopeLock Lock(&Telemetry->Lock);
+    // Not on the wheels yet.
+    if (Telemetry->ResetTires) return Telemetry->Worn.Get(FR34Wear());
+    FR34Wear Out;
+    for (int32 I=0; I<4; ++I)
+    {
+        const Tire::FState& T = Telemetry->Tires[I].State;
+        for (int32 K=0; K<3; ++K) Out.Depth[I][K] = T.Depth[K];
+        Out.Graining[I] = T.Graining; Out.Blister[I] = T.Blister; Out.FlatSpot[I] = T.FlatSpot;
+        Out.Pads[I] = Telemetry->Brakes[I].Pad;
+    }
+    return Out;
 }
 
 void UR34Movement::SetDamage(const FR34Damage& Damage)

@@ -62,10 +62,26 @@ Press **Esc** to pause and open the main menu. Use the arrows or WASD and **Ente
 - **New game** offers two fresh starts. Both rebuild the world, so the current session is left behind.
   - **Race:** Ahvenisto in the Skyline, [against four rivals](#race) or alone against the clock.
   - **Fly:** opens the **Flight** page: choose the airports to fly from and to, and whether the aircraft is cold and dark. You start in the captain's seat of the 737 on the runway, engines running, take-off flaps and overhead switches set. Hold **W** for thrust and **Down** to rotate at about 145 knots.
+- **Career** opens your [licences, jobs and workshop](#career).
 - **Options** opens the settings below.
 - **Quit** closes the game.
 
 `./Build.ps1 -TestMenu` or `.\SimulationGame.exe --test-menu` walks through the menu, launches a race and flies a take-off. The rendered run saves Menu_*.png in `Saved/Screenshots/WindowsEditor`.
+
+## Career
+
+**Career** in the main menu keeps a driver's and a pilot's progress. You begin with €4,000, a Skyline of your own and no licences.
+
+- **Licences:** three for the car (club, national, international) and three for the 737 (type rating, instrument rating, captain). Each has its exams, such as an emergency stop, a lap within a time, a landing, an approach in fog or an engine failure after take-off.
+- **Work:** deliveries with a clock, races with prize money and flights between Helsinki and Tampere. Dents cost part of a delivery's pay. A soft landing near the centreline pays up to a quarter more. If the crew flies (**T**), you get half, and exams do not count.
+- **Your car keeps what happens to it:** tread, flat spots, brake pads, clutch, fuel, dirt, bent suspension, engine damage and every dent, also when you leave early. It cannot go to work with bald tyres, worn pads or serious damage.
+- **The 737 on lease** wears its tyres and brakes with every landing. Worn brakes hold less, and a landing harder than 600 ft/min grounds it until it has been inspected.
+- **Workshop:** fuel, five kinds of tyres, brakes, clutch, engine, suspension, bodywork and a wash, each at its price. The bank lends up to €10,000. Exams and the shuttle drive use somebody else's car, so there is always a way back.
+- **R** brings the car back to the road for €100, and €400 more if it was broken. During a job, **F9** does nothing.
+
+A diamond on the map and an arrow in the view show where a delivery goes. **Enter** after a job leads back to the career. Progress is saved after every job and every 20 seconds of driving in `Saved/Career.sav`; **Start over** in the logbook clears it. New game and its cars are not affected.
+
+`./Build.ps1 -TestCareer` checks saving, repairs, driving jobs and flights with a career of its own.
 
 ## Photo mode
 

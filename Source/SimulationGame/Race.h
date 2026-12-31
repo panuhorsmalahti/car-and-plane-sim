@@ -48,8 +48,10 @@ public:
         double Best() const { return Laps.IsEmpty() ? 0 : FMath::Min(Laps); }
     };
     ARace();
+    struct FRules { int32 Laps = 3, Level = 1, Qualifying = 0; float Use = 1; bool Stop = false; };
+    static FRules Chosen();             // in the settings
     // Puts the player on the grid and lines the rivals up ahead.
-    bool Begin(ASkyline& Player);
+    bool Begin(ASkyline& Player,const FRules& Rules);
     virtual void Tick(float Seconds) override;
     void End();
 

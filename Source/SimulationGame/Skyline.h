@@ -97,6 +97,13 @@ public:
     void Fit(const FR34Setup& New);
     // The one in the player's settings.
     static FR34Setup Chosen();
+    // The same with the tyres the job or the owner's purse decides on.
+    FR34Setup Wanted() const;
+    TOptional<int32> Compound;
+    // The player's own car of the career: no free repairs, and it keeps its wear.
+    bool Owned = false;
+    void Load(const struct FCarWear& Wear);
+    void Store(struct FCarWear& Wear) const;
     // Waiting for the start: brakes on, throttle ignored.
     bool Held = false;
     // Opponents use a lighter model without working mirrors, and nobody can get in. Set before BeginPlay.

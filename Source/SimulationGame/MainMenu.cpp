@@ -10,7 +10,7 @@
 void FMainMenu::Show(ASimGameMode& Game,EScreen Next)
 {
     // Coming back from a submenu keeps its entry selected.
-    const int32 Return = Screen==EScreen::Options ? 1 : 0;
+    const int32 Return = Screen==EScreen::Options ? 2 : Screen==EScreen::Career ? 1 : 0;
     Screen = Next;
     Row = Next==EScreen::Main ? Return : 0;
     Items.Reset();
@@ -24,6 +24,7 @@ void FMainMenu::Show(ASimGameMode& Game,EScreen Next)
     if (Next==EScreen::Main)
     {
         Add(TEXT("New game"),TEXT("Race the Skyline or fly the 737"),[](ASimGameMode& G) { G.Front.Show(G,EScreen::NewGame); });
+        Add(TEXT("Career"),TEXT("Licences, paid work, and a car that remembers"),[](ASimGameMode& G) { G.Front.Show(G,EScreen::Career); });
         Add(TEXT("Options"),TEXT("Display, graphics, audio, controls and keys"),[](ASimGameMode& G) { G.OpenOptions(); });
         Add(TEXT("Photo mode"),TEXT("Stop time and take pictures with a free camera"),[](ASimGameMode& G) { G.TogglePhoto(); });
         Add(TEXT("Quit"),TEXT("Close the game"),[](ASimGameMode& G)
@@ -31,6 +32,7 @@ void FMainMenu::Show(ASimGameMode& Game,EScreen Next)
             UKismetSystemLibrary::QuitGame(&G,nullptr,EQuitPreference::Quit,false);
         });
     }
+    else if (Next==EScreen::Career) { Sure = false; ListCareer(Game); }
     else if (Next==EScreen::NewGame)
     {
         Add(TEXT("Race"),TEXT("Skyline R34 at Ahvenisto: a race or a time trial"),[](ASimGameMode& G) { G.OpenOptions(TEXT("Race")); });
@@ -47,8 +49,7 @@ void FMainMenu::Activate()
 {
     // The action replaces the items, so copy it before running it.
     if (!Items.IsValidIndex(Row)) return;
-    const auto Action = Items[Row].Action;
-    Action();
+    if (const auto Action = Items[Row].Action) Action();
 }
 
 void FMainMenu::Hover(FVector2D At)
@@ -59,6 +60,8 @@ void FMainMenu::Hover(FVector2D At)
 void FMainMenu::Click(ASimGameMode& Game,FVector2D At)
 {
     if (BackArea.bIsValid && BackArea.IsInside(At)) { Game.ToggleMenu(); return; }
+    if (Screen==EScreen::Career)
+        for (int32 I=0; I<Pages; ++I) if (PageAreas[I].bIsValid && PageAreas[I].IsInside(At)) { Turn(Game,I-Page); return; }
     for (int32 I=0; I<ItemAreas.Num(); ++I)
         if (ItemAreas[I].IsInside(At))
         {
@@ -108,6 +111,7 @@ void FMainMenu::Draw(AHUD& Hud,UCanvas& Canvas,const FRaceTrack& Track,float Wid
     };
     ItemAreas.Reset();
     if (Screen==EScreen::Loading) { Wait(Hud,Canvas,Width,Height,0); return; }
+    if (Screen==EScreen::Career) { DrawCareer(Hud,Canvas,Width,Height); return; }
 
     Rect(0,0,Width,Height,Colour(9,11,15,Screen==EScreen::Main ? 110 : 205));
     const float Left = 130*U;

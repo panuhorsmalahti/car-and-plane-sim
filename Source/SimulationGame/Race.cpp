@@ -43,17 +43,22 @@ ARace::ARace()
 
 const FRaceTrack& ARace::Track() const { return GetWorld()->GetAuthGameMode<ASimGameMode>()->Track; }
 
-bool ARace::Begin(ASkyline& Player)
+ARace::FRules ARace::Chosen()
+{
+    const auto& S = FSimSettings::Get();
+    return {FMath::RoundToInt32(S.RaceLaps),FMath::RoundToInt32(S.Rivals),FMath::RoundToInt32(S.Qualifying),S.RaceUse,S.PitStop};
+}
+
+bool ARace::Begin(ASkyline& Player,const FRules& Rules)
 {
     if (!Track().Ready()) return false;
-    const auto& Wanted = FSimSettings::Get();
-    LapCount = FMath::Clamp(FMath::RoundToInt(Wanted.RaceLaps),1,30);
-    Level = FMath::Clamp(FMath::RoundToInt(Wanted.Rivals),0,3);
-    Use = FMath::Clamp(Wanted.RaceUse,1.f,10.f);
-    MustStop = Wanted.PitStop && LapCount>1 && Track().Pit.Num()>150;
-    QualifyingLaps = FMath::Clamp(FMath::RoundToInt(Wanted.Qualifying),0,3);
+    LapCount = FMath::Clamp(Rules.Laps,1,30);
+    Level = FMath::Clamp(Rules.Level,0,3);
+    Use = FMath::Clamp(Rules.Use,1.f,10.f);
+    MustStop = Rules.Stop && LapCount>1 && Track().Pit.Num()>150;
+    QualifyingLaps = FMath::Clamp(Rules.Qualifying,0,3);
     Line = Track().RacingLine();
-    Player.Fit(ASkyline::Chosen());
+    if (const FR34Setup Mine = Player.Wanted(); !(Mine==Player.Setup)) Player.Fit(Mine);
     AskTyres = Player.Setup.Compound;
     for (int32 I=0; I<=int32(UE_ARRAY_COUNT(Field)); ++I)
     {
@@ -130,7 +135,7 @@ void ARace::Qualify()
         FEntrant& Me = Entrants[I];
         const double S = -620+110*I;
         Me.Car->PlaceAt(Track().Pose(S,0,62));
-        Me.Car->Repair();
+        if (!Me.Car->Owned) Me.Car->Repair();
         Me.Car->Held = true;
         Me.Car->Use = 1;
         Me.Progress = S;
@@ -153,7 +158,7 @@ void ARace::FormGrid()
         const double S = -8-8*Row, Side = Row%2 ? 310 : -310;
         Me.Car->PlaceAt(Track().Pose(S,Side,62));
         // Everyone starts in a sound car.
-        if (Order[Row]==0 || QualifyingLaps) Me.Car->Repair();
+        if (!Me.Car->Owned && (Order[Row]==0 || QualifyingLaps)) Me.Car->Repair();
         Me.Car->Pilot = {};
         Me.Car->Held = true;
         Me.Car->Use = Use;
@@ -535,16 +540,17 @@ void ARace::Work(int32 Index)
     FEntrant& Me = Entrants[Index];
     ASkyline* Car = Me.Car.Get();
     const bool Mine = Index==0 && !Demonstration;
-    FR34Setup Next = Mine ? ASkyline::Chosen() : Car->Setup;
+    FR34Setup Next = Mine ? Car->Wanted() : Car->Setup;
     const bool Tyres = !Mine || AskTyres>=0;
     Next.Compound = Mine ? (AskTyres>=0 ? AskTyres : Car->Setup.Compound) : Car->Setup.Compound==Tire::Street ? int32(Tire::Street) : RivalTyres();
+    if (Mine && Car->Compound) Car->Compound = Next.Compound;
     Car->Fit(Next);
     if (Tyres) CastChecked<UR34Movement>(ToRawPtr(Car->Drive))->FitNewTires();
     Car->Systems.Fuel = FMath::Min(65.f,Car->Systems.Fuel+(Mine ? AskFuel : 65.f));
     if (!Mine || AskRepair)
     {
         Car->PatchUp();
-        Car->Damage->Repair();
+        if (!Car->Owned) Car->Damage->Repair();
     }
     ++Me.Stops;
     Car->Held = false;
@@ -822,7 +828,7 @@ void ARace::DrawBanners(AHUD& Hud,UCanvas& Canvas) const
         if (Me.Laps.Num()<=5 || I>=Me.Laps.Num()-5) Mine += FString::Printf(TEXT("%s    "),*FRaceTrack::Clock(Me.Laps[I]));
     const float Foot = Y+128*U+Row*Entrants.Num();
     Text(Mine.TrimEnd(),W/2,Foot+18*U,13,White,false,true);
-    Text(TEXT("ENTER  Hide      F9  Race again      Drive away to leave"),W/2,Foot+44*U,11,Grey,true,true);
+    if (!Me.Car->Owned) Text(TEXT("ENTER  Hide      F9  Race again      Drive away to leave"),W/2,Foot+44*U,11,Grey,true,true);
 }
 
 void ARace::DrawPit(AHUD& Hud,UCanvas& Canvas) const

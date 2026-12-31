@@ -20,7 +20,8 @@ void AAirliner::FlyRoute()
         {
             Controls.throttle = 0;
             PitchTarget = 0;
-            if (S.groundKnots<25) { Guidance.Disengage(); Crewed = CrewAloft = false; Controls.brake = 1; }
+            if (S.groundKnots<25) Controls.brake = 1;
+            if (S.groundKnots<.5) { Guidance.Disengage(); Crewed = CrewAloft = false; }
         }
         Parked = false;
         return;

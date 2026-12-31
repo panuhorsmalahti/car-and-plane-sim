@@ -354,10 +354,19 @@ void UCarDamage::Strike(double Speed,double Sliding,const FVector& Point,const F
     const double Began = FPlatformTime::Seconds();
     LastScuff = Now;
     Dent(Crush);
+    // Scratches go first when there are too many to remember.
+    if (Hits.Num()>=80)
+    {
+        int32 Least = 0;
+        for (int32 I=1; I<Hits.Num(); ++I) if (Hits[I].Crush.Depth<Hits[Least].Crush.Depth) Least = I;
+        Hits.RemoveAt(Least);
+    }
+    Hits.Add({Crush,Total,Local,Dents});
     if (Dents)
     {
         ++Blows;
         Worst = FMath::Max(Worst,float(Total));
+        Latest = FMath::Max(Latest,float(Total));
         const bool Loud = !Same || Speed>1.5;
         if (!Sound)
         {
@@ -624,7 +633,7 @@ void UCarDamage::Shed(ELoose Part,const FVector& Velocity)
         Panel.Dirty = true;
         if (!Pane) Cut.Emplace(Panel.Mesh->GetMaterial(Panel.Section),MoveTemp(Taken),MoveTemp(Faces));
     }
-    if (!Box.IsValid) return;
+    if (!Box.IsValid || Quiet) return;
     const FTransform& Body = GetOwner()->GetActorTransform();
     const FVector Middle = Box.GetCenter();
     if (Pane)
@@ -760,7 +769,44 @@ void UCarDamage::Repair()
     for (bool& L : Lost) L = false;
     Radiator = Intercooler = Engine = DragShare = FrontAero = RearAero = Windscreen = Worst = 0;
     Blows = 0;
+    Hits.Reset();
     Pulse = {};
+}
+
+UCarDamage::FRecord UCarDamage::Record() const
+{
+    static_assert(ZoneCount==UE_ARRAY_COUNT(FRecord::Zones) && LooseCount==UE_ARRAY_COUNT(FRecord::Lost));
+    FRecord Out;
+    Out.Hits = Hits;
+    for (int32 I=0; I<4; ++I) Out.Corners[I] = Corners[I], Out.Lamps[I] = Lamps[I];
+    for (int32 I=0; I<ZoneCount; ++I) Out.Zones[I] = Zones[I];
+    for (int32 I=0; I<LooseCount; ++I) Out.Lost[I] = Lost[I];
+    Out.Radiator = Radiator; Out.Intercooler = Intercooler; Out.Engine = Engine;
+    Out.DragShare = DragShare; Out.FrontAero = FrontAero; Out.RearAero = RearAero;
+    Out.Windscreen = Windscreen; Out.Worst = Worst; Out.Blows = Blows;
+    return Out;
+}
+
+void UCarDamage::Restore(const FRecord& From)
+{
+    if (Panels.IsEmpty()) Waiting = From;
+    if (Any() || !Hits.IsEmpty()) Repair();
+    Quiet = true;
+    for (const FHit& Hit : From.Hits)
+    {
+        Dent(Hit.Crush);
+        if (Hit.Dents) Suffer(Hit.Crush,Hit.Speed,Hit.At);
+    }
+    for (int32 I=0; I<LooseCount; ++I) if (From.Lost[I]) Shed(ELoose(I),FVector::ZeroVector);
+    Show();
+    Quiet = false;
+    Hits = From.Hits;
+    // What has been mended since the dents were made counts, not what they did.
+    for (int32 I=0; I<4; ++I) Corners[I] = From.Corners[I], Lamps[I] = From.Lamps[I];
+    for (int32 I=0; I<ZoneCount; ++I) Zones[I] = From.Zones[I];
+    Radiator = From.Radiator; Intercooler = From.Intercooler; Engine = From.Engine;
+    DragShare = From.DragShare; FrontAero = From.FrontAero; RearAero = From.RearAero;
+    Windscreen = From.Windscreen; Worst = From.Worst; Blows = From.Blows;
 }
 
 void UCarDamage::Patch()
@@ -842,6 +888,7 @@ void UCarDamage::DrawHud(AHUD& Hud,float X,float Y) const
 
 ACrashShards* UCarDamage::Mess()
 {
+    if (Quiet) return nullptr;
     if (!Shards)
     {
         FActorSpawnParameters How;

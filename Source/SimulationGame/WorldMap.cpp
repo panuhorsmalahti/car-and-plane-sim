@@ -6,6 +6,7 @@
 #include "Engine/Texture2D.h"
 #include "HelsinkiTraffic.h"
 #include "Race.h"
+#include "CareerJob.h"
 #include "SimGameMode.h"
 #include "Skyline.h"
 #include "VehicleMesh.h"
@@ -568,6 +569,22 @@ void FWorldMap::DrawMarkers(AHUD& Hud,UCanvas& Canvas,const ASimGameMode& Game,c
         Arrow(At,Vehicle.GetActorRotation().Yaw,Accent,Inside ? 8 : 6);
         if (Full) Label(Name,At+FVector2D(0,24*U),12,Accent,true);
     };
+    if (const TOptional<FVector> To = Game.Job ? Game.Job->Target() : TOptional<FVector>())
+    {
+        FVector2D At = View.Project(FVector2D(*To));
+        const bool Inside = Room.IsInside(At);
+        if (Inside || !Full)
+        {
+            At = Inside ? At : Room.GetClosestPointTo(At);
+            for (int32 Pass=0; Pass<2; ++Pass)
+            {
+                const double R = (Pass ? 7 : 10)*U;
+                for (double S : {-1.,1.}) Corner(Triangles,At-FVector2D(0,R),At+FVector2D(0,R),At+FVector2D(S*R,0),Pass ? Tone(232,163,61) : Dark);
+            }
+            Fill(Canvas,Triangles,SE_BLEND_Translucent);
+            if (Full) Label(TEXT("Deliver here"),At+FVector2D(0,24*U),12,Accent,true);
+        }
+    }
     for (TActorIterator<AAirliner> It(Game.GetWorld()); It; ++It) if (*It!=Player) Own(**It,TEXT("737"));
     for (TActorIterator<ASkyline> It(Game.GetWorld()); It; ++It) if (*It!=Player && !It->Rival) Own(**It,TEXT("Skyline"));
     if (Game.Race)

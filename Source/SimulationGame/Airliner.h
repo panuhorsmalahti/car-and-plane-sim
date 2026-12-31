@@ -50,6 +50,11 @@ public:
     void DrawSystems(class AHUD& Hud,float Width) const;
     void Instruments(class AHUD& Hud, float ScreenHeight) const;
     const FlightState& Readings() const { return State; }
+    // The crew or the guided circuit is flying.
+    bool Helped() const { return Crewed || Guided; }
+    bool Wrecked() const { return Failed; }
+    void LoseEngine(int32 Index) { FailEngine(Index); }
+    float BrakeShare = 1;           // what worn brakes still do
     // Names of the amber annunciators that light the master caution.
     FString Cautions() const;
     // Speaks to whoever is on the selected radio.
@@ -145,6 +150,7 @@ private:
     TMap<int32,FVector2D> Climbing;
     void DrawTraffic(class UCanvas* Canvas,int32 Side,const FVector2D& Centre,double Radius) const;
     bool Ready() const;
+    friend class FCareerSequence;
     friend class FB738Sequence;
     friend class FControllerSequence;
     friend class FRouteSequence;

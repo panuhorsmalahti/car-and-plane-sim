@@ -47,8 +47,8 @@ public:
         case 2:
             Test.TestTrue(TEXT("Esc opens the main menu, pauses and frees the mouse"),
                 Game->Front.Screen==EScreen::Main && World->IsPaused() && PC->bShowMouseCursor);
-            Test.TestTrue(TEXT("New game, Options, Photo mode and Quit"),Game->Front.Items.Num()==4 && Game->Front.Items[0].Label==TEXT("New game") &&
-                Game->Front.Items[1].Label==TEXT("Options") && Game->Front.Items[2].Label==TEXT("Photo mode") && Game->Front.Items[3].Label==TEXT("Quit"));
+            Test.TestTrue(TEXT("New game, Career, Options, Photo mode and Quit"),Game->Front.Items.Num()==5 && Game->Front.Items[0].Label==TEXT("New game") &&
+                Game->Front.Items[1].Label==TEXT("Career") && Game->Front.Items[2].Label==TEXT("Options") && Game->Front.Items[3].Label==TEXT("Photo mode") && Game->Front.Items[4].Label==TEXT("Quit"));
             Picture(TEXT("Menu_Main.png"));
             break;
         case 3: Tap(EKeys::Escape); break;
@@ -56,7 +56,7 @@ public:
             Test.TestTrue(TEXT("Esc again resumes"),!Game->Front.Open() && !World->IsPaused() && !PC->bShowMouseCursor);
             Tap(EKeys::Escape);
             break;
-        case 5: Tap(EKeys::Down); Tap(EKeys::Enter); break;
+        case 5: Tap(EKeys::Down); Tap(EKeys::Down); Tap(EKeys::Enter); break;
         case 6:
             Test.TestTrue(TEXT("Options opens the settings"),Game->Menu.Open && Game->Front.Screen==EScreen::Options);
             Tap(EKeys::Escape);
