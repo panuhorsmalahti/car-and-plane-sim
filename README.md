@@ -166,6 +166,18 @@ Open it with **Options** in the main menu. Use the arrows or WASD to select and 
 
 Settings are saved between sessions. Automated test runs never save them.
 
+## Wheel, pedals and yoke
+
+Any wheel, pedal set, shifter, yoke, stick or throttle that Windows lists as a game controller can be used, several at once. Steering works as soon as a wheel is plugged in. Set up the rest in **Options > Wheel** or **Options > Yoke**: *step by step* asks for one control after another, or pick a row and press **Enter**. The left arrow clears a row and **Esc** skips a question.
+
+- **Steering** is degree for degree: the car's own wheel turns 2.6 times from end to end. Set how far yours turns in its driver, and the same number here. Wheels that turn less get quicker towards their ends.
+- **Force** comes from the tyre model: the side force of the front tyres behind the steering axis, drive and brake forces, and the weight the steering lifts, less the help of the power steering. The rim goes light as the front tyres begin to slide, tugs over bumps and stops at the ends of the rack. The strength, the bumps, the damping and the least force can be set. *Direction of the force* nudges the wheel and sorts out which way it pushes.
+- **Clutch and H shifter:** the clutch bites between a quarter and three quarters of its travel, and heats up when it slips. Without a clutch pedal the lever changes gear by itself.
+- **737:** the yoke moves the elevator and ailerons directly, stiffer with speed, and the stick shaker is felt. *Trims itself when you let go* holds the attitude; without it, use the trim buttons. A firm pull takes the autopilot out. The thrust levers take over when they are moved.
+- Buttons do what the matching keys do. The keyboard and gamepads work alongside.
+
+The force is switched off when the game is paused or in the background. `Simulation.Controls.Devices` drives and flies with simulated devices. No real wheel or yoke has been tried yet.
+
 ## Mechanical systems
 
 Normal launches keep the engines running at spawn. Use these optional Windows shortcuts to practice starting from rest.

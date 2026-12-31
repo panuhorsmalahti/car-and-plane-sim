@@ -398,6 +398,7 @@ void AAirliner::Tick(float Seconds)
     const auto* Game = GetWorld()->GetAuthGameMode<ASimGameMode>();
     if (Accelerated && !Guided && !Hurries()) Accelerated = false;
     Guidance.Beam = Beam(Guidance.Channel==2 ? 1 : 0);
+    ReadYoke(Seconds);
     Pending += FMath::Min(Seconds,0.25f)*(Accelerated ? 8 : 1);
     while (Pending>=FlightDelta)
     {
@@ -417,6 +418,7 @@ void AAirliner::Tick(float Seconds)
         }
         else
         {
+            if (Down(EKeys::W) || Down(EKeys::S)) LeverLive = false;
             Controls.throttle = FMath::Clamp(Controls.throttle+(Down(EKeys::W)-Down(EKeys::S))*FlightDelta*0.4,0.,1.);
             if (!State.running[0] && !State.running[1]) Controls.throttle = 0;
             Controls.reverse = State.onGround && Down(EKeys::V) && State.groundKnots>20;
@@ -449,6 +451,9 @@ void AAirliner::Tick(float Seconds)
             }
             Controls.pitch = FMath::Clamp((PitchTarget-State.pitch)*0.12,-0.65,0.8);
             Controls.roll = FMath::Clamp((BankTarget-State.bank)*0.045,-0.75,0.75);
+            // The keys take the aircraft back from the yoke.
+            if (Down(EKeys::Up) || Down(EKeys::Down) || Down(EKeys::A) || Down(EKeys::D)) YokeLive = false;
+            else FlyYoke();
         }
         if (Game)
         {

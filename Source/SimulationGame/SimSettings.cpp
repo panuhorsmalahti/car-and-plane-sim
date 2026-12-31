@@ -50,6 +50,8 @@ template<typename VisitorType> void FSimSettings::Visit(FSimSettings& S,VisitorT
     V(TEXT("Tyres"),S.Tyres); V(TEXT("PressureF"),S.PressureF); V(TEXT("PressureR"),S.PressureR); V(TEXT("SpringF"),S.SpringF); V(TEXT("SpringR"),S.SpringR);
     V(TEXT("DamperF"),S.DamperF); V(TEXT("DamperR"),S.DamperR); V(TEXT("BarF"),S.BarF); V(TEXT("BarR"),S.BarR); V(TEXT("BrakeF"),S.BrakeF);
     V(TEXT("FlyFrom"),S.FlyFrom); V(TEXT("FlyTo"),S.FlyTo); V(TEXT("FlyCold"),S.FlyCold);
+    V(TEXT("WheelTurn"),S.WheelTurn); V(TEXT("Force"),S.Force); V(TEXT("RoadForce"),S.RoadForce); V(TEXT("WheelDamping"),S.WheelDamping);
+    V(TEXT("LeastForce"),S.LeastForce); V(TEXT("BrakeCurve"),S.BrakeCurve); V(TEXT("YokeForce"),S.YokeForce); V(TEXT("ForceFlip"),S.ForceFlip); V(TEXT("AutoTrim"),S.AutoTrim);
     V(TEXT("Damage"),S.Damage); V(TEXT("CarPanels"),S.CarPanels);
 }
 

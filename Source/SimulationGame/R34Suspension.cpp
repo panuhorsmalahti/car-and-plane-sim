@@ -258,6 +258,7 @@ public:
             }
         }
 
+        float Rack = 0;
         for (int32 I=0; I<4; ++I)
         {
             auto& Wheel = PVehicle->Wheels[I];
@@ -286,9 +287,13 @@ public:
             // Applying the side force behind the hub gives the self-aligning moment.
             const FVector Point = Hit.ImpactPoint-(Forward*Heading.X+Right*Heading.Y)*(Trail[I]/Steps*100.f);
             AddForceAtPosition((Forward*Planar.X+Right*Planar.Y)*100.f,Point);
+            // What reaches the steering arms: the side force behind the swivel axis, by the tyre's own trail and that of
+            // the caster, the drive and brake force beside it, and the weight that turning lifts.
+            if (I<2) Rack += -Y*(Trail[I]/Steps+.022f)-Side*X*.012f-Load[I]*.006f*FMath::Sin(FMath::DegreesToRadians(Wheel.SteeringAngle));
         }
 
         FScopeLock Lock(&Telemetry->Lock);
+        Telemetry->Rack = Rack;
         for (int32 I=0; I<4; ++I)
         {
             auto& Out = Telemetry->Tires[I];
@@ -307,7 +312,22 @@ public:
         PedalAmount = Inputs.BrakeInput;
         ThrottleAmount = Inputs.ThrottleInput;
         HandbrakeAmount = Inputs.HandbrakeInput;
+        bool Column;
+        float Angle;
+        {
+            FScopeLock Lock(&Telemetry->Lock);
+            Column = Telemetry->Column;
+            Angle = Telemetry->ColumnAngle;
+        }
         UChaosWheeledVehicleSimulation::ProcessSteering(Inputs);
+        // The engine narrows the steering with speed, for keys. A real wheel has the whole rack at any speed.
+        // The inner wheel turns more, so that both roll about one point.
+        if (Column)
+            for (int32 I=0; I<PVehicle->Wheels.Num() && I<2; ++I)
+            {
+                const float Radius = FMath::Abs(Angle)<.01f ? 1e6f : 2.665f/FMath::Tan(FMath::DegreesToRadians(Angle));
+                PVehicle->Wheels[I].SetSteeringAngle(FMath::RadiansToDegrees(FMath::Atan(2.665f/(Radius-(I%2 ? .74f : -.74f)))));
+            }
         for (int32 I=0; I<PVehicle->Wheels.Num() && I<4; ++I)
         {
             auto& Wheel = PVehicle->Wheels[I];
@@ -579,4 +599,20 @@ Aero::FForces UR34Movement::AeroState() const
 {
     FScopeLock Lock(&Telemetry->Lock);
     return Telemetry->Aero;
+}
+
+void UR34Movement::SetColumn(TOptional<float> Angle)
+{
+    // Keys are eased in; a foot on a pedal does that by itself.
+    ThrottleInputRate.RiseRate = BrakeInputRate.RiseRate = Angle ? 60.f : 6.f;
+    ThrottleInputRate.FallRate = BrakeInputRate.FallRate = Angle ? 60.f : 10.f;
+    FScopeLock Guard(&Telemetry->Lock);
+    Telemetry->Column = Angle.IsSet();
+    Telemetry->ColumnAngle = Angle.Get(0.f);
+}
+
+float UR34Movement::RackTorque() const
+{
+    FScopeLock Guard(&Telemetry->Lock);
+    return Telemetry->Rack;
 }

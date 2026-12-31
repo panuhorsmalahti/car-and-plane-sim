@@ -81,6 +81,10 @@ struct FR34Telemetry
     Aero::FForces Aero;
     FR34Setup Setup;
     bool ResetTires = true;
+    // From a steering wheel on the desk: the angle of the road wheels, degrees, used instead of the steering input.
+    bool Column = false;
+    float ColumnAngle = 0;
+    float Rack = 0;        // N m the road wheels put on the steering, right positive
 };
 
 namespace R34Suspension
@@ -123,6 +127,9 @@ public:
     void SetSetup(const FR34Setup& Setup);
     // New tyres, pads and fluid at ambient temperature.
     void FitNewTires();
+    // The road wheels follow a real steering wheel at once; the pedals too.
+    void SetColumn(TOptional<float> Angle);
+    float RackTorque() const;
 
 private:
     TSharedRef<FR34Telemetry, ESPMode::ThreadSafe> Telemetry = MakeShared<FR34Telemetry, ESPMode::ThreadSafe>();

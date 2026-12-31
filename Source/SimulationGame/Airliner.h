@@ -101,6 +101,13 @@ private:
     FlightState State;
     double Pending = 0, PitchTarget = 0, BankTarget = 0;
     double LookYaw = 0, LookPitch = 0;
+    // The controls on the desk (YokeFlight.cpp): deflections -1 to 1, right and back positive.
+    struct FYoke { bool On = false; double Pitch = 0, Roll = 0, Yaw = 0, Brake = 0, Thrust = -1; int32 Trim = 0; };
+    FYoke Yoke;
+    bool YokeLive = false, LeverLive = false;
+    double YokeTrim = 0, LeverSeen = -1, HeldPitch = 0, HeldBank = 0;
+    void ReadYoke(float Dt);
+    void FlyYoke();
     float Zoom = 1;
     static constexpr float LookSensitivity = 0.25f;
     static constexpr float CockpitBasePitch = -18.f;
@@ -139,6 +146,7 @@ private:
     void DrawTraffic(class UCanvas* Canvas,int32 Side,const FVector2D& Centre,double Radius) const;
     bool Ready() const;
     friend class FB738Sequence;
+    friend class FControllerSequence;
     friend class FRouteSequence;
     friend class FJetStartSequence;
     friend class AFilm;

@@ -2,6 +2,7 @@
 #include "Airliner.h"
 #include "Race.h"
 #include "SimGameMode.h"
+#include "Controllers.h"
 #include "Skyline.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -139,17 +140,32 @@ public:
             break;
         }
         case 23:
+        case 24:
+            Kept = Stage==24 ? Game->Menu.Page : Kept;
+            Game->Menu.Page = Game->Menu.Pages.IndexOfByPredicate([this](const FSettingsMenu::FPage& P) { return P.Title==(Stage==24 ? TEXT("Wheel") : TEXT("Yoke")); });
+            Game->Menu.Row = 3;
+            Game->Menu.Adjust(1);
+            Test.TestTrue(TEXT("The page asks for a control"),FControllers::Get().Asking());
+            Picture(Stage==24 ? TEXT("Menu_WheelPage.png") : TEXT("Menu_YokePage.png"));
+            break;
+        case 25:
+            // Esc ends the question, not the menu.
+            for (int32 I=0; I<8 && FControllers::Get().Asking(); ++I) Game->ToggleMenu();
+            Test.TestTrue(TEXT("The settings stay open"),Game->Menu.Open);
+            Game->Menu.Page = Kept;
+            break;
+        case 26:
             Game->Menu.Row = 0;
             Old = World;
             Deadline = Now+90;
             Tap(EKeys::Enter);
             break;
-        case 24:
+        case 27:
             if (Pending(World,Jet!=nullptr,Now)) return false;
             if (!Test.TestNotNull(TEXT("Fly puts the player in the 737"),Jet)) return true;
             Next = Now+8;
             break;
-        case 25:
+        case 28:
         {
             const auto& S = Jet->Readings();
             Test.TestTrue(TEXT("Seated in the flight deck"),Jet->Inside());
@@ -160,7 +176,7 @@ public:
             Picture(TEXT("Menu_Fly.png"));
             break;
         }
-        case 26: Hold(EKeys::W,true); Next = Now+3; Deadline = Now+90; break;
+        case 29: Hold(EKeys::W,true); Next = Now+3; Deadline = Now+90; break;
         default:
         {
             // Nothing but throttle and rotation should be needed.
@@ -211,6 +227,7 @@ private:
 
     FAutomationTestBase& Test;
     TWeakObjectPtr<UWorld> Old;
+    int32 Kept = 0;
     int32 Stage = 0;
     bool Rotating = false;
     double Next = 0, Deadline = 0, Heading = 0;

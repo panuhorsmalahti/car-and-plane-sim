@@ -19,7 +19,7 @@ namespace
     FIntPoint BlockOf(FVector2D P) { return {FMath::FloorToInt32(P.X/FLand::Block),FMath::FloorToInt32(P.Y/FLand::Block)}; }
     FBox2D BoxOf(FIntPoint Key) { return FBox2D(FVector2D(Key)*FLand::Block,(FVector2D(Key)+1)*FLand::Block); }
     // How far roads are drawn and things can be touched, and when they go again.
-    constexpr double Draw = 450000, Undraw = 520000, Touch = 45000, Untouch = 75000, TouchTile = 60000, UntouchTile = 160000;
+    constexpr double DrawReach = 450000, Undraw = 520000, TouchReach = 45000, Untouch = 75000, TouchTile = 60000, UntouchTile = 160000;
 }
 
 bool FLand::Load(const TCHAR* File)
@@ -777,14 +777,14 @@ void FLand::Stream(FVector Eye,TConstArrayView<FVector> Solid)
         List.Reset();
     };
     FBlock* Next = nullptr;
-    double Nearest = FMath::Square(Draw);
+    double Nearest = FMath::Square(DrawReach);
     for (auto& Pair : Blocks)
     {
         FBlock& B = Pair.Value;
         const FBox2D Box = BoxOf(Pair.Key);
         double Away = 1e30;
         for (const FVector& P : Solid) Away = FMath::Min(Away,Box.ComputeSquaredDistanceToPoint(FVector2D(P)));
-        if (!B.Touchable && Away<FMath::Square(Touch)) Harden(B,Pair.Key);
+        if (!B.Touchable && Away<FMath::Square(TouchReach)) Harden(B,Pair.Key);
         else if (B.Touchable && Away>FMath::Square(Untouch)) { Clear(B.Solid); B.Touchable = false; }
         const double Seen = Box.ComputeSquaredDistanceToPoint(FVector2D(Eye))+FMath::Square(Eye.Z);
         if (B.Shown)

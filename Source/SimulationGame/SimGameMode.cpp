@@ -1,4 +1,5 @@
 #include "SimGameMode.h"
+#include "Controllers.h"
 #include "Airfields.h"
 #include "GhostCar.h"
 #include "PhotoMode.h"
@@ -268,6 +269,7 @@ void ASimGameMode::BeginPlay()
         Surroundings.Update(*this,World->IsPaused() ? 0.f : Dt);
         Soundscape.Update(*this,World->IsPaused() ? 0.f : Dt);
     });
+    BeforeFrame = FWorldDelegates::OnWorldPreActorTick.AddWeakLambda(this,[this](UWorld* World,ELevelTick,float) { if (World==GetWorld()) FControllers::Get().Update(*World); });
     AfterFrame = FWorldDelegates::OnWorldTickEnd.AddWeakLambda(this,[this](UWorld* World,ELevelTick,float) { if (World==GetWorld()) Surroundings.Draw(World); });
     // The engine's advice to level designers has no place over the game.
     GAreScreenMessagesEnabled = false;
@@ -280,6 +282,7 @@ void ASimGameMode::BeginPlay()
 
 void ASimGameMode::EndPlay(const EEndPlayReason::Type Reason)
 {
+    FWorldDelegates::OnWorldPreActorTick.Remove(BeforeFrame);
     FWorldDelegates::OnWorldPostActorTick.Remove(EachFrame);
     FWorldDelegates::OnWorldTickEnd.Remove(AfterFrame);
     Super::EndPlay(Reason);
@@ -368,6 +371,7 @@ void ASimGameMode::TogglePhoto()
 void ASimGameMode::ToggleMenu()
 {
     using EScreen = FMainMenu::EScreen;
+    if (FControllers::Get().Asking()) { FControllers::Get().Skip(); return; }
     if (Photo) { Photo->End(); return; }
     if (Map.Open) { ToggleMap(); return; }
     if (Front.Screen==EScreen::Loading || Rehearsal.Busy()) return;
@@ -387,6 +391,7 @@ void ASimGameMode::ToggleMenu()
 void ASimGameMode::OpenOptions(const TCHAR* Title)
 {
     Front.Show(*this,FMainMenu::EScreen::Options);
+    FControllers::Get().Look();
     Menu.Build(*this);
     Menu.Page = FMath::Max(0,Menu.Pages.IndexOfByPredicate([Title](const FSettingsMenu::FPage& P) { return Title && P.Title==Title; }));
     Menu.Row = 0;

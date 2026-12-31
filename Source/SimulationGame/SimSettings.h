@@ -9,6 +9,9 @@ struct FSimSettings
     float Sensitivity = 1;
     bool InvertY = false;
     float DriverFov = 92, ChaseFov = 78, WalkFov = 90, CockpitFov = 94;
+    // Wheel and yoke: degrees the wheel turns from end to end, and what its motor does.
+    float WheelTurn = 900, Force = .8f, RoadForce = .5f, WheelDamping = .3f, LeastForce = 0, BrakeCurve = 1.4f, YokeForce = .6f;
+    bool ForceFlip = false, AutoTrim = true;
     bool Hud = true, Radar = true, ControlHints = true, Mph = false, Mirrors = true;
     bool CarPanels = false;   // tyre and damage panels beside the speed
     float Gamma = 2.2f;

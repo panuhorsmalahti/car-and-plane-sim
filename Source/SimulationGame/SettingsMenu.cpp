@@ -1,5 +1,6 @@
 #include "SettingsMenu.h"
 #include "Airfields.h"
+#include "Controllers.h"
 #include "RaceTrack.h"
 #include "TireModel.h"
 #include "SimGameMode.h"
@@ -120,6 +121,24 @@ namespace
     FItem Info(const TCHAR* Label,const TCHAR* Value)
     {
         return {Label,[Value] { return FString(Value); }};
+    }
+}
+
+namespace
+{
+    // Enter or the right arrow asks for the control, the left arrow forgets it.
+    FItem Assign(EControl Control)
+    {
+        return {FControllers::Info(Control).Label,[Control] { return FControllers::Get().Describe(Control); },
+            [Control](int32 Direction)
+            {
+                auto& Desk = FControllers::Get();
+                if (Desk.Asking()) return;
+                if (Direction<0) { Desk.Forget(Control); return; }
+                TArray<EControl> Wanted = {Control};
+                if (Control==EControl::Gate1) for (int32 I=int32(EControl::Gate2); I<=int32(EControl::GateR); ++I) Wanted.Add(EControl(I));
+                Desk.Ask(Wanted);
+            }};
     }
 }
 
@@ -289,6 +308,35 @@ void FSettingsMenu::Build(ASimGameMode& Game)
     Controls.Items.Add(Volume(TEXT("Look into corners"),&FSimSettings::ViewTurn));
     Controls.Items.Add(Volume(TEXT("Camera shake and sway"),&FSimSettings::ViewShake));
     Controls.Items.Add(Volume(TEXT("Controller vibration"),&FSimSettings::Rumble));
+
+    auto Percent = [](float V) { return FString::Printf(TEXT("%.0f %%"),V*100); };
+    FPage& Wheel = Pages.Add_GetRef({TEXT("Wheel")});
+    Wheel.Items.Add({TEXT("Connected"),[] { return FControllers::Get().Names(); }});
+    Wheel.Items.Add({TEXT("Set up the wheel and pedals step by step"),nullptr,nullptr,[]
+    {
+        FControllers::Get().Ask({EControl::Steer,EControl::Throttle,EControl::Brake,EControl::Clutch,EControl::GearUp,EControl::GearDown});
+    }});
+    for (const EControl C : {EControl::Steer,EControl::Throttle,EControl::Brake,EControl::Clutch,EControl::Handbrake,EControl::GearUp,EControl::GearDown,EControl::Gate1,EControl::CarView,EControl::Ignition})
+        Wheel.Items.Add(Assign(C));
+    Wheel.Items.Add(Slider(TEXT("The wheel turns, end to end"),&FSimSettings::WheelTurn,180,1080,30,[](float V) { return FString::Printf(TEXT("%.0f\u00B0"),V); }));
+    Wheel.Items.Add(Slider(TEXT("Brake pedal: firmer at the end"),&FSimSettings::BrakeCurve,1,3,.2f,[](float V) { return FString::Printf(TEXT("%.1f"),V); }));
+    Wheel.Items.Add(Slider(TEXT("Steering force"),&FSimSettings::Force,0,1.5f,.05f,Percent));
+    Wheel.Items.Add(Slider(TEXT("Bumps of the road"),&FSimSettings::RoadForce,0,1,.1f,Percent));
+    Wheel.Items.Add(Slider(TEXT("Damping"),&FSimSettings::WheelDamping,0,1,.1f,Percent));
+    Wheel.Items.Add(Slider(TEXT("Least force the motor can show"),&FSimSettings::LeastForce,0,.3f,.01f,Percent));
+    Wheel.Items.Add({TEXT("Direction of the force"),
+        [] { const FString& Said = FControllers::Get().Checked; return !Said.IsEmpty() ? Said : FString(FSimSettings::Get().ForceFlip ? TEXT("Turned round") : TEXT("Normal")); },
+        [](int32 Direction) { if (Direction>0) FControllers::Get().Check(); else { FSimSettings::Get().ForceFlip = !FSimSettings::Get().ForceFlip; FControllers::Get().Checked.Reset(); Keep(); } }});
+
+    FPage& Column = Pages.Add_GetRef({TEXT("Yoke")});
+    Column.Items.Add({TEXT("Connected"),[] { return FControllers::Get().Names(); }});
+    Column.Items.Add({TEXT("Set up the yoke, pedals and levers step by step"),nullptr,nullptr,[]
+    {
+        FControllers::Get().Ask({EControl::Roll,EControl::Pitch,EControl::Rudder,EControl::Thrust,EControl::JetBrake,EControl::TrimUp,EControl::TrimDown,EControl::Release});
+    }});
+    for (int32 I=int32(EControl::Roll); I<int32(EControl::Count); ++I) Column.Items.Add(Assign(EControl(I)));
+    Column.Items.Add(Toggle(TEXT("Trims itself when you let go"),&FSimSettings::AutoTrim));
+    Column.Items.Add(Slider(TEXT("Force on the yoke"),&FSimSettings::YokeForce,0,1,.1f,Percent));
 
     FPage& Play = Pages.Add_GetRef({TEXT("Game")});
     Play.Items.Add(Slider(TEXT("Crash damage"),&FSimSettings::Damage,0,2,1,
@@ -535,7 +583,7 @@ void FSettingsMenu::Draw(AHUD& Hud,UCanvas& Canvas,float Width,float Height)
     Rect(0,0,Width,96*U,Colour(0,0,0,150));
     Rect(0,96*U,Width,FMath::Max(1.f,U),Well);
     const float Centre = Width/2;
-    const float TabWidth = 172*U;
+    const float TabWidth = FMath::Min(172.f,1880.f/Pages.Num())*U;
     TabAreas.Reset();
     for (int32 I=0; I<Pages.Num(); ++I)
     {
@@ -546,7 +594,7 @@ void FSettingsMenu::Draw(AHUD& Hud,UCanvas& Canvas,float Width,float Height)
             Rect(Left,0,TabWidth,96*U,Faint);
             Rect(Left+18*U,91*U,TabWidth-36*U,5*U,Accent);
         }
-        Text(Pages[I].Title.ToUpper(),Left+TabWidth/2,48*U,17,I==Page ? White : Grey,true,true);
+        Text(Pages[I].Title.ToUpper(),Left+TabWidth/2,48*U,Pages.Num()>11 ? 15 : 17,I==Page ? White : Grey,true,true);
     }
 
     const float Column = 1120*U, Left = Centre-Column/2;
@@ -609,6 +657,9 @@ void FSettingsMenu::Draw(AHUD& Hud,UCanvas& Canvas,float Width,float Height)
             Text(Item.Value(),Control+Span/2,Mid,14,White,true,true);
         }
     }
+
+    if (Pages[Page].Title==TEXT("Wheel") || Pages[Page].Title==TEXT("Yoke"))
+        Text(FControllers::Get().Asking() ? TEXT("Move or press the control now.   Esc skips it.") : TEXT("Enter assigns a control, the left arrow clears it."),Left+420*U,142*U,13,FControllers::Get().Asking() ? Accent : Grey);
 
     // Key hints along the bottom.
     Rect(0,Height-64*U,Width,64*U,Colour(0,0,0,150));

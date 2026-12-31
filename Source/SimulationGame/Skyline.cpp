@@ -1,4 +1,5 @@
 #include "Skyline.h"
+#include "Controllers.h"
 #include "CarDamage.h"
 #include "Lamps.h"
 #include "Race.h"
@@ -388,6 +389,63 @@ void ASkyline::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::RightShift,IE_Released,this,&ASkyline::ReleaseClutch);
 }
 
+void ASkyline::WorkWheel(float Dt)
+{
+    auto* Movement = CastChecked<UR34Movement>(Drive);
+    auto& Desk = FControllers::Get();
+    const auto* PC = Cast<APlayerController>(GetController());
+    const bool Keys = !PC || Pilot.On || PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::D) || FMath::Abs(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX))>.1f;
+    if (!Desk.Wheel() || Keys) Movement->SetColumn({});
+    else
+    {
+        // Degree for degree with a wheel that turns far enough. A shorter one gets quicker towards its ends.
+        constexpr float Lock = 33*14.5f;
+        const float Turn = Desk.Value(EControl::Steer), Reach = FMath::Min(1.f,FSimSettings::Get().WheelTurn/2/Lock);
+        Movement->SetColumn((Turn*Reach+(FSimSettings::Get().WheelTurn<700 ? 1-Reach : 0)*Turn*Turn*Turn)*33);
+    }
+    if (!PC || Pilot.On) { Bite = 1; return; }
+
+    // The clutch takes up between a quarter and three quarters of its travel.
+    if (Desk.Has(EControl::Clutch))
+    {
+        const float Foot = Desk.Value(EControl::Clutch);
+        Bite = 1-FMath::SmoothStep(.25f,.75f,Foot);
+        if (Foot>.75f && !bClutchHeld) { PressClutch(); KnockLeft = 1; }
+        else if (Foot<.68f && bClutchHeld && KnockLeft>0) { ReleaseClutch(); KnockLeft = 0; }
+    }
+    else Bite = 1;
+    if (const auto Gate = Desk.Gate())
+    {
+        const float Speed = Drive->GetForwardSpeed();
+        if (bClutchHeld) { if (!((*Gate<0 && Speed>50) || (*Gate>0 && Speed<-50))) ClutchGear = *Gate; }
+        else if (*Gate!=Drive->GetTargetGear()) Engage(*Gate);
+    }
+
+    // The motor. The rack turns the column 14.5 times less strongly, and the pump of the power steering does most of the rest, less so with speed.
+    const auto& Wanted = FSimSettings::Get();
+    const float Speed = FMath::Abs(Drive->GetForwardSpeed())/100, Fast = FMath::SmoothStep(2.f,30.f,Speed);
+    const float Column = Movement->RackTorque()/14.5f*FMath::Lerp(.26f,.46f,Fast)*FMath::SmoothStep(.3f,3.f,Speed);
+    WheelForce += (Column-WheelForce)*FMath::Min(1.f,Dt*110);
+    // The hydraulics slow the rim down, which keeps it from swinging to and fro with nobody holding it.
+    const float Rim = Desk.Value(EControl::Steer)*FMath::DegreesToRadians(Wanted.WheelTurn/2);
+    RimRate += ((Dt>0 ? (Rim-LastRim)/Dt : 0)-RimRate)*FMath::Min(1.f,Dt*60);
+    LastRim = Rim;
+    // One wheel over a bump tugs at the rim.
+    const FVector2D Hubs(Movement->Corner(0).Velocity,Movement->Corner(1).Velocity);
+    const float Bumps = float(Hubs.X-Hubs.Y)*.9f;
+    // Eight newton metres are full strength; beyond that it bends over instead of stopping dead.
+    float Push = (WheelForce+Bumps*Wanted.RoadForce*2)/8*Wanted.Force*1.2f;
+    Push = FMath::Tanh(Push)-FMath::Clamp(RimRate*Wanted.WheelDamping*.16f,-.25f,.25f);
+    // Cheap motors do nothing at all below some strength.
+    if (FMath::Abs(Push)>.003f) Push = FMath::Sign(Push)*(Wanted.LeastForce+(1-Wanted.LeastForce)*FMath::Abs(Push));
+    // At the ends of the rack.
+    if (Desk.Wheel())
+        if (const float Degrees = Desk.Value(EControl::Steer)*Wanted.WheelTurn/2; FMath::Abs(Degrees)>33*14.5f+4) Push = -FMath::Sign(Degrees)*FMath::Min(1.f,(FMath::Abs(Degrees)-33*14.5f)/15);
+    // Tyres that stand still are heavy to turn, more so without the pump.
+    const float Rub = Wanted.WheelDamping*(.35f+.65f*(1-FMath::SmoothStep(.5f,6.f,Speed)))+(Systems.Running ? 0 : .5f);
+    Desk.Feel(false,{Push,FMath::Min(1.f,Rub),0});
+}
+
 void ASkyline::Shift(int Direction)
 {
     const float Speed = Drive->GetForwardSpeed();
@@ -401,8 +459,13 @@ void ASkyline::Shift(int Direction)
         ClutchGear = Next;
         return;
     }
+    Engage(Drive->GetCurrentGear()+Direction);
+}
+
+void ASkyline::Engage(int32 Next)
+{
+    const float Speed = Drive->GetForwardSpeed();
     const int Gear = Drive->GetCurrentGear();
-    const int Next = Gear + Direction;
     if (Gear != Drive->GetTargetGear() || Next < -1 || Next > 6) return;
     if ((Next < 0 && Speed > 50) || (Next > 0 && Speed < -50)) return;
     const float Ratio = Drive->TransmissionSetup.GetGearRatio(Next);
@@ -697,8 +760,13 @@ void ASkyline::Tick(float DeltaSeconds)
         {
             return !PC ? 0.f : PC->IsInputKeyDown(Key) ? 1.f : PC->GetInputAnalogKeyState(Analog);
         };
-        const float Pedal = Held ? 0.f : Pilot.On ? Pilot.Throttle : Axis(EKeys::W,EKeys::Gamepad_RightTriggerAxis);
-        const float Brake = Held ? 1.f : Pilot.On ? Pilot.Brake : Axis(EKeys::S,EKeys::Gamepad_LeftTriggerAxis);
+        // Pedals on the floor count beside the keys and the pad.
+        const auto& Desk = FControllers::Get();
+        const bool Own = PC && !Pilot.On;
+        const float Foot = Own ? Desk.Value(EControl::Throttle) : 0.f, Stamp = Own ? FMath::Pow(Desk.Value(EControl::Brake),FSimSettings::Get().BrakeCurve) : 0.f;
+        const float Pedal = Held ? 0.f : Pilot.On ? Pilot.Throttle : FMath::Max(Foot,Axis(EKeys::W,EKeys::Gamepad_RightTriggerAxis));
+        const float Brake = Held ? 1.f : Pilot.On ? Pilot.Brake : FMath::Max(Stamp,Axis(EKeys::S,EKeys::Gamepad_LeftTriggerAxis));
+        WorkWheel(DeltaSeconds);
         ApplySystems(DeltaSeconds,Pedal);
         const float Throttle = Systems.Running ? Pedal : 0.f;
         float Near = 1;
@@ -712,7 +780,7 @@ void ASkyline::Tick(float DeltaSeconds)
         Drive->SetBrakeInput(Brake);
         Drive->SetSteeringInput(Pilot.On || !PC ? Pilot.Steer : PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A)
             + PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX));
-        Drive->SetHandbrakeInput(Held || (PC && PC->IsInputKeyDown(EKeys::SpaceBar)));
+        Drive->SetHandbrakeInput(Held || (PC && (PC->IsInputKeyDown(EKeys::SpaceBar) || (Own && Desk.Value(EControl::Handbrake)>.4f))));
         if (PC)
         {
             float DeltaX = 0.f, DeltaY = 0.f;
@@ -1114,7 +1182,7 @@ void ASkyline::WorkClutch(float Dt,float Throttle)
         // The plate has to bring the engine to the gearbox's speed when a gear goes in.
         if (!LastGear) Jolt = .5f*.32f*FMath::Square((FreeRevs-RoadRevs)*PI/30);
         // Below pulling away revs the engine runs ahead of the wheels.
-        Slip = FMath::Max(0.f,900+2300*Throttle-RoadRevs)*PI/30*Throttle;
+        Slip = FMath::Max(0.f,900+2300*Throttle+3000*(1-Bite)*Throttle-RoadRevs)*PI/30*Throttle;
         Damage->OverRev(Dt,RoadRevs);
     }
     else if (!Gear) FreeRevs = Drive->GetEngineRotationSpeed();
@@ -1134,7 +1202,7 @@ void ASkyline::ApplySystems(float Dt,float Throttle)
     // The workshop is open except while racing.
     if (const auto* Race = GetWorld()->GetAuthGameMode<ASimGameMode>()->Race.Get(); !Rival && (!Race || Race->Phase==ARace::EPhase::Lights))
         if (const FR34Setup Wanted = Chosen(); !(Wanted==Setup)) Fit(Wanted);
-    const float Power = Systems.Power()*Systems.ClutchGrip();
+    const float Power = Systems.Power()*Systems.ClutchGrip()*Bite;
     if (Power!=LastPower)
     {
         Drive->SetMaxEngineTorque(Drive->EngineSetup.MaxTorque*Power);

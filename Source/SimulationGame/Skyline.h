@@ -222,6 +222,13 @@ private:
     bool CaptureMirror(int32 Index,const FVector& Eye);
     void UpdateMirrors();
     void Shift(int Direction);
+    void Engage(int32 Gear);
+    // A wheel, pedals and a shifter, when there are any.
+    void WorkWheel(float Dt);
+    float Bite = 1, KnockLeft = 0;          // share of the clutch taken up
+
+    
+    float WheelForce = 0, RimRate = 0, LastRim = 0;
     void Up() { Shift(1); }
     void Down() { Shift(-1); }
     void View();
@@ -260,6 +267,7 @@ private:
     float DistanceKm = 0;
     double NextMfd = 0;
     friend class FDriveSequence;
+    friend class FControllerSequence;
     friend class FDamageSequence;
     friend class AFilm;
     friend class FSuspensionSequence;
